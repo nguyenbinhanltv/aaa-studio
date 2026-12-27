@@ -35,7 +35,7 @@ import { rowFilter, rowWords } from "./ui/rowfilter";
 import { effect, every, type Read } from "./ui/store";
 import { projectKey } from "./project/storage";
 import { findEntry, isShader, placeOf, scanMaterials, slotsOf, titleOf, type MaterialEntry } from "./shaderkeys";
-import { triedColours } from "./characters/model";
+import { meshesOf, triedColours } from "./characters/model";
 import { atStrength, GROUPS, idle, inFile, strength, wordsOf, type Parts, type Tried } from "./shaderwords";
 
 const STORE = projectKey("shaderPresets");
@@ -507,12 +507,6 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
   // The scan follows the picture: once it has stood still for a moment, on a frame not scanned yet.
   let seen = "",
     scanned = "";
-  /** How many meshes the item has: a file that comes in after its row was chosen is looked through then. */
-  const parts = () => {
-    let n = 0;
-    for (const root of host.item()) root.traverse((o) => void ((o as T.Mesh).isMesh && n++));
-    return n;
-  };
   function follow() {
     if (host.ofItem.peek()) return followItem();
     const on = host.held(),
@@ -529,7 +523,8 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
   }
   /** In Nhân vật the item is what counts, whatever plays. */
   function followItem() {
-    const at = `item ${host.item().map((o) => o.uuid).join()} ${parts()}`;
+    // Two items may share their place and have as many parts: each mesh counts by itself.
+    const at = `item ${meshesOf(host.item()).map((o) => o.id).join()}`;
     if (line.data !== ITEM) line.data = ITEM;
     if (!stop.hidden) stop.hidden = true;
     if (at !== scanned) {
@@ -825,10 +820,13 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
       }
       return out;
     },
-    /** HU13: the values held on the item's materials, as its file would hold them; for a note. */
+    /** HU13: the values held on the item's materials, as its file would hold them; for a note. None while the picture shows the
+     *  look before. The item is looked through now: the list may be of the one before it. */
     tried(): Tried[] {
+      if (!held.size || plain) return [];
+      const now = new Map(scanMaterials(scene, true, host.item()).map((e) => [e.material, e]));
       return [...held].flatMap(([m, h]) => {
-        const e = entries.find((e) => e.material === m);
+        const e = now.get(m);
         return e?.ofItem ? [...h].flatMap(([name, v]) => (idle(m, name, e.outlines.length) ? [] : (inFile(m, name, v, host.drawn(m)) ?? []))) : [];
       });
     },

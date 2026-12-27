@@ -60,13 +60,18 @@ const PLAIN: Record<string, Words> = {
   envMapIntensity: number(SURFACE, t("Reflections"), 5, 0.05),
 };
 
+/** An outline whose width is a share of the picture's height, not a length. */
+const ON_SCREEN: Words = { ...VRM.outlineWidthFactor, max: 1, step: 0.01, unit: "%", times: 100 };
+
 const isVrm = (m: T.Material) => !!(m as { isMToonMaterial?: boolean }).isMToonMaterial;
 
 /** What is known of the setting `name` of `m`: its words and its place among the rows; null when nothing is. */
 export function wordsOf(m: T.Material, name: string): { words: Words; at: number } | null {
   const table = isVrm(m) ? VRM : isShader(m) ? null : PLAIN,
     words = table && Object.hasOwn(table, name) ? table[name] : null;
-  return words && { words, at: Object.keys(table!).indexOf(name) };
+  if (!words) return null;
+  const onScreen = name === "outlineWidthFactor" && (m as { outlineWidthMode?: string }).outlineWidthMode === "screenCoordinates";
+  return { words: onScreen ? ON_SCREEN : words, at: Object.keys(table!).indexOf(name) };
 }
 /** Whether a setting does nothing on `m` as the file made it: those of an outline, where none is drawn, and how much shows
  *  through one that is drawn solid. */
@@ -87,7 +92,7 @@ export const atStrength = (c: Parts, to: number): Parts => {
 /** A value tried on a material, as its file would hold it: an agent that is to change the file reads it in a note. */
 export interface Tried {
   material: string;
-  /** The name in glTF, and in the MToon of a VRM 1. */
+  /** The name in glTF, and in the MToon of a VRM 1; what these do not have keeps three.js's own. */
   setting: string;
   /** A colour as "#rrggbb". */
   value: number | string;
@@ -109,8 +114,10 @@ export function inFile(m: T.Material, name: string, held: number | string | read
   const share = name === "litFactor" || name === "shadeColorFactor" ? drawn : 1,
     live = typeof held === "string" ? new T.Color(held).toArray() : held,
     asked = live.map((x) => x / share) as unknown as Parts,
-    // A code rounds each part, so one at the end of the scale may come out a hair over it.
-    reached = strength(asked) <= 1.002,
+    // The file's white as the stage shows it: a code has it rounded, up as well as down.
+    white = new T.Color(share, share, share),
+    top = typeof held === "string" ? new T.Color("#" + white.getHexString()).r : share,
+    reached = strength(live as unknown as Parts) <= Math.max(top, share) * 1.0001,
     [r, g, b] = strength(asked) > 1 ? atStrength(asked, 1) : asked;
   return { ...at, value: "#" + new T.Color(r, g, b).getHexString(), linear: [r, g, b].map((x) => +x.toFixed(4)), reached };
 }

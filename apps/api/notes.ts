@@ -68,7 +68,7 @@ function markdown(notes: Note[]) {
       lines.push(`### ${n.id} · ${STATUS[n.status] ?? n.status}`, '')
       lines.push(String(n.text).trim(), '')
       if (where) lines.push('- Where: ' + where)
-      for (const [first, ...behind] of n.rings ?? [])
+      for (const [first, ...behind] of (n.rings ?? []).filter(Boolean))
         if (first) lines.push('- Ringed: ' + ['material', 'mesh', 'bone'].filter((k) => first[k as 'mesh']).map((k) => `${k} \`${first[k as 'mesh']}\``).join(', ') + (behind.length ? '; behind it ' + behind.map((u) => `\`${u.material}\``).join(', ') : ''))
       for (const v of n.tried ?? []) lines.push(`- Tried: material \`${v.material}\`, \`${v.setting}\` ${v.value}${v.linear ? ` (linear ${v.linear.join(', ')})` : ''}${v.reached ? '' : ', the brightest the file can hold: what was tried is brighter'}`)
       if (n.shot) lines.push(`- Picture: [${n.shot}](${n.shot})`)

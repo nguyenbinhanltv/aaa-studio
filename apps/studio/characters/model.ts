@@ -28,7 +28,7 @@ const drawsMesh = (o: T.Object3D): o is T.Mesh => (o as T.Mesh).isMesh === true 
 /** Every mesh of the item under `roots`, also one the item hides for now (another LOD level, a weapon put away): what is to
  *  look another way does so from the frame it shows. A root, or what stands right under it, is left out while it is hidden:
  *  that is another item, put away. */
-export function meshesOf(roots: T.Object3D[], skip: (o: T.Object3D) => boolean = () => false): T.Mesh[] {
+export function meshesOf(roots: readonly T.Object3D[], skip: (o: T.Object3D) => boolean = () => false): T.Mesh[] {
   const out: T.Mesh[] = [];
   const visit = (o: T.Object3D, deep: number) => {
     if ((deep < 2 && !o.visible) || isStudio(o) || skip(o)) return;

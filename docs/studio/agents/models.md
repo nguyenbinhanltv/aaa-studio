@@ -31,7 +31,7 @@ A GLB or VRM with everything inside it, at most 90 MB.
 
 In the **Shader** tab the user tries colours and other values on a material of the model. The file stays as it was. A note written meanwhile has them under `tried`: change the file by these numbers, and never by a colour you read off the picture, because the Studio draws the colours of a VRM darker than the file has them.
 
-- `setting` is the name in glTF and in the MToon of a VRM 1. `value` is a number, or a colour as `#rrggbb`; `linear` has its red, green and blue as those files write them. A VRM 0.x writes the parts of `#rrggbb` divided by 255.
+- `setting` is the name in glTF and in the MToon of a VRM 1; for what these files do not have, the name in three.js. `value` is a number, or a colour as `#rrggbb`; `linear` has its red, green and blue as those files write them. A VRM 0.x writes the parts of `#rrggbb` divided by 255.
 - `reached: false`: what the user tried is brighter than the file can hold. The number is the brightest of that colour; say so in your answer.
 - A model the user keeps to themself has none of it: ask the user for the numbers.
 

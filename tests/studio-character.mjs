@@ -160,7 +160,7 @@ try {
   say('contract', JSON.stringify(look))
   assert.equal(look.ws, 'character')
   assert.deepEqual(look.parts, ['tree'], 'Nhân vật shows another browser part than its tree (a clip list?)')
-  assert.deepEqual(look.inspector, ['Sổ nhân vật', 'Rig', 'Vật liệu', 'Ghi chú'], 'the inspector tabs')
+  assert.deepEqual(look.inspector, ['Sổ nhân vật', 'Rig', 'Vật liệu', 'Shader', 'Ghi chú'], 'the inspector tabs')
   assert.deepEqual(look.dock, ['Hiệu năng', 'LOD'], 'the dock tabs')
 
   // ---- 2. the book ----
@@ -339,7 +339,7 @@ try {
   await tab(page, 'ws:character')
   await page.click('#studio [data-cmd="tree.view"]')
 
-  const bar = () => ev(() => { const b = document.querySelector('#studio [data-ui="rig"]'); return [b.checkVisibility(), ...[...b.querySelectorAll('button:not([hidden])')].map((x) => x.getAttribute('aria-pressed'))] })
+  const bar = () => ev(() => { const b = document.querySelector('#studio [data-ui="rig"]'); return [b.checkVisibility(), ...[...b.querySelectorAll('button[aria-pressed]:not([hidden])')].map((x) => x.getAttribute('aria-pressed'))] })
   const stageBar = {}
   await pick(page, 'w:boathook'); await page.waitForTimeout(1200); stageBar.weapon = await bar()
   await tab(page, 'tab:rig')
@@ -376,7 +376,7 @@ try {
   const ring = () => ev(() => { const r = document.querySelector('[data-hook="gaze-ring"]')?.getBoundingClientRect(); return r ? !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('[data-hook="gaze-ring"]') : null })
   await tab(page, 'ws:library'); const left = (report.rigLeft = { library: await ring() })
   await tab(page, 'ws:animation'); Object.assign(left, { animation: await ring(), switches: await switches() })
-  for (const n of [3, 3, 3]) { const b = page.locator('#studio [data-ui="rig"] button').nth(n); if (!(await b.count())) break; await b.focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(200) }
+  for (const n of [3, 3, 3]) { const b = page.locator('#studio [data-ui="rig"] button[aria-pressed]').nth(n); if (!(await b.count())) break; await b.focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(200) }
   Object.assign(left, { off: await switches(), added: await ev(() => window.__studio.rig.added()), focus: await ev(() => document.activeElement?.dataset.cmd) })
   say('rig left on', JSON.stringify(left))
   assert.deepEqual([left.library, left.animation], [false, true], 'the ring of Hướng nhìn over the page of Thư viện VFX, or not on the picture of Hoạt ảnh')

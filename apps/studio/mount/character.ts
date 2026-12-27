@@ -100,7 +100,7 @@ export function characterWorkspace(o: {
   // boxes lie there, and nothing is left on (below).
   sh.viewport.append(rig.bar);
   // HU12: parts of the item put away, from their cards in Vật liệu, and the line on the picture that says so.
-  const parts = studioParts({ roots: modelRoots, skip: isDisc, shown: () => modelNow().materials, changed: rig.dress });
+  const parts = studioParts({ roots: modelRoots, skip: isDisc, changed: rig.dress });
   // The workshop shows a model of its own, and the item's is put away.
   const partsNow = () => (sh.ws.peek() === "charakuru" ? [] : modelNow().materials),
     group = t("Materials"),
