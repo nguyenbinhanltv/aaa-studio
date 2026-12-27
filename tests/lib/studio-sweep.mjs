@@ -50,7 +50,7 @@ const HANG = 25000 // a step still running after this is given up on
 const SKIP = [
   [/^practice\.enter$/, 'enters the Phòng tập capture (the keys drive the fight until Esc)'],
   [/^(char\.open|qa\.import|skill\.open|ref\.open|dossier\.open)$/, 'opens the system file picker'],
-  [/^(qa\.export|qa\.shot|qa\.sequence|skill\.download|notes\.export|shader\.download|perf\.save)$/, 'downloads a file'],
+  [/^(qa\.export|qa\.shot|qa\.sequence|skill\.download|notes\.export|shader\.download|perf\.save|clip\.saveFile)$/, 'downloads a file'],
   [/^(link\.copy|notes\.link)$/, 'writes the clipboard, which headless Chrome refuses without a user gesture'],
   [/^dossier\.(job|perf|stills|create|saveBrief)$/, 'runs the VFX skill scripts or writes a dossier (minutes; covered by tests/studio-vfx.mjs)'],
   [/^lang\.(next|set)$/, 'reloads the page in the other language (covered by tests/studio-ui.mjs language)'],
