@@ -80,7 +80,7 @@ export function faultCheck(host: FaultHost, titleOf: (c: Pick<Clip, "name" | "la
   async function check(names?: readonly string[]): Promise<Checked | null> {
     const item = host.item(),
       list = host.clips().filter((c) => (names ? names.includes(c.name) : !c.open)),
-      read = armReader(host.arms()!),
+      { read } = armReader(host.arms()!),
       faults = faultList(),
       task = startTask(t("Check for faults"), list.length);
     let data = new Float32Array(0);

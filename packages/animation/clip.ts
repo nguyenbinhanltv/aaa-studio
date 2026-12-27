@@ -4,7 +4,7 @@ import { lies, type Body, type Frame } from "./body";
 import { goes } from "./gait";
 import { HUMANS, type Side } from "./human";
 import { headroom, solve } from "./solve";
-import type { Arm, Held, Pose, Text, V3 } from "./text";
+import type { Arm, Held, Leg, Pose, Text, V3 } from "./text";
 
 /** Frames a second of every written motion. */
 export const FPS = 60;
@@ -16,24 +16,33 @@ export interface Motion {
   frames: Frame[];
   /** Metres a second that it travels on this body, - backwards. The clip itself stays over one spot. */
   speed: number;
-  /** When each foot is planted, time after time: from the frame it comes down to the last one it stands, which may lie after
+  /** When each foot is planted, time after time: from the frame it comes down to the last one it stands. That one may lie after
    *  the loop's end. */
   stands: Record<Side, (readonly [from: number, to: number])[]>;
 }
 
 /** What a text says of its time before it is solved, alike on every body. */
-export function timesOf(text: Text): { frames: number; stands: Motion["stands"] } {
-  if ("pose" in text) return { frames: BREATHS, stands: { left: [[0, BREATHS]], right: [[0, BREATHS]] } };
+export function timesOf(text: Text): Pick<Motion, "stands"> & { frames: number } {
+  if ("pose" in text) {
+    const stands = (leg: Leg): [number, number][] => (leg.ankle ? [] : [[0, BREATHS]]);
+    return { frames: BREATHS, stands: { left: stands(text.pose.l), right: stands(text.pose.r) } };
+  }
   const { frames: n, stance, back } = text.gait,
-    planted = (lands: number): [number, number] =>
+    planted = (side: Side): [number, number] => {
+      const long = stance * n,
+        lands = side === "left" ? 0 : n / 2;
+      if (!back) return [lands, Math.floor(lands + long)];
       // Backwards the foot comes down where it would have left.
-      back ? [Math.ceil(n - lands - stance * n), n - lands] : [lands, Math.floor(lands + stance * n)];
-  return { frames: n, stands: { left: [planted(0)], right: [planted(n / 2)] } };
+      const from = Math.ceil(n - lands - long),
+        round = from < 0 ? n : 0;
+      return [from + round, n - lands + round];
+    };
+  return { frames: n, stands: { left: [planted("left")], right: [planted("right")] } };
 }
 export function motionOf(text: Text, body: Body): Motion {
   const { stands } = timesOf(text);
   if ("pose" in text) {
-    const pose = breathing(text),
+    const pose = breathing({ ...text, pose: apart(text.pose, body) }),
       // The elbows find their place once and keep it: looked for in every frame they would jump.
       { swing } = solve(text.pose, body),
       // No leg is pulled off its spot, on a body with shorter ones either: then all of it goes a little lower.
@@ -43,6 +52,20 @@ export function motionOf(text: Text, body: Body): Motion {
   }
   const { gait } = text;
   return { frames: closed(goes(gait, body)), speed: (gait.back ? -1 : 1) * gait.speed * body.k, stands };
+}
+/** Wide shoes on short legs stand further apart than the text says: neither the shoe nor its heel goes over the middle. */
+function apart(pose: Pose, body: Body): Pose {
+  const leg = (is: Leg, side: Side): Leg => {
+    if (!is.toe) return is;
+    const sg = side === "left" ? 1 : -1,
+      heel = Math.max(0, (body.ball[side].z - Math.min(body.ball[side].z, ...body.soles[side].map(({ at }) => at.z))) / body.k),
+      shoe = body.thick.shoe / body.k,
+      turned = Math.sin(((sg * (is.yaw ?? sg * 8)) / 180) * Math.PI),
+      // A heel is narrower than the ball.
+      least = Math.max(shoe + 0.012, 0.75 * shoe + 0.004 + heel * turned);
+    return { ...is, toe: [sg * Math.max(sg * is.toe[0], least), is.toe[1]] };
+  };
+  return { ...pose, l: leg(pose.l, "left"), r: leg(pose.r, "right") };
 }
 /** The last frame is the first one itself, so there is no seam. */
 const closed = (frames: Frame[]) => [...frames, frames[0]];

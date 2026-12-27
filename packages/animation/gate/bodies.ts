@@ -27,6 +27,8 @@ interface Garment {
   /** The bones it hangs on above the hips, if not the whole trunk, and how much of it goes with the shins below the knees. */
   on?: readonly Human[];
   shins?: number;
+  /** How far apart its rings of points are, metres: 3 cm, or more for a cloth of a few large faces. */
+  step?: number;
 }
 /** A body in numbers, in metres. Of each pair the left side is given, and the right one is its mirror. */
 interface Build {
@@ -142,13 +144,13 @@ class Sheet {
     }
   }
   /** Skin along a row of points: a ring at 1.5 lies halfway from the second to the third. `deep` is where its depth goes. */
-  tube(points: readonly T.Vector3[], rows: Rows, deep: T.Vector3, paint: Painter, n = 16, lids = true) {
+  tube(points: readonly T.Vector3[], rows: Rows, deep: T.Vector3, paint: Painter, n = 16, lids = true, step = 0.028) {
     const at = (way: number) => {
       const i = clamp(Math.floor(way), 0, points.length - 2);
       return points[i].clone().lerp(points[i + 1], way - i);
     };
     const long = points[0].distanceTo(points[points.length - 1]) / (points.length - 1), open = rows.some((row) => row[4]);
-    const rings = fill(rows, 0.028 / long).map(([way, wide, thick, aside = 0, gap = 0, pleat = 0]) => {
+    const rings = fill(rows, step / long).map(([way, wide, thick, aside = 0, gap = 0, pleat = 0]) => {
       const along = toward(at(way - 0.05), at(way + 0.05)), v = deep.clone().projectOnPlane(along).normalize(), u = v.clone().cross(along);
       const middle = at(way).addScaledVector(v, aside), from = open ? Math.max(gap, 0.001) : 0;
       return Array.from({ length: n }, (_, i) => {
@@ -159,8 +161,8 @@ class Sheet {
     this.join(rings, paint, lids, open);
   }
   /** Skin round an upright line, its rings by their height from the top down. */
-  round(rows: Rows, paint: Painter, n: number, lids = false, x = 0) {
-    this.tube([new T.Vector3(x, 0, 0), new T.Vector3(x, -1, 0)], rows.map(([height, ...sizes]) => [-height, ...sizes]), FRONT, paint, n, lids);
+  round(rows: Rows, paint: Painter, n: number, lids = false, x = 0, step?: number) {
+    this.tube([new T.Vector3(x, 0, 0), new T.Vector3(x, -1, 0)], rows.map(([height, ...sizes]) => [-height, ...sizes]), FRONT, paint, n, lids, step);
   }
   /** A shoe under an ankle. A ring has nine points across the sole, about a centimetre apart, and nine over the upper. */
   shoe(rows: Rows, ankle: T.Vector3, paint: Painter) {
@@ -289,7 +291,7 @@ function make(b: Build): Rig {
   for (const [name, worn] of Object.entries(b.clothes)) {
     const sheet = new Sheet();
     if (worn.trunk) sheet.tube(trunk, grown(worn.trunk, b.girth), FRONT, drape(worn), 24, false);
-    if (worn.rounds) sheet.round(worn.rounds, drape(worn), 60);
+    if (worn.rounds) sheet.round(worn.rounds, drape(worn), 60, false, 0, worn.step);
     if (worn.arms) limbs(sheet, "arms", worn.arms, true);
     if (worn.legs) limbs(sheet, "legs", worn.legs, true);
     mesh(name, worn.grey, sheet);
@@ -450,3 +452,44 @@ export const BODIES = {
   small: () => make(small),
   coat: () => make(coat),
 } satisfies Record<string, () => Rig>;
+
+/** What files bring that a body made in code does not have by itself. Each is read and moves like the one it is made of. */
+export const ODD = {
+  /** Turned, moved and made larger on its stage before anybody reads it. */
+  moved: (rig: Rig): Rig => {
+    rig.root.rotation.y += Math.PI;
+    rig.root.position.set(0.7, 0, -2);
+    rig.root.scale.setScalar(1.5);
+    return rig;
+  },
+  /** A skeleton for each mesh, and the skin of the trunk taken away under the clothes. */
+  layered: (rig: Rig): Rig => {
+    const node = (bone: Human) => (rig.skin ?? rig.bones).get(bone) as T.Bone;
+    rig.root.traverse((o) => {
+      const mesh = o as T.SkinnedMesh;
+      if (!mesh.isSkinnedMesh) return;
+      const { bones, boneInverses } = mesh.skeleton;
+      mesh.bind(new T.Skeleton([...bones], boneInverses.map((m) => m.clone())), mesh.bindMatrix.clone());
+      if (mesh.name !== "body") return;
+      const { skinIndex, skinWeight } = mesh.geometry.attributes,
+        trunk = (["hips", "spine", "chest", "upperChest"] as const).map((bone) => bones.indexOf(node(bone))),
+        onIt = (i: number) => [0, 1, 2, 3].some((c) => skinWeight.getComponent(i, c) > 0.5 && trunk.includes(skinIndex.getComponent(i, c))),
+        faces = Array.from(mesh.geometry.index!.array);
+      // Without its faces it is taken out of the points as well.
+      mesh.geometry.setIndex(faces.filter((_, c) => ![0, 1, 2].some((n) => onIt(faces[c - (c % 3) + n]))));
+      mesh.geometry = mesh.geometry.toNonIndexed();
+    });
+    return rig;
+  },
+  /** With a staff in its hand. */
+  staff: (rig: Rig): Rig => {
+    const hand = (rig.skin ?? rig.bones).get("rightHand")!,
+      staff = new T.Mesh(new T.CylinderGeometry(0.015, 0.015, 1.6, 8, 20));
+    rig.root.updateMatrixWorld(true);
+    staff.position.setFromMatrixPosition(hand.matrixWorld).add(new T.Vector3(-0.07, 0, 0));
+    hand.attach(staff);
+    return rig;
+  },
+};
+/** The one in the wide coat, cut from a few large faces. */
+export const coarse = () => make({ ...coat, clothes: { ...coat.clothes, coat: { ...coat.clothes.coat, step: 9, rounds: [1.545, 1.2, 0.36].map((height) => coat.clothes.coat.rounds!.find(([y]) => y === height)!) } } });

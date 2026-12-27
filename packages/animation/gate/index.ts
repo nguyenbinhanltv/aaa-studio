@@ -8,11 +8,11 @@ import { SIDES, type Human } from "../human";
 import { BASE } from "../shelf/base";
 import { layFloor } from "../springs";
 import type { Entry, Gait, Pose, Text } from "../text";
-import { BODIES } from "./bodies";
+import { BODIES, coarse, ODD } from "./bodies";
 import { fileRig } from "./file";
 import { aboutOf, judge, LATER, LIMITS, play, type About, type Rule, type Verdict } from "./rules";
 
-export { BASE, BODIES, fileRig, LATER, LIMITS };
+export { BASE, BODIES, coarse, ODD, fileRig, LATER, LIMITS };
 
 /** A character read and dressed, as the Studio does it when one comes on stage. */
 export function dressed(rig: Rig): Body {
@@ -58,7 +58,9 @@ export function skinApart(clip: T.AnimationClip, body: Body) {
     rig.root.updateWorldMatrix(true, true);
     const toBody = space.clone().multiply(rig.root.matrixWorld.clone().invert());
     for (const spot of spots) {
-      const { mesh, i } = spot.from;
+      const { mesh, i, to } = spot.from;
+      // three.js draws no vertex on the way from one to another.
+      if (to) continue;
       mesh.getVertexPosition(i, there).applyMatrix4(mesh.matrixWorld).applyMatrix4(toBody);
       worst = Math.max(worst, placeOf(spot, carried[frame], here).distanceTo(there) * 1000);
     }
@@ -96,6 +98,12 @@ const clip = (rule: Rule, id: string, spoil: (clip: T.AnimationClip, body: Body,
 });
 const turnsOf = (clip: T.AnimationClip, body: Body, bone: Human) => clip.tracks.find((t) => t.name === `${body.rig.bones.get(bone)!.name}.quaternion`)!.values;
 const hipsOf = (clip: T.AnimationClip) => clip.tracks.find((t) => t.name.endsWith(".position"))!.values;
+/** Moves the hips up. */
+function lift(clip: T.AnimationClip, body: Body, by: number) {
+  const up = new T.Vector3(0, by, 0).applyMatrix4(body.toHips).sub(new T.Vector3().applyMatrix4(body.toHips)),
+    places = hipsOf(clip);
+  for (let i = 0; i < places.length; i += 3) (places[i] += up.x), (places[i + 1] += up.y), (places[i + 2] += up.z);
+}
 /** Turns a bone further, in the axes of the character's T-pose, over some frames. */
 function turn(clip: T.AnimationClip, body: Body, bone: Human, axis: T.Vector3, deg: number, from: number, to: number) {
   const values = turnsOf(clip, body, bone),
@@ -111,19 +119,18 @@ const FORE = new T.Vector3(1, 0, 0),
 /** By what is wrong. It is looked for on the first of the five bodies, or `on` the one that can show it. */
 export const BROKEN: Record<string, { rule: Rule; on?: keyof typeof BODIES; verdicts(body: Body): Verdict[] }> = {
   "the floor goes 3 % faster than the feet": clip("planted", "walk-1", (_, __, about) => (about.speed *= 1.03)),
-  "the hips are 1 cm too low": clip("floor", "walk-1", (clip, body) => {
-    const down = new T.Vector3(0, -0.01, 0).applyMatrix4(body.toHips).sub(new T.Vector3().applyMatrix4(body.toHips)),
-      places = hipsOf(clip);
-    for (let i = 0; i < places.length; i += 3) (places[i] += down.x), (places[i + 1] += down.y), (places[i + 2] += down.z);
-  }),
+  "the body goes 5 cm over the floor": clip("planted", "walk-1", (clip, body) => lift(clip, body, 0.05)),
+  "the hips are 1 cm too low": clip("floor", "walk-1", (clip, body) => lift(clip, body, -0.01)),
   "a foot is written into the floor": text("floor", { pose: { ...STAND, l: { ankle: [0.1, 0.05, 0.05], yaw: 13 } } }),
   "the last frame is not the first": clip("loop", "run-1", (clip, body) => turn(clip, body, "leftUpperArm", BEND, 0.05, 40, 40)),
   "a hand folds back along its forearm": clip("arms", "walk-1", (clip, body) => turn(clip, body, "rightHand", BEND, 150, 20, 26)),
   "a hand is written into the chest": text("arms", { pose: { ...STAND, L: { from: "chest", at: [0.02, 0.02, 0] } } }),
   "a hanging hand is written into the thigh": text("clothes", { pose: { ...STAND, R: { from: "shoulder", at: [0.12, -0.97, 0], wrist: STAND.R.wrist } } }),
-  "the feet stand in each other": text("legs", { pose: { ...STAND, l: { toe: [-0.03, 0.1], yaw: 13 }, r: { toe: [0.03, 0.06], yaw: -17 } } }),
+  "the feet are in each other": text("legs", { pose: { ...STAND, l: { ankle: [-0.03, 0.075, 0], yaw: 13 }, r: { ankle: [0.03, 0.075, -0.04], yaw: -17 } } }),
   "a forearm is wrung": clip("wrist", "stand-1", (clip, body) => turn(clip, body, "leftHand", FORE, 120, 0, 288)),
   "a hand waits behind the back": text("behind", { pose: { ...STAND, L: { from: "chest", at: [0.16, -0.22, -0.24], elbow: [0.6, 0, -1] } } }),
+  "the head turns away for one frame": clip("even", "walk-1", (clip, body) => turn(clip, body, "head", new T.Vector3(0, 1, 0), 60, 20, 20)),
+  "a thigh is nowhere for a second": clip("legs", "walk-1", (clip, body) => turnsOf(clip, body, "leftUpperLeg").fill(NaN, 40, 160)),
   "one frame lies beside the others": clip("even", "walk-1", (clip) => {
     const places = hipsOf(clip);
     for (let c = 0; c < 3; c++) places[20 * 3 + c] = places[20 * 3 + c] * 1.06;
