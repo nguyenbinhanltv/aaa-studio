@@ -21,6 +21,7 @@ import {hasAssembly} from '../../../packages/avatar/journey.mjs';
 import {fileURL} from './server-characters.mjs';
 import {sendJSON,sendError,readBody,readJSON,ApiError} from './server-api.mjs';
 import {updateCharacter} from '../../../pipelines/avatar/early-store.mjs';
+import {requireDecision} from './wizard/handoff.mjs';
 import {requestStore,moveStep} from './requests/store.mjs';
 import MODELS from './requests/kinds/models.mjs';
 import {progressOf} from './store/progress.mjs';
@@ -141,7 +142,7 @@ export function createEarlyHandler({root=dataRoot(),writable=id=>requestStore(ro
    if(what==='model'&&!key){
     if(method!=='POST')throw new ApiError('method_not_allowed');
     await guard();own((await readProject(c)).project,['images']);
-    const p=await moveStep(c,'candidates',{check:MODELS.check});
+    const p=await moveStep(c,'candidates',{check:async p=>{await requireDecision(c,p,'preview');return MODELS.check(p);}});
     return sendJSON(res,200,describeEarly(id,p)),true;
    }
    if(what==='model'){

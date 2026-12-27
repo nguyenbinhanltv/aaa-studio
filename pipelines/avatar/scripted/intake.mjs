@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // A head and a body built by scripts, from the files of export.py to an assembled character in the workshop.
 //
-//   node pipelines/avatar/scripted/intake.mjs models CHARACTER FOLDER      the two meshes (what a `models` request ends with)
+//   node pipelines/avatar/scripted/intake.mjs models CHARACTER FOLDER [head|body]   one mesh to remake, or the two meshes (what a `models` request ends with)
 //   node pipelines/avatar/scripted/intake.mjs materials CHARACTER FOLDER   parts, texture groups, assembly and the head on
 //                                                                          the body (what a `materials` request ends with)
 //   node pipelines/avatar/scripted/intake.mjs joints CHARACTER FOLDER      the armature of the build as the bone layout
@@ -17,6 +17,7 @@ import {resolveCharacter} from '../../../apps/api/avatar/store/characters.mjs';
 import {readProject} from '../../../apps/api/avatar/store/project-folder.mjs';
 import {configAction,geometry} from '../tripo-project.mjs';
 import {updateCharacter} from '../early-store.mjs';
+import {identity} from '../../../packages/avatar/project.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url)),ZERO=[0,0,0];
 const TOLERANCE=2e-4;
@@ -31,10 +32,11 @@ async function blender(file,args){
  });
 }
 
-export async function models(target,folder){
- const both=['head','body'].map(source=>({source,fbx:source+'.fbx',orientation:ZERO}));
- await configAction(target,{action:'candidates',candidates:both},folder);
- return {action:'models',files:both.map(b=>b.fbx)};
+export async function models(target,folder,{onlyPart}={}){
+ if(onlyPart!==undefined&&!['head','body'].includes(onlyPart))throw Error('Choose head or body to remake one mesh.');
+ const candidates=(onlyPart?[onlyPart]:['head','body']).map(source=>({source,fbx:source+'.fbx',orientation:ZERO}));
+ await configAction(target,{action:'candidates',candidates},folder);
+ return {action:'models',files:candidates.map(b=>b.fbx)};
 }
 
 // The workshop numbers the loose parts itself: find each one in parts.json by its box.
@@ -76,6 +78,9 @@ export async function place(target){
  await updateCharacter(target,p=>{
   const n=role=>p.assets.find(a=>a.role===role).normalization,b=n('body'),h=n('head_neutral'),zup=([x,y,z])=>[x,-z,y];
   const scale=b.scale/h.scale,ob=zup(b.offset),oh=zup(h.offset);
+  // Going back to the candidates clears their fit. Registering just the head
+  // leaves the existing body without the starting placement of a new candidate.
+  p.placements.body??={...identity(),position:[0,0,.725]};
   head={position:p.placements.body.position.map((v,i)=>v+ob[i]-scale*oh[i]),rotation:ZERO,scale};
   p.placements.head=head;if(p.assets.some(a=>a.role==='hair'))p.placements.hair=structuredClone(head);
   return head;
@@ -89,8 +94,8 @@ export async function joints(target,folder){
 }
 
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- const [command,target,folder]=process.argv.slice(2),run={models,materials,joints}[command];
+ const [command,target,folder,onlyPart]=process.argv.slice(2),run={models,materials,joints}[command];
  if(!run||!target||!folder){console.error('Usage: node pipelines/avatar/scripted/intake.mjs models|materials|joints CHARACTER FOLDER');process.exit(1);}
  let options={};try{options=JSON.parse(await fs.readFile(path.join(folder,'recipe.json'),'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}
- run(target,path.resolve(folder),options).then(r=>console.log(JSON.stringify(r)),e=>{console.error(e.message);process.exitCode=1;});
+ run(target,path.resolve(folder),command==='models'?{onlyPart}:options).then(r=>console.log(JSON.stringify(r)),e=>{console.error(e.message);process.exitCode=1;});
 }

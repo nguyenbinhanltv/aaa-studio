@@ -4,6 +4,93 @@
 
 A part of [the API](../http-api.md), which says where the keys are and how to call. For a program: `http://127.0.0.1:47831/studio-api/v1/openapi/making.json`.
 
+## wizard.read
+
+The local review graph for this character. A character without one keeps the original steps. Each node says what it needs, what can be done now and which comparison the owner has reviewed. Send the revision back on every change after start. The reviewed version is the number of the saved VRM matching the approved output, even if a different version is in use.
+
+- `GET /studio-api/v1/projects/{project}/avatars/{character}/wizard`, with the key `owner`
+- On the Studio's own server: the same address
+- An agent: never
+- Path `character`: The id of the character. `string`
+- Get `{ character: string, active: boolean, exists: boolean, revision?: sha256, reviewedVersion?: integer, nodes?: object, … }`
+  - `character`: The id of the character.
+- Refused with `hosted`, `missing_file`, `broken`, `broken_file`
+
+```http
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/wizard
+Authorization: Bearer <owner.key>
+```
+
+```json
+{"character":"c_4k2m9x1a","active":false,"exists":false}
+```
+
+## wizard.change
+
+Start, pause, resume or leave a Wizard, keep references, queue work, submit a comparison or record a human decision. A picture is the hash returned by wizard.upload. The images action assigns uploaded PNGs to head and body views or fitting guides in a single save. Approve and reject require the comparison id. Confirm the checks for fitting and the final result. Leaving keeps the review history and turns off its gates.
+
+- `POST /studio-api/v1/projects/{project}/avatars/{character}/wizard`, with the key `owner`
+- On the Studio's own server: the same address
+- An agent: never
+- Path `character`: The id of the character. `string`
+- Send `{ action: "start" | "pause" | "resume" | "leave" | "reference" | "remove-reference" | "images" | "queue" | "unqueue" | "feedback" | "submit" | "approve" | "reject", revision?: sha256, picture?: sha256, comparison?: uuid, view?: "front" | "left" | "right" | "back", slots?: { slot: string, picture: sha256 }[], node?: "ideation" | "preview" | "body" | "head" | "hair" | "clothing" | "fitting" | "result", note?: string, checks?: boolean }`
+  - `view`: The approved picture against which a part was checked.
+- Get `{ ok: true }`
+- Refused with `invalid_image`, `hosted`, `bad_stage`, `conflict`, `locked`, `missing_file`, `not_ready`, `broken`, `broken_file`
+
+```http
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/wizard
+Authorization: Bearer <owner.key>
+Content-Type: application/json
+
+{"action":"start"}
+```
+
+```json
+{"ok":true}
+```
+
+## wizard.upload
+
+Keep a local picture to attach to a reference, comparison or comment.
+
+- `PUT /studio-api/v1/projects/{project}/avatars/{character}/wizard/pictures`, with the key `owner`
+- On the Studio's own server: the same address
+- An agent: never
+- Path `character`: The id of the character. `string`
+- Send a PNG, JPEG or WebP up to 20 MB
+- Get `{ picture: sha256 }`
+- Refused with `invalid_image`, `hosted`, `bad_stage`, `missing_file`, `broken`, `broken_file`
+
+```http
+PUT http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/wizard/pictures
+Authorization: Bearer <owner.key>
+Content-Type: application/octet-stream
+
+< front.png
+```
+
+```json
+{"picture":"e3a1c5d7f90b2468ace13579bdf02468ace13579bdf02468ace13579bdf02468"}
+```
+
+## wizard.picture
+
+Read a picture of this Wizard by its hash.
+
+- `GET /studio-api/v1/projects/{project}/avatars/{character}/wizard/pictures/{picture}`, with the key `owner`
+- On the Studio's own server: the same address
+- An agent: never
+- Path `character`: The id of the character. `string`
+- Path `picture`: `sha256`
+- Get the private picture
+- Refused with `invalid_image`, `hosted`, `bad_stage`, `missing_file`, `broken`, `broken_file`
+
+```http
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/wizard/pictures/e3a1c5d7f90b2468ace13579bdf02468ace13579bdf02468ace13579bdf02468
+Authorization: Bearer <owner.key>
+```
+
 ## steps.read
 
 What the first four steps hold: the source picture, the drawn images, the marks, the model candidates and the proportions.
@@ -340,6 +427,8 @@ The user calls the character finished: its VRM is kept as a new version, ready f
 - On the Studio's own server: the same address
 - An agent: never
 - Path `character`: The id of the character. `string`
+- Send `{ revision?: sha256 }`
+  - `revision`: Current revision of an active Wizard after approval of the final comparison. Omit for the original steps.
 - Get `{ ok: true, id: string, finished: true }`
   - `id`: The id of the character.
 - Refused with `bad_stage`, `conflict`, `locked`, `missing_file`, `no_vrm`, `not_ready`, `broken`, `broken_file`
@@ -347,6 +436,9 @@ The user calls the character finished: its VRM is kept as a new version, ready f
 ```http
 POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/finish
 Authorization: Bearer <owner.key>
+Content-Type: application/json
+
+{}
 ```
 
 ```json
@@ -361,7 +453,8 @@ Goes back to an earlier step, here or in a copy.
 - On the Studio's own server: the same address
 - An agent: never
 - Path `character`: The id of the character. `string`
-- Send `{ from: "source" | "images" | "candidates" | "proportion" | "rig" | "expressions" | "review", copy?: boolean, name?: string }`
+- Send `{ from: "source" | "images" | "candidates" | "proportion" | "rig" | "expressions" | "review", revision?: sha256, copy?: boolean, name?: string }`
+  - `revision`: Current Wizard revision when going back on the original character.
   - `name`: Of the copy.
 - Get (201, or 200) `Character`
 - Refused with `invalid_name`, `bad_stage`, `conflict`, `locked`, `missing_file`, `broken`, `broken_file`
@@ -498,9 +591,11 @@ Content-Type: application/json
   - `error`: Why the character cannot be opened.
 - **EarlySteps**: Everything the first four steps of a character show and save. `{ id: string, updatedAt: string | null, source: { url: string, width: number | null, height: number | null, … } | null, features: string, meshSource: "tripo" | "agent" | "file", images: { <string>: { url: string, width: number | null, height: number | null, … } | null }, marks: { items: any[], … }, threeView: object, production: { phase: string, … } | null, candidates: object | null, assembled: { role: string, … }[], placements: object, proportion: { bodyScale: number, bodyOff: { x: number, y: number, z: number }, headScale: number, headOff: { x: number, y: number, z: number } }, … }`
   - `id`: The id of the character.
-- **EndedJob**: How a request to an agent ended. `{ id: string, kind: "images" | "image-fix" | "models" | "regenerate" | "materials" | "rig" | "expressions" | "expressions-redo" | "free", end: "finished" | "stopped" | "withdrawn" | "failed" | "expired", at: string, same?: string[] }`
+- **EndedJob**: How a request to an agent ended. `{ id: string, kind: "images" | "image-fix" | "models" | "regenerate" | "materials" | "rig" | "expressions" | "expressions-redo" | "free", end: "finished" | "stopped" | "withdrawn" | "failed" | "expired", to?: "source" | "images" | "candidates" | "proportion" | "rig" | "expressions" | "review", discarded?: boolean, at: string, same?: string[] }`
   - `id`: The id of the request.
-  - `end`: finished; stopped by the user while the agent worked, or withdrawn before it began (the character is as it was); failed, and the user closed it; expired: closed after 30 minutes without a report. After the last two the character keeps what the agent saved.
+  - `end`: finished; stopped by the user while the agent worked, or withdrawn before it began (the character is as it was); failed, and the user closed it; expired: closed after 30 minutes without a report. The original steps keep partial saves after failure or expiry.
+  - `to`: Destination when it differs from the original steps. A Wizard edit on a finished character returns to Test run.
+  - `discarded`: A failed or overdue Wizard job was discarded. The character is unchanged.
   - `same`: What the job had to make again and that is as it was before: pictures by their key (head-front, body-back …), head or body, expressions, or model. Left out when there is nothing to name.
 - **KeptJob**: The last job of an agent on a character, while the state from before it is kept, and which of the two states the character has now. `{ id: string, kind: "images" | "image-fix" | "models" | "regenerate" | "materials" | "rig" | "expressions" | "expressions-redo" | "free", end: "finished" | "failed" | "expired", at: string, side: "before" | "after" }`
   - `id`: The id of the request.

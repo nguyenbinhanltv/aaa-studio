@@ -344,7 +344,7 @@ try {
     page.on('filechooser', () => {})
     const targets = await page.evaluate(() => window.__studio.ui.list())
     // Other parts and tests do these: the items and the panels themselves, and Xưởng nhân vật.
-    const ELSEWHERE = [/^item\.choose$/, /^ui\.(show|toggle)$/, /^avatar\./]
+    const ELSEWHERE = [/^item\.choose$/, /^ui\.(show|toggle)$/, /^(avatar|wizard)\./]
     const done = new Set()
     const count = { slider: 0, list: 0, switch: 0, button: 0 }
     const each = async (where) => {
@@ -410,7 +410,7 @@ try {
       await oldGame(page, current)
     }
     const ran = new Set([...report.commands.ran.map((c) => c.id.split(' · ')[0]), ...report.controls.map((c) => c.id.split(' ')[1])])
-    const left = (await page.evaluate(() => window.__studio.commands.list().map((c) => c.id))).filter((id) => !ran.has(id) && !SKIP.some(([re]) => re.test(id)) && !id.startsWith('avatar.'))
+    const left = (await page.evaluate(() => window.__studio.commands.list().map((c) => c.id))).filter((id) => !ran.has(id) && !SKIP.some(([re]) => re.test(id)) && !/^(avatar|wizard)\./.test(id))
     say(`controls: ${count.slider} sliders, ${count.list} lists, ${count.switch} switches moved and put back; ${count.button} buttons pressed`)
     say(`  commands reached by neither part: ${left.join(', ') || 'none'}`)
     await page.close()

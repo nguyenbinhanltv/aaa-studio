@@ -20,6 +20,8 @@ const WORDS={
 
 export const beginCommand=(origin,requestId)=>`node pipelines/avatar/agent-session.mjs begin ${origin} ${requestId}`;
 
+import {wizardLines} from '../wizard/handoff.mjs';
+
 // request: {id, characterId, kind, from, to, input}; character: {name}; kind: the registry row.
 export function buildRequestText({request,character,kind,origin,kitDir,lang='ja'}){
  const l=WORDS[lang]?lang:'en',w=WORDS[l];
@@ -30,6 +32,7 @@ export function buildRequestText({request,character,kind,origin,kitDir,lang='ja'
  lines.push(w.request+pick(kind.title,l)+w.kind(request.kind));
  const inputs=kind.lines(request.input||{},l).filter(x=>typeof x==='string');
  if(inputs.length)lines.push(...inputs);
+ lines.push(...wizardLines(request.input?.wizard));
  lines.push('',w.run(String(kitDir||'').replaceAll('\\','/')),beginCommand(origin,request.id));
  return lines.join('\n');
 }

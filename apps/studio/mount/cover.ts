@@ -15,6 +15,7 @@ const STEADY = 30;
 export function stageCover(o: {
   sh: Pick<Shell, "mainNow">;
   vfx(): Player | null;
+  wizard?(): boolean;
   stage: Pick<Stage, "key" | "book">;
   cast: Pick<Cast, "item" | "own" | "missing">;
   perf(): Pick<ReturnType<typeof studioPerf>, "device" | "gap">;
@@ -49,7 +50,7 @@ export function stageCover(o: {
       const room = !!o.vfx()?.canvas();
       // Asked in every frame, also with nothing over it: what is new is noticed when it comes.
       const still = steady();
-      const over = still && (room || sh.mainNow.peek() !== null);
+      const over = still && (room || sh.mainNow.peek() !== null || !!o.wizard?.());
       coverPicture(over);
       if (pictureRests()) {
         awake = 0;

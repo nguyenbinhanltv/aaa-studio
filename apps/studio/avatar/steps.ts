@@ -86,12 +86,15 @@ export type End = "finished" | "stopped" | "withdrawn" | "failed" | "expired";
 export const sameNames = (same: readonly string[]) => same.map((k) => (IMAGE_NAMES as Record<string, string>)[k] ?? ({ head: t("Head"), body: t("Body"), expressions: t("Expressions"), model: t("Model") } as Record<string, string>)[k] ?? k).join(", ");
 /** The end of a job in words, the same in the log and in a message; without `e` nobody knows how (its character was
  *  deleted in another window). */
-export function endWords(e: Pick<Ended, "end" | "same"> | undefined, kind: KindId, name: string) {
-  const { title, from, to } = kindOf(kind);
+export function endWords(e: Pick<Ended, "end" | "same" | "discarded" | "to"> | undefined, kind: KindId, name: string) {
+  const { title, from, to: usual } = kindOf(kind);
+  const to = e?.to ?? usual;
   const v = { title, name };
   if (!e) return t("The job has ended: {title} ({name}).", v);
   if (e.end === "stopped") return t("Stopped: {title} ({name}). The character is as it was before the agent started; stop the agent in its chat session too.", v);
   if (e.end === "withdrawn") return t("The request is withdrawn: {title} ({name}). The agent had not begun; the character stays as it is.", v);
+  if (e.discarded && e.end === "failed") return t("The Wizard job {title} ({name}) failed. The character is unchanged.", v);
+  if (e.discarded && e.end === "expired") return t("The overdue Wizard job {title} ({name}) was closed. The character is unchanged.", v);
   if (e.end === "failed") return t("The job ended with an error: {title} ({name}). The character keeps what the agent has saved.", v);
   if (e.end === "expired") return t("Closed as overdue: {title} ({name}). The character keeps what the agent has saved.", v);
   const said = to && to !== from ? t("The agent is done: {title} ({name}). The character goes on to {place}.", { ...v, place: placeName(to) }) : t("The agent is done: {title} ({name}).", v);

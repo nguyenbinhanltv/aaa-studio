@@ -18,6 +18,7 @@ What tests, tools and agents hold on to in the Studio page: `data-*` attributes,
 | `[data-lazy="loading\|failed"]` | U1.2 (`apps/studio/ui/lazy.ts`): in a pane whose part comes in its own chunk (the **Thư viện VFX** grid, **Hồ sơ**, **Thư viện SFX**), the line while it loads, and the `role="alert"` block "Không mở được …" with **Thử lại** (`data-cmd` `lib.load`, `dossier.load`, `sfx.load`) when it did not. HU1 (`apps/studio/ui/chunks.ts`): where a file of the page did not come, it also says what helps when, with **Tải lại trang** (`data-cmd="page.reload"`) beside it; not for a bug in the part. For a file that the project's package asks for itself **Tải lại trang** stands alone, and the command is off. |
 | `[data-main="<page>"]` | UX11 (`apps/studio/ui/shell.ts` `main`): a workspace's own page over the picture, by its contract's `main` (`library`, `sfx`); hidden while an effect or a room plays (not while a room is on its way in), or after `ui.stage(true)`. `#studio[data-main]` names the one on screen, empty for the picture. In the library its cards are `[data-hook="card"][data-fx]` and `[data-hook="card"][data-room]`; `data-cmd="lib.grid"` is **Về lưới**. |
 | `[data-fail="<id>"]` | U1.2: in **Hiệu ứng**, the `role="alert"` block of a reference card whose file did not load, with **Thử lại** (`data-cmd="lib.room"`) and, as in `[data-lazy]`, **Tải lại trang**. |
+| `[data-ui="avatar-wizard"]`, `[data-hook="wizard-graph"]`, `[data-hook="wizard-review"]` | Character workshop overview, pannable graph and inspector. `[data-wizard-node]` buttons and `[data-wizard-link]` shortcuts use `ideation`, `preview`, `body`, `head`, `hair`, `clothing`, `fitting`, `result`. `aria-pressed` is selection and `data-state` is progress. `__studio.avatar.wizard.state()` reports the view, progress and camera without pictures or feedback. |
 | `[data-ui="avatar-steps"]`, `[data-ui="avatar-frame"]` | **Xưởng nhân vật**: the strip of steps at the top of the viewport cell and the frame at its foot (`apps/studio/avatar/workspace.ts`). On steps Nguồn and Ảnh the frame fills the viewport under the strip (`data-wide`) and the camera bar goes. |
 | `[data-ui="agent"]` | AX6 (`apps/studio/agent/line.ts`), in the top bar only while the window is open to agents: `data-works` is `true` while a call runs, `[data-cmd="agent.stop"]` its button. The switch in **Tài nguyên** is the checkbox `data-agents-window`. |
 | `[data-ui="stage-empty"]` | U4.8 (`apps/studio/mount/emptystage.ts`): the card over the picture of **Nhân vật** and **Hoạt ảnh** while the project's stage stands empty (item `stage`), with **Mở Tài nguyên**; hidden otherwise. |
@@ -124,6 +125,8 @@ Every dialog of the kit has `data-dialog` on its content (`dialog({ name })`, `a
 | Name | What it is |
 |---|---|
 | `palette` | The search (Ctrl+K). |
+| `wizard-reference`, `wizard-picture` | Add a note to a reference or inspect a comparison at full size. |
+| `wizard-feedback`, `wizard-checks` | Mark a comparison and give feedback, or check the fit and final model. |
 | `guide` | **Hướng dẫn studio** (`?`). |
 | `note`, `note-discard` | The note being written, and the question before it is thrown away. |
 | `shader-preset`, `skill-preset` | The name asked for by **Lưu preset** in the Shader tab and in the Kỹ năng tab. |
@@ -211,6 +214,10 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `sfx-onclip`, `sfx-frame`, `sfx-loud`, `sfx-placed` | Thư viện SFX (`apps/studio/sfx/onclip.ts`): the button that puts the sound on the frame shown, with the controls of the one that lies there, the frame it begins at and its loudness; in the inspector every sound on the clips of the character, a row each with `data-placed` (its id) |
 | `status-hints`, `status-fps`, `status-keys` | The status bar: what the pointer does on the picture, with the fight's own buttons during a fight; the frame rate; the shell's keys. |
 | `practice-bar`, `practice-keys`, `practice-away` | The Phòng tập's bar in the transport row, and in it the keys of who fights; in its browser, the line that says the character on stage cannot fight and is put away. |
+| `wizard-graph`, `wizard-review`, `wizard-summary`, `wizard-queue` | The Character workshop graph, selected stage, sources and request status, and planned work. |
+| `wizard-references`, `wizard-slots`, `wizard-changes` | Supplementary pictures, image groups and views changed since the last submission. `[data-wizard-slot]` names one view, `[data-changed]` records a changed picture. |
+| `wizard-decide`, `wizard-proof`, `wizard-mark`, `wizard-last-feedback` | Review actions, comparison with a reference, the drawing area and the last note on the graph. `[data-wizard-angle]` selects one of four sides. |
+| `wizard-fitting`, `wizard-finish` | The parts and their status with `[data-wizard-return]` links, and the final steps up to Finish. |
 | `avatar-tools`, `avatar-thumb`, `avatar-name`, `avatar-step`, `avatar-twin`, `avatar-state`, `avatar-step-label` | Xưởng nhân vật, Danh mục: its tools, a character's picture, name, step, what tells it from another of the same name, and state; the words of a step in the strip. |
 | `avatar-pane`, `avatar-road`, `avatar-frame-note`, `avatar-same` | The Bước tab, the seven steps before there is a character, the line in the step's frame, the line about what the last job left as it was. |
 | `avatar-source`, `avatar-tips` | Step Nguồn: the source picture, what makes a good one. |
