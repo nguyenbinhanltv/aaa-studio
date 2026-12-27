@@ -351,7 +351,7 @@ export function mount(session: ProjectSession) {
   // Silent for as long as anybody asks for it.
   let quiet = 0;
   const hush = (on: boolean) => session.caps.audio?.hush?.((quiet += on ? 1 : -1) > 0);
-  const { motion, shader, measure } = labTools({ panes, host, cast, stage, cam, stands, playback: measured, moves, shell, tl: () => tl, vfx: () => vfx, ref: () => ref, setArena, hush });
+  const { motion, shader, measure } = labTools({ panes, host, cast, stage, cam, stands, playback: measured, moves, shell, tl: () => tl, vfx: () => vfx, ref: () => ref, setArena, inCharacter, hush });
   // Undo, redo, notes, the way into the fight, the Cảnh and Âm lượng layers, the status bar (apps/studio/mount/topbar.ts).
   const { tbar, noteButton } = topBar({ sh, camera, scene, audio, hints, practice: !!practice });
   // Hoạt ảnh: the clip inspector, the timeline and its lanes (apps/studio/mount/clipbar.ts).
@@ -437,6 +437,7 @@ export function mount(session: ProjectSession) {
     host, cast, stage, cam, panes, tl, vfx, sync, setArena, allowedKey,
     unlend: () => rig.giveBack(),
     read: () => read(),
+    tried: () => shader.tried(),
     copyLink: (s) => copyLink(s),
     instead: () => room.instead(),
     arenas: environment?.names,
@@ -455,7 +456,7 @@ export function mount(session: ProjectSession) {
   // Every button of the shell runs one of these (data-cmd); the timeline, notes and Lab tools add their own.
   // The project's controls bring their own commands (apps/studio/controls.ts); #mute is the project page's speaker.
   // What ui.show, ui.toggle, a link's tabs and __studio.ui open, by id (apps/studio/mount/targets.ts).
-  const opens = targets({ sh, setWorkspace });
+  const opens = targets({ sh, setWorkspace, has: (id) => access.has(id) });
   const speakerButton = document.getElementById("mute");
   if (speakerButton) speakerButton.dataset.cmd = "audio.mute";
   session.own(commands.add(

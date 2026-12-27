@@ -34,6 +34,8 @@ import type { StudioState } from "./state";
 import { trackUnsaved } from "./project/session";
 import { onlyLook } from "./project/shared";
 import { projectKey } from "./project/storage";
+import type { Under } from "./pick";
+import type { Tried } from "./shaderwords";
 
 export type Status = "new" | "working" | "fixed" | "done" | "reopened";
 export interface Note {
@@ -57,7 +59,11 @@ export interface Note {
   camera?: unknown;
   /** The effect source, its frame and its room (apps/studio/vfx/player.ts state()). */
   vfx?: unknown;
+  /** HU13: the values tried on the item's materials, as its file would hold them. */
+  tried?: Tried[];
   shot?: string;
+  /** HU12: what lies under each ring on the picture, from front to back. None for a ring that has nothing of the item. */
+  rings?: Under[][];
   /** Studio v2 L7: where the Studio was, whole. */
   state?: StudioState;
   /** Offline only: the picture itself. */
@@ -66,7 +72,7 @@ export interface Note {
   /** `by`: who wrote the entry; none for the owner of the project, in the Studio. */
   history?: { at: string; status: string; text?: string; by?: string }[];
 }
-export type Where = Pick<Note, "item" | "itemName" | "clip" | "clipName" | "t" | "frame" | "fps" | "speed" | "backdrop" | "palette" | "camera" | "vfx" | "state">;
+export type Where = Pick<Note, "item" | "itemName" | "clip" | "clipName" | "t" | "frame" | "fps" | "speed" | "backdrop" | "palette" | "camera" | "vfx" | "tried" | "state">;
 
 export interface NotesHost {
   canvas: HTMLCanvasElement;
@@ -74,6 +80,9 @@ export interface NotesHost {
   arenas?: Record<string, string>;
   /** Where the studio is now. */
   where(): Where;
+  /** What lies under a line drawn round something on the picture, as it stands now: asked for once a note, before its first
+   *  ring. The points go from -1 to 1 across and from -1 (below) to 1 up. */
+  under?(): ((ring: [number, number][]) => Under[]) | undefined;
   /** Stop (or restart) time while a note is written. */
   freeze(on: boolean): void;
   /** Go back to where a note was written; a promise while that takes time. */
@@ -208,6 +217,14 @@ export function whereText(n: Partial<Note>, arenas: Record<string, string> = {})
     .join(" · ");
 }
 
+/** What a ring means, in the names of the model's file. */
+export function ringText(under: readonly Under[]) {
+  const [first, ...behind] = under;
+  return [
+    t("In the ring: {what}", { what: [...new Set([first.material, first.mesh, first.bone])].filter(Boolean).join(" · ") }),
+    behind.length ? t("Behind it: {what}", { what: [...new Set(behind.map((u) => u.material))].join(", ") }) : "",
+  ].filter(Boolean).join(". ");
+}
 /** The frame on screen, as a canvas no wider than 1280 px. Studio v2 L9: the canvas is the viewport cell, so the
  *  whole canvas is the picture (L4 cut it to the cell while the canvas lay under the panels). */
 function grab(canvas: HTMLCanvasElement): Promise<HTMLCanvasElement> {
@@ -448,7 +465,8 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     opening = true;
     host.freeze(true);
     const where = host.where(),
-      frame = await grab(host.canvas);
+      frame = await grab(host.canvas),
+      under = host.under?.();
     opening = false;
     const pic = h("div", { data: { hook: "note-picture" }, class: "st-note-pic" }),
       ink = h("canvas");
@@ -458,7 +476,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     // Drag on the picture to ring what you mean.
     const g = ink.getContext("2d")!;
     let from: { x: number; y: number } | null = null,
-      marks: { x: number; y: number; w: number; h: number }[] = [];
+      marks: { x: number; y: number; w: number; h: number; under: Under[] }[] = [];
     const at = (e: PointerEvent) => {
       const b = ink.getBoundingClientRect();
       return { x: ((e.clientX - b.left) / b.width) * ink.width, y: ((e.clientY - b.top) / b.height) * ink.height };
@@ -473,6 +491,12 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
         g.stroke();
       }
     };
+    /** The ring as the stage's camera has it. */
+    const line = (m: { x: number; y: number; w: number; h: number }) =>
+      Array.from({ length: 32 }, (_, i): [number, number] => {
+        const a = (i / 16) * Math.PI;
+        return [((m.x + (m.w / 2) * (1 + Math.cos(a))) / ink.width) * 2 - 1, 1 - ((m.y + (m.h / 2) * (1 + Math.sin(a))) / ink.height) * 2];
+      });
     const box = (a: { x: number; y: number }, b: { x: number; y: number }) => ({ x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y });
     ink.onpointerdown = (e) => {
       if (saving) return;
@@ -483,16 +507,23 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     ink.onpointerup = (e) => {
       if (!from) return;
       const m = box(from, at(e));
-      if (Math.abs(m.w) + Math.abs(m.h) > 12) marks.push(m);
+      if (Math.abs(m.w) + Math.abs(m.h) > 12) marks.push({ ...m, under: under?.(line(m)) ?? [] });
       from = null;
       paint();
       offs();
+      told();
     };
     const text = textarea({ class: "read-only:text-dim", placeholder: keyText(t("What needs fixing? (Ctrl+Enter to save)")), "aria-label": t("Note text") });
     const save = button({ cmd: "notes.save" }, t("Save")),
       unmark = button({ variant: "outline", cmd: "notes.unmark" }, t("Clear the ring")),
       cancel = button({ variant: "outline", cmd: "notes.close" }, t("Cancel"));
-    const hint = h("small", { class: "st-note-hint" }, t("Drag on the picture to ring what needs fixing."));
+    const hint = h("small", { class: "st-note-hint", data: { hook: "note-hint" } });
+    /** What the rings mean, one line each; before the first, how to draw one. */
+    const told = () => {
+      const named = marks.filter((m) => m.under.length);
+      hint.replaceChildren(...(named.length ? named.map((m) => h("span", { class: "block" }, ringText(m.under))) : [t("Drag on the picture to ring what needs fixing.")]));
+    };
+    told();
     // Says that the note is being saved, in the hint's place.
     const status = h("p", { data: { hook: "note-saving" }, class: "m-0 text-sm", role: "status" });
     // A save that failed: why, and that nothing is lost. Read out at once; gone when the next save starts.
@@ -568,7 +599,9 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
           text: text.value.trim(),
           ...where,
           history: [{ at: now, status: "new" }],
-        };
+        },
+        rings = marks.map((m) => m.under).filter((u) => u.length);
+      if (rings.length) n.rings = rings;
       try {
         await put(n, out.toDataURL("image/jpeg", 0.85));
         card.close();
@@ -594,6 +627,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
         marks = [];
         paint();
         offs();
+        told();
       },
     };
   }
@@ -652,6 +686,8 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     }
     const words = h("div", { class: "st-notecard-text" });
     words.append(h("span", { class: "st-pill" }, LABEL[n.status]), h("p", { id: said, data: { hook: "note-words" }, class: "st-notecard-body" }, n.text), go);
+    // HU12: a list that another program wrote is read as it comes.
+    for (const under of n.rings ?? []) if (under?.[0]) words.append(h("small", { data: { hook: "note-ring" } }, ringText(under)));
     if (n.reply) words.append(h("p", { data: { hook: "note-reply" }, class: "st-reply" }, t("Fixed: {reply}", { reply: n.reply.replace(/^Đã sửa:\s*/, "") })));
     read.append(words);
     el.append(read);

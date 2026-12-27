@@ -26,6 +26,10 @@
 //             it opens on the stage and in the workshop, and is renamed and deleted only there. The list can be narrowed
 //             by rights. A model says what uses it (the view the project opens on, a note, a tool's data), and is
 //             deleted only after those are named
+//   look      (HU13) the Shader tab stands in Nhân vật, in a project without moves too: a VRM with outlines and a plain GLB have
+//             rows for each of their materials, in words, and the copy that draws an outline is no material of its own. A
+//             colour held changes the picture, "Trước khi chỉnh" shows it as it was, and given back it is the same to the pixel.
+//             No row makes a shader at either end. A colour brighter than white keeps its three parts. The outline goes to 5 mm
 //   unread    (HU19) four files chosen in Assets: the sound one says nothing, one without a hand bone, one packed with Draco and
 //             one with a second set of weights each say their sentence before the save, and beside the version after it; all
 //             four are saved. Of a file of 90 MB twenty bytes and the description are read, and the words stand within 300 ms;
@@ -33,7 +37,7 @@
 //   deleted   the model on stage deleted in Tài nguyên and saved: the panel says saved, now and opened again, the saved
 //             view is empty, and the project opens again without a message
 // No page error. Writes <buildDir>/studio-project-models.json.
-//   node tests/studio-project-models.mjs <buildDir> [stage | pictures | versions | rights | list | unread | deleted]   (stage: tree to removed; all without)
+//   node tests/studio-project-models.mjs <buildDir> [stage | pictures | versions | rights | list | look | unread | deleted]   (stage: tree to removed; all without)
 // On harbour (tests/lib/harbour.mjs).
 import './lib/harbour.mjs'
 import { temporary } from './lib/tmp.mjs'
@@ -42,7 +46,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { buildDir, launch } from './lib/studio-page.mjs'
-import { clipGlb } from './lib/clip-glb.mjs'
+import { clipGlb, glb } from './lib/clip-glb.mjs'
 import { unreadGlbs } from './lib/unread-glbs.mjs'
 
 const outDir = buildDir('node tests/studio-project-models.mjs <buildDir>', true)
@@ -509,6 +513,144 @@ try {
     await d('[data-remove]').click()
     same(await d(`[data-asset="${vrmModel.id}"]`).count(), 0, 'list: and it goes without a question')
     report.list = 1
+  }
+  if (does('look')) {
+    const at = (b) => new DataView(b.buffer, b.byteOffset, b.byteLength), plain = sampleVRM({ name: 'Có viền' }), long = at(plain).getUint32(12, true)
+    const json = JSON.parse(new TextDecoder().decode(plain.subarray(20, 20 + long)))
+    for (const m of json.materials) Object.assign(m.extensions.VRMC_materials_mtoon, { outlineWidthMode: 'worldCoordinates', outlineWidthFactor: 0.002, outlineColorFactor: [0.1, 0.05, 0.05], outlineLightingMixFactor: 0 })
+    const lined = (await upload('Có viền.vrm', glb(json, plain.slice(28 + long, 28 + long + at(plain).getUint32(20 + long, true))))).state.models.at(-1)
+    report.look = {}
+    for (const [item, kind, want] of [['model:' + lined.id, 'vrm', json.materials.map((m) => m.name)], [GLB, 'glb', ['Clay']]]) {
+      await open('item=' + item + '&ws=character')
+      await onStage(item, kind)
+      await v(() => window.__studio.ui.show('tab:shader'))
+      same(await v(() => document.querySelector('#studio [data-ws]')?.dataset.ws ?? document.getElementById('studio').dataset.ws), 'character', 'look: the tab opens beside the model')
+      await page.waitForFunction((want) => { const has = [...document.querySelectorAll('#studio [data-pane="shader"] select option')].map((o) => o.value); return want.every((n) => has.some((k) => k.endsWith('/' + n))) }, want, { timeout: 20000 })
+      const materials = await v(() => [...document.querySelectorAll('#studio [data-pane="shader"] select option')].map((o) => ({ key: o.value, name: o.value.slice(o.value.lastIndexOf('/') + 1) })))
+      same(materials.map((m) => m.name).sort(), [...want].sort(), 'look: one entry for each material, none for its outline')
+      const rows = await v(async (keys) => {
+        const pick = document.querySelector('#studio [data-pane="shader"] select'), out = {}
+        for (const key of keys) {
+          pick.value = key
+          pick.dispatchEvent(new Event('change', { bubbles: true }))
+          out[key] = [...document.querySelectorAll('#studio [data-pane="shader"] [data-uniform]')].map((r) => [r.dataset.uniform, ...((n) => [n.textContent, n.title])(r.querySelector('label, span')), ...['min', 'max', 'step'].map((n) => r.querySelector('input[type=range]')?.[n])])
+        }
+        return out
+      }, materials.map((m) => m.key))
+      const COLOUR = kind === 'vrm' ? 'litFactor' : 'color'
+      for (const { key } of materials) same(rows[key].find((r) => r[0] === COLOUR)?.slice(1, 3), ['Màu chính', COLOUR], 'look: the main colour of ' + key + ', with its name in the code')
+      if (kind === 'vrm') for (const { key } of materials) same(rows[key].find((r) => r[0] === 'outlineWidthFactor'), ['outlineWidthFactor', 'Bề rộng', 'outlineWidthFactor', '0', '5', '0.05'], 'look: the outline in millimetres of ' + key)
+      else ok(['roughness', 'metalness'].every((n) => rows[materials[0].key].some((r) => r[0] === n)), 'look: a plain material has its surface')
+      // The picture, held still.
+      await v(() => window.__studio.tl.stop(true))
+      await page.waitForTimeout(3000)
+      await v(() => {
+        const from = document.querySelector('canvas[data-ready]'), kept = {}
+        window.__pixels = (name) => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => {
+          const c = document.createElement('canvas')
+          ;[c.width, c.height] = [from.width, from.height]
+          const g = c.getContext('2d', { willReadFrequently: true })
+          g.drawImage(from, 0, 0)
+          const now = g.getImageData(0, 0, c.width, c.height).data
+          kept[name] ??= now
+          r(now.reduce((n, x, i) => n + (x !== kept[name][i]), 0))
+        })))
+      })
+      const { key } = materials.find((m) => m.name === (kind === 'vrm' ? 'Cloth' : 'Clay'))
+      const look = await v(async ([key, colour]) => {
+        const s = window.__studio, { shader } = s, run = s.commands.run, px = window.__pixels, steps = () => s.history.rows().undo.length, out = {}
+        await px('first')
+        out.still = await px('first')
+        shader.hold(key, colour, '#20c040')
+        out.held = await px('first')
+        await px('held')
+        const n = steps()
+        await run('shader.before', true)
+        out.before = await px('first')
+        await run('shader.before', false)
+        out.again = await px('held')
+        out.steps = steps() - n
+        shader.hold(key, colour, null)
+        out.back = await px('first')
+        // Each number at both of its ends, and a colour of white and black.
+        const built = s.perf.memory().programs
+        for (const u of shader.uniforms(key)) {
+          const input = document.querySelector(`#studio [data-pane="shader"] [data-uniform="${u.name}"] input[type=range]`), scale = u.name === 'outlineWidthFactor' ? 1000 : 1
+          for (const x of u.kind === 'color' ? ['#000000', '#ffffff'] : input ? [input.min / scale, input.max / scale] : []) {
+            shader.hold(key, u.name, x)
+            await px('ends')
+          }
+          shader.hold(key, u.name, null)
+        }
+        out.built = s.perf.memory().programs - built
+        out.after = await px('first')
+        return out
+      }, [key, COLOUR])
+      say('look', kind, JSON.stringify(look))
+      ok(look.held > 1000 && look.held > 0, 'look: a colour held does not show ' + JSON.stringify(look))
+      same({ ...look, held: 0 }, { still: 0, held: 0, before: 0, again: 0, steps: 0, back: 0, built: 0, after: 0 }, 'look: held, before, held again, given back, and each row at its ends')
+      // Brighter than white, changed by its strength and back, by the row itself.
+      const bright = await v(async ([key, colour]) => {
+        const { shader } = window.__studio, rest = () => new Promise((r) => setTimeout(r, 60)), out = []
+        const pick = document.querySelector('#studio [data-pane="shader"] select')
+        pick.value = key
+        pick.dispatchEvent(new Event('change', { bubbles: true }))
+        shader.holdValues({ [`${key}|${colour}`]: [2.4, 1.1, 0.3] })
+        const force = () => document.querySelector(`#studio [data-pane="shader"] [data-uniform="${colour}"] input[type=number]`)
+        for (const x of ['', '5', '2.4', '0', '2.4']) {
+          await rest()
+          if (x) {
+            const el = force()
+            el.value = x
+            el.dispatchEvent(new Event('input', { bubbles: true }))
+            el.dispatchEvent(new Event('change', { bubbles: true }))
+          }
+          out.push([].concat(shader.value(key, colour)))
+        }
+        shader.release()
+        return out
+      }, [key, COLOUR])
+      // At no strength it is black, which a colour's code can say.
+      const near = (a, b) => (b[0] ? a.length === 3 && a.every((x, i) => Math.abs(x - b[i]) < 1e-6) : a[0] === '#000000'), B = [2.4, 1.1, 0.3]
+      ok([B, B.map((x) => (x * 5) / 2.4), B, [0, 0, 0], B].every((want, i) => near(bright[i], want)), 'look: a colour brighter than white after a change of its strength and back: ' + JSON.stringify(bright))
+      // Ten times drawn anew, the slider of the outline keeps its ends.
+      if (kind === 'vrm') {
+        const ends = await v((key) => {
+          const { shader } = window.__studio, out = new Set()
+          for (let i = 0; i < 10; i++) {
+            shader.hold(key, 'outlineWidthFactor', 0.0005 * i)
+            shader.scan()
+            const e = document.querySelector('#studio [data-pane="shader"] [data-uniform="outlineWidthFactor"] input[type=range]')
+            out.add([e.min, e.max, e.step].join())
+          }
+          shader.release()
+          return [...out]
+        }, key)
+        same(ends, ['0,5,0.05'], 'look: the ends of the outline after ten redraws')
+      }
+      // A note tells what is held as the model's file would hold it: the colour the stage shows now is the one in the file.
+      const own = kind === 'vrm' ? json.materials.find((m) => key.endsWith('/' + m.name)).pbrMetallicRoughness.baseColorFactor.slice(0, 3) : null
+      const written = await v(async ([key, colour]) => {
+        const { shader, commands, notes } = window.__studio, live = shader.value(key, colour), save = async (value) => {
+          shader.holdValues({ [`${key}|${colour}`]: value })
+          await commands.run('notes.open')
+          for (let i = 0; i < 100 && !document.querySelector('[data-dialog="note"] textarea'); i++) await new Promise((r) => setTimeout(r, 50))
+          const text = document.querySelector('[data-dialog="note"] textarea')
+          text.value = 'look ' + Math.random()
+          text.dispatchEvent(new Event('input', { bubbles: true }))
+          await commands.run('notes.save')
+          for (let i = 0; i < 200 && !notes.notes.some((n) => n.text === text.value.trim()); i++) await new Promise((r) => setTimeout(r, 50))
+          shader.release()
+          return notes.notes.find((n) => n.text === text.value.trim())?.tried
+        }
+        return { live, same: await save(live), bright: await save([2.4, 1.1, 0.3]) }
+      }, [key, COLOUR])
+      const code = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), srgb = (x) => 255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055)
+      const [told] = written.same ?? [], [over] = written.bright ?? [], from = own ? own.map(srgb) : code(written.live)
+      ok(told?.setting === 'baseColorFactor' && told.material === key.slice(key.lastIndexOf('/') + 1) && told.reached && code(told.value).every((x, i) => Math.abs(x - from[i]) <= 1), `look: the note's number for the file ${JSON.stringify({ told, own, live: written.live })}`)
+      ok(over && !over.reached && Math.max(...over.linear) === 1, 'look: a colour brighter than the file can hold is told as not reached ' + JSON.stringify(over))
+      report.look[kind] = { materials: materials.length, rows: rows[key].length, changed: look.held }
+    }
   }
   if (does('unread')) {
     // ---- unread

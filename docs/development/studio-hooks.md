@@ -104,6 +104,7 @@ These ids are exactly the ids that `__studio.ui.show(id)` accepts. The hooks of 
 | `[data-hook="skeleton-table"][data-from]` | The skeletons in Sổ nhân vật, read from the `scene` or from the `manifest`. |
 | `input[data-local]` | The file input in Sổ nhân vật that opens a model of this computer (`char.open`). |
 | `[data-shape="<blendshape>"]` | A blendshape's slider in **Rig**, inside its mesh's `[data-mesh]`. |
+| `[data-shader="before"]` | **Before** in the Shader tab: held down it shows the look without the values held; `aria-pressed` while it does. |
 | `[data-shader="missed"]` | The line under the Shader tab's list that names what a preset or a link did not find. |
 | `button[data-variant]`, `[data-icon="<name>"]` | A kit button's look (`default` is the main one of its region), and the icon a button shows now (`apps/studio/ui/icons.ts`). |
 | `[data-cancel]` | The button of a question that changes nothing; an alert gives it the focus (`apps/studio/ui/dialog.ts`). |
@@ -173,7 +174,7 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `no-bones` | **Soi clip** on an item without a skeleton: the line that stands in for its bone parts and the attached clip. |
 | `clip-without` | The clip list's words on an item that has no clip (a weapon, an empty stage), or whose file did not load. |
 | `clip-none`, `move-none`, `sfx-none` | The words of a list (clips, moves, sounds) when nothing matches its search, with **Xóa ô tìm** (`noMatch` in `apps/studio/ui/field.ts`; the tree's is `tree-none`). |
-| `note-picture`, `note-saving`, `note-problem`, `note-actions`, `note-words`, `note-reply`, `note-group` | Ghi chú: the picture one draws on, the line that says it is being saved, why a save failed, a card's buttons, the note's words in the list, the agent's answer, a heading in the list. |
+| `note-picture`, `note-hint`, `note-ring`, `note-saving`, `note-problem`, `note-actions`, `note-words`, `note-reply`, `note-group` | Ghi chú: the picture one draws on, the line that says how to ring something and then what the rings mean, the same on a card of the list, the line that says it is being saved, why a save failed, a card's buttons, the note's words in the list, the agent's answer, a heading in the list. |
 | `item-facts`, `item-figures`, `item-hint`, `item-cost`, `model-card`, `skeleton-table`, `spine-note` | Sổ nhân vật and Hiệu năng: name and value rows, the large numbers, a line of explanation, the item's cost, a model opened from this computer (`data-id`), the skeletons, the Spine note. |
 | `gaze-ring` | The ring of **Hướng nhìn** on the picture (`apps/studio/rig.ts`), dragged to move the point the eyes look at. |
 | `rig-actions`, `rig-modes`, `rig-bone`, `rig-group` | Rig: its switches, the material modes, the bone whose weights show, a kind of blendshape. |

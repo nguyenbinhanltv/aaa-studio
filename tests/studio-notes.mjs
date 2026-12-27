@@ -29,6 +29,8 @@
 //              (nền `studio`)), a room's notes under the room, and no palette
 //   card       at 1366x768, 1366x650 and 1024x768 the whole picture and its three buttons are in view without a scroll,
 //              and a ring drawn over the picture lies where it was drawn
+//   ring       (HU12) a ring round the lower arm of a figure in the middle of its walk names its material, mesh and bone: on the
+//              card one writes, in the file, on the card in the list and in notes.md; a ring off the figure names nothing
 //   stage      the card's line and the list, for a note written now or by an older Studio, call the stage what its buttons in
 //              the Cảnh layer do (Sân chung: Sáng, Sân chung: Tối); an old note goes back to its stage
 //   reload     F5 with words on the card asks and, stayed, keeps them; with an empty card, or once saved, it does not
@@ -698,6 +700,59 @@ try {
     assert.equal(ring[2][2], 'notes.close', 'the focus after the ring is cleared')
     await fit.keyboard.press('Escape')
     await fit.waitForFunction(() => !window.__studio.notes.writing, null, { timeout: 3000 })
+  }
+  // HU12: a ring names what lies in it, on the card one writes, in the file and on the card in the list.
+  {
+    await fit.setViewportSize({ width: 1366, height: 768 })
+    await fit.evaluate(async () => {
+      const S = window.__studio
+      await S.commands.run('notes.close')
+      await S.choose('keeper')
+      await S.timeline.pick('walk')
+      S.timeline.seek(0.3)
+    })
+    await fit.waitForTimeout(1200)
+    /** Where on the page's picture a place between two bones is, from 0 to 1. */
+    const spot = (from, to) => fit.evaluate(([from, to]) => {
+      const S = window.__studio, { eye, target } = S.view(), bones = S.rig.bones(), at = (name) => [...bones.find((b) => b.name === name).matrixWorld.elements].slice(12, 15)
+      const half = at(from).map((x, i) => (x + at(to)[i]) / 2), less = (a, b) => a.map((x, i) => x - b[i]), dot = (a, b) => a.reduce((n, x, i) => n + x * b[i], 0)
+      const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => a.map((x) => x / Math.hypot(...a))
+      const f = unit(less(target, eye)), r = unit(cross(f, [0, 1, 0])), u = cross(r, f), d = less(half, eye), c = document.querySelector('canvas[data-ready]'), tan = Math.tan(Math.PI / 12) * dot(d, f)
+      return { x: 0.5 + dot(d, r) / tan / (c.width / c.height) / 2, y: 0.5 - dot(d, u) / tan / 2 }
+    }, [from, to])
+    const ring = async ({ x, y }, r = 14) => {
+      const b = await fit.locator('[data-hook="note-picture"] canvas').first().boundingBox(), cx = b.x + x * b.width, cy = b.y + y * b.height
+      await fit.mouse.move(cx - r, cy - r)
+      await fit.mouse.down()
+      await fit.mouse.move(cx + r, cy + r, { steps: 4 })
+      await fit.mouse.up()
+      return fit.textContent('[data-hook="note-hint"]')
+    }
+    const arm = await spot('LeftLowerArm', 'LeftHand'), leg = await spot('RightUpperLeg', 'RightLowerLeg')
+    const plain = 'Kéo trên ảnh để khoanh chỗ cần sửa.'
+    const write = async () => {
+      await fit.evaluate(() => window.__studio.commands.run('notes.open'))
+      await fit.waitForSelector('[data-dialog="note"] textarea')
+    }
+    await write()
+    const says = [await ring({ x: 0.04, y: 0.06 }), await ring(arm), await ring(leg)]
+    await fit.evaluate(() => window.__studio.commands.run('notes.unmark'))
+    says.push(await fit.textContent('[data-hook="note-hint"]'), await ring(arm))
+    await fit.fill('[data-dialog="note"] textarea', 'ống tay áo xoắn')
+    await fit.keyboard.press('Control+Enter')
+    await fit.waitForSelector('[data-dialog="note"]', { state: 'detached' })
+    await fit.evaluate(() => window.__studio.ui.show('tab:notes'))
+    const kept = JSON.parse(fs.readFileSync(FILE, 'utf-8')).find((n) => n.text === 'ống tay áo xoắn')
+    const onCard = await fit.locator(`${PANE} [data-note="${kept.id}"] [data-hook="note-ring"]`).allTextContents()
+    const read = fs.readFileSync(path.join(notesDir, 'notes.md'), 'utf-8').split('\n').filter((l) => l.startsWith('- Ringed:'))
+    report.rings = { says, kept: kept.rings, onCard, read }
+    console.log('[studio-notes] rings', JSON.stringify(report.rings))
+    const [first] = kept.rings[0]
+    assert.deepEqual([says[0], says[3]], [plain, plain], 'a ring off the figure names nothing, and a cleared one is gone')
+    assert.deepEqual([kept.rings.length, first.bone, !!first.mesh, !!first.material], [1, 'LeftLowerArm', true, true], 'what the note keeps of the ring')
+    assert.ok(says[2].startsWith(says[1]) && says[2].includes('RightUpperLeg'), 'two rings, two lines')
+    assert.deepEqual([onCard, says[4]], [[onCard[0]], onCard[0]], 'the card in the list says what the one before did')
+    for (const w of [first.material, first.mesh, first.bone]) assert.ok(onCard[0].includes(w) && read[0].includes('`' + w + '`'), w + ' on the card and in notes.md')
   }
   for (const ground of ['light', 'dark']) {
     report.stage[ground] = await fit.evaluate(async (g) => {

@@ -93,7 +93,7 @@ const EDIT: Record<string, string> = {
   "lib.tweak": '{"key": "<setting>", "value": 1, "at": 0}', "lib.tweak.reset": "",
   "skill.layer": '{"id": "<layer>", "on": true}', "skill.gain": NUMBER, "skill.hold": "a number from 0 to 1; null gives it back", "skill.seed": "a whole number",
   "skill.ramp": "the points of the speed curve", "skill.rampReset": "", "skill.preset": "the name of a skill preset",
-  "shader.preset": "the name of a shader preset", "shader.release": '{"key": "<material>", "name": "<uniform>"}', "shader.releaseAll": "",
+  "shader.preset": "the name of a shader preset", "shader.release": '{"key": "<material>", "name": "<uniform>"}', "shader.releaseAll": "", "shader.before": "true, then false",
   "rig.release": '{"mesh": "<mesh>", "name": "<blend shape>"}',
   "room.element": ROOM, "room.cut": ROOM, "room.fov": ROOM, "room.source": ROOM, "room.blend": ROOM, "room.second": ROOM, "room.curve": ROOM, "room.hue": ROOM, "room.power": ROOM, "room.preset": ROOM,
   "room.tint": ROOM, "room.accent": ROOM, "room.strike": ROOM, "room.spread": ROOM, "room.edge": ROOM, "room.history": ROOM, "room.flow": ROOM, "room.force": ROOM, "room.variantReset": ROOM,

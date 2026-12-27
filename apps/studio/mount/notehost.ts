@@ -1,14 +1,19 @@
 // What Ghi chú writes down of where the Studio is, how it holds the picture while one is written, and going back to a
 // note's place; taken out of apps/studio/studio.ts (U4.2).
+import type { Camera as Eye } from "three";
 import { openToAgents, takeStage } from "../agent/state";
 import { t } from "../lang";
 import { gist, studioNotes, type Note } from "../notes";
+import { named, picker } from "../pick";
 import type { ShellHost } from "../project/host";
+import { renderHooks } from "../renderhooks";
+import type { Tried } from "../shaderwords";
 import type { StudioState } from "../state";
 import { toast } from "../toast";
 import { commands } from "../ui/commands";
 import type { Versions } from "../versions/panel";
 import type { Cast } from "./cast";
+import { itemParts } from "./lab";
 import type { Panes } from "./panes";
 import type { Camera, Item, Player, Stage, Timeline } from "./parts";
 
@@ -20,8 +25,8 @@ const PLACE = ["item", "ws", "arena", "dummy", "src", "room", "outcome", "cancel
 const heldText = (v: StudioState["held"]) => JSON.stringify(Object.entries(v ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)));
 
 export function noteHost(o: {
-  host: Pick<ShellHost, "canvas" | "rate">;
-  cast: Pick<Cast, "items" | "item">;
+  host: Pick<ShellHost, "canvas" | "rate" | "scene" | "hero" | "enemy">;
+  cast: Pick<Cast, "items" | "item"> & Parameters<typeof itemParts>[0];
   stage: Pick<Stage, "key">;
   cam: Pick<Camera, "state" | "restore" | "giveBack">;
   /** The model in the user's own material mode again, after an agent's picture in another. */
@@ -34,6 +39,8 @@ export function noteHost(o: {
   /** The project's one palette, by name. */
   palette(): string | undefined;
   read(): StudioState;
+  /** What is held in the Shader tab on the item's materials. */
+  tried(): Tried[];
   restore(s: Partial<StudioState>, stop?: AbortSignal): Promise<{ skipped: string[]; late: boolean }>;
   copyLink(s?: StudioState): Promise<unknown>;
   choose(it: Item): void;
@@ -51,7 +58,10 @@ export function noteHost(o: {
   /** A note is about one frame, also one written while the clip played: going there, or its link, holds that frame. */
   const held = (s: StudioState): StudioState => (s.t === undefined ? s : { ...s, run: undefined });
   let frozenAt = 1,
-    roomAt = 0;
+    roomAt = 0,
+    eye: Eye | null = null;
+  // The camera of the last picture.
+  renderHooks(host.scene).after("notes.eye", (_r, _scene, camera) => void (eye = camera));
   const notes = studioNotes(
     {
       arenas: o.arenas,
@@ -62,7 +72,8 @@ export function noteHost(o: {
         const c = tl.at(),
           // The clip's own rate (Studio v2 L5): the frame is counted at it and saved beside it.
           fps = tl.clip === c.name ? tl.fps : 30,
-          instead = o.instead();
+          instead = o.instead(),
+          tried = instead ? [] : o.tried();
         // The item is put away, its clip with it: the picture shows who stands there. Its id is the way back.
         const about = instead ? { itemName: t("Training room") + " · " + instead } : { itemName: cast.item.name + " · " + cast.item.sub, clip: c.name };
         if (instead) c.t = undefined;
@@ -79,8 +90,15 @@ export function noteHost(o: {
           palette: o.palette(),
           camera: cam.state(),
           vfx: vfx.state() ?? undefined,
+          tried: tried.length ? tried : undefined,
           state: o.read(),
         };
+      },
+      under() {
+        // Not in a room's own picture, nor where somebody stands in the item's place.
+        if (!eye || vfx.canvas() || o.instead()) return;
+        const { inside } = picker(itemParts(cast, host), eye.clone());
+        return (ring) => inside(ring).map(named);
       },
       freeze(on) {
         if (on) {

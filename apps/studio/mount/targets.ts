@@ -14,7 +14,11 @@ import type { Shell } from "./parts";
 
 export type Target = { kind: "ws"; id: WorkspaceId } | { kind: "tab"; panel: "inspector" | "dock"; id: string } | { kind: "panel"; id: PanelId } | { kind: "pop"; id: string };
 
-export function targets({ sh, setWorkspace }: { sh: Pick<Shell, "ws" | "tabs" | "pop" | "seen" | "open">; setWorkspace(id: WorkspaceId): void }) {
+/** Of a tab that several workspaces have, the one it opens in when none of them shows; else the first that has it. Shader is
+ *  first of all for the effects of the moves, where the project has some. */
+const HOME: Record<string, WorkspaceId> = { shader: "vfx" };
+
+export function targets({ sh, setWorkspace, has }: { sh: Pick<Shell, "ws" | "tabs" | "pop" | "seen" | "open">; setWorkspace(id: WorkspaceId): void; /** The project has the workspace. */ has(id: WorkspaceId): boolean }) {
   function panelOf(id: string): Target | null {
     const m = /^(ws|tab|dock|panel):(.+)$/.exec(id);
     if (!m) {
@@ -59,8 +63,9 @@ export function targets({ sh, setWorkspace }: { sh: Pick<Shell, "ws" | "tabs" | 
     if (at.kind === "ws") setWorkspace(at.id);
     else if (at.kind === "tab") {
       // A tab another workspace has: go to the first one that shows it.
-      const where = sh.tabs[at.panel].where(at.id);
-      if (where.length && !where.includes(sh.ws.peek())) setWorkspace(where[0]);
+      const where = sh.tabs[at.panel].where(at.id),
+        home = HOME[at.id];
+      if (where.length && !where.includes(sh.ws.peek())) setWorkspace(home && has(home) ? home : where[0]);
       sh.tabs[at.panel].select(at.id);
       openPanel(at.panel);
     } else if (at.kind === "panel") openPanel(at.id);

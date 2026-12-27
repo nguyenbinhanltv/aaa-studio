@@ -43,8 +43,8 @@ export interface Workspace {
 
 /** The workspaces, in the order of their keys (Alt+1 .. Alt+7). Ghi chú and Hiệu năng are in every one. */
 export const WORKSPACES: readonly Workspace[] = [
-  // Studio v3 W2: the book, the rig and the materials of the item on stage; its LOD levels beside Hiệu năng. No clip list.
-  { id: "character", label: t("Character"), icon: "user", browser: ["tree"], inspector: ["book", "rig", "materials", "notes"], dock: ["performance", "lod"], stage: "light", transport: "always", items: ["character", "boss", "weapon", "local"] },
+  // Studio v3 W2: the book, the rig and the materials of the item on stage, and HU13 the values of those materials to try; its LOD levels beside Hiệu năng. No clip list.
+  { id: "character", label: t("Character"), icon: "user", browser: ["tree"], inspector: ["book", "rig", "materials", "shader", "notes"], dock: ["performance", "lod"], stage: "light", transport: "always", items: ["character", "boss", "weapon", "local"] },
   // Round A3: Xưởng nhân vật (apps/studio/avatar/): the project's characters in the browser, the steps over the viewport,
   // the step on view and the VRM's information in the inspector, the agent's progress in the dock; no tree. The id stays
   // `charakuru` for old links (docs/planning/charakuru.md, decision 1).

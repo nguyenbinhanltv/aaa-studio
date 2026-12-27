@@ -11,7 +11,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { VRMLoaderPlugin, VRMUtils, type VRM } from "@pixiv/three-vrm";
 import { VRMAnimationLoaderPlugin, VRMLookAtQuaternionProxy, createVRMAnimationClip, type VRMAnimation } from "@pixiv/three-vrm-animation";
-import { fileColours, isStudio } from "./model";
+import { fileColours, isStudio, LOOK } from "./model";
 
 /** A glTF loader that reads VRM files (packed ones too: the levels of pipelines/avatar/lod.mjs) and VRMA motions. */
 export function vrmLoader() {
@@ -69,7 +69,6 @@ export const vrmaClip = (anim: VRMAnimation, vrm: VRM): T.AnimationClip => creat
 // look of the approved shading. The VRM stands of Nhân vật and Hoạt ảnh (apps/studio/vrm-stand.ts) and Xưởng nhân vật's
 // steps 5-7 on the same stage (apps/studio/avatar/steps/vrm-view.ts, through avatarStage's `look`) take it, so what is
 // approved in Đã xong is what Nhân vật shows.
-const LOOK = 0.55;
 /** Fit every MToon material under `root` to the Studio's light rig, once per material; what the file had stays known
  *  (./model.ts), for Vật liệu. */
 export function studioLook(root: T.Object3D) {

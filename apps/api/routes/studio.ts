@@ -46,6 +46,11 @@ export const Note = z
     history: z.array(Entry.extend({ by: z.string().optional().describe('Left out for the user, in the Studio.') })).optional(),
     shot: z.string().optional().describe('The picture of the moment, shots/<id>.jpg.'),
     reply: z.string().optional(),
+    rings: z.array(z.array(z.looseObject({ material: z.string(), mesh: z.string(), bone: z.string().optional() }))).optional().describe('What lies under each ring the user drew, from front to back, by the names in the model\'s file.'),
+    tried: z
+      .array(z.looseObject({ material: z.string(), setting: z.string(), value: z.union([z.number(), z.string()]), linear: z.array(z.number()).optional(), reached: z.boolean() }))
+      .optional()
+      .describe('Values the user tried on the item\'s materials, as its file would hold them: the name in glTF or VRM 1, a colour as "#rrggbb" and linear. Not reached: brighter than the file can hold.'),
   })
   .meta({ id: 'Note', description: 'A note the user wrote in the Studio on an item, often on a clip and a frame of it.' })
 export const SignedNote = Note.extend({ history: z.array(Entry.extend({ by: z.string().describe('"user" for the user, in the Studio.') })) }).meta({ id: 'SignedNote', description: 'A note with who wrote each entry.' })

@@ -193,6 +193,7 @@ run node tests/e-vfx-shared.mjs # packages/vfx on its own, and the skill's old p
 q node tests/project.mjs "$HARBOUR"
 run node tests/studio-effects-contract.mjs # the effects capability: a project's layers and rooms by its own names
 run node tests/studio-shader-keys.mjs # the Shader tab's material keys stay with their material
+run node tests/studio-pick.mjs # HU12: what lies under one point of the picture, as three.js finds it, and what a ring means
 q node tests/studio-render-hooks.mjs "$HARBOUR" # U4.1: one registry for the scene's render hooks, in the code and on the page
 q node tests/studio-cover.mjs "$HARBOUR" # HU20: a stage that a page covers draws nothing, is back at once, and is there for who needs it
 run node tests/studio-mount.mjs # U4.2: the parts of mount()
@@ -295,6 +296,7 @@ q node tests/studio-project-models.mjs "$HARBOUR" pictures # the models' picture
 q node tests/studio-project-models.mjs "$HARBOUR" versions # their versions: look, compare, go back; put back, delete for good
 q node tests/studio-project-models.mjs "$HARBOUR" rights # their rights: only here at first, what sharing asks for, a file that forbids it, a file replaced meanwhile
 q node tests/studio-project-models.mjs "$HARBOUR" list # one list: the workshop's finished characters beside them, narrowed by rights, and what uses a model
+q node tests/studio-project-models.mjs "$HARBOUR" look # HU13: the look of a material tried in Nhân vật, on a VRM with outlines and a plain GLB
 q node tests/studio-project-models.mjs "$HARBOUR" stage # U2.3, U2.6: models saved through Tài nguyên are tree items after a reload; a VRM's walk, a GLB's own clips in Hoạt ảnh
 q node tests/studio-project-models.mjs "$HARBOUR" unread # HU19: what the Studio cannot read in a file, said before the save and after it; a 90 MB file is not read whole
 q node tests/studio-project-models.mjs "$HARBOUR" deleted # the model on stage deleted and saved: nothing unsaved is left, and the project opens again without a message

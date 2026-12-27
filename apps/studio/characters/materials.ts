@@ -93,7 +93,8 @@ const colour = (c: ColourRow) => [
     "dd",
     { data: { colour: c.file, slot: c.slot, ...(c.stage !== c.file && { onStage: c.stage }) } },
     swatch(c.file),
-    c.stage !== c.file && swatch(c.stage, t("on the stage"), t("The Studio draws this colour darker, to fit the light of its stage; the file keeps its own")),
+    c.stage !== c.file &&
+      swatch(c.stage, t("on the stage"), c.tried ? t("Tried in the tab Shader; the file keeps its own") : t("The Studio draws this colour darker, to fit the light of its stage; the file keeps its own")),
   ),
 ];
 
