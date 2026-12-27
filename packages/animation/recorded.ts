@@ -37,6 +37,8 @@ export type Said = Omit<Recorded, "frames" | "offset">;
 export const LONGEST = 600;
 const KEPT = 4e5,
   MOVED = 5e6;
+/** Metres that nobody goes in a clip. */
+const FAR = 1e4;
 
 /** What a clip does with the character it was made for. `said`: what is known of it, and is not looked for then. */
 export function recordedOf(source: Source, clip: T.AnimationClip, said?: Said): Recorded | Refused {
@@ -44,7 +46,7 @@ export function recordedOf(source: Source, clip: T.AnimationClip, said?: Said): 
   if (!(clip.duration <= LONGEST) || tooMuch(source, clip)) return { refused: "long", missing: [] };
   const { body } = source;
   let seen = sample(source, clip, !!said);
-  if (seen.some(({ turn, at }) => [...at.values()].some(({ x, y, z }) => !Number.isFinite(x + y + z)) || [...turn.values()].some(({ x, y, z, w }) => !Number.isFinite(x + y + z + w)))) return { refused: "clip", missing: [] };
+  if (seen.some(({ turn, at }) => [...at.values()].some((place) => !(place.length() < FAR)) || [...turn.values()].some(({ x, y, z, w }) => !Number.isFinite(x + y + z + w)))) return { refused: "clip", missing: [] };
   const offset = offsetOf(body, seen),
     step = spacing(clip);
   if (said) {

@@ -201,9 +201,15 @@ const BROKEN = {
   'nobody': [changed((json) => void (json.extensions.VRMC_vrm_animation.humanoid = {})), 'skeleton'],
   'somebody without arms': [changed((json) => { const { humanBones } = json.extensions.VRMC_vrm_animation.humanoid; for (const bone in humanBones) if (/Arm/.test(bone)) delete humanBones[bone] }), 'skeleton'],
   'a body without any length': [changed((json) => { for (const node of json.nodes) node.translation = [0, 0, 0] }), 'skeleton'],
+  'a bone a thousand kilometres away': [changed((json) => void (json.nodes[1].translation = [0, 1e6, 0])), 'skeleton'],
   'no animation': [changed((json) => void delete json.animations), 'clip'],
 }
 for (const [what, [file, code]] of Object.entries(BROKEN)) assert.equal(refused(file), code, what)
+// A skeleton that is odd and still a person's: toes on one foot, a finger without its middle.
+for (const bones of [['rightToes'], ['leftMiddleIntermediate']]) {
+  const odd = gate.openMotion(changed((json) => { for (const bone of bones) delete json.extensions.VRMC_vrm_animation.humanoid.humanBones[bone]; delete json.extras }))
+  check(!odd.refused && gate.given(odd.recorded, bodies.coat).verdicts.every(({ rule, ok }) => ok || rule === 'even'), `a skeleton without ${bones}: ${odd.refused ?? 'breaks a rule'}`)
+}
 assert.deepEqual(gate.openMotion(BROKEN['somebody without arms'][0]).missing, ['leftUpperArm', 'leftLowerArm', 'rightUpperArm', 'rightLowerArm'])
 // Four thousand nodes that all go the way of one long curve: it is made once, and only for the person.
 {
@@ -214,10 +220,24 @@ assert.deepEqual(gate.openMotion(BROKEN['somebody without arms'][0]).missing, ['
 }
 // Whatever is wrong in a file, it is read or refused, and soon. The same file every time.
 let seed = 7
+const ODDS = 1000
 const random = (below) => (seed = (seed * 48271) % 2147483647) % below
-for (let i = 0; i < 400; i++) {
+const ODD = [null, true, 'length', 'constructor', '', -1, 0, 1.5, 1e308, 2 ** 31, [], {}, [null], 'CUBICSPLINE', 5126, 'VEC3', 7]
+/** One word or number of the file, anywhere in it, is another one. */
+const twisted = () => changed((json) => {
+  for (let at = json; ;) {
+    const words = Object.keys(at), word = words[random(words.length)]
+    if (at[word] && typeof at[word] === 'object' && Object.keys(at[word]).length && random(6)) at = at[word]
+    else return void (at[word] = structuredClone(ODD[random(ODD.length)]))
+  }
+})
+const bytes = (i) => {
   const file = good.slice(0, i % 4 ? good.length : 20 + random(good.length - 20))
   for (let n = 1 + random(6); n; n--) file[random(file.length)] = random(256)
+  return file
+}
+for (let i = 0; i < ODDS; i++) {
+  const file = i % 2 ? twisted() : bytes(i / 2)
   const began = performance.now()
   try { gate.openMotion(file) } catch (e) { check(false, `file ${i} of the odd ones stops the reader: ${e.message}`) }
   check(performance.now() - began < 3000, `file ${i} of the odd ones takes ${Math.round(performance.now() - began)} ms`)
@@ -240,5 +260,5 @@ for (let i = 0; i < 400; i++) {
 
 for (const text of bad) console.error('  ' + text)
 if (bad.length) { say(`${bad.length} faults`); process.exit(1) }
-say(`${Object.keys(SHAPES).length} kinds of files, ${BASE.length} motions from body to body, ${Object.keys(BROKEN).length + 400} broken files`)
+say(`${Object.keys(SHAPES).length} kinds of files, ${BASE.length} motions from body to body, ${Object.keys(BROKEN).length + ODDS} broken files`)
 say('ok')

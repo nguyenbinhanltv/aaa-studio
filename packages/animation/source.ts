@@ -3,11 +3,15 @@
 // other way. How it rests is what its skin was made in, or its nodes where it has no skin.
 import * as T from "three";
 import { bodyOf, LEG, type Body, type Spot } from "./body";
-import { SIDES, type Human, type Side } from "./human";
+import { FINGERS, JOINTS, SIDES, type Human, type Side } from "./human";
 import { humansOf } from "./names";
 
 /** Without these nobody can say how a person moves. Neck, shoulders, chest, toes and fingers may be missing. */
 const NEEDED: readonly Human[] = ["hips", "spine", "head", ...SIDES.flatMap((side) => (["UpperArm", "LowerArm", "Hand", "UpperLeg", "LowerLeg", "Foot"] as const).map((limb) => `${side}${limb}` as const))];
+
+/** In lengths of its leg: so big a person is, and so far away from the middle of the file. */
+const BIG = 20,
+  FAR = 1e4;
 
 export interface Source {
   /** As it rests, on its feet. */
@@ -32,20 +36,25 @@ export const sourceOfBody = (body: Body): Source => ({ body: shod(body), root: b
 
 /** Any object with a skeleton, as it was loaded and before a clip turned it. `known`: its bones, where the file names them. */
 export function sourceOf(root: T.Object3D, known?: ReadonlyMap<Human, T.Object3D>): Source | Refused {
-  const nodes = known?.size ? known : humansOf(root),
+  const nodes = joined(known?.size ? known : humansOf(root)),
     missing = NEEDED.filter((bone) => !nodes.has(bone));
   if (missing.length) return { refused: "skeleton", missing };
+  const nobody: Refused = { refused: "skeleton", missing: [] };
   root.updateWorldMatrix(true, true);
   const toRoot = root.matrixWorld.clone().invert(),
     now = (node: T.Object3D) => toRoot.clone().multiply(node.matrixWorld),
     rests = restOf(root, nodes, now),
-    standing = axesOf((bone) => place(rests(nodes.get(bone)!))),
+    long = legOf((bone) => place(rests(nodes.get(bone)!))),
+    hips = place(rests(nodes.get("hips")!));
+  // Legs without a length, or a bone further away than any part of a person.
+  if (!(long > 1e-6 && hips.length() < FAR * long) || [...nodes.values()].some((node) => !(place(rests(node)).distanceTo(hips) < BIG * long))) return nobody;
+  const standing = axesOf((bone) => place(rests(nodes.get(bone)!))),
     // How the file lays down on its stage what its skin was made in.
     laid = now(nodes.get("hips")!).multiply(rests(nodes.get("hips")!).invert()),
     stage = turnOf(laid).multiply(standing.clone()),
     up = new T.Vector3(0, 1, 0).applyQuaternion(stage),
     legs = legOf((bone) => place(now(nodes.get(bone)!)));
-  if (!(legs > 1e-6 && legOf((bone) => place(rests(nodes.get(bone)!))) > 1e-6)) return { refused: "skeleton", missing: [] };
+  if (!(legs > 1e-6 && legs < Infinity)) return nobody;
 
   const body = asItRests(root, nodes, rests, standing);
   const own = (axes: T.Quaternion) => new T.Matrix4().compose(new T.Vector3(), axes.clone().invert(), new T.Vector3(1, 1, 1).multiplyScalar(LEG / legs));
@@ -53,6 +62,18 @@ export function sourceOf(root: T.Object3D, known?: ReadonlyMap<Human, T.Object3D
   // It lies. Clips mostly put such a model on its feet, the short way round.
   const raised = new T.Quaternion().setFromUnitVectors(up, new T.Vector3(0, 1, 0)).multiply(stage);
   return { body, root, nodes, space: own(quarter(raised)), lying: own(stage) };
+}
+
+/** Without the toes that one foot only has, and without what comes after a finger joint that is missing. */
+function joined(nodes: ReadonlyMap<Human, T.Object3D>): Map<Human, T.Object3D> {
+  const out = new Map(nodes);
+  if (!SIDES.every((side) => out.has(`${side}Toes`))) for (const side of SIDES) out.delete(`${side}Toes`);
+  for (const side of SIDES)
+    for (const finger of FINGERS) {
+      const gap = JOINTS.findIndex((joint) => !out.has(`${side}${finger}${joint}`));
+      if (gap >= 0) for (const joint of JOINTS.slice(gap)) out.delete(`${side}${finger}${joint}`);
+    }
+  return out;
 }
 
 // ---- How it rests -----------------------------------------------------------------------------------------------------
