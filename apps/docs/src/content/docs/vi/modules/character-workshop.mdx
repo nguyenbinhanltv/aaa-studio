@@ -1,6 +1,6 @@
 ---
 title: Xưởng nhân vật
-description: Từ một bức hình tới VRM hoàn chỉnh qua bảy bước, agent làm gì và bạn duyệt gì, khoản nào tốn tiền và kết quả nằm ở đâu.
+description: Dựng VRM qua bảy bước, duyệt từng phần bằng Wizard, nhờ agent làm việc và lưu đúng phiên bản đã duyệt.
 ---
 
 import { Steps } from '@astrojs/starlight/components'
@@ -34,7 +34,31 @@ Sau đó nhân vật sang **Đã xong**. Ở đây bạn xuất tệp, hoặc nh
 
 Từ bước **Kiểm mesh** trở đi, bấm **Ảnh đã duyệt** (Shift+S) để đặt ảnh bạn đã duyệt ở bước 2 bên cạnh model. Ảnh hiện đúng phía bạn đang nhìn và đổi theo khi bạn xoay. Bấm **Chồng lên model** để đặt ảnh lên model, rồi kéo thanh trượt giữa **Ảnh** và **Model** để so. Cách này chỉ dùng được khi model đứng yên ở tư thế đầu. Đó là hình vẽ, nên chỗ nào hai bên khác nhau thì cũng có thể là ảnh sai.
 
+## Duyệt bằng Wizard
+
+Trong Studio trên máy, chọn **Wizard mới** hoặc mở nhân vật đang làm rồi chọn **Wizard** trên thanh các bước. Tám thẻ trên sơ đồ dùng chung ảnh, model và khung nhìn 3D với bảy bước. Mở thẻ đang khóa để xem còn thiếu gì. Bạn có thể dùng Tab và Enter để chọn thẻ, hoặc bấm **Vừa khung** để xem cả sơ đồ.
+
+<Steps>
+
+1. Ở **Ý tưởng**, thêm ảnh gốc, ghi **Đặc điểm cần giữ** và thêm ảnh tham chiếu nếu có. Bấm **Gửi duyệt**, xem lại ảnh rồi bấm **Duyệt**.
+
+2. Ở **Bộ ảnh mẫu**, nhờ agent vẽ tám góc nhìn hoặc bấm **Nhập theo tên tệp**. Đặt tên bốn ảnh đầu là `head-front.png`, `head-left.png`, `head-right.png` và `head-back.png`. Với bốn ảnh thân, thay `head-` bằng `body-`. Thêm `guide-front.png`, `guide-side.png` và `guide-back.png` để căn tỉ lệ. Nếu trả lại bộ ảnh, bạn cần đổi ít nhất một ảnh trước khi gửi duyệt lại.
+
+3. Khi đã ghép model, mở **Thân**, **Đầu**, **Tóc** hoặc **Trang phục**. Chọn góc nhìn, căn model theo ảnh tham chiếu rồi bấm **Chụp để duyệt**. Duyệt đầu trước tóc, thân trước trang phục.
+
+4. Ở **Bản ghép**, kiểm tra xem cả bốn phần đã được duyệt chưa, rồi đối chiếu tỉ lệ và các chỗ nối với ba ảnh căn tỉ lệ. Chụp và duyệt bản ghép trước khi nhờ gắn xương.
+
+5. Ở **Kết quả cuối**, thử chuyển động, biểu cảm và hướng nhìn. Điền **Tác giả** trong **Thông tin VRM**, chụp rồi duyệt kết quả. Bấm thêm **Hoàn tất** để lưu VRM vừa duyệt. **Mở trong Nhân vật** và **Mở trong Hoạt ảnh** đều dùng đúng phiên bản ấy.
+
+</Steps>
+
+Muốn sửa một phần, bấm **Trả lại** rồi ghi chú hoặc đánh dấu trên ảnh. Ví dụ, bạn có thể khoanh phần mái ở thẻ tóc. Đầu và tóc dùng chung một mesh nên khi dựng lại có thể cần duyệt lại cả hai. Sau khi ghép lại, các phần còn nguyên sẽ giữ được lần duyệt trước.
+
+**Các bước** mở lại bảy bước và vẫn yêu cầu duyệt. Chọn **Rời Wizard** để làm tiếp mà không cần duyệt thêm. Bạn có thể mở lại các lần duyệt trên chính nhân vật ấy. Lịch sử duyệt có trong bản sao lưu trên máy. Khi nhân đôi nhân vật, chuyển dự án hay xuất tệp `.charakit`, lịch sử này ở lại máy bạn.
+
 ## Nhờ agent
+
+Trong Wizard, **Xếp công đoạn này vào hàng** chỉ ghi lại việc định làm. Muốn agent bắt đầu, hãy gửi từng lời nhờ và giữ nguyên câu lệnh cuối cùng. Lệnh ấy cho agent biết đúng việc cần làm và thư mục riêng của việc đó.
 
 <Steps>
 
@@ -48,7 +72,7 @@ Từ bước **Kiểm mesh** trở đi, bấm **Ảnh đã duyệt** (Shift+S) �
 
 </Steps>
 
-Mỗi lúc chỉ một nhân vật làm việc với agent. Trong lúc đó bạn vẫn mở được các bước đã qua để xem; chưa sửa được gì trên nhân vật ấy cho tới khi agent xong. Bước ghi rõ agent báo lần cuối khi nào. **Dừng việc của agent** đưa nhân vật về như trước khi agent bắt đầu. Sau 30 phút không có tín hiệu, lời nhờ được ghi là **Quá hạn, agent chưa báo**: **Rút lại** đưa nhân vật về như cũ, **Đóng việc** giữ những gì đã lưu.
+Mỗi dự án chỉ mở được một lời nhờ mỗi lúc. Trong khi agent làm việc, bạn vẫn xem được các bước đã qua. **Dừng việc của agent** đưa nhân vật về như trước khi bắt đầu. Sau 30 phút không có tín hiệu, lời nhờ hiện **Quá hạn, agent chưa báo**. Với bảy bước thông thường, **Rút lại** đưa nhân vật về như cũ, còn **Đóng việc** giữ những gì đã lưu. Wizard chỉ cập nhật nhân vật khi làm xong. Nếu việc gặp lỗi, bị dừng hoặc bị đóng khi quá hạn, phần làm dở sẽ bị bỏ.
 
 Việc kết thúc thế nào thì nhật ký ở **Tiến trình** ghi đúng như thế, kể cả khi việc kết thúc lúc thẻ trình duyệt của Studio đang ẩn. Bạn nhờ làm lại mà kết quả vẫn y như trước? Việc vẫn được tính là xong, nhưng bước sẽ nêu tên phần đó: **phần này vẫn y như trước: Thân · sau**. Hãy nhờ lại với ghi chú rõ hơn.
 
@@ -80,7 +104,7 @@ Bạn chọn ở bước 2. Rời bước đó thì lựa chọn được chốt
 
 ## Tốn những gì
 
-Studio không gọi dịch vụ trả tiền nào. Chỉ agent của bạn gọi, theo lời nhờ bạn đưa cho nó. **Chỉ chép lời nhờ khi bạn đồng ý trả cho những lượt chạy ghi trong đó:** agent sẽ làm hết các công đoạn mà không hỏi lại từng lần. Nó phải hỏi trước khi mua credit hoặc đổi gói.
+Studio không gọi dịch vụ trả tiền. Bảng dưới cho biết agent có thể dùng những dịch vụ nào. Hãy kiểm tra giá với agent trước mỗi lượt chạy Tripo. Với lời nhờ từ Wizard, agent phải hỏi bạn trước mỗi thao tác mất phí hoặc mỗi lần tải dữ liệu lên dịch vụ bên ngoài. Chép lời nhờ chưa làm phát sinh chi phí. Agent cũng phải hỏi trước khi mua credit hoặc đổi gói.
 
 | Lời nhờ | Tripo | Agent tự dựng | Tệp FBX của tôi |
 |---|---|---|---|
@@ -97,9 +121,9 @@ Mọi công cụ vẽ và dịch vụ tạo mesh đều nhận hình của bạn
 
 ## Kết quả nằm ở đâu
 
-- **Hoàn tất** giữ VRM thành một phiên bản mới trong dự án. Từ đó nhân vật mở được ở [Nhân vật](/docs/vi/modules/character) và [Hoạt ảnh](/docs/vi/modules/animation).
+- **Hoàn tất** lưu một phiên bản trong dự án. Nếu đã có đúng tệp VRM ấy, Studio dùng lại phiên bản hiện có. Từ đó nhân vật mở được ở [Nhân vật](/docs/vi/modules/character) và [Hoạt ảnh](/docs/vi/modules/animation).
 - **Xuất VRM** (Shift+E) tải tệp về. Nút này dùng được ở **Đã xong**, khi **Thông tin VRM** đã có **Tác giả**. Tên, tác giả, liên hệ và giấy phép được ghi vào tệp.
-- **Xuất .charakit** (Shift+K) dùng được ở mọi bước. Tệp chứa cả nhân vật, để làm tiếp ở nơi khác bằng **Nhập .charakit**.
+- **Xuất .charakit** (Shift+K) dùng được ở mọi bước. Tệp chứa dữ liệu sản xuất để bạn làm tiếp ở nơi khác bằng **Nhập .charakit**.
 - Tệp làm việc nằm trong `<AAA_HOME>/projects/<project>/avatars/c_…`, mỗi nhân vật một thư mục. `AAA_HOME` là `~/AAAStudio/local` trên macOS và Linux, `%LOCALAPPDATA%\AAAStudio\local` trên Windows.
 
 Muốn có bản nhẹ hơn của nhân vật đã xong, xem [Mức LOD](/docs/vi/modules/character#mức-lod).

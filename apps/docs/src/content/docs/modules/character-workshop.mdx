@@ -1,6 +1,6 @@
 ---
 title: Character workshop
-description: From one picture to a finished VRM in seven steps, what your agent does and what you approve, what costs money and where the result goes.
+description: Build a VRM in seven steps, review each part in the Wizard, work with your agent and save the approved version.
 ---
 
 import { Steps } from '@astrojs/starlight/components'
@@ -34,7 +34,31 @@ After that the character stands in **Finished**. There you export it, or ask for
 
 From **Meshes** on, press **Approved picture** (Shift+S) to put the picture you approved in step 2 beside the model. It shows the side you look at and changes as you turn the view. Press **Over the model** to lay it on the model, and drag the slider between **The picture** and **The model** to compare them. That works while the model stands still in its first pose. It is a drawing, so where the two differ, the picture may be the one that is wrong.
 
+## Reviewing with the Wizard
+
+In the local Studio, choose **New Wizard** or open a character and choose **Wizard** on the step strip. Its eight cards use the same pictures, models and 3D view as the seven steps. Open a locked card to see what it needs. Use Tab and Enter to move by keyboard, or **Fit all** to see the whole graph.
+
+<Steps>
+
+1. In **Ideation**, add the source picture, **Features to keep** and any extra references. Choose **Submit for review**, check the picture and choose **Approve**.
+
+2. In **Preview assets**, ask for eight views or use **Import named pictures**. Use `head-front.png`, `head-left.png`, `head-right.png` and `head-back.png` for the head, and the same names starting with `body-` for the body. Add `guide-front.png`, `guide-side.png` and `guide-back.png` for fitting. If you send a sheet back, change at least one picture before submitting again.
+
+3. After assembly, open **Body**, **Head**, **Hair** or **Clothing**. Choose a side, line up the model with the reference and press **Capture for review**. Approve the head before the hair and the body before the clothes.
+
+4. In **Final fitting**, check the four approvals, proportions and joins against the three guides. Capture and approve the fit before asking for a rig.
+
+5. In **Final result**, check motion, expressions and gaze. Fill in **Author** under **VRM details**, capture and approve the result. Press **Finish** separately to save the reviewed VRM. **Open in Character** and **Open in Animation** use that version.
+
+</Steps>
+
+To fix a part, choose **Send back** and add a note or mark the picture. For example, mark the fringe on the hair card. Rebuilding the shared head mesh can reopen both the head and hair reviews. Once you reassemble the character, unchanged parts recover their approvals.
+
+**Steps** shows the seven steps with reviews still required. **Leave Wizard** lets you work without those reviews. You can resume them on the same character. The local backup includes your review history. Copies, transfers and `.charakit` files leave it out.
+
 ## Ask the agent
+
+In the Wizard, **Queue this stage** adds a reminder. To have the agent do the work, send each request yourself and keep the command at the end. That command identifies this job and its private folder.
 
 <Steps>
 
@@ -48,7 +72,7 @@ From **Meshes** on, press **Approved picture** (Shift+S) to put the picture you 
 
 </Steps>
 
-One character works with an agent at a time. Meanwhile you can open the steps already passed to look at them; nothing on that character can be changed until the agent is done. The step says when the agent last reported. **Stop the agent's job** puts the character back as it was before the agent began. After 30 minutes without a sign the request is marked **Overdue, no report from the agent**: **Withdraw** puts the character back, **Close the job** keeps what was saved.
+One request can be open per project. While the agent works you can look at earlier steps. **Stop the agent's job** leaves the character as it was before the job. After 30 minutes without a report, the request shows **Overdue, no report from the agent**. In the original steps, **Withdraw** restores the character and **Close the job** keeps partial saves. Wizard jobs publish only when complete. A failure, a stop or closing an overdue job discards the unfinished work.
 
 However a job ends, the log in **Progress** says how, also when it ended while the Studio's browser tab was hidden. Did you ask for something again and it came back as it was? The job is done all the same, but the step names it: **this came back as it was before: Body · back**. Ask once more, with a clearer note.
 
@@ -80,7 +104,7 @@ You choose in step 2. The choice is fixed when you leave that step; going back t
 
 ## What it costs
 
-The Studio calls no paid service. Only your agent does, for a request you gave it. **Copy a request only when you agree to pay for the runs it names:** the agent then goes through its stages without asking at each one. It must ask before it buys credits or changes a plan.
+The Studio calls no paid service. The table lists what your agent may use. Check the price before each Tripo run. For Wizard requests, the agent must ask before each paid operation or upload to an external service. Copying a request does not start a run. The agent must also ask before buying credits or changing a plan.
 
 | Request | Tripo | The agent builds | My FBX files |
 |---|---|---|---|
@@ -97,9 +121,9 @@ Every image tool and mesh service gets your pictures. Do not use a character you
 
 ## Where the result goes
 
-- **Finish** keeps the VRM as a new version in the project. The character then opens in [Character](/docs/modules/character) and [Animation](/docs/modules/animation).
+- **Finish** saves a version in the project. If the same VRM is already there, the Studio reuses its version. The character then opens in [Character](/docs/modules/character) and [Animation](/docs/modules/animation).
 - **Export VRM** (Shift+E) downloads the file. It works in **Finished**, once **VRM details** names an **Author**. Name, author, contact and licence are written into the file.
-- **Export .charakit** (Shift+K) works at any step. It holds the whole character, to go on elsewhere with **Import .charakit**.
+- **Export .charakit** (Shift+K) works at any step. It holds the production files so you can continue elsewhere with **Import .charakit**.
 - The working files are in `<AAA_HOME>/projects/<project>/avatars/c_…`, one folder for each character. `AAA_HOME` is `~/AAAStudio/local` on macOS and Linux, `%LOCALAPPDATA%\AAAStudio\local` on Windows.
 
 For lighter copies of a finished character, see [Levels of detail](/docs/modules/character#levels-of-detail).
