@@ -5,15 +5,20 @@ import { t } from "../lang";
 import { langNow } from "../lang/setting";
 import type { studioGuide } from "../guide";
 import type { studioNotes } from "../notes";
-import type { Shot } from "../stagekit/shots";
+import { SIDES, type Shot } from "../stagekit/shots";
+import { part } from "../ui/chunks";
 import { commands, release, type Command } from "../ui/commands";
-import { onlyLook } from "../project/shared";
+import { downloadCommand } from "../project/model-file";
+import { saveCommand } from "../project/save";
+import { onlyLook, shared } from "../project/shared";
 import { numberDrafts } from "../ui/field";
 import { WORKSPACES, workspaceOf, type WorkspaceId } from "../workspaces";
 import type { Moves } from "./moves";
 import type { Camera, Shell, Timeline } from "./parts";
 import type { targets } from "./targets";
 import { undoCommands } from "./undo";
+
+const projectChunk = part(() => import("../project/panel"));
 
 /** Empties the search box that has the focus, as if by hand: its list shows every row again. */
 function clearSearch() {
@@ -93,7 +98,7 @@ export function pageCommands(o: {
 export function shellCommands(o: {
   sh: Pick<Shell, "ws" | "seen" | "open" | "bare" | "labels" | "focusRegion">;
   access: { has(id: WorkspaceId): boolean; why(id: WorkspaceId): string | undefined };
-  cam: Pick<Camera, "setShot" | "spin">;
+  cam: Pick<Camera, "setShot" | "side" | "all" | "spin" | "flat" | "bent">;
   /** The camera's buttons follow. */
   sync(): void;
   opens: ReturnType<typeof targets>;
@@ -101,11 +106,31 @@ export function shellCommands(o: {
 }): Command[] {
   const { sh, access, cam, sync, setWorkspace } = o;
   const { need, isShown, openPanel, showTarget, hideTarget } = o.opens;
+  // The keys of an exact side lie as on a number pad; they work where the camera's other keys do (mount/staging.ts).
+  const onPicture = { group: t("Camera"), scope: "viewport", enabled: () => !!document.getElementById("st-picture")?.checkVisibility(), why: () => t("the stage does not show here") } as const;
   return [
     { id: "camera.shot", title: t("Camera angle"), group: t("Camera"), run: (s) => (cam.setShot(s as Shot), sync()) },
+    ...SIDES.map((s): Command => ({ id: "camera.from." + s.id, title: s.title, keys: [s.key], ...onPicture, run: () => (cam.side(s.id), sync()) })),
+    { id: "camera.all", title: t("Show all of it, from the side you look from"), keys: ["0"], ...onPicture, run: () => (cam.all(), sync()) },
+    // On, it can be put off at any time.
+    {
+      id: "camera.flat",
+      title: t("Without perspective, or with it again"),
+      keys: ["9"],
+      ...onPicture,
+      enabled: () => onPicture.enabled() && (cam.flat || !cam.bent()),
+      why: () => (onPicture.enabled() && cam.bent()) || onPicture.why(),
+      tells: () => (onPicture.enabled() ? t("The picture keeps its perspective: {why}", { why: cam.bent() }) : undefined),
+      run: () => ((cam.flat = !cam.flat), sync()),
+    },
     { id: "camera.spin", title: t("Turn round by itself"), group: t("Camera"), run: () => ((cam.spin = !cam.spin), sync()) },
     // Its title says what is done there: Ctrl+K finds a command by these words ("save project" found nothing).
-    { id: "project.edit", title: t("Open the project and its assets: save, close, add or import models"), group: t("Navigation"), enabled: () => !onlyLook(), why: onlyLook, run: async (...[part]: unknown[]) => (await import("../project/panel")).openProject(true, part === "agents" ? part : undefined) },
+    { id: "project.edit", title: t("Open the project and its assets: save, close, add or import models"), group: t("Navigation"), enabled: () => !onlyLook(), why: onlyLook, run: async (...[at]: unknown[]) => (await projectChunk()).openProject(true, at === "agents" ? at : undefined) },
+    { id: "project.saves", title: t("Go back to an earlier save of the project"), group: t("Navigation"), enabled: () => !shared(), why: () => t("only the owner of the project sees its earlier saves"), run: async () => (await projectChunk()).openProject(true, "saves") },
+    saveCommand,
+    downloadCommand,
+    // The browser asks about unsaved work itself.
+    { id: "page.reload", title: t("Reload the page"), group: t("Navigation"), run: () => location.reload() },
     { id: "ui.show", title: t("Open"), group: t("Navigation"), run: (id) => showTarget(need(id)) },
     {
       id: "ui.toggle",

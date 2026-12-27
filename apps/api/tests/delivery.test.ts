@@ -34,7 +34,7 @@ const parts = async function* (b: Buffer, n = Math.max(7, b.length >> 10)) { for
 /** What a Studio on another computer would send. */
 function packed(models: Model[], change: (doc: any) => unknown = (d) => d, into?: Contents['into']) {
   const doc = change({
-    note: 'Bến cảng', removed: ['ogre'], labels: { tacet: 'Người gác' }, cues: { parry: 0.4 }, presets: '[]', view: '?ch=tacet&f=12',
+    note: 'Bến cảng', removed: ['ogre'], labels: { crane: 'Người gác' }, cues: { parry: 0.4 }, presets: '[]', view: '?ch=crane&f=12',
     extensions: { 'some.tool': { version: 3, data: { kept: 'as it is' } } }, // of a tool this Studio does not know
     models: models.map(({ id, label }) => ({ id, label, rev: 7 })), // its versions there: here each begins at 1
   })
@@ -77,7 +77,7 @@ test('three models and the document arrive, and are what was sent', () => on(asy
   const now = await editor(s, await register(s, project), undefined, project) as any
   assert.equal(now.revision, revision)
   assert.deepEqual(now.state.models.map((m: any) => [m.id, m.label, m.rev]), it.list.models.map((m) => [m.id, m.label, 1]))
-  assert.deepEqual([now.state.note, now.state.labels, now.state.removed, now.state.cues, now.state.view], ['Bến cảng', { tacet: 'Người gác' }, ['ogre'], { parry: 0.4 }, ''])
+  assert.deepEqual([now.state.note, now.state.labels, now.state.removed, now.state.cues, now.state.view], ['Bến cảng', { crane: 'Người gác' }, ['ogre'], { parry: 0.4 }, ''])
   assert.deepEqual(now.state.extensions['some.tool'], { version: 3, data: { kept: 'as it is' } })
   for (const [i, m] of it.list.models.entries()) {
     const file = await s.one('select f.hash,v.metadata from version_files f join asset_versions v using(project,asset,rev) where project=? and asset=? and rev=1', project, m.id)
@@ -181,7 +181,7 @@ test('the list has a form of its own', () => {
   no({ ...list, format: 3 }, 'DELIVERY_NEWER')
   no({ ...list, format: 2 }) // the second form is for characters and notes
   for (const bad of [null, [], 'x', {}, { ...list, path: '../x' }, { ...list, name: '' }, { ...list, name: 'x'.repeat(81) }]) no(bad)
-  for (const bad of [{ id: 'hiyuki' }, { id: '../x' }, { hash: 'x' }, { bytes: 0 }, { bytes: 1.5 }, { bytes: 1e12 }, { label: '' }, { file: 'x' }, { rights: { ...one.rights, scope: 'public' } }]) no({ ...list, models: [{ ...one, ...bad }] })
+  for (const bad of [{ id: 'keeper' }, { id: '../x' }, { hash: 'x' }, { bytes: 0 }, { bytes: 1.5 }, { bytes: 1e12 }, { label: '' }, { file: 'x' }, { rights: { ...one.rights, scope: 'public' } }]) no({ ...list, models: [{ ...one, ...bad }] })
   no({ ...list, document: { ...list.document, bytes: DOCUMENT_LIMIT + 1 } })
   // What the store would refuse in the end is refused before anybody is asked.
   const free = { scope: 'redistributable', author: 'Mai', source: '', licence: 'CC0' }
@@ -231,9 +231,9 @@ test('again: what one side changed is taken, and nothing of the other is lost', 
   const p = await came(s, [sword, shield, bow])
   // Online: a name, a level, a preset, a word of the note, and a model of its own.
   await p.save((d) => {
-    d.labels.tacet = 'Người gác cổng'
+    d.labels.crane = 'Người gác cổng'
     d.extensions['cue-levels'].data = { parry: 0.4, dash: 1.5 }
-    d.extensions['vfx.placed'] = { version: 1, data: JSON.stringify({ aa: { effect: 'fire', item: 'tacet' } }) }
+    d.extensions['vfx.placed'] = { version: 1, data: JSON.stringify({ aa: { effect: 'fire', item: 'crane' } }) }
     d.models = d.models.map((m: any) => (m.id === bow.id ? { ...m, label: 'Cung dài' } : m))
   })
   // On the computer: the note, another level, a new file for the sword, the shield is gone, a staff is new, a tool's data.
@@ -246,10 +246,10 @@ test('again: what one side changed is taken, and nothing of the other is lost', 
 
   const revision = await p.add(p.since, {}, list), { state, ...now } = await p.now()
   assert.deepEqual([now.revision, revision, await p.revisions()], [3, 3, 3], 'one revision')
-  assert.deepEqual([state.note, state.labels, state.cues], ['Bến cảng đêm', { tacet: 'Người gác cổng' }, { parry: 0.4, dash: 1.5, clang: 0.2 }])
+  assert.deepEqual([state.note, state.labels, state.cues], ['Bến cảng đêm', { crane: 'Người gác cổng' }, { parry: 0.4, dash: 1.5, clang: 0.2 }])
   assert.deepEqual(state.models.map((m: any) => [m.id, m.label, m.rev]), [[sword.id, 'Kiếm', 2], [bow.id, 'Cung dài', 1], [staff.id, 'Trượng', 1]])
   assert.equal(now.modelHashes[sword.id], hash(sharper.bytes))
-  assert.deepEqual([JSON.parse(state.extensions['vfx.placed'].data), state.extensions['some.tool'].data], [{ aa: { effect: 'fire', item: 'tacet' } }, { kept: 'another' }])
+  assert.deepEqual([JSON.parse(state.extensions['vfx.placed'].data), state.extensions['some.tool'].data], [{ aa: { effect: 'fire', item: 'crane' } }, { kept: 'another' }])
   // The same once more: there is nothing to write.
   const next = sinceOf(list), same = await p.again([sharper, bow, staff], (d) => ({ ...d, note: 'Bến cảng đêm', cues: { parry: 0.4, clang: 0.2 }, extensions: { ...d.extensions, 'some.tool': { version: 3, data: { kept: 'another' } } } }), { since: next.document })
   assert.deepEqual((await compare(s, p.project, same, next)).changes, [])
@@ -267,9 +267,9 @@ test('again: what one side changed is taken, and nothing of the other is lost', 
 test('again: what both changed waits for an answer, and an answer counts only for what it was given to', () => on(async (s) => {
   const sword = of('Kiếm'), p = await came(s, [sword])
   await p.save((d) => { d.note = 'online'; d.extensions['cue-levels'].data = { parry: 0.9 }; d.models[0].label = 'Kiếm online'; d.labels = {} })
-  const list = await p.again([{ ...sword, label: 'Kiếm ở nhà', bytes: glb({ nodes: [{ name: 'mới' }] }) }], (d) => ({ ...d, note: 'ở nhà', cues: { parry: 0.1 }, labels: { tacet: 'Khác' }, removed: [] }))
+  const list = await p.again([{ ...sword, label: 'Kiếm ở nhà', bytes: glb({ nodes: [{ name: 'mới' }] }) }], (d) => ({ ...d, note: 'ở nhà', cues: { parry: 0.1 }, labels: { crane: 'Khác' }, removed: [] }))
   const it = await compare(s, p.project, list, p.since)
-  assert.deepEqual(it.asks.map((a) => a.field).sort(), ['entry cue-levels parry', 'label tacet', 'model-label ' + sword.id, 'note'])
+  assert.deepEqual(it.asks.map((a) => a.field).sort(), ['entry cue-levels parry', 'label crane', 'model-label ' + sword.id, 'note'])
   const level = it.asks.find((a) => a.here.change === 'level')!
   assert.deepEqual([level.here.from, level.here.to, level.there.to], [0.4, 0.1, 0.9])
   assert.equal(it.asks.find((a) => a.here.change === 'asset-name')!.there.how, 'removed')
@@ -298,7 +298,7 @@ test('again: what both changed waits for an answer, and an answer counts only fo
   assert.equal(await p.revisions(), 6, 'nothing was written')
   await p.add(p.since, { ...all('here'), note: { keep: 'there', of: now.asks[0].of } }, list)
   const { state } = await p.now()
-  assert.deepEqual([state.note, state.cues, state.labels, state.removed], ['online, and later', { parry: 0.1 }, { tacet: 'Khác' }, ['wolf']])
+  assert.deepEqual([state.note, state.cues, state.labels, state.removed], ['online, and later', { parry: 0.1 }, { crane: 'Khác' }, ['wolf']])
   assert.deepEqual(state.models.map((m: any) => [m.label, m.rev]), [['Kiếm ở nhà', 2]])
 }))
 
@@ -344,11 +344,11 @@ test('again: the first time into a project with things of its own, and together 
 const placed = (all: object) => ({ 'vfx.placed': { version: 1, data: JSON.stringify(all) } })
 test('again: whatever stands in a document can be told, and taken back', () => on(async (s) => {
   const p = await came(s, []), odd = { html: '<b>x</b>' }
-  await p.save((d) => { d.extensions['vfx.placed'] = { version: 1, data: JSON.stringify({ gone: null, was: { effect: 'fire', item: 'tacet', clip: odd, frame: 1.5 } }) } })
-  const list = await p.again([], (d) => ({ ...d, extensions: { ...d.extensions, ...placed({ aa: null, bb: 7, cc: { effect: odd, item: 'tacet' }, dd: { effect: 'fire', item: 'tacet', clip: 'H1', frame: 'soon' }, ['__proto__x']: [] }) } }))
+  await p.save((d) => { d.extensions['vfx.placed'] = { version: 1, data: JSON.stringify({ gone: null, was: { effect: 'fire', item: 'crane', clip: odd, frame: 1.5 } }) } })
+  const list = await p.again([], (d) => ({ ...d, extensions: { ...d.extensions, ...placed({ aa: null, bb: 7, cc: { effect: odd, item: 'crane' }, dd: { effect: 'fire', item: 'crane', clip: 'H1', frame: 'soon' }, ['__proto__x']: [] }) } }))
   const it = await compare(s, p.project, list, p.since), effect = it.changes.filter((c) => c.change === 'placed-effect')
   assert.deepEqual(kinds(effect), ['placed-effect __proto__x added', 'placed-effect aa added', 'placed-effect bb added', 'placed-effect cc added', 'placed-effect dd added'])
-  assert.deepEqual(effect.flatMap((c) => (c.where ? [[c.id, c.where.effect, c.where.item, c.where.clip, c.where.frame]] : [])), [['dd', 'fire', 'tacet', 'H1', undefined]])
+  assert.deepEqual(effect.flatMap((c) => (c.where ? [[c.id, c.where.effect, c.where.item, c.where.clip, c.where.frame]] : [])), [['dd', 'fire', 'crane', 'H1', undefined]])
   assert.ok(!JSON.stringify(it).includes('<b>'), 'only words are told')
   const revision = await p.add(p.since, {}, list), before = (await p.now()).state.extensions['vfx.placed'].data
   assert.equal(Object.keys(JSON.parse(before)).length, 7)
@@ -357,13 +357,13 @@ test('again: whatever stands in a document can be told, and taken back', () => o
 }))
 
 test('again: the sounds placed on clips come one by one, as the effects do', () => on(async (s) => {
-  const heard = (all: object) => ({ 'sfx.placed': { version: 1, data: JSON.stringify(all) } }), sound = (frame: number, more: object = {}) => ({ sound: 'slot:sfx_dodge_whoosh', item: 'hiyuki', clip: 'HYK_H1', frame, level: 1, ...more })
+  const heard = (all: object) => ({ 'sfx.placed': { version: 1, data: JSON.stringify(all) } }), sound = (frame: number, more: object = {}) => ({ sound: 'slot:swing', item: 'keeper', clip: 'HBR_H1', frame, level: 1, ...more })
   const p = await came(s, []), now = async () => JSON.parse((await p.now()).state.extensions['sfx.placed'].data)
   await p.save((d) => { Object.assign(d.extensions, heard({ here: sound(3), odd: null })) })
   const list = await p.again([], (d) => ({ ...d, extensions: { ...d.extensions, ...heard({ there: sound(12), odd2: { sound: 7 } }) } }))
   const it = await compare(s, p.project, list, p.since), [added] = it.changes.filter((c) => c.id === 'there')
   assert.deepEqual([kinds(it.changes), it.asks], [['placed-sound odd2 added', 'placed-sound there added'], []])
-  assert.deepEqual([added.name, added.where], ['slot:sfx_dodge_whoosh', { sound: 'slot:sfx_dodge_whoosh', item: 'hiyuki', clip: 'HYK_H1', frame: 12 }])
+  assert.deepEqual([added.name, added.where], ['slot:swing', { sound: 'slot:swing', item: 'keeper', clip: 'HBR_H1', frame: 12 }])
   await p.add(p.since, {}, list)
   assert.deepEqual(Object.keys(await now()).sort(), ['here', 'odd', 'odd2', 'there'])
   // Moved on both sides: one question, and the answer that stands.
@@ -414,7 +414,7 @@ test('again: "as it is here" is what stood on the page, not what came after the 
   const { at, it } = await compareAt(s, p.project, list, p.since), keep = (side: 'here' | 'there') => ({ note: { keep: side, of: it.asks[0].of } })
   assert.deepEqual([at, it.asks.map((a) => a.field)], [2, ['note']])
   // What this would change is as it was: another save meanwhile is no reason to ask.
-  await p.save((d) => { d.labels.tacet = 'Khác' })
+  await p.save((d) => { d.labels.crane = 'Khác' })
   assert.equal(await p.add(p.since, keep('here'), list, { at }), 4)
   // Taken back online, the level is as it was before; nothing that the last page showed would write it again.
   await p.undo(4)
@@ -481,14 +481,14 @@ test('again: the first time, what the other side took out is a question', () => 
 }))
 
 test('again: an empty part is none, and a choice between two entries shows where they differ', () => on(async (s) => {
-  const p = await came(s, [], (d) => ({ ...d, extensions: placed({ aa: { effect: 'fire', item: 'tacet', scale: 1 } }) }))
-  await p.save((d) => { d.extensions['vfx.placed'].data = JSON.stringify({ aa: { effect: 'fire', item: 'tacet', scale: 1.5 } }); d.extensions['some.tool'] = { version: 1, data: '' } })
-  const list = await p.again([], (d) => ({ ...d, extensions: { ...placed({ aa: { effect: 'fire', item: 'tacet', scale: 2 } }), 'other.tool': { version: 1, data: '' } } })), it = await compare(s, p.project, list, p.since)
+  const p = await came(s, [], (d) => ({ ...d, extensions: placed({ aa: { effect: 'fire', item: 'crane', scale: 1 } }) }))
+  await p.save((d) => { d.extensions['vfx.placed'].data = JSON.stringify({ aa: { effect: 'fire', item: 'crane', scale: 1.5 } }); d.extensions['some.tool'] = { version: 1, data: '' } })
+  const list = await p.again([], (d) => ({ ...d, extensions: { ...placed({ aa: { effect: 'fire', item: 'crane', scale: 2 } }), 'other.tool': { version: 1, data: '' } } })), it = await compare(s, p.project, list, p.since)
   assert.deepEqual([it.changes, it.stays, it.asks.map((a) => [a.field, a.here.detail, a.there.detail])], [[], [], [['entry vfx.placed aa', 'scale 2', 'scale 1.5']]])
 }))
 
 test('again: no two questions have one name, and no part has a name that means something else', () => on(async (s) => {
-  const ext = (entry: string, part: string) => ({ ...placed({ a: { effect: 'fire', item: 'tacet', by: entry } }), 'vfx.placed.a': { version: 1, data: { v: part } } }), tool = { constructor: { version: 1, data: { x: 1 } } }
+  const ext = (entry: string, part: string) => ({ ...placed({ a: { effect: 'fire', item: 'crane', by: entry } }), 'vfx.placed.a': { version: 1, data: { v: part } } }), tool = { constructor: { version: 1, data: { x: 1 } } }
   const p = await came(s, [], (d) => ({ ...d, extensions: { ...ext('base', 'base'), ...tool } }))
   await p.save((d) => { Object.assign(d.extensions, ext('online', 'online')); delete d.extensions.constructor })
   const list = await p.again([], (d) => ({ ...d, extensions: { ...ext('home', 'home'), ...tool } })), it = await compare(s, p.project, list, p.since)
@@ -514,7 +514,7 @@ test('again: a part of another version is one value, and what cannot be joined e
     console.error = says
   }
   // The list of what was done goes on when a part cannot be read entry by entry any more.
-  const q = await came(s, []), one = await q.again([], (d) => ({ ...d, extensions: { ...d.extensions, ...placed({ a: { effect: 'fire', item: 'tacet' } }) } })), first = await q.add(q.since, {}, one), last = sinceOf(one, q.since)
+  const q = await came(s, []), one = await q.again([], (d) => ({ ...d, extensions: { ...d.extensions, ...placed({ a: { effect: 'fire', item: 'crane' } }) } })), first = await q.add(q.since, {}, one), last = sinceOf(one, q.since)
   await q.add(last, {}, await q.again([], (d) => ({ ...d, extensions: { ...d.extensions, ...v2(1) } }), { since: last.document }))
   const did = (await agentWork(s, await register(s, q.project), q.project, { action: 'agents' }, undefined, 'user')) as any
   assert.deepEqual(did.changes.map((c: any) => [c.revision, c.undo]), [[first + 1, true], [first, false]])
@@ -537,7 +537,7 @@ test('again: the page has to be looked at once more when what it was made from i
 }))
 
 test('again: a part that is not written on the computer is an empty one', () => on(async (s) => {
-  const fire = { effect: 'fire', item: 'tacet' }, p = await came(s, [], (d) => ({ ...d, extensions: placed({ a: fire }) }))
+  const fire = { effect: 'fire', item: 'crane' }, p = await came(s, [], (d) => ({ ...d, extensions: placed({ a: fire }) }))
   await p.save((d) => { Object.assign(d.extensions, placed({ a: fire, online: fire })) })
   const list = await p.again([], (d) => ({ ...d, extensions: {} })), it = await compare(s, p.project, list, p.since)
   assert.deepEqual([it.asks, kinds(it.changes), kinds(it.stays)], [[], ['placed-effect a removed'], ['placed-effect online added']])
@@ -546,7 +546,7 @@ test('again: a part that is not written on the computer is an empty one', () => 
 }))
 
 test('again: what is written down is text that a database gives back', () => on(async (s) => {
-  const p = await came(s, []), list = await p.again([], (d) => ({ ...d, note: 'x'.repeat(198) + '😀 and more, a\0b', labels: { tacet: 'c\0d' }, extensions: { ...placed({ 'e\0f': 1 }), 'vfx.effects': { version: 1, data: { fire: { colors: ['\ud83d'] } } } } }))
+  const p = await came(s, []), list = await p.again([], (d) => ({ ...d, note: 'x'.repeat(198) + '😀 and more, a\0b', labels: { crane: 'c\0d' }, extensions: { ...placed({ 'e\0f': 1 }), 'vfx.effects': { version: 1, data: { fire: { colors: ['\ud83d'] } } } } }))
   assert.deepEqual(kinds((await compare(s, p.project, list, p.since)).changes).filter((k) => /placed/.test(k)), ['part vfx.placed added'])
   const revision = await p.add(p.since, {}, list), did = (await agentWork(s, await register(s, p.project), p.project, { action: 'agents' }, undefined, 'user')) as any, { metadata } = await s.one("select metadata from asset_versions where project=? and rev=? and asset like '%studio%'", p.project, revision)
   assert.ok(!/\\u0000|\\ud83d/i.test(metadata as string), metadata as string)

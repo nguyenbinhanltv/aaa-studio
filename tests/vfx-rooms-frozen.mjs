@@ -1,6 +1,6 @@
 // A library room in the Studio against the lab it replaces (docs/roadmap.md loop V7, "Rủi ro": a pass written for
-// the lab's composer may read tDiffuse in another colour space). The lab page is built from git tag vfx-library-frozen
-// with the library's own build.mjs, the room is opened in a build of the Studio, both are put in the same state on a
+// the lab's composer may read tDiffuse in another colour space). The lab page is built from the sealed lab
+// (tests/fixtures/vfx-labs) and the library's modules with the library's own build.mjs, the room is opened in a build of the Studio, both are put in the same state on a
 // drawing buffer of the same size, and the two pictures are compared pixel by pixel. Outside the gate: it bundles the
 // sealed labs with esbuild into work/vfx-frozen (outside git). Headless and muted, port 14246.
 // Studio v3 N2: a room stands on the shared stage, not on its lab's backdrop. The pictures compare the content only:
@@ -10,25 +10,26 @@
 // blended over the backdrop, fogged towards it and tone-mapped with it. And, without a browser, no room or material
 // sample sets a background or fog or builds a floor disc or grid of its own.
 //   node tests/vfx-rooms-frozen.mjs <buildDir> [room...]      rooms: arts brush tempest bloom moon wyrm trinity koi prism (default all)
+import './lib/harbour.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { pathToFileURL } from 'node:url'
 import { buildDir, launch } from './lib/studio-page.mjs'
-import { git, LIBRARY, sealed, TAG } from './lib/frozen.mjs'
+import { against, LABS, root } from './lib/frozen.mjs'
 
 const USAGE = 'node tests/vfx-rooms-frozen.mjs <buildDir> [room...]   (rooms: arts brush tempest bloom moon wyrm trinity koi prism)'
 const outDir = buildDir(USAGE, true)
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
-// ---- The sealed labs: the library's top-level files as they were at the tag, next to the project's node_modules.
+// ---- The sealed labs beside the library's modules, as they lay together, next to the project's node_modules. Both are
+// what was sealed, byte for byte.
 const frozen = path.join(fs.realpathSync(path.join(root, 'work')), 'vfx-frozen')
 fs.rmSync(frozen, { recursive: true, force: true })
 fs.mkdirSync(frozen, { recursive: true })
-for (const line of git('ls-tree', TAG, LIBRARY + '/').split('\n')) {
-  const m = /^\d+ blob \w+\t(.+)$/.exec(line)
-  if (m) fs.writeFileSync(path.join(frozen, path.basename(m[1])), sealed(path.basename(m[1])))
+for (const [folder, beside] of [[LABS], ['packages/vfx/library', /\.d\.mts$/]]) {
+  assert.deepEqual(against(folder, beside).wrong, [], folder + ' is not what was sealed')
+  for (const f of fs.readdirSync(path.join(root, folder))) if (/(?<!\.d)\.(mjs|(mjs|html)\.txt)$/.test(f)) fs.copyFileSync(path.join(root, folder, f), path.join(frozen, f.replace(/\.txt$/, '')))
 }
 const { bundle } = await import(pathToFileURL(path.join(frozen, 'build.mjs')).href)
 
@@ -352,7 +353,7 @@ let failed = 0
 try {
   const studio = await browser.newPage({ viewport: { width: 1366, height: 768 } })
   studio.on('pageerror', (e) => errors.push('studio ' + e.message))
-  await studio.goto(demoURL(server.resolvedUrls.local[0] + 'studio?item=hiyuki'))
+  await studio.goto(demoURL(server.resolvedUrls.local[0] + 'studio?item=keeper'))
   await studio.waitForSelector('canvas[data-ready]', { timeout: 90000 })
   await studio.waitForFunction(() => window.__studio?.vfx, null, { timeout: 30000 })
   for (const id of rooms) {

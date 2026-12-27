@@ -1,0 +1,3 @@
+# The sealed effect library is compared byte for byte (tests/lib/frozen.mjs): no line-ending conversion on any computer.
+packages/vfx/library/*.mjs -text
+tests/fixtures/vfx-labs/* -text

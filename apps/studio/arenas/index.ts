@@ -3,13 +3,14 @@
 // the Studio mounts and compiled (renderer.compileAsync, into the target the game draws to, each arena as it stands when
 // shown, its backgrounds drawn once) before the first switch, and again once the first item is fully on stage if it
 // brought a light of its own, so switching arenas or the stage's mode links no shader program. They share the game's
-// environment probe, baked from the Torii sanctuary (projects/studio-demo/runtime/world/world.ts): reflections on the grid carry Torii's
+// environment probe, baked from the Torii sanctuary (Studio Demo's runtime/world/world.ts): reflections on the grid carry Torii's
 // colours, which keeps the baseline pictures comparable.
 // Studio v3 N1: arena 1 is the shared stage (apps/studio/stagekit/), where every item opens; the ink-wash stage and the
 // old arena are test backdrops the Phòng tập picks (apps/studio/mount/stagemode.ts).
 import * as T from "three";
 import type { LightRig } from "../../../packages/core/lights";
 import { stageKit } from "../stagekit";
+import { needPicture } from "../../../packages/renderer/covered";
 import { renderHooks } from "../renderhooks";
 import type {Arena, ArenaId, EnvironmentCapability} from "../../../packages/project-api/environment"
 export type {Arena, ArenaId, Ground} from "../../../packages/project-api/environment"
@@ -48,7 +49,11 @@ export function arenaBook(scene: T.Scene, rig: LightRig, env: EnvironmentCapabil
       counting = null;
     }
   });
-  const drawn = () => new Promise<void>((resolve) => seen.push(resolve));
+  const drawn = () =>
+    new Promise<void>((resolve) => {
+      const done = needPicture();
+      seen.push(() => (done(), resolve()));
+    });
 
   function show() {
     // The shared stage keeps its floor under a prop (it stands on the turntable); the ink-wash stage hides its own.
@@ -170,9 +175,11 @@ export function arenaBook(scene: T.Scene, rig: LightRig, env: EnvironmentCapabil
       return direct.call(this, camera, s, geometry, material, object, group);
     };
     counting = c;
+    const done = needPicture();
     try {
       return await n;
     } finally {
+      done();
       r.renderBufferDirect = direct;
     }
   }

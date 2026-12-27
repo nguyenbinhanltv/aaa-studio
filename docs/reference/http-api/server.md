@@ -50,12 +50,12 @@ GET http://127.0.0.1:47831/studio-api/v1
   "keys": "<AAA_HOME>/sessions/<project>/read.key",
   "projects": [
     {
-      "id": "studio-demo",
-      "name": "Studio Demo",
+      "id": "harbour",
+      "name": "Harbour",
       "kind": "package",
       "editable": true,
-      "contents": "/studio-api/v1/projects/studio-demo/contents",
-      "history": "/studio-api/v1/projects/studio-demo/history"
+      "contents": "/studio-api/v1/projects/harbour/contents",
+      "history": "/studio-api/v1/projects/harbour/history"
     }
   ],
   "sending": null

@@ -51,7 +51,7 @@ const FAULTS = {
   BAD_PROJECT_ID: [400, 'The project id is not valid.', 'Use a to z, 0 to 9, - and _, up to 64 characters. List the projects to see their ids.'],
   PROJECT_NOT_FOUND: [404, 'This project is not on this computer.', 'List the projects to see their ids.'],
   PROJECT_UNSUPPORTED: [404, 'The project has only project.json; its Studio part (studio/index.ts) is missing.', 'Add projects/<id>/studio/index.ts and name it as "integration".'],
-  PROJECT_INVALID: [422, 'The project.json of this project breaks a rule.', 'The sentence says which one. Correct the file.'],
+  PROJECT_INVALID: [422, 'A file of this project breaks a rule.', 'The sentence says which one. Correct the file.'],
   PROJECT_NOT_AUTHORIZED: [403, 'The project is on this computer but not in the list that may be opened (AAA_PROJECTS).', 'Only the owner of the computer changes that list.'],
   NOT_EDITABLE: [403, 'The project has data only (AAA_PROJECTS) and no Studio workspace to edit it in.', 'Use the catalogue\'s routes (assets, bundles, releases) for it.'],
   CAPABILITY_MISSING: [404, 'The project does not have what this tool needs.', 'Name the capability in projects/<id>/project.json if the project should have it.'],
@@ -77,7 +77,7 @@ const FAULTS = {
   EXTENSION_LIMIT: [413, 'The document has too many parts, or one of them is too large.', 'Up to 64 parts of 500,000 characters each.'],
   EXTENSION_CONFLICT: [422, 'A part came twice with two different changes: in "extensions" and in its old field.', 'Send it once, in "extensions".'],
   BACKUP_FAILED: [503, 'The copy that is kept before a reset could not be written.', 'The document is unchanged. Check the disk, then try again.'],
-  NO_BACKUP: [422, 'There is no copy of that revision.', 'Use one of the revisions in "backups" of the document.'],
+  NO_BACKUP: [422, 'That save is not kept any more.', 'The history of the project lists the saves that are.'],
 
   // What an agent changes (changes.ts).
   AGENTS_LOOK_ONLY: [403, 'The user lets agents only look at this project.', 'Tell the user what you want to change. They allow it in the Studio, in the panel Assets of this project: Agents, "May edit".'],
@@ -222,6 +222,8 @@ const WORKSHOP = {
   request_done: [409, 'This request has already ended.', 'Stop working on it.'],
   not_ready: [409, 'The result is not complete yet. Register what the next step needs, then complete again.', 'See the text of the request.'],
   bad_stage: [409, 'This request cannot do that now.', 'Read the character, or requests/current, to see the step it is at.'],
+  nothing_kept: [409, 'The state from before this job is not kept any more.', 'Only the last job of a character can be taken back, until the next one begins.'],
+  request_waiting: [409, 'A request for this character waits for the agent. Take that request back first.', 'Read requests/current to see it.'],
   too_large: [413, 'The file is too large.', 'Send a smaller file.'],
   broken: [422, 'The character data cannot be read.', 'Restore the character from an export or a backup.'],
   broken_file: [422, 'A file of this character is damaged.', 'Make the step again that made the file.'],

@@ -3,7 +3,8 @@
 // is given back at once: nothing of the stage behind the window is touched. Loaded only when there is one to draw.
 import * as T from 'three'
 import { VRMUtils } from '@pixiv/three-vrm'
-import { isVrm, loadVrm, vrmLoader } from '../characters/vrm'
+import { isVrm } from '../characters/is-vrm'
+import { loadVrm, vrmLoader } from '../characters/vrm'
 
 const W = 384,
   H = 512

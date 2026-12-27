@@ -7,3 +7,10 @@ metadata:
   annotations:
     # It holds the Secret made by hand and the project store: Argo CD may never delete it.
     argocd.argoproj.io/sync-options: Prune=false,Delete=false
+---
+# Every pod here fetches its image with this key (k8s/image.sh): the Studio's image is private.
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: default }
+automountServiceAccountToken: false
+imagePullSecrets: [{ name: studio-image }]

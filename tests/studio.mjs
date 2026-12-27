@@ -1,7 +1,8 @@
-// The Studio on the Studio Demo project: every item, every VFX entry, the timeline, notes, keys and the camera's
-// framing. Headless and muted.
+// The Studio on harbour: every item, every VFX entry, the timeline, notes, keys and the camera's framing. Headless and
+// muted.
 //   node tests/studio.mjs [outDir]      (default dist, after a build; SHOTS=<folder> keeps screenshots)
 // Notes go to a temporary folder: the user's own (notes/studio) are never opened.
+import './lib/harbour.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import { chromium } from 'playwright-core'
 import { show, toggle } from './lib/studio-page.mjs'
@@ -21,18 +22,15 @@ const base = server.resolvedUrls.local[0]
 const errors = []
 const report = {}
 
-// What each VFX entry must put on the stage: a clip of the boss. A new entry in projects/studio-demo/studio/effects/moves.ts has to be added
-// here. Since 2026-12-21 the construct's two strikes are the only entries: Qingxiao's went with her, and the stand-in
-// fighter (projects/studio-demo/content/practice/stand-in.ts) has no moves and no item.
-const FX = {
-  tacet: { parry: 'Strike_Parry', dodge: 'Strike_Dodge' },
-}
-// Items stand on the stage and go through the framing loop below. Effect sources are not items: they come from
-// window.__studio.vfx.sources() (Studio v2 V1; tests/studio-vfx.mjs checks them) and never show as a .st-item.
-const ITEMS = ['hiyuki', 'ta-hoi-yen', 'tacet', 'w:xuyen-vu']
-// HIYUKI's clips (projects/studio-demo/studio/avatar.ts, 60 fps): the timeline, its hit ticks and the notes are tried on one of her
-// combat clips, which lands three times.
-const CLIP = 'HYK_CHAIN_1'
+// Items stand on the stage. Effect sources are not items: they come from window.__studio.vfx.sources() (Studio v2 V1;
+// tests/studio-vfx.mjs checks them) and never show as a .st-item.
+const ITEMS = ['keeper', 'harbourmaster', 'crane', 'w:boathook']
+// Those that go through the framing loop below: the harbourmaster's file is in no copy of the repository.
+const FRAMED = ITEMS.filter((id) => id !== 'harbourmaster')
+// The moves of the crane (tests/fixtures/projects/harbour/content/crane.ts): of the two only the drop raises dust.
+const MOVES = { raise: false, drop: true }
+// The keeper's clip (content/keeper.ts, 60 fps, 2 s) that lands twice: the timeline, its hit ticks and the notes are tried on it.
+const CLIP = 'HBR_H2'
 const SOURCES = ['fx', 'clip', 'spec']
 
 async function open(url, width = 1366, height = 768) {
@@ -44,7 +42,7 @@ async function open(url, width = 1366, height = 768) {
   page.on('request', (r) => { if (/\/studio-[^/]*\.(js|css)$/.test(r.url())) page.chunks.push(r.url()) })
   await page.goto(demoURL(base + url))
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
-  // Studio v2 G9b: __studio.ready settles once the first item is on stage; it gives the item and the set the page loaded.
+  // Studio v2 G9b: __studio.ready settles once the first item is on stage, and names it.
   if (url.startsWith('studio')) {
     await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 30000 })
     page.ready = await page.evaluate(() => window.__studio.ready)
@@ -60,17 +58,8 @@ const shot = async (page, name) => {
 }
 
 try {
-  // ---- The test hook ?qa: the bare fight, no Studio (/ is the Studio since Studio v2 G6: tests/no-game.mjs) ----
-  {
-    const page = await open('?story=0&qa')
-    for (const s of ['#panel', '#audioMix summary']) assert(await seen(page, s), '?qa lost ' + s)
-    assert.deepEqual(page.chunks, [], '?qa loads studio code')
-    await page.close()
-  }
-
   // ---- The studio ----
-  // Studio v2 G9b: no ?item, so the page loads the whole set (the fight, the only slot since 2026-12-21) and opens on
-  // the first item, HIYUKI; every item of the tree can be chosen on one page.
+  // No ?item: the page opens on the first item, the keeper; every item of the tree can be chosen on one page.
   const page = await open('studio')
   const wait = (ms) => page.waitForTimeout(ms)
   const key = async (k) => { await page.keyboard.press(k); await wait(150) }
@@ -80,8 +69,8 @@ try {
 
   assert(page.chunks.length > 0, 'no studio code on /studio')
   const first = await state()
-  assert(first.item === 'hiyuki' && first.backdrop === 'studio', 'studio opens on ' + JSON.stringify(first))
-  assert.deepEqual(page.ready, { item: 'hiyuki', set: { fight: false } }, '__studio.ready on /studio')
+  assert(first.item === 'keeper' && first.backdrop === 'studio', 'studio opens on ' + JSON.stringify(first))
+  assert.equal(page.ready.item, 'keeper', '__studio.ready on /studio')
   assert(await page.evaluate(() => window.__studio.notes.online), 'notes server not found')
   assert.deepEqual(await page.$$eval('[data-hook="tree-item"]', (n) => n.map((b) => b.dataset.item)), ITEMS)
   for (const group of SOURCES) {
@@ -119,15 +108,15 @@ try {
   await toggle(page, 'panel:inspector'); await wait(300)
   const midFolded = await cellMid()
   assert(midFolded > midOpen + 100, 'folding the inspector does not widen the viewport: ' + [midOpen, midFolded])
-  for (const id of ITEMS) {
-    // HIYUKI's GLB and Tạ Hồi Yến's VRM load the first time each is chosen.
-    await choose(id, id[0] === 'w' ? 1100 : id === 'hiyuki' || id === 'ta-hoi-yen' ? 2500 : 600)
+  for (const id of FRAMED) {
+    // The keeper's file loads the first time it is chosen.
+    await choose(id, id === 'keeper' ? 2500 : 1100)
     const f = await framed(), what = id + ' ' + JSON.stringify(f, (k, v) => (typeof v === 'number' ? Math.round(v) : v))
     assert((await state()).item === id, 'not chosen: ' + id)
     assert(f.top >= f.safe[0] - 2 && f.bottom <= f.safe[1] + 2 && Math.abs(f.x - f.mid) < 12 && Math.abs(f.mid - midFolded) < 1 && f.bottom - f.top > (f.safe[1] - f.safe[0]) * 0.45, 'badly framed with the inspector folded: ' + what)
   }
   await toggle(page, 'panel:inspector'); await wait(300)
-  for (const id of ITEMS) {
+  for (const id of FRAMED) {
     await choose(id, id[0] === 'w' ? 1100 : 600)
     const f = await framed(), what = id + ' ' + JSON.stringify(f, (k, v) => (typeof v === 'number' ? Math.round(v) : v))
     assert((await state()).item === id, 'not chosen: ' + id)
@@ -136,48 +125,40 @@ try {
     await shot(page, 'item-' + id)
   }
 
-  // Every VFX entry plays its own move.
+  // Every VFX entry plays its own move: the dust shows how far, by the shader's own numbers.
   report.vfx = 0
-  for (const [id, want] of Object.entries(FX)) {
-    await choose(id)
-    assert.deepEqual(await page.$$eval('[data-cmd="fx.play"]', (n) => n.map((b) => b.dataset.fx)), Object.keys(want), 'VFX list of ' + id)
-    for (const [f, w, dummy] of Object.entries(want)) {
-      await page.evaluate((on) => window.__studio.dummy(on), !!dummy)
-      await choose(id, 500)
-      if (!dummy) assert(!(await page.evaluate(() => document.querySelector('[data-act="dummy"]').getAttribute('aria-pressed') === 'true')), 'the target an entry brought out stays, before ' + f)
-      const got = await page.evaluate(async ([f, w]) => {
-        const clips = new Set(), from = window.__studio.now().name, t0 = performance.now()
-        // The construct's strike keeps its name after it ended; only one with a clock is playing.
-        const playing = () => ((n) => (n.t === undefined ? '' : n.name))(window.__studio.now())
-        const done = () => (Array.isArray(w) ? w.every((x) => clips.has(x)) : clips.has(w))
-        window.__studio.fx(f)
-        while (performance.now() - t0 < 4500) {
-          await new Promise(requestAnimationFrame)
-          clips.add(playing())
-          if (done()) return { ok: true }
-        }
-        return { ok: false, from, clips: [...clips] }
-      }, [f, w])
-      assert(got.ok, `${id} ${f}${dummy ? ' on the target' : ''} did not show ${JSON.stringify(w)}: ${JSON.stringify(got)}`)
-      report.vfx++
-      await wait(350)
-      await shot(page, `fx-${id}-${f}`)
-      await wait(900)
-    }
+  await choose('crane'); await tab('VFX')
+  assert.deepEqual(await page.$$eval('[data-cmd="fx.play"]', (n) => n.map((b) => b.dataset.fx)), Object.keys(MOVES), 'the VFX list of the crane')
+  const dust = await page.evaluate(() => window.__studio.shader.scan().find((m) => /crane_dust/.test(m.key))?.key)
+  assert(dust, 'the dust of the crane is not in the shader list')
+  for (const [f, raises] of Object.entries(MOVES)) {
+    const got = await page.evaluate(async ([f, dust]) => {
+      const s = window.__studio, t0 = performance.now(), seen = { most: 0, shown: false }
+      s.fx(f)
+      while (performance.now() - t0 < 2500) {
+        await new Promise(requestAnimationFrame)
+        seen.shown ||= s.shader.material(dust).visible && s.vfx.active()?.id.endsWith(f)
+        seen.most = Math.max(seen.most, s.shader.value(dust, 'fade'))
+      }
+      return { ...seen, of: s.vfx.active()?.id }
+    }, [f, dust])
+    assert(got.shown && got.most > 0 === raises, `crane ${f}: ${JSON.stringify(got)}`)
+    report.vfx++
+    await shot(page, `fx-crane-${f}`)
   }
-  await page.evaluate(() => window.__studio.dummy(false))
 
   const now = () => page.evaluate(() => window.__studio.now())
 
   // Timeline: play, seek, step, hold, loop, in place.
   await tab('Hoạt ảnh')
   const line = () => page.evaluate(() => ({ clip: document.documentElement.dataset.studioClip, label: document.querySelector('[data-cmd="time.goto"]').textContent, t: +document.querySelector('[data-hook="scrub"]').value }))
-  // Studio v2 L5: frame numbers and the arrows' step follow the clip's own rate: 60 for HIYUKI's combat clips (as the
-  // clip inspector reads them); the construct's strikes have none of their own and step at the timeline's 30.
-  for (const [id, clip, least, rate] of [['hiyuki', CLIP, 100, 60], ['tacet', 'Strike_Parry', 2, 30]]) {
-    await choose(id, id === 'hiyuki' ? 2500 : 900)
+  // Studio v2 L5: frame numbers and the arrows' step follow the clip's own rate (as the clip inspector reads it): 60 for
+  // most of the keeper's, 30 for the jog.
+  await choose('keeper', 2500)
+  for (const [clip, rate] of [[CLIP, 60], ['jog', 30]]) {
+    const id = 'keeper', least = 40
     const read = await page.evaluate(async (clip) => { await window.__studio.inspect.ready(); return window.__studio.inspect.clips().find((c) => c.name === clip)?.fps ?? null }, clip)
-    assert(id !== 'hiyuki' || read === rate, `${id} ${clip}: ${read} fps, not ${rate}`)
+    assert(read === rate, `${id} ${clip}: ${read} fps, not ${rate}`)
     const fps = rate
     const n = await page.locator('[data-clip]').count()
     assert(n >= least, `${id}: ${n} clips`)
@@ -196,16 +177,16 @@ try {
     assert.match((await line()).label, new RegExp(`frame ${f + 1}/`), clip + ' frame steps')
     await page.click('[data-hook="timeline"] [data-act="play"]')
   }
-  // HIYUKI's HYK_CHAIN_1 lands three times; a click on a hit tick goes to its frame.
+  // The keeper's H2 lands twice; a click on a hit tick goes to its frame.
   const names0 = () => page.$$eval('[data-clip]', (n) => n.map((b) => b.dataset.clip))
   const groups = () => page.$$eval('[data-hook="clip-group"]', (n) => n.map((b) => b.textContent))
-  await choose('hiyuki')
+  await choose('keeper')
   await page.evaluate((c) => window.__studio.tl.pick(c), CLIP); await wait(200)
-  assert.equal(await page.locator('[data-tick="hit"]').count(), 3, CLIP + ' lands three times')
+  assert.equal(await page.locator('[data-tick="hit"]').count(), 2, CLIP + ' lands twice')
   await page.locator('[data-tick="hit"]').first().click(); await wait(200)
   {
     const t = await page.evaluate(() => window.__studio.now().t), f = +(await line()).label.match(/frame (\d+)\//)[1]
-    assert(t > 0.05 && Math.abs(f - t * 60) <= 1, `${CLIP}'s first contact: ${(await line()).label} at ${t} s`)
+    assert(f === 30 && Math.abs(f - t * 60) <= 1, `${CLIP}'s first contact: ${(await line()).label} at ${t} s`)
   }
   // Space runs and stops it; ] [ and . , step 10 frames, Home and End go to the ends, R plays it again,
   // PageUp and PageDown go along the list (Studio v2 L1).
@@ -229,72 +210,62 @@ try {
   const order = await names0(), here = order.indexOf(CLIP)
   await key('PageDown'); assert.equal((await line()).clip, order[here + 1], 'PageDown')
   await key('PageUp'); await key('PageUp'); assert.equal((await line()).clip, order[here - 1], 'PageUp')
-  for (const id of ['hiyuki', 'tacet']) {
-    await choose(id); const g = await groups()
-    if (id === 'hiyuki') assert(g.length >= 4, id + ' groups: ' + g)
-    // Studio U0.2: each group heads the list once, and the clip search ignores marks ("bieu cam" finds Biểu cảm).
-    assert.equal(new Set(g).size, g.length, id + ' repeats a group header: ' + g)
-    if (id === 'hiyuki') {
-      assert.equal(g.filter((s) => s === 'Biểu cảm').length, 1, 'Biểu cảm heads the list once: ' + g)
-      const search = page.getByPlaceholder('Tìm clip…', { exact: true })
-      await search.fill('bieu cam'); await wait(100)
-      const found = await groups(), rows = (await names0()).length
-      await search.fill(''); await wait(100)
-      assert(found.includes('Biểu cảm') && rows > 0, '"bieu cam" finds no Biểu cảm clip: ' + found + ', ' + rows + ' rows')
-    }
-    await page.evaluate((c) => window.__studio.tl.pick(c), { hiyuki: CLIP, tacet: 'Strike_Parry' }[id]); await wait(150)
-    assert.equal(await page.locator('[data-tick="hit"]').count(), id === 'tacet' ? 1 : 3, id + ' hit ticks')
+  {
+    const g = await groups()
+    // Studio U0.2: each group heads the list once, and the clip search ignores marks ("hieu co" finds Hiệu cờ).
+    assert(g.length >= 4 && new Set(g).size === g.length, 'the groups of the clip list: ' + g)
+    assert(g.includes('Hiệu cờ'), 'no Hiệu cờ in the list: ' + g)
+    const search = page.getByPlaceholder('Tìm clip…', { exact: true })
+    await search.fill('hieu co'); await wait(100)
+    const found = await groups(), rows = (await names0()).length
+    await search.fill(''); await wait(100)
+    assert(found.join() === 'Hiệu cờ' && rows > 0, '"hieu co" finds other than the clips of Hiệu cờ: ' + found + ', ' + rows + ' rows')
   }
 
-  // A VFX row: slow play, loop, and which kit it is from.
-  await choose('tacet'); await tab('VFX')
+  // A VFX row: slow play and loop.
+  await choose('crane'); await tab('VFX')
   const speed = () => page.evaluate(() => window.__studio.tl.speed)
-  await page.click('[data-hook="move-row"]:has([data-fx="parry"]) [data-slow="0.25"]'); await wait(400)
-  assert.deepEqual([await speed(), (await now()).name, (await now()).t < 0.2], [0.25, 'Strike_Parry', true], '¼ on a row: ' + JSON.stringify(await now()))
-  await page.click('[data-hook="move-row"]:has([data-fx="parry"]) [data-slow="0.25"]'); await wait(200)
+  const slow = '[data-hook="move-row"]:has([data-fx="drop"]) [data-slow="0.25"]'
+  await page.click(slow); await wait(1200)
+  // Slowed to a quarter the crate, which lands after 0.9 s, is still in the air.
+  assert.deepEqual([await speed(), await page.evaluate((k) => window.__studio.shader.value(k, 'fade'), dust)], [0.25, 0], '¼ on a row')
+  await page.click(slow); await wait(200)
   assert.equal(await speed(), 1, '¼ again does not go back to full speed')
-  for (const [id, f, clip] of [['tacet', 'parry', 'Strike_Parry'], ['tacet', 'dodge', 'Strike_Dodge']]) {
-    await choose(id)
-    await page.click(`[data-loop="${f}"]`)
-    const times = await page.evaluate(async (clip) => {
-      let n = 0, was = false
-      const t0 = performance.now()
-      while (n < 2 && performance.now() - t0 < 14000) {
-        await new Promise(requestAnimationFrame)
-        const c = window.__studio.now(), is = c.name === clip && c.t !== undefined
-        if (is && !was) n++
-        was = is
-      }
-      return n
-    }, clip)
-    assert.equal(times, 2, `${id} ${f} does not loop`)
-    await page.click(`[data-loop="${f}"]`)
-    assert.equal(await page.evaluate(() => window.__studio.looped()), null, 'the loop does not end')
-  }
-  await choose('tacet'); await page.click('[data-loop="parry"]'); await page.click('[data-fx="dodge"]')
+  await page.click('[data-loop="drop"]')
+  const times = await page.evaluate(async (dust) => {
+    let n = 0, was = false
+    const t0 = performance.now()
+    while (n < 2 && performance.now() - t0 < 14000) {
+      await new Promise(requestAnimationFrame)
+      const is = window.__studio.shader.value(dust, 'fade') > 0.1
+      if (is && !was) n++
+      was = is
+    }
+    return n
+  }, dust)
+  assert.equal(times, 2, 'the drop does not loop')
+  await page.click('[data-loop="drop"]')
+  assert.equal(await page.evaluate(() => window.__studio.looped()), null, 'the loop does not end')
+  await page.click('[data-loop="drop"]'); await page.click('[data-fx="raise"]')
   assert.equal(await page.evaluate(() => window.__studio.looped()), null, 'another entry leaves the loop on')
-  assert.equal(await page.locator('.st-kitmark').count(),0,'retired kit label')
   await tab('Hoạt ảnh')
 
-  // The in-place switch flips (Studio v2 L1). Whether a clip moves in place went with Qingxiao's dodge (the last clip
-  // played from the list that travelled), and whether a frame looks the same however it was reached with her blade's
-  // tip (__studio.tip() is the stand-in fighter's hand now, which no clip of the Studio moves).
-  await choose('hiyuki')
+  // The in-place switch flips (Studio v2 L1); what it does to a clip that travels is in tests/studio-lab.mjs (motion).
+  await choose('keeper')
   await page.click('[data-hook="timeline"] [data-act="still"]')
   assert.equal(await page.evaluate(() => window.__studio.tl.still), false, 'the in-place switch does not turn off')
   await page.click('[data-hook="timeline"] [data-act="still"]')
   assert.equal(await page.evaluate(() => window.__studio.tl.still), true, 'the in-place switch does not turn on again')
 
-  // The tree chooses a character, from a weapon or a boss too (Studio v2 L1: 1 and 2 no longer do; tests/practice.mjs
-  // checks that 1 2 3 leave the item alone). Studio v3 W4: the tree is Nhân vật's; Hoạt ảnh has its one-row picker.
+  // The tree chooses a character, from a weapon or a machine too. Studio v3 W4: the tree is Nhân vật's; Hoạt ảnh has its one-row picker.
   await tab('ws:character')
-  for (const [from, to] of [['tacet', 'ta-hoi-yen'], ['w:xuyen-vu', 'hiyuki']]) {
+  for (const [from, to] of [['crane', 'harbourmaster'], ['w:boathook', 'keeper']]) {
     await choose(from); await page.click(`[data-hook="tree-item"][data-item="${to}"]`); await wait(500)
     const s = await state()
     assert.deepEqual([s.item, await page.getAttribute('[data-hook="tree-item"][aria-selected="true"]', 'data-item')], [to, to], `the tree, ${to} from ${from}`)
   }
   await tab('ws:animation')
-  for (const [from, to] of [['tacet', 'ta-hoi-yen'], ['w:xuyen-vu', 'hiyuki']]) {
+  for (const [from, to] of [['crane', 'harbourmaster'], ['w:boathook', 'keeper']]) {
     await choose(from); await page.selectOption('#studio [data-hook="picker"] select', to); await wait(500)
     const s = await state()
     assert.deepEqual([s.item, await page.$eval('#studio [data-hook="picker"] select', (e) => e.value)], [to, to], `the picker, ${to} from ${from}`)
@@ -308,18 +279,27 @@ try {
   await page.keyboard.type('h? cổ tay'); await page.keyboard.press('Control+Enter')
   await page.waitForSelector('[data-dialog="note"]', { state: 'detached' }); await wait(500)
   const [note] = saved()
-  assert(note.item === 'hiyuki' && note.clip === CLIP && note.frame === 30 && note.fps === 60 && note.text === 'h? cổ tay', JSON.stringify(note))
-  assert(fs.statSync(path.join(notesDir, note.shot)).size > 20000, 'no picture with the note')
+  assert(note.item === 'keeper' && note.clip === CLIP && note.frame === 30 && note.fps === 60 && note.text === 'h? cổ tay', JSON.stringify(note))
+  // A picture of the figure and its ground, not one flat colour (harbour's keeper is plain: few bytes say little).
+  const drawn = await page.evaluate(async (data) => {
+    const picture = await createImageBitmap(await (await fetch(data)).blob()), c = new OffscreenCanvas(picture.width, picture.height).getContext('2d'), seen = new Map()
+    c.drawImage(picture, 0, 0)
+    const { data: px } = c.getImageData(0, 0, picture.width, picture.height)
+    for (let i = 0; i < px.length; i += 4) { const k = (px[i] >> 5 << 6) | (px[i + 1] >> 5 << 3) | (px[i + 2] >> 5); seen.set(k, (seen.get(k) ?? 0) + 1) }
+    return { w: picture.width, h: picture.height, colours: [...seen.values()].filter((n) => n > px.length / 4 / 1000).length }
+  }, 'data:image/jpeg;base64,' + fs.readFileSync(path.join(notesDir, note.shot)).toString('base64'))
+  console.log('note picture', JSON.stringify(drawn))
+  assert(drawn.w > 400 && drawn.h > 300 && drawn.colours >= 6, 'no picture with the note: ' + JSON.stringify(drawn))
   assert.equal(await page.locator('[data-tick="note"]').count(), 1, 'no tick on the timeline')
-  assert.equal(await page.textContent('[data-hook="tree-item"][data-item="hiyuki"] [data-hook="open-notes"]'), '1', 'no count in the tree')
-  await choose('tacet'); await page.evaluate(() => window.__studio.shot('back'))
+  assert.equal(await page.textContent('[data-hook="tree-item"][data-item="keeper"] [data-hook="open-notes"]'), '1', 'no count in the tree')
+  await choose('crane'); await page.evaluate(() => window.__studio.shot('back'))
   await tab('Ghi chú')
   const filter = async (f) => { await page.click(`[data-filter="${f}"]`); return page.locator('[data-note]').count() }
   assert.deepEqual([await filter('new'), await filter('item'), await filter('all')], [1, 0, 1], 'note filters')
   assert(!(await seen(page, '[data-filter="done"]')), 'a filter for a state no note is in')
   await filter('open'); await page.click(`[data-note="${note.id}"] [data-cmd="notes.go"]`); await wait(900)
   const back = await state()
-  assert(back.item === 'hiyuki' && Math.abs(back.cam.yaw - view.yaw) < 1e-3 && /frame 30\//.test((await line()).label), 'the note does not lead back: ' + JSON.stringify(back))
+  assert(back.item === 'keeper' && Math.abs(back.cam.yaw - view.yaw) < 1e-3 && /frame 30\//.test((await line()).label), 'the note does not lead back: ' + JSON.stringify(back))
   execFileSync('node', ['tools/studio-note.mjs', 'set', note.id, 'fixed', 'xong'], { env: process.env })
   await page.evaluate(() => window.__studio.notes.reload()); await wait(400)
   assert(await seen(page, `[data-note="${note.id}"] [data-hook="note-reply"]`), 'the answer does not show')
@@ -351,7 +331,7 @@ try {
   assert(!(await seen(page, '[data-dialog="guide"]')) && !(await seen(page, '#notice')), 'the guide or the game banner stays')
 
   // The stage takes the mouse: drag turns, the wheel zooms, nothing attacks.
-  await choose('hiyuki'); await page.evaluate(() => window.__studio.shot('full'))
+  await choose('keeper'); await page.evaluate(() => window.__studio.shot('full'))
   const yaw = (await state()).cam.yaw, idle = (await now()).name
   await page.mouse.move(800, 400); await page.mouse.down(); await page.mouse.move(1000, 400, { steps: 6 }); await page.mouse.up()
   await page.mouse.wheel(0, -400); await wait(200)
@@ -359,35 +339,22 @@ try {
   assert(Math.abs(turned.cam.yaw - yaw) > 1 && turned.cam.zoom < 1, 'drag or wheel: ' + JSON.stringify(turned.cam))
   assert.equal(await page.evaluate(() => window.__studio.now().name), idle, 'a drag attacks')
 
-  // No "Bảng màu" (Studio v3 W7); a floating layer moves nobody
-  // (Studio v2 L4: only the docked panels size the viewport); the old arena (Studio v2 A1: its button in the arena row,
-  // the Phòng tập's browser since W7) comes and goes.
+  // No "Bảng màu" (Studio v3 W7); a floating layer moves nobody (Studio v2 L4: only the docked panels size the viewport).
   assert(!(await page.$('#theme')), 'the Bảng màu button is still there')
   const mid = (await framed()).mid
   await tab('panel:scene'); await wait(700)
   const aside = await framed()
-  assert(Math.abs(aside.mid - mid) < 1 && Math.abs(aside.x - aside.mid) < 12, 'the Cảnh layer moves her: ' + [mid, aside.mid, aside.x])
+  assert(Math.abs(aside.mid - mid) < 1 && Math.abs(aside.x - aside.mid) < 12, 'the Cảnh layer moves the keeper: ' + [mid, aside.mid, aside.x])
   assert(!/Combat Test|Reset Fight|Fox Incarnate|Bloom on|Victory|Cho boss đánh|Đặt lại trận đấu|Bảng màu/.test(await page.innerText('#studio [data-hook="pop"][data-ui="panel:scene"]')), 'English or the fight in Cảnh')
-  // Studio v3 N1: the arena row is the Phòng tập's; elsewhere Bloom, Độ nét, Giảm chớp and the stage's Sáng / Tối.
+  // Studio v3 N1: the stage's Sáng / Tối is there; the arena row is a Phòng tập's.
   assert(!(await seen(page, '#studio [data-hook="backdrop"]')) && (await seen(page, '#studio [data-ground="dark"]')), 'the arena row shows outside the Phòng tập, or no Sáng / Tối')
-  await page.evaluate(() => window.__studio.commands.run('ws.show', 'arena')); await wait(300)
-  await page.evaluate(() => window.__studio.ui.show('panel:browser')); await wait(300)
-  await page.click('[data-arena="legacy-game-arena"]'); await wait(700)
-  // The fight's HUD: since 2026-12-21 the stand-in has no ability row (#abilities went), so its health bar (#player).
-  assert(await seen(page, '#player'), 'no fight HUD in the old arena'); await shot(page, 'arena')
-  assert.equal((await state()).backdrop, 'arena', 'the old arena is not "arena" in __studio.state()')
-  await page.click('[data-arena="ink-wash-stage"]'); await wait(300)
-  assert(!(await seen(page, '#player')), 'the fight HUD shows on the ink-wash stage')
-  await page.click('[data-arena="neutral-grid"]'); await wait(300)
-  assert(!(await seen(page, '#player')), 'the fight HUD stays on the bare stage')
-  assert.equal((await state()).backdrop, 'studio', 'the grid is not "studio" in __studio.state()')
   await page.close()
 
   // Narrow and wide (Studio v2 L4; the grid itself is tests/studio-ui.mjs shell): the transport row lies under the
   // viewport cell, its controls neither spill out of it nor sit on one another, and the tree stays in the browser
   // (which floats over the viewport under 1280 px, and scrolls inside when the list is long).
   for (const [w, h] of [[1024, 768], [1920, 1080]]) {
-    const p = await open('studio?item=hiyuki', w, h)
+    const p = await open('studio?item=keeper', w, h)
     await show(p, 'panel:browser'); await p.waitForTimeout(150)
     const fit = await p.evaluate(() => {
       const box = (s) => document.querySelector(s).getBoundingClientRect()
@@ -404,7 +371,7 @@ try {
   }
   assert.deepEqual(errors, [])
   report.items = ITEMS.length
-  console.log('studio passed: items framed, every VFX entry plays its move, clip groups, timeline, notes, keys, palettes, layout, and none of it in the game', report)
+  console.log('studio passed: items framed, every VFX entry plays its move, clip groups, timeline, notes, keys, layout', report)
 } finally {
   await browser.close()
   await server.close()

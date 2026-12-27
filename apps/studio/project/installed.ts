@@ -18,11 +18,8 @@ export function resources() {
   return (pending ??=
     integration(activeProject())?.then((p) => p.resources()) ?? Promise.resolve(emptyResources()))
 }
-/** The effect library is the Studio's own, and in the build when an installed package uses it (vite.config.ts). */
-const library = (import.meta.env.STUDIO_PACKAGES as Project[]).some((p) => p.capabilities?.includes('vfx-library'))
-/** What the Studio lends a project made in it, which brings no code. For somebody who only looks the library shows the effects placed
- *  there and does not open (capabilities.ts). */
-const lent = (may: SharedRow['may']): Capability[] => [...(may === 'look' ? [] : ['avatar' as const]), ...(library ? ['vfx-library' as const] : [])]
+/** What the Studio lends a project made in it, which brings no code: nothing to somebody who only looks. */
+const lent = (may: SharedRow['may']): Capability[] => (may === 'look' ? [] : ['avatar'])
 export async function localProjects(): Promise<(Project & SharedRow)[]> {
   const response = await fetch('/__studio/projects', { headers: { 'X-Studio': '1' }, cache: 'no-store' })
   if (!response.ok) throw Error('PROJECT_LIST')

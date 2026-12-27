@@ -55,6 +55,8 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   let clip: Clip | null = null,
     speed = 1,
     stopped = false,
+    // It plays, and stands still for an agent's picture (hold()): nobody is told, and whatever the user does ends it.
+    holding = false,
     loop = true,
     still = true,
     filter = "";
@@ -139,6 +141,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     scrub = slider({
       label: t("Time in the clip"),
       look: "native",
+      seeks: true,
       min: 0,
       max: 1,
       step: 1 / FPS,
@@ -174,7 +177,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   for (const o of speeds.select.options) o.dataset.speed = o.value;
   function setSpeed(r: number) {
     speed = r;
-    if (!stopped) host.rate(speed);
+    if (!stopped && !holding) host.rate(speed);
     sync();
   }
   const track = h("div", { class: "st-track relative flex min-w-12 flex-1 items-center" }, scrub.root);
@@ -231,7 +234,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     // Chosen elsewhere (Ctrl+K, a link, a note) while the words in the box leave it out: they were for another clip.
     const has = (all: Clip[]) => all.some((x) => x.name === c.name);
     if (filter && has(host.clips()) && !has(shown())) filter = search.value = "";
-    stopped = ran = ended = false;
+    stopped = holding = ran = ended = false;
     once = single;
     host.play(c.name);
     updateTools();
@@ -245,7 +248,8 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   function giveBack(name: string) {
     clip = host.clips().find((c) => c.name === name) ?? null;
     ran = ended = once = false;
-    stopped = !!clip && !host.rate();
+    stopped = !!clip && !host.rate() && !holding;
+    holding = false;
     if (!stopped) host.rate(speed);
     toShow = true;
     updateTools();
@@ -272,8 +276,15 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   }
   function stop(on: boolean) {
     stopped = on;
+    holding = false;
     host.rate(on ? 0 : speed);
     sync();
+  }
+  function hold(on: boolean) {
+    // What stands still already is somebody else's to let go.
+    if (on === holding || (on && (stopped || !host.rate()))) return;
+    holding = on;
+    host.rate(on ? 0 : speed);
   }
   function step(frames: number) {
     if (!clip) return;
@@ -461,7 +472,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     reset() {
       clip = null;
       updateTools();
-      stopped = ran = ended = false;
+      stopped = holding = ran = ended = false;
       host.rate(speed);
       drawList();
       ticks();
@@ -469,7 +480,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     },
     /** Each frame: keep the clip looping and the bar in step. */
     frame() {
-      if (!clip) return;
+      if (!clip || holding) return;
       // Chosen from Ctrl+K, a link, a note or the keys, not only by a click on its row.
       if (toShow && rows.checkVisibility()) {
         toShow = false;
@@ -513,6 +524,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     },
     seek: (t: number) => (stop(true), seek(t)),
     stop,
+    hold,
     step,
     toggle,
     setSpeed,

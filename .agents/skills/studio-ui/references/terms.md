@@ -11,7 +11,7 @@ nhãn ở bảng **Chữ của game cũ** hay một từ ở bảng **Từ khôn
 
 | Dùng | Không dùng | Ghi chú | English |
 |---|---|---|---|
-| Đấu thủ tạm | `Stand-in`, `Placeholder` | The fight's stand-in fighter since 2026-12-21 (`projects/studio-demo/content/practice/stand-in.ts`), "Chưa có chiêu" under it. Qingxiao and Suhsin, with their entries here, were removed that day. | Stand-in fighter |
+| Đấu thủ tạm | `Stand-in`, `Placeholder` | The stand-in fighter of a package's fight, since 2026-12-21, "Chưa có chiêu" under it. Qingxiao and Suhsin, with their entries here, were removed that day. | Stand-in fighter |
 | Hình nộm | `Mục tiêu`, `Dummy` | Tacet Construct đứng yên trước mặt, không đánh trả (lệnh `fx.dummy`, chip của Phòng tập). | Dummy |
 | Tacet Construct | `Construct` | Tên riêng, giữ tiếng Anh. | Tacet Construct |
 | Phòng tập | `Practice`, `Luyện tập` | Workspace `arena`; "điều khiển trực tiếp" là lúc Phòng tập giữ phím và chuột. | Training room |
@@ -21,12 +21,17 @@ nhãn ở bảng **Chữ của game cũ** hay một từ ở bảng **Từ khôn
 | Kỹ năng VFX | `Skill VFX` | Workspace `vfx`: chiêu của một nhân vật. | Skill VFX |
 | Thư viện VFX | `VFX Library` | Workspace `library`: phòng thử và 98 thẻ tham khảo. | VFX library |
 | Thư viện SFX | `SFX Library` | Workspace `sfx`. | SFX library |
+| Wizard nhân vật | | Sơ đồ duyệt từng phần trong Xưởng nhân vật. Nút mở ghi Wizard. | Character Wizard |
 | Xưởng nhân vật | `Xưởng Charakuru`, `Xưởng VRM`, `Avatar Studio` | Workspace `charakuru` (vòng A3): nhân vật VRM dựng theo bước. Xưởng VRM cũ (lệnh `vrm.legacy`) đã bỏ ở vòng A9. | Character workshop |
 | Nhờ agent | `Gửi agent`, `Ask agent` | Nút tạo lời nhờ ở tab Bước; "Chép lời nhờ" là nút chép và tạo lời nhờ trong hộp thoại. | Ask the agent |
 | Hỏi agent | `Ask an agent` | Cửa sổ viết lời nhờ về chỗ đang xem (lệnh `agent.ask`, phím J, AX9). "Nhờ agent" là việc của một bước trong Xưởng nhân vật. | Ask an agent |
 | Cho agent dùng cửa sổ này | `Điều khiển từ xa`, `Remote control` | Công tắc ở Tài nguyên, phần Agent (AX6); đang bật thì thanh trên ghi "Đang mở cho agent", nút "Dừng" hoặc Esc để tắt. | Let an agent use this window |
 | Tiến trình | `Progress`, `Tiến độ` | Tab dock của Xưởng nhân vật: việc đang nhờ và Nhật ký. | Progress |
 | Làm lại từ bước này | `Remake`, `Làm lại từ đầu` | Đưa nhân vật về bước đang xem lại (trên chính nó hoặc trên bản sao). | Go back to this step |
+| Bộ phận, Ẩn, Chỉ hiện, Hiện tất cả | `Part`, `Cô lập`, `Isolate` | Một vật liệu của model, ẩn đi để xem phần bên dưới (HU12, lệnh `parts.toggle`, `parts.only`, `parts.all`). Chỉ là cách xem: tệp và dự án không đổi. | Part, Hide, Show only, Show all |
+| Khớp vào nhân vật | `Căn`, `Align` | Video tham khảo (Chồng) nằm đúng lên nhân vật theo đỉnh đầu và gót chân, và đi theo camera (HU16, lệnh `ref.fit`); **Phủ kín sân** (`ref.fill`) là cách cũ. | Fit to the figure, Fill the stage |
+| Ảnh đã duyệt | `Ảnh tham chiếu`, `Reference` | Một trong 8 ảnh của bước Ảnh, đặt cạnh model từ bước Kiểm mesh trở đi (HU9, lệnh `avatar.compare`, Shift+S). | Approved picture |
+| Chồng lên model | `Overlay`, `Đè lên` | Ảnh đã duyệt nằm trên model vẽ phẳng, có thanh trượt Ảnh – Model (HU9, lệnh `avatar.over`). | Over the model |
 | Tỉ lệ | `Tỷ lệ`, `Proportion` | Bước 4 của Xưởng nhân vật (vòng A5): cỡ và chỗ của đầu và thân, đo bằng thước. | Proportions |
 | Ảnh ba mặt | `Three-view`, `Ảnh 3 mặt` | Ảnh chính diện, bên phải, sau lưng của nhân vật, đặt sau model ở khung Chính diện và Bên phải của bước Tỉ lệ. | Three-view image |
 | Quay video | `Ghi hình`, `Quay phim` | Clip trên thanh phát thành tệp MP4 (lệnh `video.open`, nút trên thanh camera). "Chụp ảnh" là một PNG, "Chuỗi frame" là nhiều PNG. | Record video |
@@ -44,7 +49,12 @@ nhãn ở bảng **Chữ của game cũ** hay một từ ở bảng **Từ khôn
 | Thuộc tính | `Inspector` | Bảng phải (`data-ui="inspector"`). | Inspector |
 | Công cụ đo | `Dock`, `Lab` | Bảng dưới (`data-ui="dock"`); trong câu có thể gọi "bảng dưới". | Tools |
 | Lớp nổi | `Popover`, `Ngăn kéo` | Cảnh, Âm thanh: đè lên viewport, Esc đóng. | Floating panel |
+| Đất sét | `Clay`, `Đất nặn` | Chế độ vật liệu của tab Rig và nút trên hình (HU5): model một màu không bóng, để xem hình khối. | Clay |
 | Góc nhìn | `View`, `State`, `Trạng thái` | Chỗ đang xem của dự án: mục, workspace, clip hoặc chiêu, sân, máy quay (U4.5). Lưu cùng dự án. | View |
+| Góc chính xác | `Exact view`, `Góc chuẩn` | Nhóm thứ hai của ô Góc máy (HU4): Chính diện, Bên phải, Bên trái, Sau lưng, Từ trên, tính từ chính diện của chính nhân vật (lệnh `camera.from.*`, phím 5 4 6 7 8). | Exact view |
+| Không phối cảnh | `Trực giao`, `Orthographic`, `Ortho` | Vật ở gần không to hơn, như trong bản vẽ (HU22, lệnh `camera.flat`, phím 9). Ngược lại: Có phối cảnh. | Without perspective |
+| Lại gần | `Zoom vào`, `Close to` | Nhóm thứ ba của ô Góc máy (HU4): Tay trái, Tay phải, Bàn tay trái, Bàn tay phải, Bàn chân, Toàn bộ (lệnh `camera.closeTo`, `camera.all`). | Close to |
+| Dời hình | `Pan`, `Di chuyển camera` | Giữ Shift và kéo, hoặc Alt+Shift+mũi tên: hình đi theo tay (HU4). Khác **Xoay**. | Move the picture |
 | Cửa sổ này, Cửa sổ kia, cửa sổ khác | `Mine`, `Theirs` | Hai cửa sổ trình duyệt cùng mở một dự án (U4.5). | This window, The other window, another window |
 | Ghi chú | `Notes`, `Note` | | Notes, Note |
 | Về chỗ ghi chú | `Go to note`, `Mở ghi chú` | Nút đầu của mỗi thẻ ghi chú (lệnh `notes.go`, U1.5): về đúng mục, clip, frame, camera lúc ghi. | Go to a note's place |
@@ -54,14 +64,18 @@ nhãn ở bảng **Chữ của game cũ** hay một từ ở bảng **Từ khôn
 | Hiệu năng | `Perf`, `Performance` | Tab dock. | Performance |
 | Hoàn tác, Làm lại | `Undo`, `Redo` | Ctrl+Z, Ctrl+Shift+Z. | Undo, Redo |
 | Ô tìm | `Command palette`, `Palette`, `Bảng lệnh` | Ctrl+K, giữa thanh trên: tìm chiêu, clip, âm, hiệu ứng theo tên và chạy mọi lệnh. Tên hộp là "Tìm". | Search box |
+| Thông số | `Setting`, `Tham số` | Một hàng chỉnh được trong tab Shader hoặc Rig (HU21): "Tìm thông số", "Hiện lại mọi thông số". Blendshape vẫn gọi là blendshape. | Setting |
+| Chỉ đang giữ | `Held only` | Công tắc cạnh ô tìm của hai tab đó: chỉ còn hàng bạn đang giữ ở giá trị riêng. | Held only |
 | Bố cục bảng | `Layout` | Lớp nổi ở thanh trên: hiện, ẩn từng bảng, "Chữ ở thanh bên", "Ẩn mọi bảng". | Panel layout |
 | Tạo hình, Diễn và đánh, Thư viện | `Create`, `Library` | Ba nhóm của thanh bên (`RAIL` trong `apps/studio/workspaces.ts`). | Create, Animate and fight, Library |
 | Khớp nhất, Vừa dùng | `Best match`, `Kết quả tốt nhất`, `Recent` | Nhóm của Ô tìm: các dòng khớp chữ đang gõ, tốt nhất trước (U3.12); các lệnh vừa chạy, khi chưa gõ gì. | Best match, Recently used |
+| Thử tư thế (Tay buông xuôi, Giơ tay lên, Đưa tay ra trước, Gập khuỷu tay, Ngồi xổm, Đưa chân trái ra trước, Xoay sang trái, Nắm tay) | `Test pose`, `Stance` | Tám tư thế có sẵn ở bước Rig để xem da có bị kẹp hay rách. Trái là bên trái của nhân vật. | Try a pose |
 | Hướng dẫn | `Help`, `Trợ giúp nhanh` | Thẻ của phím ?. Nhóm lệnh vẫn tên "Trợ giúp". | Guide |
 | Tắt tiếng, Bật tiếng | `Mute`, `Unmute` | Nút `#mute`, phím M. | Mute, Unmute |
 | Âm lượng, Tổng, Hiệu ứng, Lời thoại | `Volume`, `Master`, `Voice` | Lớp nổi của nút Bảng âm lượng. | Volume, Master, Effects, Voice |
 | Nghe, Nghe như trong trận | `Play`, `Nghe mẫu` | Thư viện SFX (UX12): mẫu gốc; qua bộ trộn của trận đấu với Mức phát của dự án. | Listen, Listen as in the fight |
 | Mức phát | `Gain`, `Level` | Mức của một âm trong dự án, 0 đến 200 %. | Level |
+| Mã màu | `Mã hex` | Ô gõ hoặc dán mã của một màu, cạnh ô chọn màu: `#ff8800`, `ff8800`, `#f80` (`colorField`). | Colour code |
 | Hiển thị | `Display` | | Display |
 | Giảm chớp | `Reduce flash` | `#reduceFlash`, lệnh `scene.reduceFlash`. | Reduce flashes |
 | Sân chung, Sáng, Tối | `Studio backdrop`, `Nền studio` | Sân nền của mọi workspace (`apps/studio/stagekit/`). | Shared stage, Light, Dark |
@@ -76,7 +90,9 @@ nhãn ở bảng **Chữ của game cũ** hay một từ ở bảng **Từ khôn
 | Dừng | `Stop` | Nút của việc dài (lệnh `task.cancel`). | Stop |
 | Về khung, Đang giữ khung, Tiếp | `Hold`, `Resume` | "Về khung N" của chiêu do trận đấu chạy: phát lại theo bước 1/60 s rồi giữ ở bước N; chip ở thanh phát "Đang giữ khung N · Tiếp" (U1.7, lệnh `vfx.resume`). Tên riêng của việc giữ này, ngoài ra vẫn viết "frame". | Go to frame, Holding frame, Go on |
 | Hủy | `Cancel` | Nút bỏ qua của hộp thoại (ghi chú đang viết, preset, So sánh). | Cancel |
+| Tải về | `Download`, `Xuất` | Tệp của một model đã lưu, đúng bản đang xem, ra khỏi dự án (lệnh `model.download`, HU7). "Tải" một mình là tải tệp JSON, PNG của một công cụ; "Xuất" là của Xưởng nhân vật. | Download |
 | Thử lại | `Retry` | Mở lại phần không tải được (lưới thẻ, Hồ sơ, Thư viện SFX, phòng, thẻ tham khảo; U1.2). "Tải lại" là tải lại cả trang (màn khởi động). | Try again |
+| Tải lại trang | `Reload` | Mở lại đúng địa chỉ này để lấy tệp mới, cạnh "Thử lại" khi một phần của trang không tải về được, hoặc một mình khi thử lại không lấy được nó (HU1); trình duyệt tự hỏi nếu còn việc chưa lưu. | Reload the page |
 | Phòng thử | `Test room` | Phòng VFX của dự án, là thẻ trong lưới Thư viện VFX (UX11). | Test room |
 | Thử trên sân, Về lưới | `Try on the stage`, `Back to the grid` | Xem hiệu ứng thay chỗ lưới, và quay lại lưới (UX11). | Try it on the stage, Back to the grid |
 | Chép chi tiết | `Copy details`, `Sao chép lỗi` | Nút của thông báo lỗi (U1.1) và của màn lỗi khởi động: nơi, lỗi, địa chỉ, giờ, trình duyệt, stack. | Copy the details |
@@ -97,7 +113,7 @@ Một thứ có một tên trong cả Studio, kể cả ở giữa câu.
 
 ## Chữ của game cũ
 
-Nhãn tiếng Anh của trang game cũ. Trang `?qa` vẫn giữ chúng (thư mục `projects/studio-demo/studio/arena/`); trong
+Nhãn tiếng Anh của trang game cũ. Trang `?qa` vẫn giữ chúng (trong gói Studio Demo); trong
 Studio, `apps/studio/words.ts` dịch các nút được dời vào. Không viết lại chúng ở chỗ khác.
 
 | Chữ | Thay bằng |

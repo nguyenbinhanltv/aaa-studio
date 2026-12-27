@@ -12,6 +12,8 @@ Cửa sổ gồm các vùng cố định quanh một khung hình. Không vùng n
 
 <Shot of="timeline" alt="Màn hình ở không gian Hoạt ảnh: thanh bên và Danh mục bên trái, khung hình với thanh phát, Thuộc tính bên phải, Công cụ đo mở ở Dòng thời gian." />
 
+Hình chụp trong Studio Demo, dự án có trên Studio của site này, với nhân vật HIYUKI. Dự án của bạn thì hiện model của bạn, và có bốn trong bảy không gian làm việc.
+
 | Vùng | Ở đâu | Dùng để |
 |---|---|---|
 | Thanh trên | Trên cùng | Tìm, **Hoàn tác**, **Làm lại**, âm thanh, **Bảng âm lượng**, **Bố cục bảng**, **Ghi chú** |
@@ -27,21 +29,19 @@ Kéo mép giữa hai vùng để đổi cỡ. **Bố cục bảng** hiện và �
 
 ## Thử ngay
 
+Bạn cần một dự án có model kèm clip: [dự án đầu tiên](/docs/vi/start/first-project) chỉ cách tạo. VRM không có clip, nhưng khi lưu sẽ được một dáng đi mẫu.
+
 <Steps>
 
-1. Khi Studio đang chạy, mở địa chỉ sau. Tacet Construct, đối thủ của dự án mẫu, ra đòn, và chiêu dừng ở nửa giây đầu.
+1. Bấm Alt+3 sang **Hoạt ảnh**. Trong **Danh mục**, chọn model của bạn ở **Nhân vật**, rồi chọn một clip bên dưới. Clip chạy ngay. Phím cách để dừng; sau đó mỗi lần bấm → là một frame.
 
-   ```text
-   http://localhost:5173/?project=studio-demo&ws=vfx&item=tacet&fx=parry&step=30
-   ```
+2. Kéo trên khung hình để xoay, giữ Shift và kéo để dời hình, cuộn chuột để lại gần. Bấm 5 để nhìn đúng chính diện, bấm 9 để xem model không phối cảnh, như trong bản vẽ. **Góc máy** đưa bạn lại gần cánh tay, bàn tay hoặc bàn chân, và về **Toàn thân**.
 
-2. Kéo trên khung hình để xoay, cuộn chuột để lại gần. **Góc máy** đưa bạn về **Toàn thân**.
+3. Bấm R. Clip phát lại từ đầu.
 
-3. Bấm R. Chiêu phát lại từ đầu.
+4. Bấm Ctrl+K, gõ `cầu lửa`, rồi bấm Enter ở **Cầu lửa**. Studio tự sang **Thư viện VFX** và phát hiệu ứng.
 
-4. Bấm Ctrl+K, gõ `cầu lửa`, rồi bấm Enter ở **Cầu lửa**. Studio tự sang **Thư viện VFX** và phát hiệu ứng. Phím cách để dừng; sau đó mỗi lần bấm → là một frame.
-
-5. Bấm Alt+4 để về **Kỹ năng VFX**, rồi bấm N. Viết điều bạn thấy và bấm Ctrl+Enter. Ghi chú giữ frame, góc máy và một bức hình.
+5. Bấm Alt+3 để về **Hoạt ảnh**, dừng clip ở chỗ bạn muốn rồi bấm N. Viết điều bạn thấy và bấm Ctrl+Enter. Ghi chú giữ frame, góc máy và một bức hình.
 
 </Steps>
 
@@ -53,7 +53,7 @@ Trong **Nhân vật**, các mục nằm trong lưới có hình. Trong **Hoạt 
 
 ## Bảng lệnh
 
-Ctrl+K tìm mọi thứ theo tên: chiêu, clip, âm, hiệu ứng, mục và mọi lệnh của Studio. Đang gõ trong một ô khác vẫn dùng được.
+Ctrl+K tìm mọi thứ theo tên: chiêu, clip, âm, hiệu ứng, mục, thông số và mọi lệnh của Studio. Đang gõ trong một ô khác vẫn dùng được.
 
 - Từ ba chữ trở lên, chỉ cần gõ chữ cái đầu của từng chữ: `dtc` ra **Đo tất cả**.
 - Mỗi dòng ghi phím tắt của nó, nên đây cũng là cách học phím.
@@ -69,10 +69,14 @@ Ctrl+K tìm mọi thứ theo tên: chiêu, clip, âm, hiệu ứng, mục và m�
 | ← → | Lùi hoặc tới một frame. `[` và `]` là mười frame |
 | Ctrl+← Ctrl+→ | Mốc trước hoặc mốc sau: trúng đòn, vung, ghi chú |
 | R | Phát lại clip hoặc chiêu từ đầu |
+| 5 4 6 7 8 | Nhìn đúng chính diện, từ bên phải hoặc bên trái của nhân vật, từ sau lưng, từ trên xuống. Các phím nằm như trên bàn phím số, và bàn phím số cũng dùng được |
+| 0 | Xem toàn bộ nhân vật, từ phía đang nhìn |
+| Alt+Shift+← → ↑ ↓ | Dời hình |
 | N | Viết ghi chú ở frame này |
 | J | Viết lời nhờ [agent](/docs/vi/start/connect-agent) về chỗ đang xem |
 | M | Tắt hoặc bật tiếng |
 | Ctrl+Z | Hoàn tác, trong phạm vi chỗ bạn đang đứng |
+| Ctrl+S | Lưu dự án, đang ở đâu cũng được |
 | Ctrl+\ | Ẩn hoặc hiện mọi bảng |
 | Esc | Đóng thứ vừa mở sau cùng |
 | ? | Hướng dẫn, có mọi phím của không gian đang mở |
@@ -83,16 +87,22 @@ Trên máy Mac, Ctrl là ⌘ và Alt là ⌥. Các phím của thanh phát hoạ
 
 ## Liên kết mở thẳng tới một frame
 
-Địa chỉ luôn đi theo bạn: mục, clip, frame, góc máy và thẻ đang mở. **Sao chép liên kết** ở đầu **Danh mục** chép địa chỉ đó, để gửi cho đồng nghiệp có cùng dự án hoặc dán vào ghi chú.
+Địa chỉ luôn đi theo bạn: mục, clip, frame, góc máy và thẻ đang mở. **Sao chép liên kết** ở đầu **Danh mục** chép địa chỉ đó, để gửi cho đồng nghiệp có cùng dự án hoặc dán vào ghi chú. Sau địa chỉ của Studio, nó có dạng:
+
+```text
+/?project=harbour&ws=animation&item=keeper&clip=walk&t=0.4
+```
 
 | Phần | Nghĩa |
 |---|---|
-| `project=studio-demo` | Dự án |
-| `ws=vfx` | Không gian làm việc: `character`, `charakuru` (xưởng), `animation`, `vfx`, `sfx`, `library`, `arena` (phòng tập) |
-| `item=tacet` | Mục |
-| `clip=Walk&t=0.4` | Một clip, dừng ở giây đó |
-| `fx=parry&step=30` | Một chiêu, dừng ở bước 1/60 giây đó. Không có `step` thì chiêu phát |
-| `shot=portrait` | Góc máy: `full`, `portrait`, `back` |
+| `project=harbour` | Dự án: thư mục của gói dự án, hoặc `local-…` với dự án tạo trong Studio |
+| `ws=animation` | Không gian làm việc: `character`, `charakuru` (xưởng), `animation`, `vfx`, `sfx`, `library`, `arena` (phòng tập) |
+| `item=keeper` | Mục. Model bạn đã thêm là `model:…` |
+| `clip=walk&t=0.4` | Một clip, dừng ở giây đó |
+| `fx=slash&step=30` | Một chiêu của gói dự án, dừng ở bước 1/60 giây đó. Không có `step` thì chiêu phát |
+| `shot=portrait` | Góc máy: `full`, `portrait`, `back`, hoặc một góc chính xác: `front`, `right`, `left`, `behind`, `above` |
+| `cam=0,0,1&flat=1` | Góc nhìn (xoay, nghiêng, zoom), không phối cảnh |
+| `mode=clay` | Cách vẽ model: `wire`, `clay`, `weight` (kèm `bone=Head`), `segment`. Không có thì vẽ bằng vật liệu của chính nó |
 
 Liên kết chỉ mang vị trí, không mang nội dung. Người không có model sẽ thấy tệp nào đang thiếu. Phần nào không khôi phục được, Studio vẫn mở phần còn lại và nói rõ đã bỏ gì.
 

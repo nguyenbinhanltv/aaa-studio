@@ -24,7 +24,7 @@ import { hangUp, tellSaves } from './events.ts'
 import { LOOKING, capabilities, givenTo, withBody, type Given, type Look } from './looking.ts'
 import { takeModel } from './uploads.ts'
 import { notesStore } from './notes.ts'
-import { describeProjects } from './registry.ts'
+import { describeProjects, oneLine } from './registry.ts'
 import { P, ROUTES, STORE, addressOf, find, type Bytes, type Route, type RouteName } from './routes/index.ts'
 import { openapi, parts } from './routes/openapi.ts'
 import { opens } from './routes/route.ts'
@@ -368,5 +368,5 @@ if (import.meta.main) {
   console.log('AAA Studio http://127.0.0.1:' + port())
   for (const p of await configuredProjects(s)) console.log(p, keyPath('owner', p))
   for (const r of describeProjects(await context(s)).filter((r) => r.status !== 'available'))
-    console.log(r.id, r.code, r.message)
+    console.log(oneLine(r.id), r.code, r.message)
 }

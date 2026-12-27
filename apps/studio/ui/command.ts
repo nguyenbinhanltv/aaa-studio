@@ -12,6 +12,8 @@
 // item's `boost` adds to its score; locked items last), and marks the matched letters of each label. The rows are
 // moved, not rebuilt, and only when the order changes; an `idle` group (the palette's Vừa dùng) shows only while
 // nothing is typed.
+// HU21: `seek` is for names too many to have a row each (the settings of every material): they are read with the first letter,
+// and what is typed gets a row for the best few of them, in a group of their own under the rest.
 import { finds, fold, written, type Written } from "./find";
 import { t } from "../lang";
 import { h, uid } from "./dom";
@@ -37,6 +39,14 @@ export interface CommandGroup {
   /** Shown only while something is typed: long lists of names (UX4). */
   typed?: boolean;
 }
+
+/** One name of `seek`, as it is looked through. */
+interface Names {
+  item: CommandItem;
+  text: Written;
+  label: Folded | null;
+}
+const textOf = (i: CommandItem) => written([i.label, ...(i.keywords ?? [])].join(" "));
 
 /** A label folded letter by letter, with where each folded letter came from, for the marks. */
 function folded(label: string) {
@@ -71,7 +81,28 @@ function matchWord(w: string, l: Folded, keys: string): { score: number; marks: 
   return k < 0 ? null : { score: k === 0 || keys[k - 1] === " " ? 20 : 10, marks: [] };
 }
 
-export function command(o: { label: string; placeholder?: string; empty?: string; groups: CommandGroup[]; ranked?: boolean; onSelect?: (id: string) => void }) {
+/** Names without rows: `list` is asked once, and `most` of them show at a time. */
+export interface Seek {
+  heading: string;
+  most: number;
+  list(): CommandItem[];
+}
+
+/** How well the words typed match an item, each of them somewhere in its label or its keywords; null when one does not. */
+function matchAll(words: string[], label: Folded, keys: string): { score: number; marks: Range[] } | null {
+  const marks: Range[] = [];
+  let score = words.length > 1 && label.text.includes(words.join(" ")) ? 30 : 0;
+  for (const w of words) {
+    const m = matchWord(w, label, keys);
+    if (!m) return null;
+    score += m.score;
+    marks.push(...m.marks);
+  }
+  return { score, marks: marks.sort((a, b) => a[0] - b[0]) };
+}
+const keysOf = (i: CommandItem) => fold((i.keywords ?? []).join(" "));
+
+export function command(o: { label: string; placeholder?: string; empty?: string; groups: CommandGroup[]; ranked?: boolean; seek?: Seek; onSelect?: (id: string) => void }) {
   const listId = uid("cmd-list");
   const input = h("input", {
     data: { hook: "command-input" }, class: "ui-command-input",
@@ -87,37 +118,44 @@ export function command(o: { label: string; placeholder?: string; empty?: string
   });
   type Row = { el: HTMLElement; item: CommandItem; text: Written; group: HTMLElement; idle: boolean; typed: boolean; name: HTMLElement; label: Folded | null; keys: string; marked: string; at: number };
   const rows: Row[] = [];
+  const makeRow = (item: CommandItem, group: HTMLElement, { idle, typed }: Pick<CommandGroup, "idle" | "typed"> = {}): Row => {
+    const name = h("span", { data: { hook: "command-label" }, class: "ui-command-label" }, item.label);
+    const el = h(
+      "div",
+      {
+        class: "ui-command-item",
+        role: "option",
+        id: uid("cmd-item"),
+        "aria-selected": "false",
+        "aria-disabled": item.disabled ? "true" : undefined,
+        data: { hook: "command-item", id: item.id },
+        on: { pointermove: () => !item.disabled && activate(el), click: () => run(item) },
+      },
+      item.hint ? h("span", { class: "ui-command-text" }, name, h("small", { class: "ui-command-hint" }, item.hint)) : name,
+      item.shortcut && h("span", { class: "ui-command-shortcut" }, kbd(item.shortcut)),
+    );
+    group.append(el);
+    return { el, item, text: textOf(item), group, idle: !!idle, typed: !!typed, name, label: null, keys: "", marked: "", at: rows.length };
+  };
+  const makeGroup = (heading: string) => {
+    const id = uid("cmd-group");
+    return h("div", { data: { hook: "command-group" }, class: "ui-command-group", role: "group", "aria-labelledby": id }, h("div", { data: { hook: "command-heading" }, class: "ui-command-heading", id, "aria-hidden": "true" }, heading));
+  };
   const build = (g: CommandGroup) => {
-    const headId = uid("cmd-group");
-    const group = h("div", { data: { hook: "command-group" }, class: "ui-command-group", role: "group", "aria-labelledby": headId }, h("div", { data: { hook: "command-heading" }, class: "ui-command-heading", id: headId, "aria-hidden": "true" }, g.heading));
-    for (const item of g.items) {
-      const name = h("span", { data: { hook: "command-label" }, class: "ui-command-label" }, item.label);
-      const el = h(
-        "div",
-        {
-          class: "ui-command-item",
-          role: "option",
-          id: uid("cmd-item"),
-          "aria-selected": "false",
-          "aria-disabled": item.disabled ? "true" : undefined,
-          data: { hook: "command-item", id: item.id },
-          on: { pointermove: () => !item.disabled && activate(el), click: () => run(item) },
-        },
-        item.hint ? h("span", { class: "ui-command-text" }, name, h("small", { class: "ui-command-hint" }, item.hint)) : name,
-        item.shortcut && h("span", { class: "ui-command-shortcut" }, kbd(item.shortcut)),
-      );
-      rows.push({ el, item, text: written([item.label, ...(item.keywords ?? [])].join(" ")), group, idle: !!g.idle, typed: !!g.typed, name, label: null, keys: "", marked: "", at: rows.length });
-      group.append(el);
-    }
+    const group = makeGroup(g.heading);
+    for (const item of g.items) rows.push(makeRow(item, group, g));
     return group;
   };
   const groups = o.groups.map(build);
   // U3.12: the matches of a ranked list, in score order. After the groups, which hide while it shows, so the first
   // group in the list is still the first heading with nothing typed.
-  const bestId = uid("cmd-group");
-  const best = h("div", { data: { hook: "command-group" }, class: "ui-command-group", role: "group", "aria-labelledby": bestId, hidden: true }, h("div", { data: { hook: "command-heading" }, class: "ui-command-heading", id: bestId, "aria-hidden": "true" }, t("Best match")));
+  const best = makeGroup(t("Best match"));
+  // What `seek` finds, after them: a row for each of the few that show.
+  const sought = o.seek ? { group: makeGroup(o.seek.heading), names: null as Names[] | null, rows: [] as Row[] } : null;
+  best.hidden = true;
+  if (sought) sought.group.hidden = true;
   const empty = h("div", { data: { hook: "command-empty" }, class: "ui-command-empty", role: "presentation", hidden: true }, o.empty ?? t("No results."));
-  const list = h("div", { data: { hook: "command-list" }, class: "ui-command-list", role: "listbox", id: listId, "aria-label": o.label }, groups, best, empty);
+  const list = h("div", { data: { hook: "command-list" }, class: "ui-command-list", role: "listbox", id: listId, "aria-label": o.label }, groups, best, sought?.group, empty);
   const root = h("div", { class: "ui-command" }, h("div", { class: "ui-command-search" }, glyph("search"), input), list);
 
   let active: HTMLElement | null = null;
@@ -187,41 +225,24 @@ export function command(o: { label: string; placeholder?: string; empty?: string
         if (g.hidden !== hide) g.hidden = hide;
       }
     }
+    look(words, fold(q) === q.toLowerCase() ? () => true : wanted);
     const any = shown();
     // Locked rows are an answer too: they say why.
-    empty.hidden = rows.some((r) => !r.el.hidden);
+    empty.hidden = !!sought?.rows.length || rows.some((r) => !r.el.hidden);
     // From the top of the list, then down to the first row that can run (it may sit below locked ones).
     list.scrollTop = 0;
     activate(null);
     activate(any[0] ?? null);
   }
   function rank(words: string[], has: (text: Written) => boolean) {
-    const phrase = words.join(" "),
-      hits: { r: Row; score: number }[] = [];
+    const hits: { r: Row; score: number }[] = [];
     for (const r of rows) {
-      let score = -1;
-      if (!r.idle && has(r.text)) {
-        r.label ??= folded(r.item.label);
-        r.keys ||= fold((r.item.keywords ?? []).join(" "));
-        const marks: Range[] = [];
-        score = 0;
-        for (const w of words) {
-          const m = matchWord(w, r.label, r.keys);
-          if (!m) {
-            score = -1;
-            break;
-          }
-          score += m.score;
-          marks.push(...m.marks);
-        }
-        if (score >= 0) {
-          if (words.length > 1 && r.label.text.includes(phrase)) score += 30;
-          score += r.item.boost ?? 0;
-          mark(r, marks.sort((a, b) => a[0] - b[0]));
-          hits.push({ r, score });
-        }
+      const m = !r.idle && has(r.text) ? matchAll(words, (r.label ??= folded(r.item.label)), (r.keys ||= keysOf(r.item))) : null;
+      if (m) {
+        mark(r, m.marks);
+        hits.push({ r, score: m.score + (r.item.boost ?? 0) });
       }
-      const hide = score < 0;
+      const hide = !m;
       if (r.el.hidden !== hide) r.el.hidden = hide;
       if (hide) {
         mark(r, []);
@@ -237,6 +258,24 @@ export function command(o: { label: string; placeholder?: string; empty?: string
     best.hidden = !hits.length;
     for (const g of groups) if (!g.hidden) g.hidden = true;
   }
+  /** The best few names of `seek` for what is typed. */
+  function look(words: string[], has: (text: Written) => boolean) {
+    if (!sought) return;
+    const { group } = sought;
+    if (words.length) sought.names ??= o.seek!.list().map((item) => ({ item, text: textOf(item), label: null }));
+    const hits = (words.length ? sought.names! : []).flatMap((n, at) => {
+      const m = has(n.text) ? matchAll(words, (n.label ??= folded(n.item.label)), keysOf(n.item)) : null;
+      return m ? [{ n, at, ...m }] : [];
+    });
+    hits.sort((a, b) => b.score - a.score || a.at - b.at);
+    const best = hits.slice(0, o.seek!.most);
+    if (best.length !== sought.rows.length || best.some(({ n }, i) => sought.rows[i].item !== n.item)) {
+      for (const r of sought.rows) r.el.remove();
+      sought.rows = best.map(({ n }) => ({ ...makeRow(n.item, group), label: n.label }));
+    }
+    best.forEach(({ marks }, i) => mark(sought.rows[i], marks));
+    group.hidden = !best.length;
+  }
   input.addEventListener("input", () => filter(input.value));
   input.addEventListener("keydown", (e) => {
     const list = shown();
@@ -247,7 +286,7 @@ export function command(o: { label: string; placeholder?: string; empty?: string
       activate(list[to]);
     } else if (e.key === "Enter" && active) {
       e.preventDefault();
-      run(rows.find((r) => r.el === active)!.item);
+      run([...rows, ...(sought?.rows ?? [])].find((r) => r.el === active)!.item);
     }
   });
   /** Other words a row is found by, that came after the list opened; none for a row leaves it as it is. */
@@ -256,9 +295,11 @@ export function command(o: { label: string; placeholder?: string; empty?: string
       const keywords = words(r.item.id);
       if (!keywords) continue;
       r.item = { ...r.item, keywords };
-      r.text = written([r.item.label, ...keywords].join(" "));
+      r.text = textOf(r.item);
       r.keys = "";
     }
+    // They are read again, with the words that came.
+    if (sought) sought.names = null;
     if (input.value) filter(input.value);
   }
   /** More rows, that came after the list opened. */

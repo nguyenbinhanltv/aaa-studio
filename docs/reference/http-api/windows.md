@@ -19,7 +19,7 @@ X-Studio: 1
 ```
 
 ```json
-[{"window":"w1","project":"studio-demo","busy":false}]
+[{"window":"w1","project":"harbour","busy":false}]
 ```
 
 ## windows.call
@@ -47,17 +47,17 @@ POST http://localhost:5173/__studio/windows/call
 X-Studio: 1
 Content-Type: application/json
 
-{"does":"open","args":{"item":"hiyuki","clip":"HYK_H1","frame":40},"by":"Codex"}
+{"does":"open","args":{"item":"keeper","clip":"HBR_H1","frame":40},"by":"Codex"}
 ```
 
 ```json
 {
   "window": "w1",
   "answer": {
-    "project": "studio-demo",
+    "project": "harbour",
     "workspace": "animation",
-    "item": {"id":"hiyuki","name":"HIYUKI"},
-    "clip": {"name":"HYK_H1","frame":40,"frames":78,"fps":60,"playing":false}
+    "item": {"id":"keeper","name":"Harbour keeper"},
+    "clip": {"name":"HBR_H1","frame":40,"frames":90,"fps":60,"playing":false}
   }
 }
 ```
@@ -74,7 +74,7 @@ The line of a window the user opened to agents: the calls come down it.
 - Refused with 409: Three windows are open to agents already.
 
 ```http
-GET http://localhost:5173/__studio/windows/line?project=studio-demo
+GET http://localhost:5173/__studio/windows/line?project=harbour
 X-Studio: 1
 ```
 
@@ -96,7 +96,7 @@ POST http://localhost:5173/__studio/windows/answer
 X-Studio: 1
 Content-Type: application/json
 
-{"call":"6f1c2b7e-3a7d-4a51-9a55-0f3d6a3f8c11","answer":{"project":"studio-demo"}}
+{"call":"6f1c2b7e-3a7d-4a51-9a55-0f3d6a3f8c11","answer":{"project":"harbour"}}
 ```
 
 ```json

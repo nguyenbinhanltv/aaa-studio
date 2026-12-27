@@ -17,7 +17,7 @@ The dossiers of the effects being made, with the files each has.
 - Refused with 403: The call did not come from the Studio's page or a program of this computer.
 
 ```http
-GET http://localhost:5173/__studio/projects/studio-demo/vfx/effects
+GET http://localhost:5173/__studio/projects/harbour/vfx/effects
 X-Studio: 1
 ```
 
@@ -54,7 +54,7 @@ One dossier: its brief, its spec, its log, and how far each step of the workflow
 - Refused with 404: No such dossier or file.
 
 ```http
-GET http://localhost:5173/__studio/projects/studio-demo/vfx/effect?id=knight%2Fslash
+GET http://localhost:5173/__studio/projects/harbour/vfx/effect?id=knight%2Fslash
 X-Studio: 1
 ```
 
@@ -88,7 +88,7 @@ Starts a dossier with a brief filled in from an effect of the game or of a spec.
 - Refused with 409: The dossier has a brief already.
 
 ```http
-POST http://localhost:5173/__studio/projects/studio-demo/vfx/effect
+POST http://localhost:5173/__studio/projects/harbour/vfx/effect
 X-Studio: 1
 Content-Type: application/json
 
@@ -112,7 +112,7 @@ A still, a video or a report of a dossier; it takes a byte range.
 - Refused with 404: No such dossier or file.
 
 ```http
-GET http://localhost:5173/__studio/projects/studio-demo/vfx/file?path=knight%2Fslash%2Fpose-12.png
+GET http://localhost:5173/__studio/projects/harbour/vfx/file?path=knight%2Fslash%2Fpose-12.png
 X-Studio: 1
 ```
 
@@ -133,7 +133,7 @@ Writes brief.md, spec.json or perf.md of a dossier; the file before is kept.
 - Refused with 404: No such dossier or file.
 
 ```http
-PUT http://localhost:5173/__studio/projects/studio-demo/vfx/file?path=knight%2Fslash%2Fspec.json
+PUT http://localhost:5173/__studio/projects/harbour/vfx/file?path=knight%2Fslash%2Fspec.json
 X-Studio: 1
 Content-Type: text/plain
 
@@ -161,7 +161,7 @@ Keeps a still of a dossier: `pose-<frame>`, `take-<frame>` or `orbit-<number>`.
 - Refused with 404: No such dossier or file.
 
 ```http
-POST http://localhost:5173/__studio/projects/studio-demo/vfx/file?path=knight%2Fslash%2Fpose-12.png
+POST http://localhost:5173/__studio/projects/harbour/vfx/file?path=knight%2Fslash%2Fpose-12.png
 X-Studio: 1
 Content-Type: image/png
 
@@ -183,7 +183,7 @@ The script that runs for the dossiers, with the last 200 lines it wrote.
 - Refused with 403: The call did not come from the Studio's page or a program of this computer.
 
 ```http
-GET http://localhost:5173/__studio/projects/studio-demo/vfx/job
+GET http://localhost:5173/__studio/projects/harbour/vfx/job
 X-Studio: 1
 ```
 
@@ -206,7 +206,7 @@ Runs one of the scripts of the effects skill: capture, measure, compare or audit
 - Refused with 409: Another script runs, or another program measures frames.
 
 ```http
-POST http://localhost:5173/__studio/projects/studio-demo/vfx/job
+POST http://localhost:5173/__studio/projects/harbour/vfx/job
 X-Studio: 1
 Content-Type: application/json
 

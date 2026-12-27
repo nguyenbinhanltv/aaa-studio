@@ -6,8 +6,9 @@
 // Nothing plays and nothing of it is seen (posed.ts).
 import type * as T from "three";
 import { armReader, WIDE, type Arms, type What } from "../../packages/animation/arms";
+import { armView } from "./closeup";
 import { compared, isMeant, last, mean, onMeant, type Checked, type Since } from "./faultkept";
-import { armView, faultList, type Fault } from "./faults";
+import { faultList, type Fault } from "./faults";
 import { t, tn, when } from "./lang";
 import { eachPose, framesOf, type PosedHost } from "./posed";
 import { fpsOf, type Clip } from "./timeline";

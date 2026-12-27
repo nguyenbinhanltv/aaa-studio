@@ -3,7 +3,7 @@
 // the store's packages, so they do not read this table; tests/api-calls.mjs asks both and compares.
 import { z } from 'zod'
 import { digest } from '../db.ts'
-import { CAPABILITIES } from '../registry.ts'
+import { CAPABILITIES, LIBRARY } from '../registry.ts'
 import { GAME, LOCAL, route } from './route.ts'
 
 const T = '/__studio/projects/{project}/'
@@ -20,7 +20,7 @@ const Decision = z
     id: z.string(),
     status: z.string().describe('"available", or why the project does not open.'),
     editable: z.boolean().describe('It has a working document.'),
-    capabilities: z.array(z.enum(Object.keys(CAPABILITIES) as (keyof typeof CAPABILITIES)[])),
+    capabilities: z.array(z.enum([LIBRARY, ...(Object.keys(CAPABILITIES) as (keyof typeof CAPABILITIES)[])])),
     http: z.number().int(),
     code: z.string().describe('"OK", or the code of the refusal.'),
     message: z.string(),
@@ -46,6 +46,11 @@ export const Note = z
     history: z.array(Entry.extend({ by: z.string().optional().describe('Left out for the user, in the Studio.') })).optional(),
     shot: z.string().optional().describe('The picture of the moment, shots/<id>.jpg.'),
     reply: z.string().optional(),
+    rings: z.array(z.array(z.looseObject({ material: z.string(), mesh: z.string(), bone: z.string().optional() }))).optional().describe('What lies under each ring the user drew, from front to back, by the names in the model\'s file.'),
+    tried: z
+      .array(z.looseObject({ material: z.string(), setting: z.string(), value: z.union([z.number(), z.string()]), linear: z.array(z.number()).optional(), reached: z.boolean() }))
+      .optional()
+      .describe('Values the user tried on the item\'s materials, as its file would hold them: the name in glTF or VRM 1, a colour as "#rrggbb" and linear. Not reached: brighter than the file can hold.'),
   })
   .meta({ id: 'Note', description: 'A note the user wrote in the Studio on an item, often on a clip and a frame of it.' })
 export const SignedNote = Note.extend({ history: z.array(Entry.extend({ by: z.string().describe('"user" for the user, in the Studio.') })) }).meta({ id: 'SignedNote', description: 'A note with who wrote each entry.' })
@@ -216,7 +221,7 @@ export const STUDIO = {
     },
     example: {
       body: { does: 'open', args: { item: 'hero', clip: 'hero_slash', frame: 40 }, by: 'Codex' },
-      answer: { window: 'w1', answer: { project: GAME, workspace: 'animation', item: { id: 'hero', name: 'Hero' }, clip: { name: 'hero_slash', frame: 40, frames: 78, fps: 60, playing: false } } },
+      answer: { window: 'w1', answer: { project: GAME, workspace: 'animation', item: { id: 'hero', name: 'Hero' }, clip: { name: 'hero_slash', frame: 40, frames: 90, fps: 60, playing: false } } },
     },
   }),
   'windows.line': route({

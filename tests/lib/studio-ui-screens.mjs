@@ -1,24 +1,24 @@
-// Every screen in both languages (docs/planning/languages.md), for tests/studio-ui.mjs: the seven workspaces with each
-// tab of the inspector and the dock, and the rooms of the Thư viện VFX.
+// Every screen in both languages (docs/planning/languages.md), for tests/studio-ui.mjs, on harbour: its six workspaces with
+// each tab of the inspector and the dock, and the rooms of the Thư viện VFX. The Phòng tập, a character's own tools and a
+// project's own room are read the same way (`reader`) by projects/studio-demo/tests/browser/studio-ui.mjs.
 //   English     no Vietnamese in a text, a title, a name for screen readers or a placeholder, but for names, nor in a
 //               command's name or a room's, and axe finds nothing serious in any workspace
 //   both        no text is cut off by its box (one that ends in an ellipsis has its whole text in a title or a name), no
 //               placeholder is longer than its box, a hint that names a column names one of the table's, no word runs out over the edges of its button (here also the seven steps
 //               of Xưởng nhân vật, on made-up characters), a button that is off says why in its title, a
-//               checkbox or a switch looks as the kit's own in every panel, the page does not scroll sideways, and the moves of Kỹ năng VFX have
-//               the same parts and versions under them (they are joined by name)
+//               checkbox or a switch looks as the kit's own in every panel, the page does not scroll sideways
 // Sizes: English at 1024x700 and 1366x768, Vietnamese at 1024x700; STUDIO_SIZES=1920x1080 gives others to both.
 import assert from 'node:assert/strict'
 import { demoURL } from './demo-url.mjs'
 import { axe, loadAxe, WORKSPACE_IDS } from './studio-ui-a11y.mjs'
 
-// Names of characters, moves and collections stay as they are in every language.
-const NAMES = 'Tạ Hồi Yến|Tuyết Mai|Xuyên Vũ|Tử Đoạn|Hồng Nguyệt|Tinh Liên|Hồng Tinh|Ngọc Liệt|Lôi Trảm|Thủy Trảm|Lôi Giáng|Ảnh Liệt|Hỏa Luân|Huyết Hoa|Thiên Lôi|Tứ Linh|Nguyệt Môn|Long Ấn|Tam Ấn|Cẩm Lý|Tiếng Việt'
+// Names of characters, moves and collections stay as they are in every language. Two of harbour's clips have no other name.
+const NAMES = 'Vẫy thuyền|Kéo lưới đêm|Tuyết Mai|Thiên Lôi|Tứ Linh|Nguyệt Môn|Long Ấn|Tam Ấn|Cẩm Lý|Tiếng Việt'
 // A name with its meaning after it, "Hỏa Điệp (Fire Butterfly)", is right in English too.
 const MEANT = '[\\p{Lu}][\\p{L} ]+ \\([A-Z][A-Za-z\' ]+\\)'
 const MARKED = '[ạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹđăâêôơưàáãèéìíòóõùúý]'
 const PLAIN = '(?<![\\w./#-])(sau|xem|soi|theo|khung|trong|xong|nghe|xoay|khi|tua|vung)(?![\\w./-])'
-const ROOMS = ['huyet-hoa', 'eclipse', 'arts', 'brush', 'tempest', 'bloom', 'moon', 'wyrm', 'trinity', 'koi', 'prism', 'materials']
+const ROOMS = ['eclipse', 'arts', 'brush', 'tempest', 'bloom', 'moon', 'wyrm', 'trinity', 'koi', 'prism', 'materials']
 
 /** Words that run out over the edges of their button: a button clips nothing, so the check for cut text cannot see them. */
 const outOfButtons = (page) =>
@@ -84,121 +84,76 @@ const offForNoReason = (page) =>
       .map((b) => `off for no reason: ${b.dataset.cmd ?? ''} "${b.textContent.trim().slice(0, 40)}", title "${b.title.slice(0, 60)}"`)
   })
 
-export async function screens({ browser, base, errors, colorScheme }) {
-  const given = process.env.STUDIO_SIZES?.split(/[ ,]+/)
-  const joined = {}
-  const run = async (lang, sizes, rooms) => {
-    const page = await (await browser.newContext({ viewport: { width: 1366, height: 768 }, colorScheme, studioLang: lang })).newPage()
-    page.on('pageerror', (e) => errors.push(e.message))
-    await page.goto(demoURL(base + 'studio?item=hiyuki&ws=animation'))
-    await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 90000 })
-    await page.evaluate(() => window.__studio.ready)
-    if (lang === 'en') await loadAxe(page)
-    const foreign = new Map(), cut = new Map(), barred = [], folds = new Set()
-    let views = 0
-    const vietnamese = (text) => new RegExp(MARKED + '|' + PLAIN, 'iu').test(text.replace(new RegExp(NAMES + '|' + MEANT, 'gu'), ''))
-    const look = async (at) => {
-      views++
-      const seen = await page.evaluate(() => {
-        const texts = [], cuts = [], pen = document.createElement('canvas').getContext('2d')
-        for (const e of document.querySelectorAll('body *')) {
-          if (['SCRIPT', 'STYLE'].includes(e.tagName)) continue
-          const own = [...e.childNodes].filter((n) => n.nodeType === 3 && n.data.trim())
-          for (const n of own) texts.push(n.data.trim())
-          for (const a of ['title', 'aria-label', 'placeholder', 'alt']) if (e.getAttribute(a)) texts.push(a + ': ' + e.getAttribute(a))
-          if (e.placeholder && !e.value && e.checkVisibility()) {
-            const s = getComputedStyle(e)
-            pen.font = s.font
-            if (pen.measureText(e.placeholder).width > e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) + 1) cuts.push('placeholder: ' + e.placeholder)
-          }
-          if (!own.length || !e.closest('#studio, [data-dialog]') || e.clientWidth <= 1 || /sr-only/.test(e.className) || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
-          const range = document.createRange()
-          range.selectNodeContents(e)
-          const box = range.getBoundingClientRect()
-          if (!box.width) continue
-          for (let a = e; a && a.id !== 'studio' && a !== document.body; a = a.parentElement) {
-            const s = getComputedStyle(a), over = s.overflowX + s.overflowY
-            if (!/hidden|clip/.test(over)) { if (/auto|scroll/.test(over)) break; continue }
-            const k = a.getBoundingClientRect()
-            const wide = /hidden|clip/.test(s.overflowX) && box.right > k.right + 1.5, tall = /hidden|clip/.test(s.overflowY) && box.bottom > k.bottom + 3 && box.top < k.bottom - 1
-            if (!wide && !tall) continue
-            const dots = s.textOverflow === 'ellipsis' || +s.webkitLineClamp > 0 || getComputedStyle(e).textOverflow === 'ellipsis'
-            if (!dots || !e.closest('[title], [data-tip], [aria-label]')) cuts.push(`${e.tagName}.${String(e.className).slice(0, 30)}: ${e.textContent.trim().slice(0, 70)}`)
-            break
-          }
+/** A page of the Studio in one language, and what is wrong on it: `look` reads what it shows now, `tabs` each tab of a
+ *  region, `toggles` presses buttons that stay on, `clean` says there was nothing. Studio Demo's own test reads its places with it. */
+export async function reader({ browser, base, errors, colorScheme, lang, item, names }) {
+  const page = await (await browser.newContext({ viewport: { width: 1366, height: 768 }, colorScheme, studioLang: lang })).newPage()
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto(demoURL(base + 'studio?ws=animation&item=' + item))
+  await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 90000 })
+  await page.evaluate(() => window.__studio.ready)
+  if (lang === 'en') await loadAxe(page)
+  const foreign = new Map(), cut = new Map(), barred = [], folds = new Set()
+  const vietnamese = (text) => new RegExp(MARKED + '|' + PLAIN, 'iu').test(text.replace(new RegExp(names + '|' + MEANT, 'gu'), ''))
+  const look = async (at) => {
+    r.views++
+    const seen = await page.evaluate(() => {
+      const texts = [], cuts = [], pen = document.createElement('canvas').getContext('2d')
+      for (const e of document.querySelectorAll('body *')) {
+        if (['SCRIPT', 'STYLE'].includes(e.tagName)) continue
+        const own = [...e.childNodes].filter((n) => n.nodeType === 3 && n.data.trim())
+        for (const n of own) texts.push(n.data.trim())
+        for (const a of ['title', 'aria-label', 'placeholder', 'alt']) if (e.getAttribute(a)) texts.push(a + ': ' + e.getAttribute(a))
+        if (e.placeholder && !e.value && e.checkVisibility()) {
+          const s = getComputedStyle(e)
+          pen.font = s.font
+          if (pen.measureText(e.placeholder).width > e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) + 1) cuts.push('placeholder: ' + e.placeholder)
         }
-        // A hint that names a column names one of the table's.
-        for (const e of document.querySelectorAll('#studio p')) {
-          const x = e.checkVisibility() ? e.textContent : '', named = /\(the ([\p{L} ]+) column\)|\(cột ([\p{L} ]+)\)/u.exec(x)?.slice(1).find(Boolean)
-          if (named && ![...document.querySelectorAll('#studio th')].some((h) => h.checkVisibility() && h.textContent.trim() === named)) cuts.push(`no column is called "${named}": ${x.slice(0, 60)}`)
+        if (!own.length || !e.closest('#studio, [data-dialog]') || e.clientWidth <= 1 || /sr-only/.test(e.className) || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+        const range = document.createRange()
+        range.selectNodeContents(e)
+        const box = range.getBoundingClientRect()
+        if (!box.width) continue
+        for (let a = e; a && a.id !== 'studio' && a !== document.body; a = a.parentElement) {
+          const s = getComputedStyle(a), over = s.overflowX + s.overflowY
+          if (!/hidden|clip/.test(over)) { if (/auto|scroll/.test(over)) break; continue }
+          const k = a.getBoundingClientRect()
+          const wide = /hidden|clip/.test(s.overflowX) && box.right > k.right + 1.5, tall = /hidden|clip/.test(s.overflowY) && box.bottom > k.bottom + 3 && box.top < k.bottom - 1
+          if (!wide && !tall) continue
+          const dots = s.textOverflow === 'ellipsis' || +s.webkitLineClamp > 0 || getComputedStyle(e).textOverflow === 'ellipsis'
+          if (!dots || !e.closest('[title], [data-tip], [aria-label]')) cuts.push(`${e.tagName}.${String(e.className).slice(0, 30)}: ${e.textContent.trim().slice(0, 70)}`)
+          break
         }
-        if (document.documentElement.scrollWidth > innerWidth) cuts.push('the page is wider than the window: ' + document.documentElement.scrollWidth)
-        for (const p of document.querySelectorAll('#studio :is([role="tabpanel"], [data-hook="hiyuki-tools"])')) if (p.checkVisibility() && p.scrollWidth > p.clientWidth + 1) {
-          const wide = [...p.querySelectorAll('*')].find((e) => e.checkVisibility() && e.getBoundingClientRect().right > p.getBoundingClientRect().right + 1)
-          cuts.push(`a panel scrolls sideways: ${p.scrollWidth} in ${p.clientWidth}, ${wide?.dataset.cmd ?? wide?.tagName}`)
-        }
-        return { texts: [...new Set(texts)], cuts }
-      })
-      if (lang === 'en') for (const t of seen.texts) if (vietnamese(t) && !foreign.has(t)) foreign.set(t, at)
-      // Counts are grouped by a narrow space (12 345, apps/studio/lang/index.ts int): in Vietnamese a dot there reads as a decimal.
-      // Not the name of a material (tripo_mat_01a28d91.002), nor the fight's own HUD (12.000 / 12.000).
-      if (lang === 'vi') for (const t of seen.texts) if (!/^[\d.,]+ \/ [\d.,]+$/.test(t) && /(?<![\w.,])[1-9]\d{0,2}(?:\.\d{3})+(?![\d.,]*\d|\s?s\b)/.test(t) && !cut.has('a count grouped by a dot: ' + t)) cut.set('a count grouped by a dot: ' + t, at)
-      for (const c of [...seen.cuts, ...(await outOfButtons(page)), ...(await offForNoReason(page)), ...(await bentBoxes(page)), ...(await heavyWords(page)), ...(await deafFolds(page, folds))]) if (!cut.has(c)) cut.set(c, at)
-    }
-    const tabs = async (at, region) => {
-      const all = page.locator(`#studio [data-ui="${region}"] [role="tab"]:visible`)
-      for (let i = 0, n = await all.count(); i < n; i++) {
-        await all.nth(i).click({ timeout: 20000 })
-        await page.waitForTimeout(200)
-        await look(`${at}, ${region} tab ${i + 1}`)
       }
-    }
-    for (const size of sizes) {
-      const [width, height] = size.split('x').map(Number)
-      await page.setViewportSize({ width, height })
-      for (const ws of WORKSPACE_IDS) {
-        await page.evaluate((id) => window.__studio.ui.show('ws:' + id), ws)
-        await page.waitForTimeout(500)
-        await look(`${size} ${ws}`)
-        if (lang === 'en' && size === sizes.at(-1)) barred.push(...(await axe(page)).bad.map((v) => `${size} ${ws}: ${v.id}: ${v.nodes[0]}`))
-        if (ws === 'vfx') joined[lang] = await page.evaluate(() => [...document.querySelectorAll('#studio [data-move]')].map((m) => [m.dataset.move, ...['[data-hook="move-parts"] > button', '[data-hook="move-versions"] > button'].map((q) => m.querySelectorAll(q).length)].join(' ')))
-        await tabs(`${size} ${ws}`, 'inspector')
-        await page.evaluate(() => window.__studio.ui.show('panel:dock')).catch(() => {}) // a workspace without a dock
-        await page.waitForTimeout(200)
-        await tabs(`${size} ${ws}`, 'dock')
+      // A hint that names a column names one of the table's.
+      for (const e of document.querySelectorAll('#studio p')) {
+        const x = e.checkVisibility() ? e.textContent : '', named = /\(the ([\p{L} ]+) column\)|\(cột ([\p{L} ]+)\)/u.exec(x)?.slice(1).find(Boolean)
+        if (named && ![...document.querySelectorAll('#studio th')].some((h) => h.checkVisibility() && h.textContent.trim() === named)) cuts.push(`no column is called "${named}": ${x.slice(0, 60)}`)
       }
+      if (document.documentElement.scrollWidth > innerWidth) cuts.push('the page is wider than the window: ' + document.documentElement.scrollWidth)
+      for (const p of document.querySelectorAll('#studio :is([role="tabpanel"], [data-hook="hiyuki-tools"])')) if (p.checkVisibility() && p.scrollWidth > p.clientWidth + 1) {
+        const wide = [...p.querySelectorAll('*')].find((e) => e.checkVisibility() && e.getBoundingClientRect().right > p.getBoundingClientRect().right + 1)
+        cuts.push(`a panel scrolls sideways: ${p.scrollWidth} in ${p.clientWidth}, ${wide?.dataset.cmd ?? wide?.tagName}`)
+      }
+      return { texts: [...new Set(texts)], cuts }
+    })
+    if (lang === 'en') for (const t of seen.texts) if (vietnamese(t) && !foreign.has(t)) foreign.set(t, at)
+    // Counts are grouped by a narrow space (12 345, apps/studio/lang/index.ts int): in Vietnamese a dot there reads as a decimal.
+    // Not the name of a material (tripo_mat_01a28d91.002), nor the fight's own HUD (12.000 / 12.000).
+    if (lang === 'vi') for (const t of seen.texts) if (!/^[\d.,]+ \/ [\d.,]+$/.test(t) && /(?<![\w.,])[1-9]\d{0,2}(?:\.\d{3})+(?![\d.,]*\d|\s?s\b)/.test(t) && !cut.has('a count grouped by a dot: ' + t)) cut.set('a count grouped by a dot: ' + t, at)
+    for (const c of [...seen.cuts, ...(await outOfButtons(page)), ...(await offForNoReason(page)), ...(await bentBoxes(page)), ...(await heavyWords(page)), ...(await deafFolds(page, folds))]) if (!cut.has(c)) cut.set(c, at)
+  }
+  const tabs = async (at, region) => {
+    const all = page.locator(`#studio [data-ui="${region}"] [role="tab"]:visible`)
+    for (let i = 0, n = await all.count(); i < n; i++) {
+      await all.nth(i).click({ timeout: 20000 })
+      await page.waitForTimeout(200)
+      await look(`${at}, ${region} tab ${i + 1}`)
     }
-    // An item with no skeleton: the switches of its Rig tab are off.
-    await page.evaluate(async () => { await window.__studio.ui.show('ws:character'); await window.__studio.choose('tacet'); await window.__studio.ui.show('tab:rig') })
-    await page.waitForTimeout(700)
-    await look('the Rig tab of an item with no skeleton')
-    // It says so before the buttons that are off for it, once, and shows no table of zeros.
-    const bare = await page.evaluate(async () => {
-      const pane = document.querySelector('#studio [data-pane="rig"]'), why = pane.querySelector('[data-hook="rig-missing"]'), first = pane.querySelector('[data-hook="rig-actions"]')
-      let drawn = 0
-      const watch = new MutationObserver((list) => (drawn += list.length))
-      watch.observe(pane, { childList: true, subtree: true, characterData: true })
-      await new Promise((done) => setTimeout(done, 1500))
-      watch.disconnect()
-      return { says: why.checkVisibility() && why.textContent.length > 20, first: why.getBoundingClientRect().bottom <= first.getBoundingClientRect().top, numbers: pane.querySelector('[data-fold="rig"]').checkVisibility(), drawn }
-    })
-    if (!bare.says || !bare.first || bare.numbers || bare.drawn) cut.set(`why the buttons are off: ${JSON.stringify(bare)}`, 'the Rig tab of an item with no skeleton')
-    await page.evaluate(() => window.__studio.choose('hiyuki'))
-    // Its weights, bone by bone: the select has room for the longest name.
-    await page.evaluate(() => window.__studio.commands.run('rig.mode', 'weight'))
-    await page.waitForFunction(() => document.querySelector('#studio [data-hook="rig-bone"]')?.checkVisibility(), null, { timeout: 20000 })
-    await page.waitForTimeout(400)
-    await look('the Rig tab, weights')
-    const names = await page.evaluate(() => {
-      const s = document.querySelector('#studio [data-hook="rig-bone"] select'), g = getComputedStyle(s), pen = document.createElement('canvas').getContext('2d')
-      pen.font = g.font
-      const room = s.clientWidth - parseFloat(g.paddingLeft) - parseFloat(g.paddingRight)
-      return { of: s.options.length, cut: [...s.options].filter((o) => pen.measureText(o.text).width > room + 1).map((o) => o.text) }
-    })
-    if (names.of < 20 || names.cut.length) cut.set(`${names.cut.length} of ${names.of} names of bones are longer than the select: ${names.cut[0]}`, 'the Rig tab, weights')
-    await page.evaluate(() => window.__studio.commands.run('rig.mode', 'base'))
-    // A button that is on answers the mouse, as one that is off does: a press turns it off. One of each kind of button.
-    for (const [ws, tab, id] of [['character', 'tab:rig', 'rig.sockets'], ['animation', null, 'play.loop'], ['animation', null, 'anim.markers.feet'], ['library', null, 'lib.filter'], ['arena', null, 'arena.hitstop']]) {
+  }
+  // A button that is on answers the mouse, as one that is off does: a press turns it off. One of each kind of button.
+  const toggles = async (list) => {
+    for (const [ws, tab, id] of list) {
       await page.evaluate(([ws, tab]) => { window.__studio.ui.show('ws:' + ws); if (tab) window.__studio.ui.show(tab) }, [ws, tab])
       const toggle = page.locator(`#studio [data-cmd="${id}"]:visible`).first(), is = () => toggle.evaluate((e) => e.getAttribute('aria-pressed') === 'true'), looks = () => toggle.evaluate((e) => getComputedStyle(e).boxShadow + getComputedStyle(e).backgroundColor)
       await toggle.waitFor({ timeout: 20000 })
@@ -214,16 +169,67 @@ export async function screens({ browser, base, errors, colorScheme }) {
       if (off) await toggle.click()
       await page.mouse.move(1, 1)
     }
-    // HIYUKI's own tools stand under the clip list (shut in a window under 1280 px) while a combat clip or an R1 move is on
-    // the bar.
-    await page.setViewportSize({ width: 1366, height: 768 })
-    await page.evaluate(() => (window.__studio.ui.show('ws:animation'), window.__studio.ui.show('dock:timeline'))) // the clips' marks with their names
-    for (const clip of ['HYK_CHAIN_1', 'Hiyuki_Hoa_Luan']) {
-      await page.evaluate(async (c) => { await window.__studio.ui.show('ws:animation'); await window.__studio.commands.run('clip.play', c) }, clip)
-      await page.waitForFunction(() => [...document.querySelectorAll('#studio [data-hook="hiyuki-tools"]')].some((e) => e.checkVisibility()), null, { timeout: 20000 })
-      await page.waitForTimeout(400)
-      await look("HIYUKI's tools, " + clip)
+  }
+  const clean = () => {
+    const list = (map) => [...map].map(([text, at]) => `${at}: ${text}`)
+    assert.deepEqual(list(foreign), [], 'Vietnamese on an English screen')
+    assert.deepEqual(list(cut), [], `text cut off, or a button off for no reason, in "${lang}"`)
+    assert.deepEqual(barred, [], 'axe on the English screens')
+  }
+  const r = { page, foreign, cut, barred, vietnamese, look, tabs, toggles, clean, views: 0 }
+  return r
+}
+
+export async function screens({ browser, base, errors, colorScheme }) {
+  const given = process.env.STUDIO_SIZES?.split(/[ ,]+/)
+  const run = async (lang, sizes, rooms) => {
+    const r = await reader({ browser, base, errors, colorScheme, lang, item: 'keeper', names: NAMES }), { page, foreign, cut, barred, vietnamese, look, tabs, toggles } = r
+    for (const size of sizes) {
+      const [width, height] = size.split('x').map(Number)
+      await page.setViewportSize({ width, height })
+      for (const ws of WORKSPACE_IDS) {
+        await page.evaluate((id) => window.__studio.ui.show('ws:' + id), ws)
+        await page.waitForTimeout(500)
+        await look(`${size} ${ws}`)
+        if (lang === 'en' && size === sizes.at(-1)) barred.push(...(await axe(page)).bad.map((v) => `${size} ${ws}: ${v.id}: ${v.nodes[0]}`))
+        await tabs(`${size} ${ws}`, 'inspector')
+        await page.evaluate(() => window.__studio.ui.show('panel:dock')).catch(() => {}) // a workspace without a dock
+        await page.waitForTimeout(200)
+        await tabs(`${size} ${ws}`, 'dock')
+      }
     }
+    // An item with no skeleton: the switches of its Rig tab are off.
+    await page.evaluate(async () => { await window.__studio.ui.show('ws:character'); await window.__studio.choose('crane'); await window.__studio.ui.show('tab:rig') })
+    await page.waitForTimeout(700)
+    await look('the Rig tab of an item with no skeleton')
+    // It says so before the buttons that are off for it, once, and shows no table of zeros.
+    const bare = await page.evaluate(async () => {
+      const pane = document.querySelector('#studio [data-pane="rig"]'), why = pane.querySelector('[data-hook="rig-missing"]'), first = pane.querySelector('[data-hook="rig-actions"]')
+      let drawn = 0
+      const watch = new MutationObserver((list) => (drawn += list.length))
+      watch.observe(pane, { childList: true, subtree: true, characterData: true })
+      await new Promise((done) => setTimeout(done, 1500))
+      watch.disconnect()
+      return { says: why.checkVisibility() && why.textContent.length > 20, first: why.getBoundingClientRect().bottom <= first.getBoundingClientRect().top, numbers: pane.querySelector('[data-fold="rig"]').checkVisibility(), drawn }
+    })
+    if (!bare.says || !bare.first || bare.numbers || bare.drawn) cut.set(`why the buttons are off: ${JSON.stringify(bare)}`, 'the Rig tab of an item with no skeleton')
+    await page.evaluate(() => window.__studio.choose('keeper'))
+    // Its weights, bone by bone: the select has room for the longest name.
+    await page.evaluate(() => window.__studio.commands.run('rig.mode', 'weight'))
+    await page.waitForFunction(() => document.querySelector('#studio [data-hook="rig-bone"]')?.checkVisibility(), null, { timeout: 20000 })
+    await page.waitForTimeout(400)
+    await look('the Rig tab, weights')
+    const names = await page.evaluate(() => {
+      const s = document.querySelector('#studio [data-hook="rig-bone"] select'), g = getComputedStyle(s), pen = document.createElement('canvas').getContext('2d')
+      pen.font = g.font
+      const room = s.clientWidth - parseFloat(g.paddingLeft) - parseFloat(g.paddingRight)
+      return { of: s.options.length, cut: [...s.options].filter((o) => pen.measureText(o.text).width > room + 1).map((o) => o.text) }
+    })
+    if (names.of < 20 || names.cut.length) cut.set(`${names.cut.length} of ${names.of} names of bones are longer than the select: ${names.cut[0]}`, 'the Rig tab, weights')
+    await page.evaluate(() => window.__studio.commands.run('rig.mode', 'base'))
+    // One of each kind of button that stays on.
+    await toggles([['character', 'tab:rig', 'rig.sockets'], ['animation', null, 'play.loop'], ['animation', null, 'anim.markers.feet'], ['library', null, 'lib.filter']])
+    await page.setViewportSize({ width: 1366, height: 768 })
     if (rooms) {
       await page.evaluate(() => window.__studio.ui.show('ws:library'))
       for (const id of ROOMS) {
@@ -256,19 +262,14 @@ export async function screens({ browser, base, errors, colorScheme }) {
           })
           if (strip.length) cut.set(`out of the strip of steps: ${strip}`, `${size} workshop step ${step}`)
           seenSteps.add(step)
-          views++
+          r.views++
         }
       }
       assert(seenSteps.size >= 7, `the workshop at ${size} opened only the steps ${[...seenSteps]}`)
     }
-    const list = (map) => [...map].map(([text, at]) => `${at}: ${text}`)
-    assert.deepEqual(list(foreign), [], 'Vietnamese on an English screen')
-    assert.deepEqual(list(cut), [], `text cut off, or a button off for no reason, in "${lang}"`)
-    assert.deepEqual(barred, [], 'axe on the English screens')
-    console.log(`screens ok: ${lang}, ${sizes.join(', ')}, ${views} views`)
+    r.clean()
+    console.log(`screens ok: ${lang}, ${sizes.join(', ')}, ${r.views} views`)
     await page.context().close()
   }
   await Promise.all([run('en', given ?? ['1024x700', '1366x768'], true), run('vi', given ?? ['1024x700'], false)])
-  assert(joined.vi.some((m) => /[1-9]\d* \d+$/.test(m)), 'no move has parts')
-  assert.deepEqual(joined.en, joined.vi, 'the parts and versions of the moves differ between the languages')
 }

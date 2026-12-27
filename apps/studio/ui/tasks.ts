@@ -8,6 +8,8 @@
 // command is off (`job()`) and its button locked (progress.ts lockWhileBusy). A `background` task only reports work done
 // elsewhere (the agent's request in Xưởng nhân vật, which may run for many minutes): it shows a bar and Dừng, locks nothing.
 import { t } from "../lang";
+import { needPicture } from "../../../packages/renderer/covered";
+import { takeStage } from "../agent/state";
 import { computed, effect, signal, type Read, type Signal } from "./store";
 import { commands, type Command } from "./commands";
 
@@ -42,9 +44,13 @@ export function asks(line: string): Text {
 }
 
 let next = 0;
-export function startTask(label: string, total: number, kind: TaskKind = "exclusive"): Task {
+/** An agent's call that has the stage ends when an `exclusive` job begins, and the camera and the clip are as the user has them
+ *  before the job reads either. `ends` false: not for one that begins by itself and leaves the stage as it finds it. */
+export function startTask(label: string, total: number, kind: TaskKind = "exclusive", ends = true): Task {
   const ctl = new AbortController();
   const done = signal(0);
+  // It drives the stage and reads what is drawn: a page opened over it meanwhile does not stop the drawing.
+  const seen = kind === "exclusive" ? needPicture() : () => {};
   const t: Task = {
     id: `task-${++next}`,
     label,
@@ -54,9 +60,10 @@ export function startTask(label: string, total: number, kind: TaskKind = "exclus
     signal: ctl.signal,
     step: (n = 1) => done.set(Math.min(total, done.peek() + n)),
     cancel: () => ctl.abort(),
-    end: () => list.set(list.peek().filter((x) => x !== t)),
+    end: () => (seen(), list.set(list.peek().filter((x) => x !== t))),
   };
   list.set([...list.peek(), t]);
+  if (kind === "exclusive" && ends) takeStage(t);
   return t;
 }
 

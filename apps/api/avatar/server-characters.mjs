@@ -2,14 +2,17 @@
 import path from 'node:path';
 import {dataRoot,validId} from './store/paths.mjs';
 import {readSettings} from './store/settings.mjs';
-import {openJson} from '../json.ts';
+import {reviewFile} from './review-file.mjs';
 import {characterIn} from './store/folders.mjs';
-import {readProject,checkFiles,writeKit,StoreError,KIT_LIMIT,STATE_LIMIT} from './store/project-folder.mjs';
+import {readProject,checkFiles,writeKit,StoreError,KIT_LIMIT} from './store/project-folder.mjs';
 import {listCharacters,summarize,createCharacter,renameCharacter,duplicateCharacter,trashCharacter,restoreCharacter,importCharacter,setThumbnail,characterFile} from './store/characters.mjs';
-import {currentReviewVRM,finalizeVRM} from '../../../packages/avatar/review-vrm.mjs';
+import {currentReviewVRM} from '../../../packages/avatar/review-vrm.mjs';
 import {sendJSON,sendError,bodyFile,readJSON,writer,attachment,ApiError,charactersBase} from './server-api.mjs';
 import {lateDetail} from './server-late.mjs';   // ⑥
 import {requestStore,summary} from './requests/store.mjs';
+import {differs} from './requests/before.mjs';
+import {describeEarly} from './server-early.mjs';
+import {progressOf} from './store/progress.mjs';
 
 export const THUMB_LIMIT=100*1024**2;
 const MIME={'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.gif':'image/gif','.mp4':'video/mp4','.webm':'video/webm','.json':'application/json; charset=utf-8','.txt':'text/plain; charset=utf-8','.vrm':'model/gltf-binary','.glb':'model/gltf-binary','.vrma':'model/gltf-binary','.fbx':'application/octet-stream','.blend':'application/octet-stream'};
@@ -20,10 +23,12 @@ function present(item){
  const {thumb,...rest}=item;
  return {...rest,thumb:{kind:thumb.kind,url:thumb.path?fileURL(item.id,thumb.path,thumb.version):null}};
 }
-// ④ requests: `job` is the summary of the request in progress for the character (or null).
+// ④ requests: `job` is the summary of the request in progress for the character (or null), `ended` how its last ones ended,
+// the newest first (HU8), and `kept` the last one while the state from before it is kept, so that it can be taken back (HU10).
+// Both only where agents work: on this computer, and only when there was one.
 async function withJob(root,items){
- const r=await requestStore(root).current();
- return items.map(c=>({...c,job:r&&r.characterId===c.id?summary(r):null}));
+ const store=requestStore(root),r=await store.current(),here=!!store.shelf.dir,ended=here?await store.endedJobs():new Map(),kept=here?await store.keptJobs():new Map();
+ return items.map(c=>({...c,job:r&&r.characterId===c.id?summary(r):null,...(ended.get(c.id)?{ended:ended.get(c.id)}:{}),...(kept.get(c.id)?{kept:kept.get(c.id)}:{})}));
 }
 async function item(root,id){const s=await summarize(root,id);if(!s)throw new StoreError('not_found','キャラクターが見つかりません。');return (await withJob(root,[present(s)]))[0];}
 export const characterItem=item;
@@ -34,11 +39,18 @@ export async function finishedVRM(root,id){
  const c=characterIn(root,id),{project:p}=await readProject(c);
  if(!(await summarize(root,id)).finished)throw new ApiError('not_finished','完成したキャラクターだけ VRM を書き出せます。');
  if(p.vrmExport&&p.documents.some(d=>d.path===p.vrmExport.path)){const bytes=await c.read(p.vrmExport.path);if(bytes)return {name:p.name,bytes};}
- const review=currentReviewVRM(p),bytes=review&&await c.read(review.path);
- // Its description is opened: as large as a project.json may be, no larger, and with no more in it.
- if(!bytes||bytes.length<20||bytes.readUInt32LE(12)>STATE_LIMIT)throw new ApiError('no_vrm','書き出せる VRM がまだありません。');
- try{openJson(bytes.subarray(20,20+bytes.readUInt32LE(12)));return {name:p.name,bytes:finalizeVRM(new Uint8Array(bytes),p.vrmMetadata??{},{gazeScale:p.gazeScale})};}
- catch(e){throw new ApiError('no_vrm','VRM を書き出せません: '+e.message);}
+ return {name:p.name,bytes:await reviewFile(c,p)};
+}
+
+/** What a step shows of a character beside its pictures: the addresses of the model with its bones and of the authored face. */
+async function detailOf(p,id,c){
+ const vrm=p.vrmExport&&p.documents.some(d=>d.path===p.vrmExport.path)?p.vrmExport:currentReviewVRM(p),{expressions,...late}=await lateDetail(p,id,c);   // ⑥
+ return {...late,files:{source:p.sourceImage?fileURL(id,p.sourceImage):null,vrm:vrm?fileURL(id,vrm.path):null,expressions}};
+}
+/** The other state of a character around its last job (HU10), as the steps show it. */
+async function beforeOf(root,id){
+ const {other,project,...said}=await requestStore(root).lookBack(id),{step,finished}=progressOf(other),{files,gazeScale}=await detailOf(other,id,characterIn(root,id));
+ return {...said,step,finished,changed:differs(other,project),early:describeEarly(id,other),files,gazeScale};
 }
 
 async function sendFile(req,res,{size,stream},rel){
@@ -85,14 +97,9 @@ export function createCharactersHandler({root=dataRoot()}={}){
    const action=parts[1];
    if(parts.length===1){
     if(method==='GET'){
-     const result=await item(root,id);let files={source:null,vrm:null},extra={};   // ⑥ extra
-     try{
-      const c=characterIn(root,id),{project:p}=await readProject(c);
-      const vrm=p.vrmExport&&p.documents.some(d=>d.path===p.vrmExport.path)?p.vrmExport:currentReviewVRM(p);
-      files={source:p.sourceImage?fileURL(id,p.sourceImage):null,vrm:vrm?fileURL(id,vrm.path):null};
-      const late=await lateDetail(p,id,c);files.expressions=late.expressions;delete late.expressions;Object.assign(extra,late);   // ⑥
-     }catch{}
-     return sendJSON(res,200,{...result,...extra,files}),true;
+     const result=await item(root,id),c=characterIn(root,id);
+     const detail=await readProject(c).then(({project})=>detailOf(project,id,c)).catch(()=>({files:{source:null,vrm:null}}));
+     return sendJSON(res,200,{...result,...detail}),true;
     }
     if(method==='PATCH'){
      const body=await readJSON(req);
@@ -107,6 +114,17 @@ export function createCharactersHandler({root=dataRoot()}={}){
    if(action==='restore'&&parts.length===2){
     if(method!=='POST')throw new ApiError('method_not_allowed');
     await restoreCharacter(root,id);
+    return sendJSON(res,200,await item(root,id)),true;
+   }
+   if(action==='before'&&parts.length===2){
+    if(method!=='GET')throw new ApiError('method_not_allowed');
+    return sendJSON(res,200,await beforeOf(root,id)),true;
+   }
+   if(action==='take-back'&&parts.length===2){
+    if(method!=='POST')throw new ApiError('method_not_allowed');
+    const {job,to}=await readJSON(req);
+    if(!['before','after'].includes(to))throw new ApiError('bad_request');
+    await requestStore(root).takeBack(id,{id:job,to});
     return sendJSON(res,200,await item(root,id)),true;
    }
    if(action==='duplicate'&&parts.length===2){

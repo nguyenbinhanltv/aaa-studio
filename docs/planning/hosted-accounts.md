@@ -333,7 +333,7 @@ The Studio speaks of Premium at 80 % and 100 % of a limit, and when somebody pre
 - A key looks, or looks and edits, for all projects or for chosen ones. It has an end date, 90 days unless chosen otherwise.
 - The cookie of the page does not work here and a key does not work on the page, so another site cannot use a person's session.
 - Over the limit: 429, with the time to wait.
-- The routes, their descriptions and OpenAPI come from the one table that round AX2 of [agent access](agent-access.md) made ([PR 102](https://github.com/nguyenbinhanltv/aaa-studio/pull/102), merged on 2026-12-24). Each row says what an agent may do with it, and the server keeps to that.
+- The routes, their descriptions and OpenAPI come from the one table that round AX2 of [agent access](agent-access.md) made (PR 102, merged on 2026-12-24). Each row says what an agent may do with it, and the server keeps to that.
 
 **MCP**, at `/mcp`, over Streamable HTTP.
 
@@ -478,7 +478,7 @@ People sign in to the hosted server themselves, each to an account with a plan. 
 | **The night's work:** what was deleted long enough ago, older history, versions of files above their limit, and what is left of an account that was deleted | `apps/api/tidy.ts` |
 | **Everything in one file** to take away: each project in a folder with its document, history, models, characters and notes as ordinary files, and every row of the database beside them | `apps/api/export.ts` |
 | **One account back** as it was at an earlier moment, from a restored copy of the database | `apps/api/bring-back.ts` |
-| **What an account does not have.** A project asks `lacks()` and leaves an item out instead of opening an empty stage | `packages/project-api`, `projects/studio-demo/studio/scene.ts` |
+| **What an account does not have.** A project asks `lacks()` and leaves an item out instead of opening an empty stage | `packages/project-api`, *projects/studio-demo/studio/scene.ts* |
 
 `tests/hosted-accounts.mjs` runs it from the folder of the image, with stand-ins for Google and GitHub, and `apps/api/tests/plans.test.ts` the limits and the night. What they showed:
 
@@ -685,7 +685,7 @@ New network paths, each with its own policy:
 
 ### Rights of the three files
 
-`dummy.glb` (Tacet Construct), `katana.glb` and `saya.glb` were `unrecorded` in `projects/studio-demo/catalog/sources.json`, and H0 found no proof of who made them. **The user made all three, with Tripo and Meshy, and keeps them** (user, 2026-12-24). The [record](../../LICENSES/user-models.md) says so, and the catalogue points to it.
+*dummy.glb* (Tacet Construct), *katana.glb* and *saya.glb* were `unrecorded` in Studio Demo's catalogue, and H0 found no proof of who made them. **The user made all three, with Tripo and Meshy, and keeps them** (user, 2026-12-24). The record among that project's licences says so, and the catalogue points to it.
 
 Both accounts were on a paid plan at the time (user, 2026-12-24), so nothing about these files holds up inviting friends.
 

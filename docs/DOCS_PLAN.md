@@ -1,6 +1,6 @@
 # Trang /docs: kế hoạch triển khai
 
-**Trạng thái: P0, P1 và P2 đã làm xong và chạy trên site thật (2026-12-25), theo lời người dùng: "Làm toàn bộ".** Còn ba việc chỉ người dùng làm được, ở [mục 10](#10-còn-lại-cho-người-dùng). Cách viết và chạy site: [trang phát triển](development/docs-site.md). Trang này viết bằng tiếng Việt và nằm ở `docs/` theo yêu cầu của người dùng, khác với [quy tắc chung](decisions/organization.md) (tiếng Anh, trong `docs/planning/`).
+**Trạng thái: P0, P1 và P2 đã làm xong và chạy trên site thật (2026-12-25), theo lời người dùng: "Làm toàn bộ".** Việc chỉ người dùng làm được nằm ở [mục 10](#10-còn-lại-cho-người-dùng). Cách viết và chạy site: [trang phát triển](development/docs-site.md). Trang này viết bằng tiếng Việt và nằm ở `docs/` theo yêu cầu của người dùng, khác với [quy tắc chung](decisions/organization.md) (tiếng Anh, trong `docs/planning/`).
 
 Quy ước: đường dẫn trong `khung mã` đã có trong repo lúc viết kế hoạch; đường dẫn *in nghiêng* là thứ kế hoạch tạo ra.
 
@@ -41,7 +41,7 @@ Quy ước: đường dẫn trong `khung mã` đã có trong repo lúc viết k�
 | `tools/test/layout.mjs` đòi mọi `.md` trong `apps/` phải có trong mục lục, và cấm tên có `new`, `old`, `copy`, `backup`, `v1` | Nội dung site dùng `.mdx`; slug tránh các từ đó |
 | Quy tắc: mỗi chủ đề một trang gốc | Site không được là bản sao thứ hai của [hướng dẫn Studio](studio/guide.md) |
 | [Kế hoạch SEO](planning/seo.md) ghi "Not planned: llms.txt" | Yêu cầu mới thay dòng đó; sửa trong PR của P0 |
-| ElevenLabs mới chỉ được **nghe thử**; điều khoản cấm phát hành mẫu rời ([kế hoạch âm thanh](planning/audio.md)) | Không có pipeline ElevenLabs để mô tả; trang này chỉ nói quy trình thủ công và quyền sử dụng |
+| ElevenLabs mới chỉ được **nghe thử**; điều khoản cấm phát hành mẫu rời (theo kế hoạch âm thanh của Studio Demo) | Không có pipeline ElevenLabs để mô tả; trang này chỉ nói quy trình thủ công và quyền sử dụng |
 
 ## 3. Kiến trúc
 
@@ -186,7 +186,7 @@ Các tệp có sẵn phải sửa ở P0: `apps/host/server.ts`, `apps/host/file
 - **Không màu nhấn.** Link phân biệt bằng gạch chân, mục đang chọn bằng nền và độ đậm. Hộp ghi chú, cảnh báo, nguy hiểm phân biệt bằng biểu tượng và nhãn chữ. Mã nguồn dùng tô màu xám (`min-light`, `min-dark`).
 - **Font:** Geist và Geist Mono, có bộ chữ tiếng Việt, phục vụ từ chính site. Bo góc 8 px, không đổ bóng, không gradient, không chuyển động trang trí.
 - **Sáng/tối:** theo máy ở lần đầu; dùng chung khóa `aaa_studio_theme_v1` với Studio nên đổi ở đâu cũng khớp; không nháy khi mở trang.
-- **Hình:** theo quyết định cho trang chủ, chỉ HIYUKI được xuất hiện, dạng ảnh và đoạn lặp ngắn; không Tạ Hồi Yến, không Tacet Construct.
+- **Hình:** theo quyết định cho các trang công khai, chỉ HIYUKI được xuất hiện, dạng ảnh và đoạn lặp ngắn; không Tạ Hồi Yến, không Tacet Construct.
 
 ### 4.3 Tìm kiếm
 
@@ -202,7 +202,7 @@ Các tệp có sẵn phải sửa ở P0: `apps/host/server.ts`, `apps/host/file
 | */llms.txt* | Ở gốc site, dẫn tới bản trong `/docs` và trang `/agents` | P1 |
 | *&lt;trang&gt;.md* và nút **Chép trang** | Markdown sạch của từng trang; *llms.txt* liệt kê từng trang | P1 |
 
-**Điều kiện ngoài code:** theo [khảo sát SEO](planning/seo.md) ngày 2026-12-23, Cloudflare thêm luật yêu cầu ChatGPT-User, Claude-User và Perplexity-User tránh cả site. Chừng nào chưa đổi, agent tôn trọng `robots.txt` sẽ không đọc `llms.txt`. Chỉ người dùng đổi được.
+**Điều kiện ngoài code:** theo [khảo sát SEO](planning/seo.md) ngày 2026-12-23, Cloudflare thêm luật yêu cầu ChatGPT-User, Claude-User và Perplexity-User tránh cả site. Người dùng đã đổi ngày 2026-12-25: `robots.txt` không còn chặn ba trợ lý này, agent tôn trọng nó đọc được `llms.txt`.
 
 ## 5. Sitemap
 
@@ -277,10 +277,10 @@ Repo **không có một manifest duy nhất** mà có chín hợp đồng, do c�
 | Hợp đồng | Ai ghi | Nơi kiểm | Có schema máy đọc? |
 |---|---|---|---|
 | `project.json` của gói | Người làm gói | `apps/api/registry.ts` (`parseManifest`) | Không, kiểm bằng code |
-| `sources.json`: tệp phát hành, URL ghim, quyền | Người làm gói | `tools/studio/project-catalog.mjs` | Không |
-| `assets.json`: id, loại, cỡ, SHA-256 | Script | `vite.config.ts`, `tools/studio/project-catalog.mjs` | Không |
+| `catalog/sources.json`: tệp phát hành, URL ghim, quyền | Người làm gói | `tools/studio/project-catalog.mjs` | Không |
+| `catalog/assets.json`: id, loại, cỡ, SHA-256 | Script | `vite.config.ts`, `tools/studio/project-catalog.mjs` | Không |
 | `budgets.json`: tam giác, xương, texture, byte | Người làm gói | `tools/studio/manifest.mjs` | Không |
-| `contents.json`: item, clip, đòn, hiệu ứng, âm | `tools/studio/contents.mjs` | `apps/api/registry.ts` | Một phần |
+| `catalog/contents.json`: item, clip, đòn, hiệu ứng, âm | `tools/studio/contents.mjs` | `apps/api/registry.ts` | Một phần |
 | workspace.json: tài liệu làm việc, định dạng 1 và phần mở rộng | Studio | `apps/api/editor.ts` | Có (zod) |
 | Gói phát hành `tt-bundle/1` | `apps/api/release.ts` | `apps/api/routes/store.ts` | Có (zod) |
 | Báo cáo `studio-manifest/1` và gói `vesper-studio-qa` | Công cụ | `tools/studio/manifest.mjs`, `apps/studio/qa.ts` | Không |
@@ -304,7 +304,6 @@ Trang *contracts/overview* phải cảnh báo một chỗ dễ nhầm: thư mụ
 | `name` | Có | 1 đến 80 ký tự |
 | `integration` | Để mở được | Đúng chuỗi `studio/index.ts`, tệp phải có; thiếu thì gói là "unsupported" |
 | `entry` | Không | Chỉ nhận `/projects/<id>/index.html`; bỏ trống thì Studio cấp trang |
-| `front` | Không | Một trang HTML của gói, khác *index.html*; toàn repo tối đa một gói |
 | `capabilities` | Không | Trong `vfx-library`, `vfx-jobs`, `asset-budgets`, `practice`, `avatar`, `audio`; không lặp |
 | `catalog` | Không | Tệp JSON nằm trong gói |
 | `storage` | Không | Chỉ `local` |
@@ -312,7 +311,7 @@ Trang *contracts/overview* phải cảnh báo một chỗ dễ nhầm: thư mụ
 | `legacy` | Không | Đúng/sai; toàn repo tối đa một gói |
 | `qa.golden` | Không | Danh sách id item |
 
-Trường lạ bị **từ chối**, và `asset-budgets` đòi có `sources.json` cùng `budgets.json`. Riêng `$schema` được nhận, để trình soạn thảo gợi ý và báo lỗi.
+Trường lạ bị **từ chối**, và `asset-budgets` đòi có `catalog/sources.json` cùng `catalog/budgets.json`. Riêng `$schema` được nhận, để trình soạn thảo gợi ý và báo lỗi.
 
 ### 6.3 Giữ đặc tả khớp với code
 
@@ -420,11 +419,11 @@ Chạy hết trong *tests/docs-site.mjs*, trừ dòng ghi "tay". Mức P là lú
 
 ## 10. Còn lại cho người dùng
 
-1. **Cloudflare:** đặt "Agent" thành Allow cho tên miền, để trợ lý AI đọc được `llms.txt`.
-2. **Google Search Console:** gửi `https://studio3d.alandev.io.vn/docs/sitemap-index.xml`, rồi xem số trang `/docs` được lập chỉ mục, theo vòng S5 của [kế hoạch SEO](planning/seo.md).
+1. **Cloudflare** · xong 2026-12-25: "Agent" là Allow, trợ lý AI đọc được `llms.txt`.
+2. **Google Search Console** · đã gửi `https://studio3d.alandev.io.vn/docs/sitemap-index.xml` ngày 2026-12-25. Còn lại: yêu cầu lập chỉ mục cho `/`, `/vi`, `/docs`, `/docs/vi`, rồi xem số trang `/docs` được lập chỉ mục, theo vòng S5 của [kế hoạch SEO](planning/seo.md).
 3. **Điện thoại thật:** mở `/docs/vi` một lần, thử menu và ô tìm.
 
-Đã theo: trang ElevenLabs chỉ mô tả quy trình thủ công, và hình trong docs giữ luật của trang chủ (chỉ HIYUKI).
+Đã theo: trang ElevenLabs chỉ mô tả quy trình thủ công, và hình trong docs giữ luật của các trang công khai (chỉ HIYUKI).
 
 ## Nguồn
 

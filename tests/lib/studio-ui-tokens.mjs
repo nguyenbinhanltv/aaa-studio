@@ -76,14 +76,14 @@ export async function tokens({ open, outDir, colorScheme }) {
   report.wcag = Object.fromEntries(Object.entries(report.wcagTargets).map(([rule, targets]) => [rule, targets.length]))
   if (Object.keys(report.wcagTargets).length) console.log("WCAG targets", JSON.stringify(report.wcagTargets))
 
-  // color-contrast on every drawer and Lab section, on each arena and ground (A1): the light grid ("studio"), the
-  // dark grid, the ink-wash stage and the old arena ("arena"); older builds without A1 run the first and the last.
+  // color-contrast on every drawer and Lab section, on each ground of the shared stage (A1): the light grid ("studio")
+  // and the dark one. A project's own arenas show only in the Phòng tập: Studio Demo's own test looks there.
   let minFont = { min: Infinity }
   const shouty = new Set()
   const names = await drawers(page)
   // The dock's tabs (Studio v3 F2: the old Lab attribute went; Rig and Shader are among the inspector's tabs).
   const labs = await page.evaluate(() => window.__studio.ui.list().filter((id) => id.startsWith('dock:')).map((id) => id.slice(5)))
-  const grounds = (await page.evaluate(() => typeof window.__studio.arena === 'function')) ? ['studio', 'neutral-grid:dark', 'ink-wash-stage', 'arena'] : ['studio', 'arena']
+  const grounds = ['studio', 'neutral-grid:dark']
   for (const backdrop of grounds) {
     await page.evaluate((b) => window.__studio.backdrop(b), backdrop)
     await page.waitForTimeout(500)

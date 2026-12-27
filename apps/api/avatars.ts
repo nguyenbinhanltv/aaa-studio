@@ -69,9 +69,13 @@ export async function indexAvatars(s: Tx, p: string, items: AvatarItem[], reques
   })
 }
 
+/** The version that contains exactly these bytes, irrespective of the version in use. */
+export const avatarVersionByHash = (t: Tx, p: string, avatar: string, hash: string) =>
+  t.get('select version,hash,bytes,created from avatar_versions where project=? and avatar=? and hash=?', p, avatar, hash)
+
 /** The number of a finished VRM whose file is kept already: the one it has, or the next. It becomes the one in use. */
 export async function numberAvatarVersion(t: Tx, p: string, avatar: string, { hash, bytes }: { hash: string; bytes: number }) {
-  const known = await t.get('select version,hash,bytes,created from avatar_versions where project=? and avatar=? and hash=?', p, avatar, hash)
+  const known = await avatarVersionByHash(t, p, avatar, hash)
   if (known) {
     await pickAvatarVersion(t, p, avatar, Number(known.version))
     return known
@@ -100,6 +104,12 @@ export async function pickAvatarVersion(s: Tx, p: string, avatar: string, versio
       await t.run('insert into avatar_current values(?,?,?)', p, avatar, version)
   })
   return version
+}
+
+/** The version of a character that the project uses: the one picked, else the newest; null before the first. */
+export async function versionInUse(s: Tx, p: string, avatar: string): Promise<number | null> {
+  const r = await s.get('select coalesce((select version from avatar_current where project=? and avatar=?),(select max(version) from avatar_versions where project=? and avatar=?)) n', p, avatar, p, avatar)
+  return r?.n == null ? null : Number(r.n)
 }
 
 /** The blob of one version, by its SHA-256, and its size. */

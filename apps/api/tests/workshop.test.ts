@@ -19,7 +19,7 @@ import { growth, open, servers } from './kept.ts'
 
 const root = join(import.meta.dirname, '../../..')
 const load = (file: string) => import(new URL('../../../' + file, import.meta.url).href)
-const [studio, shelves, { RowShelf }, projects, characters, early, images, sample, vrm, { kitOf, zipOf }, { moveStep }] = await Promise.all(
+const [studio, shelves, { RowShelf }, projects, characters, early, images, sample, vrm, { kitOf, zipOf }, { moveStep, RequestStore }] = await Promise.all(
   ['apps/api/avatar/studio.mjs', 'apps/api/avatar/store/folders.mjs', 'apps/api/avatar/store/rows.mjs', 'apps/api/avatar/store/project-folder.mjs', 'apps/api/avatar/store/characters.mjs', 'pipelines/avatar/early-store.mjs', 'pipelines/avatar/register-images.mjs', 'tests/lib/avatar-sample.mjs', 'packages/avatar/sample-vrm.mjs', 'tests/lib/kit-zip.mjs', 'apps/api/avatar/requests/store.mjs'].map(load),
 )
 const spec = JSON.parse(readFileSync(join(root, 'tests/fixtures/avatar-workflow.json'), 'utf8'))
@@ -112,7 +112,7 @@ test('a character from its picture to a finished VRM, by every kind of request, 
     'expressions-redo': () => change((p: unknown, f: unknown) => sample.expressions(p, f, vrm.sampleVRM({ name: 'Mẫu 2' }))),
     free: () => change((p: unknown, f: unknown) => sample.expressions(p, f, vrm.sampleVRM({ name: 'Mẫu 3' }))),
   }
-  const input: Record<string, object> = { regenerate: { part: 'body' }, 'expressions-redo': { note: 'Cười rõ hơn' }, free: { skill: 'color', text: 'Đổi màu tóc' } }
+  const input: Record<string, object> = { regenerate: { part: 'body', note: 'Vai hẹp hơn', attach: true }, 'expressions-redo': { note: 'Cười rõ hơn', attach: true }, free: { skill: 'color', text: 'Đổi màu tóc' } }
   const needsWork = ['images', 'models', 'materials', 'rig', 'expressions']
   let step = 'source'
   for (const kind of Object.keys(work)) {
@@ -126,6 +126,7 @@ test('a character from its picture to a finished VRM, by every kind of request, 
       step = 'review'
     } else assert.equal(step, row.from)
     assert.equal((await w.get('GET', '/' + id)).step, step, kind)
+    const before = hash(await w.at(id).state())
     const { request, text } = await w.get('POST', '/requests', { characterId: id, kind, input: input[kind] })
     assert.deepEqual([request.from, request.to], [row.from, row.to], kind)
     assert.ok(text.includes(`begin ${w.base} ${request.id}`), 'the agent is told to come back here')
@@ -136,7 +137,14 @@ test('a character from its picture to a finished VRM, by every kind of request, 
     await w.get('POST', `/requests/${request.id}/progress`, { step: 1, steps: 2, line: 'xong' })
     await w.get('POST', `/requests/${request.id}/complete`, {})
     step = row.to ?? step
-    assert.deepEqual([(await w.project(id)).app.step, await w.get('GET', '/requests/current'), await w.at(id).state('project.request.json')], [step, null, null], kind)
+    assert.deepEqual([(await w.project(id)).app.step, await w.get('GET', '/requests/current')], [step, null], kind)
+    // HU10: the job is taken back and its result comes again, every file with it.
+    const after = hash(await w.at(id).state()), back = { job: request.id }
+    await w.get('POST', `/${id}/take-back`, { ...back, to: 'before' })
+    assert.equal(hash(await w.at(id).state()), before, kind)
+    await w.sound()
+    await w.get('POST', `/${id}/take-back`, { ...back, to: 'after' })
+    assert.equal(hash(await w.at(id).state()), after, kind)
   }
   await w.sound()
 
@@ -179,6 +187,382 @@ test('a character from its picture to a finished VRM, by every kind of request, 
   await w.get('POST', `/${id}/remake`, { from: 'candidates' })
   assert.deepEqual(await w.at(id).state('project.prev.json'), before, 'one step back is the state before')
   await w.no('bad_request', 'POST', `/${id}/remake`, { from: 'rig' })
+  await w.sound()
+})
+
+test('local Wizard decisions belong to one character, one revision and one comparison', async () => {
+  await using w = await workshop()
+  const id = await w.make('Wizard'), url = '/' + id + '/wizard'
+  if (!(w.s instanceof LocalStore)) {
+    await w.no('hosted', 'GET', url)
+    return
+  }
+  const get = () => w.get('GET', url)
+  const post = (body: unknown) => w.get('POST', url, body)
+  const doIt = async (action: string, args = {}) => post({ action, revision: (await get()).revision, ...args })
+  assert.deepEqual(await get(), { character: id, exists: false, active: false })
+  await post({ action: 'start' })
+  await w.no('conflict', 'POST', url, { action: 'start' })
+  await w.no('bad_request', 'POST', url, { action: 'approve', node: 'not-a-node' })
+  await w.no('invalid_image', 'PUT', url + '/pictures', Buffer.from('bad'))
+  const bytes = sample.png(32, 32)
+  const { picture } = await w.get('PUT', url + '/pictures', bytes)
+  assert.equal(hash(bytes), picture)
+  const other = await w.make('Another')
+  await w.get('POST', '/' + other + '/wizard', { action: 'start' })
+  await w.no('missing_file', 'GET', '/' + other + '/wizard/pictures/' + picture)
+  const pending = (await get()).revision
+  await doIt('reference', { picture, note: 'Only this computer' })
+  await w.no('conflict', 'POST', url, { action: 'leave', revision: pending })
+  const old = (await get()).revision
+  await w.get('PUT', '/' + id + '/early/source', sample.png(64, 64))
+  await w.no('conflict', 'POST', url, { action: 'submit', revision: old, node: 'ideation' })
+  await doIt('submit', { node: 'ideation' })
+  const view = await get(), { comparison } = view.nodes.ideation
+  assert.equal(view.nodes.ideation.status, 'review')
+  const approve = { action: 'approve', revision: view.revision, node: 'ideation', comparison: comparison.id }
+  const answers = await Promise.all([w.call('POST', url, approve), w.call('POST', url, approve)])
+  assert.deepEqual(answers.map(r => r.status).sort(), [200, 409])
+  assert.equal((await get()).nodes.preview.status, 'ready')
+  await doIt('reference', { picture, note: 'Keep the outline' })
+  assert.equal((await get()).nodes.ideation.status, 'stale')
+  await doIt('reference', { picture, note: 'Only this computer' })
+  assert.equal((await get()).nodes.ideation.status, 'approved')
+  await doIt('pause')
+  await w.no('bad_stage', 'POST', url, { action: 'queue', revision: (await get()).revision, node: 'hair' })
+  await doIt('resume')
+  await doIt('feedback', { node: 'hair', picture, note: 'A red ribbon' })
+  await doIt('queue', { node: 'hair' })
+  const kit = (await w.call('GET', '/' + id + '/export.charakit')).bytes
+  assert.ok(!kit.includes('A red ribbon') && !kit.includes('Only this computer'))
+  const copy = await w.get('POST', '/' + id + '/duplicate', {})
+  assert.equal((await w.get('GET', '/' + copy.id + '/wizard')).exists, false)
+  await w.get('DELETE', '/' + id)
+  await w.no('not_found', 'GET', url + '/pictures/' + picture)
+  await w.get('POST', '/' + id + '/restore', {})
+  const restored = await get()
+  assert.equal(restored.nodes.hair.feedback[0].note, 'A red ribbon')
+  assert.equal(restored.queue[0].node, 'hair')
+  assert.deepEqual((await w.call('GET', url + '/pictures/' + picture)).bytes, bytes)
+  await doIt('leave')
+  assert.equal((await get()).active, false)
+  await doIt('resume')
+  assert.ok((await get()).nodes.ideation.approved)
+  await w.get('PATCH', '/' + id + '/early', { features: 'Now with a hat' })
+  assert.equal((await get()).nodes.ideation.status, 'stale')
+  await doIt('submit', { node: 'ideation' })
+  await w.no('conflict', 'POST', url, { ...approve, revision: (await get()).revision })
+  assert.ok(!(await get()).nodes.ideation.approved)
+})
+
+test('Wizard requests use one ticket across characters, and publish only a successful, current job', async () => {
+  await using w = await workshop()
+  if (!(w.s instanceof LocalStore)) return
+  const id = await w.make('Workshop'), other = await w.make('Busy')
+  const url = '/' + id + '/wizard'
+  const get = () => w.get('GET', url)
+  const post = (path: string, args = {}) => w.get('POST', path, args)
+  const doIt = async (action: string, args = {}) => post(url, { action, revision: (await get()).revision, ...args })
+  const job = async (kind = 'images', node = 'preview', confirm = false) => ({ characterId: id, kind, input: { wizard: { node, confirm, revision: (await get()).revision } } })
+  await post(url, { action: 'start' })
+  await w.get('PUT', '/' + id + '/early/source', sample.png(64, 64))
+  await doIt('leave')
+  const direct = await post('/requests', { characterId: id, kind: 'images' })
+  await w.no('locked', 'POST', url, { action: 'resume', revision: (await get()).revision })
+  assert.equal((await get()).active, false)
+  await post('/requests/' + direct.request.id + '/cancel')
+  await doIt('resume')
+  await w.no('conflict', 'POST', '/requests', { characterId: id, kind: 'images' })
+  await w.no('not_ready', 'POST', '/requests', await job())
+  await w.no('not_ready', 'POST', '/' + id + '/finish', {})
+  const marked = sample.png(22, 23)
+  const { picture } = await w.get('PUT', url + '/pictures', marked)
+  await doIt('reference', { picture, note: 'View from the side' })
+  await doIt('submit', { node: 'ideation' })
+  await doIt('approve', { node: 'ideation', comparison: (await get()).nodes.ideation.comparison.id })
+  await doIt('queue', { node: 'preview' })
+  const old = await job()
+  const first = await post('/requests', { ...old, preview: true })
+  assert.ok(first.text.includes('Wizard · preview') && first.text.includes('View from the side'))
+  assert.equal(await w.get('GET', '/requests/current'), null)
+  await doIt('feedback', { node: 'preview', note: 'Both ears' })
+  await w.no('conflict', 'POST', '/requests', { ...old, id: first.request.id })
+  const before = await w.at(id).state()
+  for (const end of ['withdraw', 'cancel', 'fail', 'close', 'complete']) {
+    const input = await job()
+    const draft = await post('/requests', { ...input, preview: true })
+    const { request } = await post('/requests', { ...input, id: draft.request.id, text: draft.text })
+    assert.equal(request.id, draft.request.id)
+    const route = '/requests/' + request.id
+    await w.get('PUT', route + '/attachment', sample.png(100, 90))
+    assert.equal(await w.at(id).read('work/requests/' + request.id + '/screen.png'), null)
+    await w.no('request_busy', 'POST', '/requests', { characterId: other, kind: 'images' })
+    await w.no('bad_stage', 'POST', route + '/progress', {})
+    await w.no('bad_stage', 'POST', route + '/complete', {})
+    await w.no('not_found', 'POST', '/requests/' + id + '/begin', {})
+    await doIt('pause')
+    await w.no('bad_stage', 'POST', route + '/begin', {})
+    await doIt('resume')
+    if (end === 'withdraw') {
+      await post(route + '/cancel')
+      await w.no('cancelled', 'POST', route + '/begin', {})
+      continue
+    }
+    const pending = await w.shelf.paper('request.json')
+    // An interrupted first begin must be retryable with the owner's original screenshot.
+    if (end === 'cancel') {
+      const interrupted = new RequestStore(w.shelf)
+      interrupted.save = async () => { throw new Error('could not write request.json') }
+      await assert.rejects(interrupted.begin(request.id), /could not write request.json/)
+      assert.equal((await w.get('GET', '/requests/current')).stage, 'copied')
+    }
+    if (end === 'fail') {
+      // A restart during copying leaves a partial folder next to the incoming files.
+      const { jobFolder } = await load('apps/api/avatar/wizard/staging.mjs')
+      await jobFolder(w.at(id), request).write('work/requests/' + request.id + '/unfinished.png', marked)
+    }
+    const { character, attachments } = await post(route + '/begin')
+    assert.equal(attachments.length, 2, 'the reference and the original screenshot, without unfinished work')
+    assert.notEqual(character.folder, w.at(id).folder)
+    assert.ok(character.folder.endsWith('/' + request.id + '/' + id))
+    assert.deepEqual(readFileSync(attachments[0]), marked)
+    assert.deepEqual(readFileSync(attachments[1]), sample.png(100, 90))
+    if (end === 'complete') {
+      const { heldInFolder } = await import('../move.ts')
+      const held = await heldInFolder(w.s)
+      assert.ok(!JSON.stringify([...held.rows]).includes('View from the side'))
+      assert.ok(!JSON.stringify([...held.rows]).includes('screen.png'))
+      assert.ok(!JSON.stringify([...held.rows]).includes('/wizard/'))
+      assert.ok(![...held.files.keys()].some(name => name.endsWith(picture)))
+    }
+    await images.registerImages(character.folder, { images: pictures(EIGHT, 50) })
+    if (end === 'complete') {
+      // Another server read the ticket before begin and then waited on the character lock.
+      const late = new RequestStore(w.shelf)
+      late.load = async () => { delete late.load; return JSON.parse(pending) }
+      await assert.rejects(late.begin(request.id), { code: 'conflict' })
+    }
+    assert.equal((await post(route + '/begin')).resumed, true)
+    await post(route + '/progress', { step: 1, line: 'Proof' })
+    assert.deepEqual(await w.at(id).state(), before)
+    if (end === 'close') {
+      const paper = JSON.parse(await w.shelf.paper('request.json'))
+      paper.current.seenAt = new Date(Date.now() - 31 * 60 * 1000).toISOString()
+      await w.shelf.keepPaper('request.json', JSON.stringify(paper))
+      assert.equal((await get()).nodes.preview.status, 'overdue')
+    }
+    await post(route + '/' + end)
+    assert.throws(() => readFileSync(character.project), { code: 'ENOENT' })
+    if (end === 'complete') {
+      assert.equal((await get()).images, 8)
+      assert.equal((await get()).queue.length, 0)
+      await post('/' + id + '/take-back', { job: request.id, to: 'before' })
+      assert.deepEqual(await w.at(id).state(), before)
+      await post('/' + id + '/take-back', { job: request.id, to: 'after' })
+    } else {
+      if (end === 'fail') {
+        assert.equal((await get()).nodes.preview.status, 'error')
+        await post(route + '/dismiss')
+      }
+      await w.no(end === 'fail' ? 'request_done' : 'cancelled', 'POST', route + '/complete', {})
+      assert.deepEqual(await w.at(id).state(), before)
+      assert.equal((await get()).queue[0].node, 'preview')
+    }
+  }
+  await w.no('not_ready', 'POST', '/requests', await job('models', 'hair', true))
+  await doIt('submit', { node: 'preview' })
+  await doIt('approve', { node: 'preview', comparison: (await get()).nodes.preview.comparison.id })
+  await w.no('not_ready', 'POST', '/requests', await job('models', 'hair'))
+  const { text } = await post('/requests', { ...await job('models', 'hair', true), preview: true })
+  assert.ok(text.includes('Shared mesh with head') && text.includes('Tripo may use credits'))
+  await w.sound()
+})
+
+test('Wizard preview requires changed pixels, keeps the rejected sheet and treats guides separately', async () => {
+  await using w = await workshop()
+  if (!(w.s instanceof LocalStore)) return
+  const id = await w.make('Eight angles'), url = '/' + id + '/wizard'
+  const get = () => w.get('GET', url)
+  const doIt = async (action: string, args = {}) => w.get('POST', url, { action, revision: (await get()).revision, ...args })
+  const slot = async (slot: string, bytes: Buffer) => ({ slot, ...await w.get('PUT', url + '/pictures', bytes) })
+  const put = async (slots: unknown[]) => doIt('images', { slots })
+  await doIt('start')
+  await w.get('PUT', '/' + id + '/early/source', sample.png(32, 64))
+  const all = await Promise.all(EIGHT.map(key => slot(key, sample.png(32, 32, 20))))
+  await w.no('not_ready', 'POST', url, { action: 'images', revision: (await get()).revision, slots: all })
+  await doIt('submit', { node: 'ideation' })
+  await doIt('approve', { node: 'ideation', comparison: (await get()).nodes.ideation.comparison.id })
+  await w.no('bad_request', 'POST', url, { action: 'images', revision: (await get()).revision, slots: [all[0], all[0]] })
+  await put(all.slice(0, 7))
+  assert.equal((await get()).step, 'images')
+  assert.equal((await get()).images, 7)
+  await w.no('not_ready', 'POST', url, { action: 'submit', revision: (await get()).revision, node: 'preview' })
+  await put(all.slice(7))
+  await doIt('submit', { node: 'preview' })
+  const comparison = (await get()).nodes.preview.comparison.id
+  await doIt('reject', { node: 'preview', comparison, note: 'Ear' })
+  const metadata = await load('packages/avatar/image-metadata.mjs')
+  const renamed = metadata.withImagePrompt(new Uint8Array(sample.png(32, 32, 20)), 'The other prompt')
+  await put([await slot('head-right', Buffer.from(renamed))])
+  await w.no('not_ready', 'POST', url, { action: 'submit', revision: (await get()).revision, node: 'preview' })
+  await put([await slot('head-right', sample.png(32, 32, 30))])
+  await doIt('submit', { node: 'preview' })
+  const next = (await get()).nodes.preview
+  assert.deepEqual(next.comparison.changes, ['head-right'])
+  assert.equal(next.previous.id, comparison)
+  await w.no('conflict', 'POST', url, { action: 'approve', revision: (await get()).revision, node: 'preview', comparison })
+  await doIt('approve', { node: 'preview', comparison: next.comparison.id })
+  await put(await Promise.all(['front', 'side', 'back'].map(view => slot('guide-' + view, sample.png(32, 80)))))
+  const last = await get()
+  assert.equal(last.guides, 3)
+  assert.equal(last.nodes.preview.approved, true)
+  assert.equal(last.nodes.hair.bind, 'head')
+  await w.sound()
+})
+
+test('Wizard keeps the approved body and clothes through a head rebuild, and only the owner finishes a reviewed result', async () => {
+  await using w = await workshop()
+  if (!(w.s instanceof LocalStore)) return
+  const id = await w.make('Review'), url = '/' + id + '/wizard'
+  const get = () => w.get('GET', url)
+  const post = (path: string, args = {}) => w.get('POST', path, args)
+  const doIt = async (action: string, args = {}) => post(url, { action, revision: (await get()).revision, ...args })
+  const slot = async (slot: string, bytes: Buffer) => ({ slot, ...await w.get('PUT', url + '/pictures', bytes) })
+  const { picture } = await (async () => {
+    await doIt('start')
+    await w.get('PUT', '/' + id + '/early/source', sample.png(32, 64))
+    return slot('comparison', sample.png(64, 72))
+  })()
+  const accept = async (node: string) => {
+    const first = await get()
+    assert.ok(first.nodes[node].submit, node + ' cannot be submitted at ' + first.step + ' (' + first.nodes[node].status + ')')
+    await doIt('submit', { node, picture, view: 'right' })
+    const graph = await get(), comparison = graph.nodes[node].comparison.id
+    if (node === 'fitting' || node === 'result') {
+      await w.no('not_ready', 'POST', url, { action: 'approve', node, comparison, revision: graph.revision })
+    }
+    await doIt('approve', { node, comparison, checks: true })
+    assert.equal((await get()).nodes[node].approved, true)
+    return comparison
+  }
+  const work = async (kind: string, node: string, edit: (p: any, f: any) => void, input = {}) => {
+    const job = { characterId: id, kind, input: { ...input, wizard: { node, revision: (await get()).revision } } }
+    const { request } = await post('/requests', job)
+    const path = '/requests/' + request.id
+    const result = await post(path + '/begin')
+    await early.updateCharacter(result.character.folder, (p: unknown, f: unknown) => edit(p, f))
+    const completed = await post(path + '/complete')
+    assert.equal(completed.step, result.request.to, 'the request and its response agree on the destination')
+    return result
+  }
+  const finish = '/' + id + '/finish'
+  await accept('ideation')
+  await doIt('images', { slots: await Promise.all(EIGHT.map((key, i) => slot(key, sample.png(16, 32, 50 + i)))) })
+  await w.get('PATCH', '/' + id + '/early', { meshSource: 'agent' })
+  await accept('preview')
+  await work('models', 'body', sample.models)
+  // The ordinary test double adds a fresh UUID inside each FBX. Use the same
+  // physical file twice so a new path alone cannot invalidate the body.
+  const part = { bytes: readFileSync(join(root, 'tests/fixtures/avatar-fbx/assembled-part.fbx')) }
+  const joinParts = () => work('materials', 'hair', (p, f) => sample.materials(p, f, part))
+  await joinParts()
+  await w.no('not_ready', 'POST', url, { action: 'submit', node: 'hair', picture, revision: (await get()).revision })
+  const body = await accept('body'), clothing = await accept('clothing')
+  await accept('head')
+  const hair = await accept('hair'), all = await get()
+  assert.equal(all.count, 4)
+  assert.equal(all.nodes.hair.comparison.reference.picture, all.nodes.preview.comparison.pictures['head-right'].picture)
+  assert.equal(all.nodes.fitting.submit, false, 'no guides')
+  await doIt('images', { slots: await Promise.all(['front', 'side', 'back'].map(view => slot('guide-' + view, sample.png(32, 80)))) })
+  assert.equal((await get()).count, 4)
+  await accept('fitting')
+  const note = 'Move the fringe off the eyes'
+  const marked = sample.png(64, 72, 200)
+  const mark = await slot('mark', marked)
+  await doIt('reject', { node: 'hair', comparison: hair, note, picture: mark.picture })
+  assert.equal((await get()).count, 3)
+  assert.equal((await get()).nodes.fitting.approved, false)
+  await w.no('not_ready', 'POST', '/requests', { characterId: id, kind: 'rig', input: { wizard: { revision: (await get()).revision, node: 'fitting' } } })
+  await w.no('not_ready', 'POST', finish, {})
+  await w.no('conflict', 'POST', '/' + id + '/remake', { from: 'candidates', revision: all.revision })
+  await post('/' + id + '/remake', { from: 'candidates', revision: (await get()).revision })
+  const rebuild = await work('regenerate', 'hair', (p, f) => {
+    const head = sample.addCandidate(p, f, 'head')
+    p.production.selected.head = head
+  }, { part: 'head' })
+  assert.equal(rebuild.request.input.wizard.node, 'hair')
+  assert.match(rebuild.request.input.wizard.instruction, /models CHAR F head/)
+  assert.ok(JSON.stringify(rebuild.request.input.wizard.notes).includes(note))
+  assert.ok(rebuild.attachments.some((name: string) => name.endsWith('/hair-marked.png')))
+  await joinParts()
+  const now = await get()
+  assert.equal(now.count, 2)
+  assert.equal(now.nodes.head.status, 'stale')
+  assert.equal(now.nodes.hair.bind, 'head')
+  assert.equal(now.nodes.body.comparison.id, body)
+  assert.equal(now.nodes.clothing.comparison.id, clothing)
+  assert.deepEqual([now.nodes.body.approved, now.nodes.clothing.approved], [true, true])
+  await w.no('conflict', 'POST', url, { action: 'approve', node: 'hair', comparison: hair, revision: all.revision })
+  await accept('head')
+  await accept('hair')
+  await w.no('conflict', 'POST', url, { action: 'approve', node: 'hair', comparison: hair, revision: (await get()).revision })
+  await accept('fitting')
+  await work('rig', 'fitting', (p, f) => sample.rig(p, f, vrm.sampleVRM({ name: 'Rig', expressions: false })))
+  await w.no('not_ready', 'POST', finish, {})
+  await work('expressions', 'result', (p, f) => sample.expressions(p, f, vrm.sampleVRM({ name: 'Review' })))
+  await w.no('not_ready', 'POST', finish, {})
+  await post('/' + id + '/review')
+  await w.get('PATCH', '/' + id + '/info', info('Review'))
+  await w.no('not_ready', 'POST', finish, {})
+  await accept('result')
+  assert.equal((await w.project(id)).app.finished, false)
+  assert.ok(!(await w.get('GET', '/versions')).some((v: { id: string }) => v.id === id))
+  await w.get('PATCH', '/' + id + '/info', { author: 'Another author' })
+  await w.no('not_ready', 'POST', finish, {})
+  await accept('result')
+  await w.no('conflict', 'POST', finish, { revision: all.revision })
+  const approved = await get()
+  await post(finish, { revision: approved.revision })
+  await w.no('conflict', 'POST', finish, { revision: approved.revision })
+  assert.equal((await get()).nodes.result.status, 'done')
+  const [live] = await w.get('GET', '/versions')
+  assert.deepEqual([live.current, live.versions.length], [1, 1])
+  assert.equal(live.versions[0].hash, approved.nodes.result.comparison.output)
+  assert.equal(hash((await w.call('GET', '/' + id + '/versions/1.vrm')).bytes), hash((await w.call('GET', '/' + id + '/export.vrm')).bytes))
+  assert.equal((await get()).reviewedVersion, 1)
+  await w.get('PATCH', '/' + id + '/info', { author: 'Credit revised' })
+  await accept('result')
+  const corrected = await get()
+  assert.equal(corrected.nodes.result.status, 'approved')
+  assert.equal(corrected.reviewedVersion, undefined)
+  assert.equal((await w.get('GET', '/versions'))[0].versions.length, 1)
+  await post(finish, { revision: corrected.revision })
+  assert.equal((await get()).reviewedVersion, 2)
+  await post('/' + id + '/versions/1/pick')
+  assert.equal((await get()).reviewedVersion, 2)
+  assert.equal((await w.get('GET', '/versions'))[0].current, 1)
+
+  // A free edit in the original steps stays finished. In the Wizard it
+  // returns to Test run without replacing either approved project version.
+  const input = { text: 'Change the embedded name', attach: false, wizard: { node: 'result', revision: (await get()).revision } }
+  const draft = await post('/requests', { characterId: id, kind: 'free', input, preview: true })
+  assert.deepEqual([draft.request.from, draft.request.to], ['finished', 'review'])
+  const edit = await work('free', 'result', (p, f) => sample.expressions(p, f, vrm.sampleVRM({ name: 'Revised' })), input)
+  assert.equal(edit.request.to, 'review')
+  const [edited] = await w.get('GET', '')
+  assert.equal(edited.ended[0].to, 'review')
+  const changed = await get()
+  assert.deepEqual([changed.finished, changed.step, changed.nodes.result.approved, changed.nodes.fitting.approved], [false, 'review', false, true])
+  await w.no('not_ready', 'POST', finish, { revision: changed.revision })
+  const [kept] = await w.get('GET', '/versions')
+  assert.deepEqual([kept.current, kept.versions.length], [1, 2])
+  await accept('result')
+  await post(finish, { revision: (await get()).revision })
+  // Finish reapplies the owner's metadata, including the name. The exact
+  // reviewed file already exists as version 2 and must not be duplicated.
+  assert.equal((await get()).reviewedVersion, 2)
+  const [reused] = await w.get('GET', '/versions')
+  assert.deepEqual([reused.current, reused.versions.length], [2, 2])
   await w.sound()
 })
 
@@ -339,6 +723,96 @@ test('a request goes from stage to stage as the kit has it, and no other way', a
   assert.equal((await w.project(a)).name, 'A')
   assert.equal(JSON.parse(String(await w.at(a).state('project.prev.json'))).name, 'by the agent')
   await w.sound()
+})
+
+test('a job that ended keeps its kind and how it really ended, and names what came back as it was', async () => {
+  await using w = await workshop()
+  const id = await w.make('Đã làm'), change = (edit: unknown) => early.updateCharacter(w.at(id), edit)
+  const last = async () => JSON.parse(await w.shelf.paper('request.json')).ended[0]
+  const row = async () => (await w.get('GET', '')).find((c: { id: string }) => c.id === id)
+  /** What is kept of the character's jobs, as its row says it: newest first. The server has no agent, so its list says nothing of one. */
+  const rowOf = async () => (servers ? undefined : JSON.parse(await w.shelf.paper('request.json')).ended.map(({ characterId: _, reason: __, ...told }: Record<string, unknown>) => told))
+  // Everything a kind asks for is there, so each of them can be handed over from here.
+  const vrmOf = (name: string) => vrm.sampleVRM({ name })
+  await images.registerImages(w.at(id), { images: pictures(EIGHT, 0x40) })
+  await change((p: unknown, f: unknown) => (sample.models(p, f), sample.materials(p, f), sample.rig(p, f, vrmOf('1')), sample.expressions(p, f, vrmOf('1a'))))
+  assert.ok(!('ended' in (await row())), 'no job has ended yet')
+
+  const ask = async (kind: string, input?: object) => (await w.get('POST', '/requests', { characterId: id, kind, input })).request.id as string
+  const does = (r: string, what: string) => w.get('POST', `/requests/${r}/${what}`, {})
+  const late = async () => {
+    const s = JSON.parse(await w.shelf.paper('request.json'))
+    Object.assign(s.current, { seenAt: new Date(Date.now() - 31 * 60_000).toISOString() })
+    await w.shelf.keepPaper('request.json', JSON.stringify(s))
+  }
+  const ENDS: Record<string, [string, (r: string) => Promise<unknown>]> = {
+    withdrawn: ['cancelled', (r) => does(r, 'cancel')],
+    stopped: ['cancelled', async (r) => (await does(r, 'begin'), await does(r, 'progress'), await does(r, 'cancel'))],
+    failed: ['dismissed', async (r) => (await does(r, 'begin'), await does(r, 'fail'), await does(r, 'dismiss'))],
+    expired: ['expired', async (r) => (await does(r, 'begin'), await late(), await does(r, 'close'))],
+    finished: ['completed', async (r) => (await does(r, 'begin'), await does(r, 'complete'))],
+  }
+  for (const { kind } of spec.kinds)
+    for (const [end, [reason, go]] of Object.entries(ENDS)) {
+      const r = await ask(kind)
+      await go(r)
+      const kept = await last(), what = `${kind}, ${end}`
+      assert.deepEqual([kept.id, kept.characterId, kept.kind, kept.end, kept.reason], [r, id, kind, end, reason], what)
+      assert.deepEqual((await row()).ended, await rowOf(), what)
+      assert.deepEqual((await w.get('GET', '/' + id)).ended, await rowOf(), what)
+    }
+  // Another request in its place, and a character thrown away, end the one before.
+  const first = await ask('images')
+  await ask('models')
+  assert.deepEqual([(await last()).id, (await last()).end], [first, 'withdrawn'])
+  await w.get('DELETE', '/' + id)
+  await w.get('POST', `/${id}/restore`, {})
+  assert.deepEqual([(await last()).kind, (await last()).end], ['models', 'withdrawn'])
+
+  // What the kind had to make, against the state from before: named when it is the same, and nothing is refused for it.
+  const none = async () => {}
+  const draws = (...drawn: [string, number][]) => () => images.registerImages(w.at(id), { images: drawn.flatMap(([key, grey]) => pictures([key], grey)) })
+  const faces = (name: string) => () => change((p: unknown, f: unknown) => sample.expressions(p, f, vrmOf(name)))
+  const builds = (part: string) => () => change((p: unknown, f: unknown) => void sample.addCandidate(p, f, part))
+  const cases: [string, string, object | undefined, () => Promise<unknown>, string[] | undefined][] = [
+    ['new expressions', 'expressions-redo', undefined, faces('2'), undefined],
+    ['the same expressions', 'expressions-redo', undefined, none, ['expressions']],
+    ['a changed model', 'free', undefined, faces('3'), undefined],
+    ['the same model', 'free', undefined, none, ['model']],
+    ['both drawn again', 'image-fix', undefined, draws(['head-front', 0x90], ['body-back', 0x90]), undefined],
+    ['one came back as it was', 'image-fix', undefined, draws(['head-front', 0x90], ['body-back', 0xa0]), ['head-front']],
+    ['one was not drawn', 'image-fix', undefined, draws(['head-front', 0xb0]), ['body-back']],
+    ['the body built again', 'regenerate', { part: 'body' }, builds('body'), undefined],
+    ['the head, but the body was built', 'regenerate', { part: 'head' }, builds('body'), ['head']],
+    ['a kind that makes it for the first time says nothing', 'models', undefined, none, undefined],
+  ]
+  for (const [what, kind, input, work, same] of cases) {
+    if (kind === 'image-fix')
+      await w.get('PATCH', `/${id}/early`, {
+        marks: { seq: 2, items: [{ id: 'n1', key: 'head-front', type: 'pin', color: '#ff5a5f', points: [[10, 10]], note: 'x' }, { id: 'n2', key: 'body-back', type: 'whole', color: '#ff8a4c', points: [], note: '' }] },
+      })
+    const r = await ask(kind, input)
+    await does(r, 'begin')
+    await work()
+    const told = await does(r, 'complete')
+    assert.deepEqual([told.ok, told.same, (await last()).same, (await row()).ended?.[0].same], [true, same, same, servers ? undefined : same], what)
+  }
+  // The state from before cannot be read: nothing is known to compare with, and the job ends all the same.
+  const torn = await ask('free')
+  await does(torn, 'begin')
+  await w.at(id).keepState('project.request.json', Buffer.from('{'))
+  const end = await does(torn, 'complete')
+  assert.deepEqual([end.ok, end.same, (await last()).end], [true, undefined, 'finished'])
+
+  // A job that ended before this was kept is still read; there is just nothing to say about it.
+  const s = JSON.parse(await w.shelf.paper('request.json'))
+  s.ended = [{ id: 'r_0123456789', characterId: id, reason: 'completed', at: '2026-12-01T09:00:00.000Z' }]
+  await w.shelf.keepPaper('request.json', JSON.stringify(s))
+  assert.ok(!('ended' in (await row())))
+  await w.no('request_done', 'POST', '/requests/r_0123456789/progress', {})
+  await does(await ask('images'), 'cancel')
+  assert.deepEqual([(await w.ended()).slice(0, 2), (await last()).end], [['cancelled', 'completed'], 'withdrawn'])
+  assert.deepEqual((await row()).ended?.map((e: { end: string }) => e.end), servers ? undefined : ['withdrawn'])
 })
 
 test('a save is whole or not at all, and only over the state its writer read', async () => {

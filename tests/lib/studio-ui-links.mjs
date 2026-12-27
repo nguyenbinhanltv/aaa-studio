@@ -13,14 +13,14 @@
 //             `location.origin + location.pathname`) outside project/links.ts
 //   workshop  Workspaces L2: restore({ws: charakuru, item}) from Hoạt ảnh lands in Xưởng nhân vật with that item behind it;
 //             in the workshop, a state of the workshop with another item stays there and the item comes on stage on the
-//             way out; a page opened on ?ws=charakuru&item=w:xuyen-vu is there with the weapon behind it
+//             way out; a page opened on ?ws=charakuru&item=w:boathook is there with the weapon behind it
 // Writes <buildDir>/studio-ui-links.json.
 import { demoURL } from './demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 
-const STAGE = 'studio-demo:vesper_studio_stage_v1'
+const STAGE = 'harbour:vesper_studio_stage_v1'
 
 export async function links({ open, browser, base, outDir, errors }) {
   const report = {}
@@ -49,7 +49,7 @@ export async function links({ open, browser, base, outDir, errors }) {
   // ---- portable (L1) ----------------------------------------------------------------------------------------------
   report.portable = {}
   // This browser remembers Sáng for Thư viện VFX (its own mode is Tối): going there shows Sáng, and the link says so.
-  let p = await visit(base + 'studio?item=hiyuki', { library: 'studio' })
+  let p = await visit(base + 'studio?item=keeper', { library: 'studio' })
   await p.evaluate(() => window.__studio.ui.show('ws:library'))
   await p.waitForTimeout(900)
   const light = await look(p)
@@ -67,7 +67,7 @@ export async function links({ open, browser, base, outDir, errors }) {
   assert.deepEqual([there.ws, there.arena, there.item], ['library', 'studio', light.item], 'the link opens in the mode of the browser that opens it')
   // A link that names no arena: the workspace's own mode whatever this browser remembers; a page in it writes none.
   report.portable.fixed = {}
-  for (const [query, memory, want] of [['?item=w:xuyen-vu', { animation: 'neutral-grid:dark' }, 'studio'], ['?ws=library&item=hiyuki', { library: 'studio' }, 'neutral-grid:dark']]) {
+  for (const [query, memory, want] of [['?item=w:boathook', { animation: 'neutral-grid:dark' }, 'studio'], ['?ws=library&item=keeper', { library: 'studio' }, 'neutral-grid:dark']]) {
     p = await visit(base + 'studio' + query, memory)
     const got = await look(p)
     await p.close()
@@ -79,7 +79,7 @@ export async function links({ open, browser, base, outDir, errors }) {
 
   // ---- kept (L2) --------------------------------------------------------------------------------------------------
   // Read straight from link(), with an address carrying every kind of parameter.
-  const mixed = '?project=studio-demo&manage=1&model=m1&practice=1&story=0&foo=bar&qa_x=1&rate=0.5&teamQA=1&avatars=mock&iai=vote&equip=xuyen-vu&qa=1'
+  const mixed = '?project=harbour&manage=1&model=m1&practice=1&story=0&foo=bar&qa_x=1&rate=0.5&teamQA=1&avatars=mock&iai=vote&equip=boathook&qa=1'
   const fromMixed = await ev((q) => {
     const was = location.href
     history.replaceState(history.state, '', location.pathname + q)
@@ -92,7 +92,7 @@ export async function links({ open, browser, base, outDir, errors }) {
   say('link() of a mixed address', report.kept.mixed)
   assert.deepEqual(keptKeys, ['avatars', 'equip', 'iai', 'project', 'qa', 'rate', 'teamQA'], 'link() keeps other parameters than the kept list: ' + fromMixed)
   // A page opened with one-time flags and unknown parameters: its address keeps the kept ones; Dự án opens for manage.
-  p = await visit(base + 'studio?item=w:xuyen-vu&manage=1&model=nope&story=0&foo=bar&rate=1&avatars=mock')
+  p = await visit(base + 'studio?item=w:boathook&manage=1&model=nope&story=0&foo=bar&rate=1&avatars=mock')
   await p.waitForSelector('[data-dialog="project"]', { timeout: 15000 }).catch(() => {})
   const managed = await p.evaluate(() => !!document.querySelector('[data-dialog="project"]'))
   const first = await look(p)
@@ -102,7 +102,7 @@ export async function links({ open, browser, base, outDir, errors }) {
   for (const u of [first.search, first.link]) {
     const q = params(u)
     assert(!['manage', 'model', 'story', 'foo'].some((k) => k in q), 'a one-time flag or an unknown parameter stays: ' + u)
-    assert(q.project === 'studio-demo' && q.rate === '1' && q.avatars === 'mock' && q.item === 'w:xuyen-vu', 'a kept parameter is lost: ' + u)
+    assert(q.project === 'harbour' && q.rate === '1' && q.avatars === 'mock' && q.item === 'w:boathook', 'a kept parameter is lost: ' + u)
   }
   assert(managed, 'manage=1 did not open Dự án (read after the address bar dropped it?)')
   // Round trip: the link opened again holds the same state and the same parameters.
@@ -126,37 +126,37 @@ export async function links({ open, browser, base, outDir, errors }) {
   walk(path.join('apps', 'studio'))
   report.project = { link: own.replace(base, '/'), byHand: hand }
   say('project', JSON.stringify(report.project))
-  assert.equal(params(own).project, 'studio-demo', 'link() does not name the project: ' + own)
+  assert.equal(params(own).project, 'harbour', 'link() does not name the project: ' + own)
   assert.deepEqual(hand, [], 'an address built from location.pathname outside project/links.ts')
 
   // ---- workshop (Workspaces L2) -----------------------------------------------------------------------------------
   const where = () => ev(() => ({ ws: document.querySelector('#studio').dataset.ws, item: window.__studio.snapshot().item, selected: document.querySelector('#studio [data-hook="tree-item"][aria-selected="true"], #studio [data-hook="tree-item"][aria-current]')?.dataset.item ?? null }))
   report.workshop = {}
   await ev(() => window.__studio.ui.show('ws:animation')); await wait(200)
-  await ev(() => window.__studio.choose('hiyuki')); await wait(800)
-  let r = await ev(() => window.__studio.restore({ ws: 'charakuru', item: 'w:xuyen-vu' }))
+  await ev(() => window.__studio.choose('keeper')); await wait(800)
+  let r = await ev(() => window.__studio.restore({ ws: 'charakuru', item: 'w:boathook' }))
   await wait(600)
   report.workshop.fromAnimation = { restore: r, at: await where() }
   say('restore into the workshop', JSON.stringify(report.workshop.fromAnimation))
-  assert.deepEqual([report.workshop.fromAnimation.at.ws, report.workshop.fromAnimation.at.item], ['charakuru', 'w:xuyen-vu'], 'a state of Xưởng nhân vật with another item lands elsewhere')
+  assert.deepEqual([report.workshop.fromAnimation.at.ws, report.workshop.fromAnimation.at.item], ['charakuru', 'w:boathook'], 'a state of Xưởng nhân vật with another item lands elsewhere')
   assert.deepEqual(r.skipped, [])
   // In the workshop: another item, the workshop stays; out of it, that item is on stage.
-  r = await ev(() => window.__studio.restore({ ws: 'charakuru', item: 'hiyuki' }))
+  r = await ev(() => window.__studio.restore({ ws: 'charakuru', item: 'keeper' }))
   await wait(600)
   const inside = await where()
   await ev(() => window.__studio.ui.show('ws:character')); await wait(1200)
   const out = await where()
   report.workshop.inside = { restore: r, at: inside, out }
   say('restore inside the workshop', JSON.stringify(report.workshop.inside))
-  assert.deepEqual([inside.ws, inside.item], ['charakuru', 'hiyuki'], 'the workshop did not keep its place or its item')
-  assert.deepEqual([out.ws, out.item], ['character', 'hiyuki'], 'leaving the workshop does not bring its item on stage')
+  assert.deepEqual([inside.ws, inside.item], ['charakuru', 'keeper'], 'the workshop did not keep its place or its item')
+  assert.deepEqual([out.ws, out.item], ['character', 'keeper'], 'leaving the workshop does not bring its item on stage')
   // A page opened on a workshop link with an item that is not the first.
-  p = await visit(base + 'studio?ws=charakuru&item=w:xuyen-vu&avatars=mock')
+  p = await visit(base + 'studio?ws=charakuru&item=w:boathook&avatars=mock')
   const linked = await p.evaluate(() => ({ ws: document.querySelector('#studio').dataset.ws, item: window.__studio.snapshot().item }))
   await p.close()
   report.workshop.link = linked
   say('workshop link', JSON.stringify(linked))
-  assert.deepEqual([linked.ws, linked.item], ['charakuru', 'w:xuyen-vu'], 'a workshop link opens elsewhere')
+  assert.deepEqual([linked.ws, linked.item], ['charakuru', 'w:boathook'], 'a workshop link opens elsewhere')
 
   await page.close()
   report.errors = errors.slice()

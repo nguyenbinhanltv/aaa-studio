@@ -8,15 +8,14 @@
 import { existsSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
+import { refusal } from './node.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
-const [major, minor] = process.versions.node.split('.').map(Number)
 const missing =
-  major !== 24 || minor < 14
-    ? `AAA Studio needs Node.js 24.14 or newer, below 25. This server was started with ${process.versions.node} (${process.execPath}).`
-    : !existsSync(new URL('../node_modules/@modelcontextprotocol/server/package.json', import.meta.url))
-      ? `The packages of apps/ are not installed. Run "npm --prefix apps ci --ignore-scripts" in ${root}, then start this server again.`
-      : ''
+  refusal(process.versions.node, process.execPath, root) ||
+  (existsSync(new URL('../node_modules/@modelcontextprotocol/server/package.json', import.meta.url))
+    ? ''
+    : `The packages of apps/ are not installed. Run "npm --prefix apps ci --ignore-scripts" in ${root}, then start this server again.`)
 
 if (!missing) await import('./server.ts')
 else {

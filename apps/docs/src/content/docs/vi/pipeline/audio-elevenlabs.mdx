@@ -5,7 +5,7 @@ sidebar:
   label: ElevenLabs (tùy chọn)
 ---
 
-Trang này là tùy chọn, và mọi việc trong đây đều làm tay. Studio không gọi ElevenLabs, không có khóa và không có nút nào cho dịch vụ này. Kho mã không phát hành âm nào làm bằng ElevenLabs: các đoạn thu ở đây là [CC0](/docs/vi/pipeline/audio-foley#chọn-bản-thu), giọng nói đến từ [chương trình trên máy bạn](/docs/vi/pipeline/audio-voice).
+Trang này là tùy chọn, và mọi việc trong đây đều làm tay. Studio không gọi ElevenLabs, không có khóa và không có nút nào cho dịch vụ này. Kho mã không phát hành âm nào làm bằng ElevenLabs. Các cách khác là [bản thu CC0](/docs/vi/pipeline/audio-foley#chọn-bản-thu) và [giọng nói tạo trên máy bạn](/docs/vi/pipeline/audio-voice).
 
 Hãy đọc nếu bạn có tài khoản ở đó và muốn biết một âm của họ có hay hơn âm bạn đang dùng không.
 
@@ -27,7 +27,7 @@ Còn một câu chưa rõ thì giữ âm đó trên máy và phát hành âm cũ
 
 ## Để riêng các bản thử
 
-Đặt tệp tải về và mọi thứ làm từ chúng trong một thư mục riêng dưới `work/`, ví dụ `work/sfx-trial/private/`. Git bỏ qua `work/`, và không bản build nào đọc nó. Đừng đặt bản thử vào `public/`, vào `content/` của dự án hay vào `foley-bank.wav`: bộ foley chỉ có CC0, và có bảng vị trí đi kèm thì ai cũng cắt lại được từng âm.
+Đặt tệp tải về và mọi thứ làm từ chúng trong một thư mục riêng dưới `work/`, ví dụ `work/sfx-trial/private/`. Git bỏ qua `work/`, và không bản build nào đọc nó. Đừng đặt bản thử vào `public/` hay `content/` của dự án, cũng đừng cho vào [bộ âm ghép](/docs/vi/pipeline/audio-foley#cắt-đoạn-thu): có danh sách đi kèm thì ai cũng cắt lại được từng âm.
 
 Ghi một dòng cho mỗi tệp khi còn nhớ:
 
@@ -64,7 +64,7 @@ Từ đây nó giống mọi bản thu khác. Cắt khoảng lặng trước ti�
 
 1. Hỏi lại những câu về quyền, lần này cho đúng cách nó sẽ được phát hành.
 2. Trộn nó vào âm hoàn chỉnh của chiêu. Đừng phát hành tệp gốc bên cạnh.
-3. Ghi điều khoản của nó vào một tệp riêng trong `LICENSES/`, không bao giờ ghi vào danh sách CC0.
+3. Ghi điều khoản của nó vào một tệp riêng trong `LICENSES/`, không bao giờ ghi vào danh sách bản thu CC0.
 4. Ghi nguồn:
 
    | Tệp nằm ở | Nguồn ghi ở |
@@ -72,12 +72,11 @@ Từ đây nó giống mọi bản thu khác. Cắt khoảng lặng trước ti�
    | `public/assets/` | Một mục trong `rights` của `catalog/sources.json` thuộc dự án: `origin`, `license` là `third-party`, và `record` là đường dẫn của tệp ở bước 3 |
    | `content/` của dự án | Tệp ở bước 3. `sources.json` chỉ nhận tệp trong `public/`; danh mục vẫn giữ dung lượng và SHA-256 |
 
-5. [Ghi âm vào sổ](/docs/vi/pipeline/audio-foley#ghi-âm-vào-sổ) như một tệp hoàn chỉnh, `source: 'recorded'`, rồi chạy các bài kiểm ở trang đó.
+5. [Ghi âm vào sổ](/docs/vi/pipeline/audio-foley#ghi-âm-vào-sổ) như một tệp hoàn chỉnh, rồi [đo nó](/docs/vi/pipeline/audio-foley#đo).
 
 Nếu kho mã này hoặc bản sao của bạn là công khai, commit tệp đã là đưa nó cho mọi người. Hãy giải quyết câu hỏi thứ hai trước khi commit, đừng đợi tới lúc phát hành.
 
 ## Giới hạn
 
 - Ở đây không có script nào tạo, tải hay trả tiền cho một âm, và không script nào hỏi khóa. Đừng bao giờ ghi khóa vào tệp của dự án.
-- Các script trong `projects/studio-demo/pipelines/audio/pilot` thuộc về một lần thử của dự án mẫu. Chúng cần những tệp riêng tư không có trong kho mã, nên không chạy được ở bản clone.
-- Không có ElevenLabs thì cũng không thiếu gì: mọi âm của dự án mẫu phát từ bộ CC0, công thức tổng hợp và giọng tạo trên máy.
+- Không có ElevenLabs thì cũng không thiếu gì: bản thu CC0, âm do mã tính ra và giọng tạo trên máy là đủ cho cả một trận đấu.

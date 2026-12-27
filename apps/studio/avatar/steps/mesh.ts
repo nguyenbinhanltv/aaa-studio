@@ -9,13 +9,17 @@
 //   - standing on the floor, fitted to the spot's height (as the kit's turntable frames each candidate);
 //   - the numbers in the Bước pane: vertices, triangles, materials of the file;
 //   - Dựng lại đầu, Dựng lại thân ask for the regenerate request with that part; Tách phần, UV, texture và ghép
-//     (materials) needs both meshes. With the user's own files, Đổi tệp FBX and Xoay take the place of Dựng lại.
+//     (materials) needs both meshes. What to change, in the user's words and with a picture of the mesh as they see it,
+//     goes along (HU11). With the user's own files, Đổi tệp FBX and Xoay take the place of Dựng lại.
+// Around the agent's last job (../last-job.ts) the mesh from before takes the place of the one now, at its scale and turned
+// as far; both stay read as long as the job can be taken back.
 // The parsed meshes are kept on the CPU while the character is open; the stage frees their GPU buffers whenever
 // another step shows (apps/studio/avatar/stage.ts), and they upload again when this one comes back.
 import { int, t } from "../../lang";
 import * as T from "three";
 import { h } from "../../ui/dom";
 import { button, offWhy, WRAP } from "../../ui/button";
+import { part as chunk } from "../../ui/chunks";
 import { commands, type Command } from "../../ui/commands";
 import { pressed } from "../../ui/field";
 import { offer } from "../../ui/palette";
@@ -49,9 +53,10 @@ const TALL = 1.6,
   WIDE = 1.3;
 
 const fetchBytes = async (url: string) => new Uint8Array(await fileBytes(url));
+const modelsChunk = chunk(() => import("../../../../packages/avatar/models.mjs"));
 /** One model file as the kit shows it: normalization, then the recorded source orientation. */
 async function loadModel(d: ModelFile) {
-  const { parseModel, orient } = await import("../../../../packages/avatar/models.mjs");
+  const { parseModel, orient } = await modelsChunk();
   const files = new Map<string, Uint8Array>();
   await Promise.all((d.resources ?? []).map(async (r) => files.set(r.path, await fetchBytes(r.url))));
   const root = await parseModel(await fetchBytes(d.url), { path: d.path, resources: d.resources ?? [], files });
@@ -126,10 +131,15 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
     head: { key: "", state: "none" },
     body: { key: "", state: "none" },
   });
-  const loaded = new Map<Part, Loaded>();
+  /** The mesh of each part on view, and every one that is read and still of use, by its part and key. */
+  const loaded = new Map<Part, Loaded>(),
+    shelf = new Map<string, Loaded>(),
+    reading = new Set<string>();
   let forId: string | null = null;
-  const files = computed(() => (E.data()?.candidates ?? null) as Record<Part, ModelFile | null> | null);
-  const both = computed(() => !!files()?.head && !!files()?.body);
+  type Files = Record<Part, ModelFile | null> | null;
+  const files = computed(() => (E.seen()?.candidates ?? null) as Files);
+  const mineNow = computed(() => (E.data()?.candidates ?? null) as Files);
+  const both = computed(() => !!mineNow()?.head && !!mineNow()?.body);
   /** A mesh as it is shown: its file and the way it is turned. */
   const keyOf = (d?: ModelFile | null) => (d ? (d.path || d.url) + "@" + (d.orientation ?? []).join() : "");
   const busy = computed(() => {
@@ -157,6 +167,21 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
   /** The part on view on the turntable (when its mesh is read), fitted to the spot. */
   /** The turntable is on stage (its step's group is still in the holder: the stage frees and detaches it on leaving). */
   const onStage = () => !!table?.parent?.parent;
+  const fitOf = ({ size }: Loaded) => Math.min(TALL / Math.max(size.y, 1e-6), WIDE / Math.max(size.x, size.z, 1e-6));
+  /** The scale of the mesh the character has now also for the one from before, so that a change of size is seen; two that
+   *  are far apart are each fitted by themselves. */
+  function scaleOf(l: Loaded) {
+    const own = fitOf(l),
+      now = shelf.get(part.peek() + keyOf(mineNow.peek()?.[part.peek()])),
+      scale = now ? fitOf(now) : own;
+    return scale > own / 1.25 && scale < own * 1.25 ? scale : own;
+  }
+  /** The files on view, and the ones of the other state while there is one. */
+  const wanted = () => new Set([files.peek(), mineNow.peek(), w.last.other.peek()?.early.candidates as Files | undefined].flatMap((f) => (f ? (Object.keys(PART_NAMES) as Part[]).map((p) => p + keyOf(f[p])) : [])));
+  function sweep() {
+    const of = wanted();
+    for (const [k, l] of shelf) if (!of.has(k) && loaded.get("head") !== l && loaded.get("body") !== l) dispose(l.obj), shelf.delete(k);
+  }
   function put() {
     if (!table || !onStage()) return;
     const l = loaded.get(part.peek());
@@ -164,7 +189,7 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
     if (!l || table.children.length) return;
     const fit = new T.Group();
     fit.userData = { part: part.peek(), key: l.key };
-    fit.scale.setScalar(Math.min(TALL / Math.max(l.size.y, 1e-6), WIDE / Math.max(l.size.x, l.size.z, 1e-6)));
+    fit.scale.setScalar(scaleOf(l));
     fit.add(l.obj);
     setWire(l.obj, wire.peek());
     table.add(fit);
@@ -172,7 +197,9 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
   }
   async function read(p: Part, d: ModelFile, id: string) {
     const key = keyOf(d);
-    status.set({ ...status.peek(), [p]: { key, state: "loading" } });
+    /** It is still the one on view. */
+    const here = () => forId === id && keyOf(files.peek()?.[p]) === key;
+    reading.add(p + key);
     try {
       const normal = await loadModel(d);
       const obj = new T.Group();
@@ -185,16 +212,29 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
       normal.position.sub(new T.Vector3(c.x, b.min.y, c.z));
       const st = stats(obj); // the file's numbers (its own materials); the look is the solid
       makeSolid(obj);
-      if (forId !== id || keyOf(files.peek()?.[p]) !== key) return void dispose(obj);
-      const old = loaded.get(p);
-      if (old) dispose(old.obj);
-      loaded.set(p, { key, obj, stats: st, size });
-      status.set({ ...status.peek(), [p]: { key, state: "ready", stats: st } });
-      put();
+      if (forId !== id || !wanted().has(p + key)) return void dispose(obj);
+      shelf.set(p + key, { key, obj, stats: st, size });
+      if (here()) take(p, key);
     } catch (e) {
-      if (forId === id) status.set({ ...status.peek(), [p]: { key, state: "error", error: errorWords(e) } });
+      if (here()) {
+        status.set({ ...status.peek(), [p]: { key, state: "error", error: errorWords(e) } });
+        // The other one does not stay on the stage under the words of this one.
+        loaded.delete(p);
+        put();
+      }
       w.note(t("Could not read the {PART_NAMES} mesh: {e}", { PART_NAMES: PART_NAMES[p].toLowerCase(), e: errorWords(e) }));
+    } finally {
+      reading.delete(p + key);
     }
+  }
+  /** A mesh that is read goes on view. */
+  function take(p: Part, key: string) {
+    const l = shelf.get(p + key)!;
+    loaded.set(p, l);
+    setWire(l.obj, wire.peek());
+    status.set({ ...status.peek(), [p]: { key, state: "ready", stats: l.stats } });
+    sweep();
+    put();
   }
   // New data: read what changed (only while the step shows; kept until the character changes).
   effect(() => {
@@ -203,7 +243,8 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
       on = here();
     if (id !== forId) {
       forId = id;
-      for (const l of loaded.values()) dispose(l.obj);
+      for (const l of shelf.values()) dispose(l.obj);
+      shelf.clear();
       loaded.clear();
       status.set({ head: { key: "", state: "none" }, body: { key: "", state: "none" } });
       part.set("head");
@@ -215,14 +256,19 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
         s = status.peek()[p];
       if (s.key === key && s.state !== "none") continue;
       if (!d) {
-        const old = loaded.get(p);
-        if (old) dispose(old.obj);
         loaded.delete(p);
         status.set({ ...status.peek(), [p]: { key: "", state: "none" } });
         continue;
       }
-      if (id) void read(p, d, id);
+      if (shelf.has(p + key)) {
+        take(p, key);
+        continue;
+      }
+      status.set({ ...status.peek(), [p]: { key, state: "loading" } });
+      if (id && !reading.has(p + key)) void read(p, d, id);
     }
+    void w.last.other();
+    sweep();
   });
   effect(() => {
     void part();
@@ -230,7 +276,7 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
   });
   effect(() => {
     const on = wire();
-    for (const l of loaded.values()) setWire(l.obj, on);
+    for (const l of shelf.values()) setWire(l.obj, on);
   });
   // The slow turn, only while the step shows (no DOM is written).
   let raf = 0,
@@ -262,6 +308,14 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
     if (!now) return;
     part.set(now.part);
     front();
+  });
+
+  w.reference.model("candidates", {
+    kind: part,
+    turn: () => angle,
+    // What lies on the turntable: another mesh is another object, and is measured anew.
+    solid: () => (onStage() && table!.children.length ? { root: table!.children[0] } : null),
+    off: () => (status()[part()].state === "ready" ? undefined : t("there is no mesh yet")),
   });
 
   // ---- commands -----------------------------------------------------------------------------------------------------
@@ -335,13 +389,14 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
   ]);
   const remakes = h("div", { class: "av-actions " + WRAP, role: "group", "aria-label": t("Build again") }, regen);
   const own = h("div", { class: "av-actions " + WRAP, role: "group", "aria-label": t("My mesh file") }, mine);
-  const pane = h("section", { class: "av-s13-pane av-sec", data: { pane: "candidates" }, "aria-label": t("Meshes") }, title, dl, remakes, own);
+  const again = w.again("regenerate", { label: t("What to change in the mesh"), placeholder: t("For example: a rounder chin, a shorter fringe") });
+  const pane = h("section", { class: "av-s13-pane av-sec", data: { pane: "candidates" }, "aria-label": t("Meshes") }, title, dl, again.root, remakes, own);
   w.stepTools.append(pane);
   effect(() => {
     const on = here(),
       f = files(),
       s = status()[part()],
-      r = E.ro();
+      r = w.reviewing() || w.locked();
     pane.hidden = !on || !f;
     const name = part() === "head" ? t("Head mesh") : t("Body mesh");
     if (title.textContent !== name) title.textContent = name;
@@ -351,6 +406,7 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
     }
     const given = from.source() === "file";
     remakes.hidden = given;
+    again.root.hidden = given || r;
     own.hidden = !given || r;
     for (const b of regen) {
       b.hidden = r;
@@ -364,9 +420,15 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
   });
 
   // The regenerate request has its two buttons here; materials needs both meshes (the kit's ftCandidates).
-  w.askInput.regenerate = () => ({ part: part.peek() });
+  w.askInput.regenerate = (given) => {
+    const said = again.input(),
+      p = given?.part === "head" || given?.part === "body" ? given.part : part.peek();
+    // The picture that goes along shows the part it is about.
+    if (given?.attach ?? said.attach) part.set(p);
+    return { part: p, ...said };
+  };
   w.askGate.regenerate = () => ({ hidden: true, why: !both() ? t("both the head and body meshes are needed") : undefined });
   w.askGate.materials = () => (!both() ? { why: t("both the head and body meshes are needed") } : {});
 
-  return { state: () => ({ part: part.peek(), spin: spin.peek(), front: Math.abs(angle - w.stage.facing()) < 0.01, wire: wire.peek(), meshes: Object.fromEntries((["head", "body"] as const).map((p) => [p, { ...status.peek()[p] }])), turntable: onStage() ? table!.children.length : 0 }) };
+  return { loading: () => here.peek() && status.peek()[part.peek()].state === "loading", state: () => ({ part: part.peek(), /** What lies on the turntable. */ stands: (table?.children[0]?.userData.key as string) ?? null, spin: spin.peek(), front: Math.abs(angle - w.stage.facing()) < 0.01, wire: wire.peek(), meshes: Object.fromEntries((["head", "body"] as const).map((p) => [p, { ...status.peek()[p] }])), turntable: onStage() ? table!.children.length : 0 }) };
 }

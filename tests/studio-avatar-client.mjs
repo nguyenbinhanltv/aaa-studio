@@ -16,6 +16,8 @@
 //   timeout    a read that never answers is given up after 10 s with words, and the poll goes on
 // Writes <buildDir>/studio-avatar-client.json.
 //   node tests/studio-avatar-client.mjs <buildDir>
+// On harbour (tests/lib/harbour.mjs).
+import './lib/harbour.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import { freePort } from './lib/avatar-agent.mjs'
 import assert from 'node:assert/strict'

@@ -17,7 +17,7 @@ The assets of the project by id, 50 at a time, each at its newest version.
   - `items[].created`: Milliseconds since 1970.
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/assets?q=sword
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/assets?q=sword
 Authorization: Bearer <read.key>
 ```
 
@@ -48,13 +48,13 @@ One version of an asset: its files by name, size and SHA-256, its rights and wha
 - Get `Revision`
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/assets/sword/versions/3
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/assets/sword/versions/3
 Authorization: Bearer <read.key>
 ```
 
 ```json
 {
-  "project": "studio-demo",
+  "project": "harbour",
   "asset": "sword",
   "rev": 3,
   "hash": "5ca4f3850ccc331aaf8a257d6086e526a3b42a63e18cb11d020847985b31d188",
@@ -88,7 +88,7 @@ Saves a new version of an asset. The same content again answers with the version
 - Refused with `KEY_CONFLICT`, `BASE_REQUIRED`, `STALE_BASE`, `DEPENDENCY_CYCLE`, `DUPLICATE_DEPENDENCY`, `DUPLICATE_FILE`, `EMPTY_FILE`, `RESERVED_ASSET`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/assets/sword/versions
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/assets/sword/versions
 Authorization: Bearer <owner.key>
 Idempotency-Key: assets-save-1
 If-Match: "2"
@@ -105,7 +105,7 @@ Content-Type: application/json
 
 ```json
 {
-  "project": "studio-demo",
+  "project": "harbour",
   "asset": "sword",
   "rev": 3,
   "hash": "5ca4f3850ccc331aaf8a257d6086e526a3b42a63e18cb11d020847985b31d188",
@@ -137,7 +137,7 @@ The remarks on one version of an asset, written on the admin page. They are not 
 - Get `{ seq: integer, project: string, asset: id, rev: integer, frame: integer, body: string, created: integer }[]`
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/revision-remarks?asset=sword&rev=3
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/revision-remarks?asset=sword&rev=3
 Authorization: Bearer <owner.key>
 ```
 
@@ -145,7 +145,7 @@ Authorization: Bearer <owner.key>
 [
   {
     "seq": 1,
-    "project": "studio-demo",
+    "project": "harbour",
     "asset": "sword",
     "rev": 3,
     "frame": 12,
@@ -166,7 +166,7 @@ Writes a remark on one version of an asset.
 - Refused with `KEY_CONFLICT`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/revision-remarks
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/revision-remarks
 Authorization: Bearer <owner.key>
 Idempotency-Key: remarks-add-1
 Content-Type: application/json
@@ -191,7 +191,7 @@ An old address: use [remarks.list](#remarkslist).
 - Get `{ seq: integer, project: string, asset: id, rev: integer, frame: integer, body: string, created: integer }[]`
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/notes?asset=sword&rev=3
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/notes?asset=sword&rev=3
 Authorization: Bearer <owner.key>
 ```
 
@@ -199,7 +199,7 @@ Authorization: Bearer <owner.key>
 [
   {
     "seq": 1,
-    "project": "studio-demo",
+    "project": "harbour",
     "asset": "sword",
     "rev": 3,
     "frame": 12,
@@ -222,7 +222,7 @@ An old address: use [remarks.add](#remarksadd).
 - Refused with `KEY_CONFLICT`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/notes
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/notes
 Authorization: Bearer <owner.key>
 Idempotency-Key: remarks-old-add-1
 Content-Type: application/json

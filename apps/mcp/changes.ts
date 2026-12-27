@@ -7,9 +7,9 @@ import { STATUS } from '../api/notes.ts'
 import { PLACING, SETTINGS, SOUNDING } from '../api/placing.ts'
 import { ShaderPreset, SkillPreset } from '../api/presets.ts'
 import { ask } from './reach.ts'
-import { CLIP, Change, Told, chosen, clipIn, inWords, link, project, seconds, told, tool, type Tool } from './tools.ts'
+import { CLIP, CLIPS, Change, Told, chosen, clipIn, inWords, link, project, seconds, told, tool, type Tool } from './tools.ts'
 
-const test = z.boolean().default(false).describe('true: only say what it would do.')
+const test = z.boolean().default(false).describe('Dry run.')
 const Made = {
   project: z.string(),
   saved: z.boolean().describe('false for a try, and when everything was so already.'),
@@ -21,10 +21,10 @@ const made = z.strictObject(Made)
 const Again = { ...Made, changes: Made.changes.meta({ sameAs: 'See set_sound_levels.' }) }, again = z.strictObject(Again)
 const noted = z.strictObject({ project: z.string(), note: Told.meta({ sameAs: 'As list_notes has them.' }) })
 type Wanted = z.input<typeof changesInput>['changes']
-async function change(a: { project?: string; try: boolean }, changes: Wanted, by: string): Promise<z.input<typeof made>> {
+async function change(a: { project?: string; try: boolean }, changes: Wanted, by: string): Promise<z.input<typeof made> & { unread?: string[] }> {
   const id = await chosen(a.project)
   const r = await ask('changes.make', id, { body: { changes, try: a.try }, by })
-  return { project: id, saved: r.saved, revision: r.revision, changes: r.changes.map(inWords) }
+  return { project: id, saved: r.saved, revision: r.revision, changes: r.changes.map(inWords), ...(r.unread && { unread: r.unread.map((u) => u.says) }) }
 }
 /** A saved model, as list_contents names it or without the word before it. */
 export const model = z.string().max(80).describe('A saved model: "model:<id>", as list_contents gives it.')
@@ -140,7 +140,7 @@ export const CHANGING: Tool[] = [
     name: 'place_sound',
     title: 'Put a sound on a clip',
     description: 'Puts a sound of the library on a frame of a clip and saves it with the project: it is heard each time the clip plays there, and in a film of it. With "placed" it changes one that is there (read_settings lists them), and with "remove" takes it out. find gives the ids of sounds; describe_item the clips, their frames and where blows land.' + ONLY,
-    input: z.object({ ...SOUNDING, clip: SOUNDING.clip.describe(CLIP), placed: SOUNDING.placed.describe('The id of a sound already placed, to change it.'), try: test, project }),
+    input: z.object({ ...SOUNDING, clip: SOUNDING.clip.describe(CLIP).meta(CLIPS), frame: SOUNDING.frame.meta({ sameAs: 'See place_effect.' }), placed: SOUNDING.placed.describe('The id of a sound already placed, to change it.'), try: test, project }),
     example: { sound: 'slot:sfx_parry_clang', item: 'knight', clip: 'slash_01', frame: 20 },
     output: z.strictObject({ ...Again, open: OPEN }),
     changes: 'sets',
@@ -170,7 +170,11 @@ export const CHANGING: Tool[] = [
     description: 'Adds a .glb or .vrm file (90 MB at most, with its textures inside) from the project\'s inbox to its saved models, or as a new version of one. read_settings names the inbox folder: put the file there first. The model is always only for this computer; the user decides about sharing. Give the author, source and licence as the user or the file says them, and "not stated" where nobody does: never guess.' + ONLY,
     input: z.object({ file: CHANGES.model.shape.file, name: CHANGES.model.shape.name, author: CHANGES.model.shape.author, source: CHANGES.model.shape.source, licence: CHANGES.model.shape.licence, replace: model.optional().describe('A saved model that gets this file as its next version.'), try: test, project }),
     example: { file: 'triangle.glb', name: 'Triangle', author: 'not stated', source: 'not stated', licence: 'not stated' },
-    output: z.strictObject({ ...Again, open: z.string().optional().describe('The link that shows it, once the Studio runs (npm run dev).') }),
+    output: z.strictObject({
+      ...Again,
+      unread: z.array(z.string()).optional().describe('What the Studio cannot read in the file. It is added all the same: tell the user.'),
+      open: z.string().optional().describe('The link that shows it, once the Studio runs (npm run dev).'),
+    }),
     changes: 'adds',
     async run({ file, name, author, source, licence, replace, ...a }, by) {
       const r = await change(a, [{ change: 'model', file, name, author, source, licence, replace: replace && idOf(replace) }], by)
@@ -198,7 +202,7 @@ export const CHANGING: Tool[] = [
     input: z.object({
       text: z.string().trim().min(1).max(16000).describe('What you want to say, for the user to read.'),
       item: z.string().max(200).describe('An id of list_contents.'),
-      clip: z.string().max(200).optional().describe(CLIP),
+      clip: z.string().max(200).optional().describe(CLIP).meta(CLIPS),
       frame: z.number().int().nonnegative().optional().describe('A frame of the clip.'),
       project,
     }),
@@ -261,6 +265,7 @@ export const CHANGING: Tool[] = [
       attachments: z.array(z.string()).optional(),
       language: z.string().optional().describe('The language of the user.'),
       next: z.string().nullable().optional().describe('The step the character is at now.'),
+      same: z.array(z.string()).optional().describe('Came back unchanged.'),
     }),
     changes: 'adds',
     async run(a, by) {
@@ -270,7 +275,10 @@ export const CHANGING: Tool[] = [
         return { project: id, stage: r.request.stage, make: r.make, steps: r.request.steps, folder: r.character.folder, skills: ['charakit-project', ...r.skills], input: r.request.input, attachments: r.attachments, language: r.language }
       }
       if (a.do === 'progress') return { project: id, stage: (await ask('requests.progress', id, { ...o, body: { step: a.step, line: a.line } })).stage }
-      if (a.do === 'complete') return { project: id, next: (await ask('requests.complete', id, { ...o, body: {} })).step }
+      if (a.do === 'complete') {
+        const { step, same } = await ask('requests.complete', id, { ...o, body: {} })
+        return { project: id, next: step, same }
+      }
       return { project: id, stage: (await ask('requests.fail', id, { ...o, body: { reason: a.reason } })).stage }
     },
   }),

@@ -1,9 +1,11 @@
 import { connectFold } from '../agent/connect'
-import { int, num, when, t, tn } from '../lang'
+import { int, num, t, tn } from '../lang'
 import type { Project } from '../../../packages/project-api'
+import type { ModelFact } from '../../../packages/core/model-facts'
 import { badge, emptyState } from '../ui/bits'
 import { button } from '../ui/button'
 import { commands } from '../ui/commands'
+import { anywhere, keyText } from '../ui/keymap'
 import { dialog } from '../ui/dialog'
 import { h } from '../ui/dom'
 import { field, input, searchField, textarea } from '../ui/field'
@@ -24,9 +26,13 @@ import { extensions, readPart, writePart } from './extensions'
 import { cueLevels } from './parts'
 import { projectErrorWords as message } from './errors'
 import { askConflicts } from './conflicts'
+import { downloadCommand } from './model-file'
+import { nothingWords, saveCommand, saveWith } from './save'
 import { differences } from './rebase'
 import { samePlace } from './place'
 import { drawPictures, pictureOf, readPictures, type Pictured } from './pictures'
+import { dated, earlierSaves } from './saves'
+import { factsOfFile, unreadWords } from './unread'
 import {
   MADE_ITEM,
   MODEL_ITEM,
@@ -48,6 +54,7 @@ import {
   showCharacter,
   showModel,
   studio,
+  toSave,
   unsaved,
   watchDocument,
   type Character,
@@ -55,12 +62,13 @@ import {
   type Model,
   type ModelRights,
   type ModelVersion,
+  type ProjectSave,
   type Rights,
   type Scope,
 } from './session'
 
 // Tài nguyên (UX6, U3.9): the project's assets as a filtered grid with the chosen one's details beside it, models to
-// add (picked or dropped, several at once), the project's note and sound levels, and its dated backups. Opened from the
+// add (picked or dropped, several at once), the project's note and sound levels, and its earlier saves (saves.ts). Opened from the
 // project page and from the Studio, on the kit's dialog. Nothing is written before "Lưu dự án".
 // U4.5: Đóng dự án asks when the Studio holds something the project does not (session.ts unsaved()), another window's
 // save shows here at once, and a save joins the two, asking about a field both changed (conflicts.ts).
@@ -99,12 +107,11 @@ type Row = { id: string; name: string; folder?: string; label: string; kind: str
 /** A model file to show a picture of. */
 type Shown = Pick<Row, 'id' | 'hash' | 'url' | 'rev'>
 
-const dated = (ms: number) => when(ms, { dateStyle: 'short', timeStyle: 'short' })
 const size = (bytes: number) => (bytes >= 104858 ? num(bytes / 1048576, { maximumFractionDigits: 1 }) + ' MB' : num(Math.max(1, Math.round(bytes / 1024))) + ' KB')
 
 let isOpen = false
-/** `goTo`: the part it opens at, with the keyboard on its switch. */
-export async function openProject(inStudio: boolean, goTo?: 'agents') {
+/** `goTo`: the part it opens at, with the keyboard on its switch or its title. */
+export async function openProject(inStudio: boolean, goTo?: 'agents' | 'saves') {
   if (isOpen) return
   isOpen = true
   const catalog = await resources().catch((e) => {
@@ -115,7 +122,7 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
 
   // ---- the parts ----
   const status = h('p', { class: 'm-0 min-w-0 flex-1 text-sm text-dim', role: 'status', ...data('status') }, t('Opening the project store…'))
-  const save = button({ disabled: true, attrs: data('save') }, t('Save the project'))
+  const save = button({ disabled: true, attrs: { ...data('save'), title: keyText(t('Save the project (Ctrl+S)')) } }, t('Save the project'))
   const home = button({ variant: 'ghost', attrs: { ...data('home'), hidden: !inStudio }, onClick: () => close('project') }, t('Close the project'))
   const discard = button({ variant: 'outline', attrs: { ...data('discard'), hidden: true }, onClick: () => (closing === 'project' && discardUnsaved(), leave(closing ?? 'panel')) }, t('Discard changes'))
   const cancel = button({ variant: 'outline', attrs: { ...data('cancel'), hidden: true }, onClick: stay }, t('Keep it open'))
@@ -146,6 +153,9 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
   }
   const add = button({ variant: 'secondary', attrs: { ...data('add'), title: t('Add self-contained GLB or VRM files, 90 MB each at most. You can also drag files onto this panel.') }, onClick: () => pick() }, icon('folder'), t('Add models'))
   const upload = h('div', { class: 'flex flex-wrap gap-1.5 empty:hidden', ...data('upload') })
+  /** What the Studio cannot read in those files, said as soon as they are chosen. It is there while empty, out of the way, or a
+   *  screen reader misses its first line; and it reads the new line alone. Many of them scroll, or they push the models out. */
+  const uploadUnread = h('div', { class: 'flex max-h-22 flex-col gap-1 overflow-auto rounded-sm text-xs text-fg empty:absolute focus-visible:outline-2 focus-visible:outline-focus', role: 'status', 'aria-label': t('What the Studio cannot read'), 'aria-atomic': 'false', ...data('uploadUnread') })
   const kinds = tabs({
     label: t('Kinds of asset'),
     class: 'min-w-0',
@@ -178,7 +188,9 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
     value: 100,
     say: (v) => v + '%',
     attrs: data('gain'),
-    onInput: (v) => {
+    onInput: (v) => void (level.textContent = v + '%'),
+    // Let go: a drag that is given up leaves the project saved as it was.
+    onChange: (v) => {
       const refused = writePart(state.extensions, cueLevels, { ...levels(), [slot.select.value]: v / 100 })
       showLevel()
       if (refused) status.textContent = refused.message
@@ -220,17 +232,17 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
     h('a', { class: 'rounded-sm text-xs text-fg underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-focus', href: '/sharing?project=' + encodeURIComponent(activeProject()), target: '_blank', rel: 'noopener' }, t('Open the page Sharing')),
   )
   const reset = button({ variant: 'outline', size: 'sm', attrs: data('reset'), onClick: () => void write('reset') }, t('Reset the project'))
-  const restore = h('ul', { class: 'm-0 flex list-none flex-col gap-1 p-0', ...data('restore') })
+  const earlier = earlierSaves((s, without) => void write('restore', { ...s, without }))
   const backups = h(
     'details',
-    { class: 'text-sm', hidden: !!shared() },
+    { class: 'text-sm', hidden: !!shared(), on: { toggle: () => earlier.shown(backups.open) }, ...data('backups') },
     h('summary', { class: '-mx-1 min-h-6 cursor-pointer rounded-sm px-1 font-semibold text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus focus-visible:-outline-offset-2' }, t('Backups and restore')),
-    h('div', { class: 'mt-2 flex flex-col items-start gap-2' }, h('p', { class: 'm-0 text-xs text-dim' }, t('A reset makes a backup, then puts the assets and settings back as they were at first.')), reset, restore),
+    h('div', { class: 'mt-2 flex flex-col items-start gap-2' }, h('p', { class: 'm-0 text-xs text-dim' }, t('A reset makes a backup, then puts the assets and settings back as they were at first.')), reset, earlier.root),
   )
   const work = h(
     'div',
     { class: 'grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_300px] gap-5 max-[760px]:grid-cols-1 max-[760px]:overflow-auto', hidden: true, ...data('work') },
-    h('div', { class: 'flex min-h-0 min-w-0 flex-col gap-3' }, h('div', { class: 'flex flex-wrap items-center gap-2' }, filter, byRights.root, add, file), kinds.root, upload, h('div', { class: '-m-0.5 min-h-0 flex-1 overflow-auto p-0.5 max-[760px]:max-h-80' }, list, none, first)),
+    h('div', { class: 'flex min-h-0 min-w-0 flex-col gap-3' }, h('div', { class: 'flex flex-wrap items-center gap-2' }, filter, byRights.root, add, file), kinds.root, upload, uploadUnread, h('div', { class: '-m-0.5 min-h-0 flex-1 overflow-auto p-0.5 max-[760px]:max-h-80' }, list, none, first)),
     h('div', { class: '-m-0.5 flex min-h-0 flex-col gap-5 overflow-auto p-1' }, detail, field({ label: t('Project notes'), control: note }).root, sounds, preset, agentPart, sharing, backups),
   )
   const drop = h('div', { class: 'pointer-events-none absolute inset-2 z-10 grid place-items-center rounded-xl border-2 border-dashed border-accent bg-panel text-md font-semibold text-accent', hidden: true, ...data('drop') }, t('Drop GLB or VRM files to add them to the project'))
@@ -263,7 +275,9 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
     busy = false,
     closing: 'panel' | 'project' | null = null
   /** Files to add at the next save, in order; `replace` is the model whose file it takes the place of. */
-  let queue: { file: File; replace?: string }[] = []
+  /** A file that waits for the save. `facts`: what the Studio cannot read in it, once it was looked at. */
+  type Waiting = { file: File; replace?: string; facts?: ModelFact[] }
+  let queue: Waiting[] = []
   let replacing: string | undefined
   let chosen = ''
   /** The versions read since the last save, by model; the one looked at, of the chosen model. */
@@ -287,6 +301,20 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
     }
   }
   window.addEventListener('beforeunload', before)
+  // Ctrl+S is this panel's own save (HU7). While it saves or asks something at its foot, the key waits for that.
+  stops.push(
+    saveWith(() => {
+      if (busy || !confirm.hidden) return
+      if (!lastSaved() || dirty || toSave()) save.click()
+      else if (!closing) status.textContent = nothingWords()
+    }),
+  )
+  // The list of projects has no commands and no keymap of its own.
+  if (!inStudio) {
+    stops.push(commands.add(saveCommand, downloadCommand))
+    addEventListener('keydown', anywhere, true)
+    stops.push(() => removeEventListener('keydown', anywhere, true))
+  }
   function leave(mode: 'project' | 'panel') {
     box.close()
     if (mode === 'project') location.replace('/studio')
@@ -569,6 +597,8 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
         character && button({ variant: 'secondary', size: 'sm', attrs: data('view'), onClick: () => void open(character, 'stage') }, t('View in 3D')),
         character && button({ variant: 'outline', size: 'sm', attrs: data('workshop'), onClick: () => void open(character, 'workshop') }, t('Open in the workshop')),
         model && button({ variant: 'secondary', size: 'sm', attrs: data('view'), onClick: () => void view(model, looked.rev) }, t('View in 3D')),
+        // The version looked at, as it is called when pressed; showVersions() says its size.
+        model && !shared() && button({ variant: 'outline', size: 'sm', cmd: downloadCommand.id, args: { id: model.id, get rev() { return looked.rev }, get label() { return model.label } }, attrs: data('download') }, t('Download')),
         model && button({ variant: 'outline', size: 'sm', attrs: data('replace'), onClick: () => pick(model.id) }, t('Replace the file')),
         !character && button(
           {
@@ -705,6 +735,7 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
         busy = save.disabled = false
       }
       await removed()
+      earlier.refresh()
       ;(options().find((e) => e.tabIndex === 0) ?? filter).focus()
     })
   }
@@ -840,6 +871,7 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
     }
     const look = detail.querySelector('[data-look]')
     look?.replaceChildren(picture({ hash: seen.hash, kind: 'local' }, 'h-48 bg-panel'))
+    detail.querySelector('[data-download]')?.replaceChildren(t('Download ({size})', { size: size(seen.bytes) }))
     const columns = seen === used ? [used] : [used, seen]
     const figure = (name: string, of: (v: ModelVersion) => string) =>
       h(
@@ -888,6 +920,7 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
           figure(t('Rights'), (v) => SCOPES[v.rights.scope].name),
         ),
       ),
+      ...(seen.unread ?? []).map((f) => h('p', { class: 'm-0 text-xs wrap-anywhere text-fg', ...data('unread') }, t('{name}: {reason}', { name: model.label, reason: unreadWords(f) }))),
       seen === used
         ? ''
         : made.some((c) => c.id === model.id)
@@ -931,6 +964,16 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
         )
       }),
     )
+    showUnread()
+  }
+  /** Only a line that came or went is written, so that a screen reader hears that one and not all of them again. */
+  function showUnread() {
+    const lines = queue.flatMap((u) => (u.facts ?? []).map((f) => t('{name}: {reason}', { name: u.file.name, reason: unreadWords(f) })))
+    for (const p of [...uploadUnread.children]) if (!lines.includes(p.textContent!)) p.remove()
+    for (const line of lines) if (![...uploadUnread.children].some((p) => p.textContent === line)) uploadUnread.append(h('p', { class: 'm-0 wrap-anywhere' }, line))
+    // By keyboard too, once there is something to scroll to.
+    if (uploadUnread.scrollHeight > uploadUnread.clientHeight) uploadUnread.tabIndex = 0
+    else uploadUnread.removeAttribute('tabindex')
   }
   function take(files: Iterable<File>, replace?: string) {
     const bad: string[] = []
@@ -939,8 +982,13 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
       if (f.size > MAX_BYTES || !/\.(glb|vrm)$/i.test(f.name)) bad.push(f.name)
       else {
         if (replace) queue = queue.filter((u) => u.replace !== replace)
-        queue.push({ file: f, replace })
+        const waiting: Waiting = { file: f, replace }
+        queue.push(waiting)
         taken++
+        void factsOfFile(f).then((facts) => {
+          waiting.facts = facts
+          if (facts.length) showUnread()
+        }, (e) => console.warn('facts of a file', e))
       }
     }
     if (taken) change()
@@ -1001,18 +1049,7 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
         ? t('Saves the state of the stage and the presets made in Skill VFX too.')
         : t('An asset removed from the catalog keeps its source file for the moves that use it. Open the Studio to edit VFX presets and poses.')
     reset.disabled = !doc.revision
-    restore.replaceChildren(
-      ...doc.backups.map((revision, i) => {
-        const at = doc.backupTimes?.[i]
-        const name = t('Backup {x}', { x: at ? dated(at) : doc.backups.length - i })
-        return h(
-          'li',
-          { class: 'flex items-center gap-2 text-xs' },
-          h('span', { class: 'text-fg tabular-nums' }, name),
-          button({ variant: 'outline', size: 'sm', label: t('Restore {name}', { name: name.toLowerCase() }), onClick: () => void write('restore', revision) }, t('Restore')),
-        )
-      }),
-    )
+    earlier.refresh()
   }
   /** A question at the foot of the panel: Confirm goes on, Cancel leaves all as it is. */
   function ask(words: string, go: () => void) {
@@ -1037,7 +1074,7 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
     }
     no.focus()
   }
-  async function write(action: 'save' | 'reset' | 'restore', revision?: number, confirmed = false) {
+  async function write(action: 'save' | 'reset' | 'restore', back?: ProjectSave & { without: string }, confirmed = false) {
     if (busy) return
     if (action !== 'save' && dirty) {
       status.textContent = t('Save or discard your changes before restoring.')
@@ -1046,9 +1083,9 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
     if (action !== 'save' && !confirmed) {
       const lost = unsaved()
       ask(
-        (action === 'reset' ? t('Back up, then reset this project?') : t('Replace what is here now with the backup?')) +
+        (action === 'reset' ? t('Back up, then reset this project?') : t('Replace what is here now with save {n} of {at}?', { n: back!.revision, at: dated(back!.at) }) + (back!.without ? ' ' + t('No longer kept, so it does not come back: {names}.', { names: back!.without }) : '')) +
           (lost.length ? t(' What is not saved will be lost: {lost}.', { lost: lost.join(', ') }) : ''),
-        () => void write(action, revision, true),
+        () => void write(action, back, true),
       )
       return
     }
@@ -1091,7 +1128,7 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
       do {
         const up = action === 'save' ? queue[0] : undefined
         status.textContent = total > 1 && up ? t('Saving {total}/{total2}…', { total: total - queue.length + 1, total2: total }) : t('Saving…')
-        const key = action + ':' + (revision ?? '')
+        const key = action + ':' + (back?.revision ?? '')
         if (attempt?.key !== key) attempt = { key, id: crypto.randomUUID() }
         if (action === 'save') {
           const done = await saveDocument({
@@ -1115,7 +1152,7 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
           // A tool's part, or the view, that is too large or invalid keeps its saved value and is named after the save.
           refused = done.refused.map((r) => r.message)
           for (const name of done.joined) joined.add(name)
-        } else await replaceDocument(action, attempt.id, revision)
+        } else await replaceDocument(action, attempt.id, back?.revision)
         attempt = undefined
         written.clear()
         ;({ from, state } = draft())
@@ -1160,22 +1197,28 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
   // Another window saved: with no edits here the panel takes the new document, with some they stay as they are and the
   // save joins the two. In the Studio the page itself follows the other windows (apps/studio/mount/startup.ts).
   stops.push(
-    watchDocument((doc) => {
+    watchDocument((doc, here) => {
       if (busy || doc.revision === at) return
       const what = differences(from, doc.state, samePlace).join(', ')
       if (!confirm.hidden) no.click()
       if (dirty) {
         void agents()
-        if (!closing) status.textContent = t('The project was just saved in another window{what}. Your changes are still here; when you save, the Studio joins the two and asks where they clash.', { what: what && ` (${what})` })
+        earlier.refresh()
+        if (!closing && !here) status.textContent = t('The project was just saved in another window{what}. Your changes are still here; when you save, the Studio joins the two and asks where they clash.', { what: what && ` (${what})` })
         return
       }
       refresh()
-      status.textContent = t('The project was just saved in another window{what}. This panel now shows the new version.', { what: what && ` (${what})` })
+      if (!here) status.textContent = t('The project was just saved in another window{what}. This panel now shows the new version.', { what: what && ` (${what})` })
     }),
   )
   if (!inStudio)
     stops.push(followWindows((news) => 'error' in news && (status.textContent = t('The project was just saved in another window, but the new version could not be read yet. {error}', { error: message(news.error) }))))
-  if (first.hidden) filter.focus()
+  if (goTo === 'saves' && !backups.hidden) {
+    const title = backups.querySelector('summary')!
+    backups.open = true
+    title.focus()
+    title.scrollIntoView({ block: 'start' })
+  } else if (first.hidden) filter.focus()
   else addFirst.focus()
 }
 

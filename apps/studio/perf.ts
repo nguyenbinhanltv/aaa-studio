@@ -3,11 +3,13 @@
 // See docs/studio/guide.md.
 import { t, tn } from "./lang";
 import * as T from "three";
+import { needPicture } from "../../packages/renderer/covered";
 import { renderHooks } from "./renderhooks";
 import "./lab.css";
 import { commands } from "./ui/commands";
 import { asks, job } from "./ui/tasks";
 import { h } from "./ui/dom";
+import { saveJson } from "./ui/download";
 import { computed, effect, every, signal, text, type Read } from "./ui/store";
 import { button, offWhy } from "./ui/button";
 import { dataTable, int, measure } from "./ui/table";
@@ -16,6 +18,8 @@ import { isStudio } from "./characters/model";
 /** One frame of the main scene pass. */
 interface Sample {
   ms: number;
+  /** The window showed, at this frame and at the one before. */
+  seen: boolean;
   calls: number;
   triangles: number;
   /** renderer.info.render.frame of that pass (Studio v2 A5: the Perf HUD shows which frame its numbers are from). */
@@ -37,9 +41,9 @@ export interface Cost {
   label: string;
   frames: number;
   seconds: number;
-  /** Frame interval, ms. */
-  ms: { p50: number; p95: number; max: number };
-  /** Frames over 17 ms (the game's own limit). */
+  /** Frame interval, ms. Null when nobody saw the window: it gives itself its frames then (./agent/frames.ts), as slow as they come. */
+  ms: { p50: number; p95: number; max: number } | null;
+  /** Frames over 17 ms (the game's own limit), of those that were seen. */
   slow: number;
   calls: { mean: number; max: number };
   triangles: { max: number };
@@ -64,19 +68,21 @@ export interface EffectCost {
 const pct = (sorted: number[], p: number) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))] : 0);
 const round = (n: number, d = 2) => +n.toFixed(d);
 
-/** `shown`: the drawer section is on screen (apps/studio/mount/panes.ts); the live numbers are worked out only then. */
-export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolean>) {
+/** `shown`: the drawer section is on screen (apps/studio/mount/panes.ts); the live numbers are worked out only then.
+ *  `rests`: the stage is not drawn, so there are none (apps/studio/mount/cover.ts). */
+export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolean>, rests: Read<boolean>) {
   let device: T.WebGLRenderer | null = null,
     eye: T.Camera | null = null;
   // A room's renderer (Studio v2 V2): while one is watched, its frames are the ones measured.
   let watched: { renderer: T.WebGLRenderer | null; scene: T.Scene; camera: T.Camera | null } | null = null;
   // Frames drawn by cost() are not the game's frames: the samplers skip them.
   let measuring = false;
+  let sawLast = false;
   let last = 0,
     liveAt = 0;
   const recent: Sample[] = [];
   // The move being measured.
-  let run: { label: string; started: number; samples: Sample[]; programs: number; geometries: number; textures: number; done: () => boolean; quiet: number; resolve: (c: Cost) => void } | null = null;
+  let run: { label: string; started: number; samples: Sample[]; programs: number; geometries: number; textures: number; done: () => boolean; quiet: number; resolve: (c: Cost) => void; seen: () => void; again: boolean } | null = null;
   const costs: Cost[] = [];
   const counts = () => {
     const i = (watched?.renderer ?? device!).info;
@@ -98,7 +104,9 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
     // A gap of half a second is a hidden tab or a stall in loading, not a frame.
     if (!ms || ms > 500) return;
     const r = renderer.info.render;
-    const s = { ms, calls: r.calls, triangles: r.triangles, frame: r.frame };
+    const seen = !document.hidden,
+      s = { ms, seen: seen && sawLast, calls: r.calls, triangles: r.triangles, frame: r.frame };
+    sawLast = seen;
     for (const fn of listeners) fn(s);
     recent.push(s);
     if (recent.length > 240) recent.shift();
@@ -146,14 +154,15 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
     const r = run;
     if (!r) return;
     run = null;
+    r.seen();
     const end = device ? counts() : { programs: r.programs, geometries: r.geometries, textures: r.textures };
-    const ms = r.samples.map((s) => s.ms).sort((a, b) => a - b);
+    const ms = r.samples.filter((s) => s.seen).map((s) => s.ms).sort((a, b) => a - b);
     const calls = r.samples.map((s) => s.calls);
     const c: Cost = {
       label: r.label,
       frames: r.samples.length,
       seconds: round((performance.now() - r.started) / 1000),
-      ms: { p50: round(pct(ms, 0.5)), p95: round(pct(ms, 0.95)), max: round(ms[ms.length - 1] ?? 0) },
+      ms: ms.length ? { p50: round(pct(ms, 0.5)), p95: round(pct(ms, 0.95)), max: round(ms[ms.length - 1]) } : null,
       slow: ms.filter((m) => m > 17).length,
       calls: { mean: Math.round(calls.reduce((a, b) => a + b, 0) / Math.max(1, calls.length)), max: Math.max(0, ...calls) },
       triangles: { max: Math.max(0, ...r.samples.map((s) => s.triangles)) },
@@ -167,12 +176,15 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
     r.resolve(c);
   }
 
-  /** Start measuring a move; the record closes when `done` has held for 0.4 s. */
-  function begin(label: string, done: () => boolean): Promise<Cost> {
+  /** Start measuring a move; the record closes when `done` has held for 0.4 s. `again`: one more round of a loop, which
+   *  goes on under a library that is opened meanwhile. */
+  function begin(label: string, done: () => boolean, again = false): Promise<Cost> {
     finish();
     return new Promise((resolve) => {
       const c = device ? counts() : { programs: 0, geometries: 0, textures: 0 };
-      run = { label, started: performance.now(), samples: [], ...c, done, quiet: 0, resolve };
+      // A library opened while the move plays does not cut its record short; a room's frames are its own, and a loop would
+      // keep the stage drawn for ever.
+      run = { label, started: performance.now(), samples: [], ...c, done, quiet: 0, resolve, seen: watched || again ? () => {} : needPicture(), again };
     });
   }
 
@@ -363,20 +375,28 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
     columns: [
       // The item is in the row's tooltip: the name column stays short.
       { id: "move", label: t("Move"), value: (c) => c.label.split(" · ").slice(1).join(" · ") || c.label },
-      { id: "p95", label: "p95", title: t("Time between two frames, 95th percentile"), num: true, value: (c) => c.ms.p95, cell: (c) => measure(c.ms.p95, 1, "ms") },
-      { id: "max", label: "max", title: t("Longest time between two frames"), num: true, value: (c) => c.ms.max, cell: (c) => measure(c.ms.max, 1, "ms") },
-      { id: "slow", label: ">17 ms", title: t("Frames longer than 17 ms"), num: true, value: (c) => c.slow, cell: (c) => int(c.slow) },
+      { id: "p95", label: "p95", title: t("Time between two frames, 95th percentile"), num: true, value: (c) => c.ms?.p95 ?? 0, cell: (c) => (c.ms ? measure(c.ms.p95, 1, "ms") : "–") },
+      { id: "max", label: "max", title: t("Longest time between two frames"), num: true, value: (c) => c.ms?.max ?? 0, cell: (c) => (c.ms ? measure(c.ms.max, 1, "ms") : "–") },
+      { id: "slow", label: ">17 ms", title: t("Frames longer than 17 ms"), num: true, value: (c) => c.slow, cell: (c) => (c.ms ? int(c.slow) : "–") },
       { id: "calls", label: t("Draw calls"), title: t("Most draw calls in one frame"), num: true, value: (c) => c.calls.max, cell: (c) => int(c.calls.max) },
       { id: "triangles", label: t("Triangles"), title: t("Most triangles in one frame"), num: true, value: (c) => c.triangles.max, cell: (c) => int(c.triangles.max) },
       { id: "programs", label: "Shader", title: t("New shader programs while the move plays; must be 0"), num: true, value: (c) => c.programs, cell: (c) => int(c.programs) },
     ],
     flag: (c) => [c.programs > 0 && tn("{n} new shader", "{n} new shaders", c.programs), c.slow > 0 && tn("{n} frame over 17 ms", "{n} frames over 17 ms", c.slow)].filter(Boolean).join(", ") || null,
-    title: (c) => t("{label}: {frames} frames, {seconds} s, p50 {p50} ms, {mean} draw calls on average", { label: c.label, frames: c.frames, seconds: c.seconds, p50: c.ms.p50, mean: int(c.calls.mean) }),
+    title: (c) =>
+      c.ms
+        ? t("{label}: {frames} frames, {seconds} s, p50 {p50} ms, {mean} draw calls on average", { label: c.label, frames: c.frames, seconds: c.seconds, p50: c.ms.p50, mean: int(c.calls.mean) })
+        : t("{label}: {frames} frames, {seconds} s, {mean} draw calls on average. Another window lay over this one, so there are no frame times", { label: c.label, frames: c.frames, seconds: c.seconds, mean: int(c.calls.mean) }),
   });
   const foot = h("p", { class: "st-soon" }, t("Press a move in the move list (the Skill VFX workspace) or Measure all: the numbers show here when the move ends. New shader programs during a fight must be 0."));
   const moves = h("div", null, table.root, foot);
   const itemBox = h("section", { data: { hook: "item-cost" }, class: "ch-cost flex flex-col gap-2 py-2", hidden: true });
-  pane.append(head, itemBox, now, moves);
+  const still = h("p", { data: { hook: "perf-rests" }, class: "m-0 my-2 text-sm text-dim", hidden: true }, t("The stage is not drawn here"));
+  effect(() => {
+    now.hidden = rests();
+    still.hidden = !rests();
+  });
+  pane.append(head, itemBox, now, still, moves);
   // The seven live numbers: fixed nodes, each a text effect on its own signal.
   const meters = (
     [
@@ -483,6 +503,12 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
       draw();
     },
     memory,
+    /** The stage was not drawn now: the time to its next frame is no frame time, and a round of a loop that was not drawn
+     *  to its end tells nothing. */
+    gap() {
+      if (!watched) last = 0;
+      if (run?.again) run = null;
+    },
     /** Studio v2 A5: hear every sampled frame (the Perf HUD); returns the undo. */
     listen(fn: (s: Sample) => void) {
       listeners.add(fn);
@@ -510,10 +536,7 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
     },
     /** The records as a JSON file. */
     save() {
-      const blob = new Blob([JSON.stringify({ written: new Date().toISOString(), costs }, null, 1)], { type: "application/json" });
-      const a = h("a", { href: URL.createObjectURL(blob), download: "studio-cost.json" });
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      saveJson("studio-cost.json", { written: new Date().toISOString(), costs }, 1);
     },
   };
 }

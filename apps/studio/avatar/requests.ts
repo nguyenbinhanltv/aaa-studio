@@ -3,12 +3,15 @@
 // the user copies its text, locked when the agent runs `begin`, running with each `progress`, then completed, failed
 // (until closed), cancelled or dismissed. This module draws it:
 //   the dialog     Nhờ agent: the step it goes from and to, the request text (edited freely, Đặt lại puts the server's
-//                  back), Chép lời nhờ; then the wait for the paste with Chép lại, Rút lại and Đóng (closing the dialog
+//                  back), a copy of the character made first when that is on (HU10), Chép lời nhờ; then the wait for the paste with Chép lại, Rút lại and Đóng (closing the dialog
 //                  keeps the request: it stays in the Bước pane and in Tiến trình)
 //   the notice     in Bước and Tiến trình: copied (Chép lại, Rút lại), working (Dừng việc của agent, asked first),
 //                  failed (the reason, Đóng lỗi), past its time limit (Rút lại, Đóng việc)
 //   the free request of Đã xong: what kind of change, what to change, and the picture of the view sent with it
-// Commands: avatar.stop (Shift+X), avatar.recopy, avatar.closeRequest, avatar.freeSkill, avatar.freeAttach.
+//   the words for something made again (HU11: a mesh, the expressions), with that picture when the user sends it
+// What is typed stays in its box until the job is done, so a job that fails, or is stopped, does not lose it; once the job is
+// taken back it is there again. The picture is the view as it was when the user asked, not when the text was copied.
+// Commands: avatar.stop (Shift+X), avatar.recopy, avatar.closeRequest, avatar.freeSkill, avatar.freeAttach, avatar.redoAttach.
 // The kit's behaviour the screen keeps: one request at a time; Rút lại on a copied request takes it back without
 // asking; stopping a working request puts the character back as it was at begin; a failure stays until it is closed.
 import { copyText, requestWindow, TEXT_BOX } from "../agent/window";
@@ -26,7 +29,7 @@ import { errorWords, type AvatarApi, type Character, type Request } from "./api"
 import { FREE_SKILLS, kindOf, placeName, RUNNING, workList, type FreeSkill, type KindId, type Place } from "./steps";
 
 const GROUP = t("Character workshop");
-/** The widest picture of the view sent with a free request. */
+/** The widest picture of the view sent with a request. */
 const PICTURE_WIDTH = 1280;
 
 export interface RequestContext {
@@ -40,7 +43,9 @@ export interface RequestContext {
   note(line: string): void;
   refresh(): Promise<void>;
   ask(title: string, description: string, yes: string): Promise<boolean>;
-  /** The next drawn frame of the stage, for the free request's picture. */
+  /** Make a copy of the character as it is now; in the list once it is there. */
+  keepCopy(characterId: string): Promise<void>;
+  /** The view as the user sees it now, for the picture sent with a request. */
   picture?(): Promise<HTMLCanvasElement>;
 }
 
@@ -48,22 +53,50 @@ const put = (el: HTMLElement, s: string) => {
   if (el.textContent !== s) el.textContent = s;
 };
 const clock = (iso: string | null | undefined) => (iso ? when(iso, { hour: "2-digit", minute: "2-digit" }) : "");
+/** How long ago the agent last reported. */
+function reported(r: Request) {
+  const n = Math.max(0, Math.floor((Date.now() - Date.parse(r.seenAt!)) / 60000));
+  return n ? t("Last report {n} min ago.", { n }) : t("Last report just now.");
+}
 /** The time limit in minutes, from the server's two times. */
 const limitOf = (r: Request) => (r.seenAt && r.staleAt ? Math.round((Date.parse(r.staleAt) - Date.parse(r.seenAt)) / 60000) : 0);
 
 /** What is typed for the agent is about one character: another one chosen has its own words, kept while the page is
  *  open, and never those of the one before. */
-export function ownWords(box: HTMLTextAreaElement, chosen: Read<Character | null>) {
-  const kept = new Map<string, string>();
+function ownWords(box: HTMLTextAreaElement, chosen: Read<Character | null>) {
+  const kept = new Map<string, string>(),
+    /** The words that went out, by the request that took them, and whether it carried them out. */
+    sent = new Map<string, { who: string; words: string; done?: boolean }>();
   let id = "";
+  const of = (who: string) => (who === id ? box.value : (kept.get(who) ?? ""));
+  function put(who: string, words: string) {
+    if (who !== id) return void kept.set(who, words);
+    box.value = words;
+    box.dispatchEvent(new Event("input"));
+  }
   effect(() => {
     const now = chosen()?.id ?? "";
     if (now === id) return;
     kept.set(id, box.value);
     id = now;
-    box.value = kept.get(now) ?? "";
-    box.dispatchEvent(new Event("input"));
+    put(now, kept.get(now) ?? "");
   });
+  return {
+    /** The request took these words; not when it was asked with others than the box has. */
+    sent: (request: string, who: string, words: unknown) => void (words && of(who).trim() === words && sent.set(request, { who, words: of(who) })),
+    /** They are carried out: gone, unless others were written meanwhile. */
+    done(request: string) {
+      const one = sent.get(request);
+      if (!one) return;
+      one.done = true;
+      if (of(one.who) === one.words) put(one.who, "");
+    },
+    /** What they made is taken back: there again, unless others were written meanwhile. Or it is brought back. */
+    moved(request: string, back: boolean) {
+      const one = sent.get(request);
+      if (one?.done && of(one.who) === (back ? "" : one.words)) put(one.who, back ? one.words : "");
+    },
+  };
 }
 
 export function requestFlow(c: RequestContext) {
@@ -75,11 +108,30 @@ export function requestFlow(c: RequestContext) {
   const freeText = signal("");
   const freeInput = () => ({ skill: skill.peek(), text: freeText.peek().trim(), attach: attach.peek() });
 
+  // ---- what to change when something is made again ------------------------------------------------------------------
+  /** Whether the picture goes along with those words. */
+  const look = signal(false);
+  const words: Partial<Record<KindId, ReturnType<typeof ownWords>>> = {};
+  const pictureSwitch = (cmd: string, on: Read<boolean>, says: string) => {
+    const s = switchControl({ label: says });
+    bind(s.root, cmd);
+    effect(() => s.set(on()));
+    return h("label", { class: "av-switch" }, s.root, h("span", null, says));
+  };
+  /** The box and the switch of a kind that makes something again. */
+  function again(kind: KindId, o: { label: string; placeholder: string }) {
+    const box = textarea({ rows: 3, maxLength: 4000, placeholder: o.placeholder, data: { field: "again-words" } });
+    words[kind] = ownWords(box, c.chosen);
+    return {
+      root: h("div", { class: "flex flex-col gap-2", data: { again: kind } }, field({ label: o.label, control: box, hint: t("{n} characters at most.", { n: int(4000) }) }).root, pictureSwitch("avatar.redoAttach", look, t("Send a picture of what I see with it"))),
+      input: () => ({ note: box.value.trim(), attach: look.peek() }),
+    };
+  }
+
   /** The picture of the view, as PNG no wider than PICTURE_WIDTH, sent with the request the user just copied. */
-  async function sendPicture(requestId: string) {
-    if (!c.picture) return false;
+  async function sendPicture(requestId: string, view: Promise<HTMLCanvasElement>) {
     try {
-      const frame = await c.picture();
+      const frame = await view;
       const scale = Math.min(1, PICTURE_WIDTH / Math.max(1, frame.width));
       const out = h("canvas");
       out.width = Math.max(1, Math.round(frame.width * scale));
@@ -99,26 +151,38 @@ export function requestFlow(c: RequestContext) {
   // ---- the dialog ---------------------------------------------------------------------------------------------------
   /** The request dialog: the draft's text to read and edit, then copied and waiting for the agent. Its window is the one of
    *  "Ask an agent" (apps/studio/agent/window.ts). */
-  function open(characterId: string, kind: KindId, input: Record<string, unknown>, draft: { request: Request; text: string }) {
+  function open(characterId: string, kind: KindId, input: Record<string, unknown>, draft: { request: Request; text: string }, view?: Promise<HTMLCanvasElement>) {
     const k = kindOf(kind);
     let made: string | null = null;
-    const route = k.to && k.to !== k.from ? `${placeName(k.from)} → ${placeName(k.to)}` : t("{from} (the step stays)", { from: placeName(k.from) });
+    const { from, to } = draft.request;
+    const route = to && to !== from ? `${placeName(from)} → ${placeName(to)}` : t("{from} (the step stays)", { from: placeName(from) });
     const box = textarea({ value: draft.text, rows: 10, spellcheck: "false", class: TEXT_BOX, data: { field: "request-text" } });
     const f = field({ label: t("Request to the agent"), control: box, hint: t("You can edit it before you copy it. Copy it, then paste it into Claude Code or Codex; the agent reports its progress here.") });
     const reset = button({ variant: "outline", size: "sm", onClick: () => ((box.value = draft.text), box.focus()), attrs: { data: { act: "reset-request" }, title: t("Put back the request as the server wrote it") } }, t("Reset the request"));
+    const keep = switchControl({ label: t("Keep a copy first"), attrs: { data: { hook: "request-keep" } } });
+    let kept = false;
     const problem = h("p", { data: { hook: "request-error" }, class: "m-0 text-sm text-danger", role: "alert", hidden: true });
     let watch = () => {};
     const d = requestWindow({
       title: t("Ask the agent: {title}", { title: k.title }),
       description: k.makes,
       name: "request",
-      body: [h("p", { data: { hook: "request-route" }, class: "m-0 text-sm" }, h("strong", null, t("Step: ")), route), f.root, h("div", { class: "flex justify-end" }, reset), problem],
+      body: [
+        h("p", { data: { hook: "request-route" }, class: "m-0 text-sm" }, h("strong", null, t("Step: ")), route),
+        f.root,
+        h("div", { class: "flex justify-end" }, reset),
+        h("label", { class: "av-switch" }, keep.root, h("span", { class: "grid gap-1" }, t("Keep a copy first"), h("span", { class: "text-xs text-dim" }, t("A copy of the character as it is now goes into the list; the agent works on this one.")))),
+        problem,
+      ],
       // U0.5: the server keeps the request first; only a request it accepted reaches the clipboard, so a refused one
       // (locked, another request live) is never pasted into an agent.
       async take() {
         problem.hidden = true;
         const text = box.value.trim() ? box.value : draft.text;
         try {
+          // Pressed again after a refusal, it is there already.
+          if (keep.checked() && !kept) await c.keepCopy(characterId);
+          kept ||= keep.checked();
           made = (await api.requestJob(characterId, kind, { id: draft.request.id, text, input })).request.id;
           return text;
         } catch (e) {
@@ -130,7 +194,8 @@ export function requestFlow(c: RequestContext) {
         }
       },
       async copied() {
-        if (kind === "free" && input.attach !== false) await sendPicture(made!);
+        words[kind]?.sent(made!, characterId, input.note ?? input.text);
+        if (view) await sendPicture(made!, view);
         await c.refresh();
       },
       after: {
@@ -162,6 +227,10 @@ export function requestFlow(c: RequestContext) {
 
   /** Ask for a kind on a character: the server's draft (nothing kept) in the dialog. */
   async function ask(characterId: string, kind: KindId, input: Record<string, unknown>) {
+    // Now: a mesh that turns shows another side by the time the text is copied.
+    const view = (kind === "free" ? input.attach !== false : input.attach === true) ? c.picture?.() : undefined;
+    // Without it the request stands; what went wrong is said once the text is copied.
+    view?.catch(() => {});
     let draft: { request: Request; text: string };
     try {
       draft = await api.previewRequest(characterId, kind, input);
@@ -171,11 +240,13 @@ export function requestFlow(c: RequestContext) {
       c.note(t("Could not write the request: {words}", { words }));
       return undefined;
     }
-    open(characterId, kind, input, draft);
+    open(characterId, kind, input, draft, view);
     return draft.request.id;
   }
 
   // ---- stop, take back, close ---------------------------------------------------------------------------------------
+  /** The requests ended on this page: the workspace says how each one ended when it reads that (endWords of ./steps.ts). */
+  const ended = new Set<string>();
   /** Shift+X: take back a copied request, stop a working one (asked first unless `sure`), close a failure. */
   async function stop(sure = false, id?: string) {
     const r = c.request.peek();
@@ -184,6 +255,7 @@ export function requestFlow(c: RequestContext) {
       working = RUNNING.includes(r.stage);
     if (working && !sure && !(await c.ask(t("Stop the agent's job?"), t("The character goes back to how it was before the agent started; the unfinished work is not used and cannot be continued."), t("Stop the job")))) return false;
     try {
+      ended.add(r.id);
       await (failed ? api.dismissFailure(r.id) : api.cancelJob(r.id));
     } catch (e) {
       const words = errorWords(e);
@@ -192,24 +264,22 @@ export function requestFlow(c: RequestContext) {
       await c.refresh();
       return false;
     }
-    c.toast(failed ? t("The agent's error is closed.") : working ? t("Stopped. The character is as it was before the agent started; stop the agent in its chat session too.") : t("The request is withdrawn."));
     await c.refresh();
     return true;
   }
-  /** A request past its time limit: end it and keep what the agent saved (asked first while the agent held it). */
+  /** Ask first while the agent holds the request. Only the original steps keep partial saves. */
   async function closeStale(sure = false) {
     const r = c.request.peek();
     if (!r?.stale) return false;
-    if (RUNNING.includes(r.stage) && !sure && !(await c.ask(t("Close the overdue job?"), t("The job ends; the character keeps what the agent has saved and does not go to the next step. If the agent reports later, it is told to stop."), t("Close the job")))) return false;
+    if (RUNNING.includes(r.stage) && !sure && !(await c.ask(t("Close the overdue job?"), r.input.wizard ? t("The Wizard will discard the unfinished job. The live character stays as it is.") : t("The job ends; the character keeps what the agent has saved and does not go to the next step. If the agent reports later, it is told to stop."), t("Close the job")))) return false;
     try {
+      ended.add(r.id);
       await api.closeRequest(r.id);
     } catch (e) {
       c.toast(t("Could not close the job: {e}", { e: errorWords(e) }));
       await c.refresh();
       return false;
     }
-    c.toast(t("The overdue job is closed. The character keeps what the agent has saved."));
-    c.note(t("Closed the overdue job: {title} ({characterId})", { title: kindOf(r.kind).title, characterId: c.nameOf(r.characterId) }));
     await c.refresh();
     return true;
   }
@@ -227,17 +297,18 @@ export function requestFlow(c: RequestContext) {
   /** Where the request stands, in words, with its buttons. `mine`: only for the chosen character (Bước). */
   function notice(mine: boolean) {
     const say = h("p", { data: { hook: "notice-text" }, class: "av-notice-text" });
+    const seen = h("p", { data: { hook: "notice-seen" }, class: "m-0 text-xs text-dim" });
     const fault = h("p", { data: { hook: "request-fault" }, class: "av-error", role: "alert", hidden: true });
     const stopB = button({ variant: "outline", size: "sm", cmd: "avatar.stop", attrs: { data: { act: "stop" } } }, t("Stop the agent's job"));
     const recopyB = button({ variant: "outline", size: "sm", cmd: "avatar.recopy", attrs: { data: { act: "recopy" }, title: t("Copy the request to the clipboard again") } }, t("Copy again"));
-    const closeB = button({ variant: "outline", size: "sm", cmd: "avatar.closeRequest", attrs: { data: { act: "close" }, title: t("End the overdue job and keep what the agent has saved") } }, t("Close the job"));
+    const closeB = button({ variant: "outline", size: "sm", cmd: "avatar.closeRequest", attrs: { data: { act: "close" } } }, t("Close the job"));
     const text = textarea({ rows: 4, readOnly: true, data: { field: "request-copied" } });
     const textField = field({ label: t("Copied request"), control: text });
     // UX8: how far the agent is, beside the step's button (Tiến trình has the whole list of its steps).
     const bar = progress(t("The agent's progress in this step"), 100);
     const at = h("p", { class: "m-0 text-xs text-dim" });
     const far = mine ? h("div", { class: "flex flex-col gap-1", hidden: true }, bar.root, at) : null;
-    const root = h("div", { class: "av-notice", hidden: true, data: { notice: "" } }, say, far, fault, mine ? null : textField.root, h("div", { class: "av-notice-actions" }, recopyB, stopB, closeB));
+    const root = h("div", { class: "av-notice", hidden: true, data: { notice: "" } }, say, seen, far, fault, mine ? null : textField.root, h("div", { class: "av-notice-actions" }, recopyB, stopB, closeB));
     effect(() => {
       const r = c.request(),
         ch = c.chosen();
@@ -254,9 +325,12 @@ export function requestFlow(c: RequestContext) {
           : state === "working"
             ? t("The agent is working{who}: nothing can be changed on this character for now.", { who })
             : state === "stale"
-              ? t("The agent has not reported since {seenAt}{who}, more than {r} minutes. It may have stopped: withdraw to put the character back, or close the job to keep what is done.", { seenAt: clock(r.seenAt), who, r: limitOf(r) })
+              ? r.input.wizard ? t("The agent has not reported since {seenAt}{who}. Closing discards the unfinished job.", { seenAt: clock(r.seenAt), who }) : t("The agent has not reported since {seenAt}{who}, more than {r} minutes. It may have stopped: withdraw to put the character back, or close the job to keep what is done.", { seenAt: clock(r.seenAt), who, r: limitOf(r) })
               : t("The job did not finish{who}.", { who }),
       );
+      // Said again with every read of the poll.
+      put(seen, state === "working" && r.seenAt ? reported(r) : "");
+      seen.hidden = !seen.textContent;
       if (far) {
         far.hidden = !RUNNING.includes(r.stage);
         bar.set(Math.round(r.progress * 100));
@@ -266,6 +340,7 @@ export function requestFlow(c: RequestContext) {
       put(fault, state === "failed" ? t("The agent reports an error: {error}", { error: r.error?.message ?? "" }) : "");
       recopyB.hidden = r.stage !== "copied";
       closeB.hidden = state !== "stale";
+      if (!closeB.hidden) closeB.title = r.input.wizard ? t("Close the overdue job and discard the unfinished work") : t("End the overdue job and keep what the agent has saved");
       put(stopB, state === "failed" ? t("Close the error") : state === "working" ? t("Stop the agent's job") : t("Withdraw"));
       const tip = state === "failed" ? t("Close the error (Shift+X)") : state === "working" ? t("Stop the agent's job and put the character back (Shift+X)") : t("Withdraw: the character goes back to how it was before you asked (Shift+X)");
       if (stopB.title !== tip) stopB.title = tip;
@@ -287,17 +362,14 @@ export function requestFlow(c: RequestContext) {
   });
   const freeBox = textarea({ rows: 4, maxLength: 4000, placeholder: t("For example: cut the fringe a little shorter"), data: { field: "free-text" } });
   freeBox.addEventListener("input", () => freeText.set(freeBox.value));
-  ownWords(freeBox, c.chosen);
-  const attachSwitch = switchControl({ label: t("Send a picture of the screen now with it") });
-  bind(attachSwitch.root, "avatar.freeAttach");
-  effect(() => attachSwitch.set(attach()));
+  words.free = ownWords(freeBox, c.chosen);
   const freePanel = h(
     "div",
     { class: "av-free", data: { slot: "free-request" } },
     h("h4", { class: "av-pane-subtitle" }, t("Ask the agent to change the finished character")),
     skills,
     field({ label: t("What to do"), control: freeBox, hint: t("{n} characters at most.", { n: int(4000) }) }).root,
-    h("label", { class: "av-switch" }, attachSwitch.root, h("span", null, t("Send a picture of the screen now with it"))),
+    pictureSwitch("avatar.freeAttach", attach, t("Send a picture of what I see with it")),
   );
   effect(() => {
     const r = c.request();
@@ -306,7 +378,9 @@ export function requestFlow(c: RequestContext) {
 
   // ---- commands -----------------------------------------------------------------------------------------------------
   const inWs = () => c.shown.peek();
-  const atFinished = () => inWs() && c.place() === "finished" && !(c.request() && RUNNING.includes(c.request()!.stage));
+  const idle = () => !(c.request() && RUNNING.includes(c.request()!.stage));
+  const atFinished = () => inWs() && c.place() === "finished" && idle();
+  const atAgain = () => inWs() && (c.place() === "candidates" || c.place() === "expressions") && idle();
   commands.add(
     {
       id: "avatar.stop",
@@ -327,7 +401,7 @@ export function requestFlow(c: RequestContext) {
     },
     {
       id: "avatar.closeRequest",
-      title: t("Close the overdue job and keep what the agent has saved"),
+      title: t("Close the overdue job"),
       group: GROUP,
       enabled: () => inWs() && !!c.request()?.stale,
       why: () => (!inWs() ? t("only in the Character workshop") : t("only when the agent is overdue")),
@@ -349,18 +423,32 @@ export function requestFlow(c: RequestContext) {
       why: () => (!inWs() ? t("only in the Character workshop") : t("only in the Finished step, while the agent is not working")),
       run: (a) => (attach.set(typeof a === "boolean" ? a : !attach.peek()), attach.peek()),
     },
+    {
+      id: "avatar.redoAttach",
+      title: t("Send a picture of what I see when something is made again: on or off"),
+      group: GROUP,
+      enabled: atAgain,
+      why: () => (!inWs() ? t("only in the Character workshop") : t("only where the agent can make a mesh or the expressions again, while it is not working")),
+      run: (a) => (look.set(typeof a === "boolean" ? a : !look.peek()), look.peek()),
+    },
   );
   offer("avatar.freeSkill", () => FREE_SKILLS.map(([id, words]) => ({ label: words, args: id })));
 
   return {
     ask,
     stop,
+    endedHere: (id: string) => ended.has(id),
     closeStale,
     recopy,
     /** For Bước (the chosen character's request) and Tiến trình (the project's one request). */
     notice,
     freePanel,
     freeInput,
+    again,
+    /** A job of the agent made what was asked for. */
+    carriedOut: (kind: KindId, request: string) => words[kind]?.done(request),
+    /** A job was taken back, or its result was brought back. */
+    moved: (kind: KindId, request: string, back: boolean) => words[kind]?.moved(request, back),
     /** The free request needs words (the kit's button is off without them). */
     freeWhy: () => (freeText().trim() ? undefined : t("what to do is not written yet")),
     /** The free request's state, for the tests. */

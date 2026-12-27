@@ -266,10 +266,18 @@ html[data-studio-bar="off"].studio-shell #field {
   font-size: var(--st-text-sm);
   white-space: nowrap;
 }
-/* The inspector's narrowest (280 px, a window of about 1024): Kỹ năng VFX's four tabs fit in one row. */
+/* The inspector's narrowest (280 px, a window of about 1024): Nhân vật's five tabs fit in one row. */
 @container (max-width: 300px) {
   #studio .sh-tabs .ui-tab {
-    padding: 0 6px;
+    padding: 0 4px;
+  }
+  /* In English they do not: the longest gives way at its end, and its tooltip has the whole name. */
+  #studio .sh-tabs .ui-tab[data-value="book"] {
+    display: block;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 #studio .sh-tabs .ui-tab[aria-selected="true"] {
@@ -389,6 +397,12 @@ html.studio-practice #studio .sh-capture {
   align-items: center;
   gap: var(--st-space-3);
 }
+/* Beside the tools of Hoạt ảnh the three fit from 960 px on. */
+@media (max-width: 980px) {
+  #studio .st-hints .st-hint-move {
+    display: none;
+  }
+}
 #studio [data-ui="status"] svg.st-icon,
 #studio [data-ui="status"] svg {
   width: 14px;
@@ -459,7 +473,7 @@ html.studio-practice #studio :is(.sh-camera, .sh-rig),
 /* UX8: a step of the workshop, or its first page, lies over the whole picture. */
 #studio > [data-ui="viewport"]:has(> :is(.av-frame[data-wide], .av-start):not([hidden])) > .sh-camera,
 html.studio-practice #studio :is(.sh-pop:not([data-ui="panel:audio"]), .st-hint-stage),
-#studio:has(> [data-ui="viewport"] > :is(.av-frame[data-wide], .av-start):not([hidden])) .st-hints > span,
+#studio:has(> [data-ui="viewport"] > :is(.av-frame[data-wide], .av-start, [data-ui="avatar-wizard"]):not([hidden])) .st-hints > span,
 html:not(.studio-practice) #studio .st-hint-fight {
   display: none !important;
 }

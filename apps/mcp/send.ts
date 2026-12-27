@@ -33,7 +33,7 @@ async function meant(named?: string, ticket?: string) {
   const { projects, sending } = await here(), made = projects.filter((p) => p.kind === 'local')
   if (sending && !ticket) return sending // a ticket is for another one, or it is named
   if (made.length === 1) return made[0].id
-  throw new Refused(made.length ? `Say which project. Made on this computer: ${made.map((p) => `${p.id} (${p.name})`).join(', ')}.` : 'No project was made on this computer yet. What was changed in the one that comes with the Studio can go: name it.')
+  throw new Refused(made.length ? `Say which project. Made on this computer: ${made.map((p) => `${p.id} (${p.name})`).join(', ')}.` : 'No project was made on this computer yet. What was changed in a package that is installed here can go: name it.')
 }
 
 export const SEND = tool({

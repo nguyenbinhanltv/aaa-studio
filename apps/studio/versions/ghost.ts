@@ -1,11 +1,11 @@
 // The clip as it was, on the stage (docs/planning/studio-next.md, CP3): a second body of the model, its bones turned from the
 // kept motion on the clock of the clip that plays. Over the model it shows only where the two differ, in one colour, because
 // the model itself hides what stands in the same place: a small fix of a hand would be lost in a body tinted whole. Beside
-// it, it stands in the model's own look, on the left as the camera sees it.
+// it, it is drawn as the model is, in its own look or in a material mode, on the left as the camera sees it.
 // The shapes and the pictures are the model's own, never copied. Nothing here is the project's: rig, book and costs leave out
 // what is marked as the Studio's.
 import * as T from "three";
-import { isStudio, markStudio } from "../characters/model";
+import { isEdge, isStudio, layersOf, markStudio } from "../characters/model";
 import { renderHooks } from "../renderhooks";
 import { tokenColour } from "../ui/token-colour";
 import { nodeAt, shapeAt, type Motion, type Part, type Reading } from "./pose";
@@ -64,7 +64,7 @@ export function twinOf(root: T.Object3D) {
       // Only the meshes are marked: a film leaves out the Studio's lines and helpers, and shows this body.
       b = (a as T.Bone).isBone ? new T.Bone() : skin.isSkinnedMesh ? markStudio(new T.SkinnedMesh(mesh.geometry, mesh.material)) : mesh.isMesh ? markStudio(new T.Mesh(mesh.geometry, mesh.material)) : new T.Object3D();
     b.name = a.name;
-    b.layers.mask = a.layers.mask;
+    b.layers.mask = layersOf(a);
     b.frustumCulled = false;
     b.position.copy(a.position);
     b.quaternion.copy(a.quaternion);
@@ -96,10 +96,10 @@ export function twinOf(root: T.Object3D) {
   };
 }
 
+const follow = (tint: T.Material, of: T.Material) => void (tint.visible = of.visible && !isEdge(of));
 /** One colour where the model does not hide it. The holes of its picture stay holes. */
 function tinted(of: T.Material): T.Material {
-  const m = of as T.MeshStandardMaterial & { isOutline?: boolean };
-  if (m.isOutline || !m.visible) return new T.MeshBasicMaterial({ visible: false });
+  const m = of as T.MeshStandardMaterial;
   const holes = m.map && (m.alphaTest > 0 || m.transparent) ? m.map : null,
     c = new T.MeshLambertMaterial({
       name: "studio_then",
@@ -125,7 +125,8 @@ function tinted(of: T.Material): T.Material {
 
 const isStage = (o: T.Object3D) => o.name.startsWith("arena:");
 
-export function studioGhost(scene: T.Scene) {
+/** `paint`: what a mesh of the model is drawn with now (../rig.ts). */
+export function studioGhost(scene: T.Scene, paint: (m: T.Mesh) => T.Mesh["material"]) {
   let body: (ReturnType<typeof twinOf> & { root: T.Object3D; now: Motion; then: Motion; time(): number | undefined; turned: { a: T.Object3D; b: T.Object3D; now: number; then: number }[]; faces: [T.Mesh, T.Mesh, [shape: number, at: number][]][]; tints: Map<T.Material, T.Material> }) | null = null,
     view: View = "off",
     alone = true,
@@ -208,12 +209,15 @@ export function studioGhost(scene: T.Scene) {
       t = view === "off" ? undefined : body.time();
     top.visible = t !== undefined && seen(root);
     if (!top.visible) return;
+    // A part that was put away since is away here too.
+    if (view === "over") body.tints.forEach(follow);
     for (const [a, b] of pairs) {
       b.visible = a.visible;
       b.position.copy(a.position);
       b.quaternion.copy(a.quaternion);
       b.scale.copy(a.scale);
       if (!(b.matrixAutoUpdate = a.matrixAutoUpdate)) b.matrix.copy(a.matrix);
+      if (view === "beside" && (a as T.Mesh).isMesh) (b as T.Mesh).material = paint(a as T.Mesh);
     }
     for (const { a, b, ...n } of turned) {
       nodeAt(then, n.then, t!, to);

@@ -7,12 +7,14 @@
 // comes in the same way, with its pictures.
 import * as T from "three";
 
-/** One arm; `finger`: the middle finger's first bone, where there is one. */
+/** One arm; `finger`: the middle finger's first bone, where there is one; `index`, `little`: those on either side of it. */
 export interface Arm {
   upper: T.Object3D;
   lower: T.Object3D;
   hand: T.Object3D;
   finger?: T.Object3D;
+  index?: T.Object3D;
+  little?: T.Object3D;
 }
 /** What is read: the torso from the hips up to the neck, the left and the right arm, and the skins that hang on all of these. */
 export interface Arms {

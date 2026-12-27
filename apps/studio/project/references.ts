@@ -19,7 +19,10 @@ export interface Reference extends Place {
   /** Where the clip's first frame falls in the video, in seconds. */
   offset: number
   fps: number
+  /** The performer's height in the video's own pixels, crown to heel. */
   tall?: number
+  /** It lies over the figure: where the performer stands, in the video's own pixels, and how tall the figure is (m). */
+  laid?: { x: number; y: number; m: number }
   /** An agent may be shown its pictures: `allow` alone changes it. */
   agents: boolean
 }

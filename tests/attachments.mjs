@@ -120,10 +120,10 @@ console.warn = (...a) => warnings.push(a)
   assert.equal(charm.parent, m.raw.leftHand)
 }
 
-// ---- Tạ Hồi Yến as projects/studio-demo/studio/characters.ts declares her
+// ---- A fighter as Studio Demo's package declares Tạ Hồi Yến: a sword on her in the file, another one made with the motion
 {
   const m = humanoid()
-  // ?equip=xuyen-vu: fit() hangs the fitting copy on the raw right hand (content/characters/ta-hoi-yen-fit.ts).
+  // ?equip=xuyen-vu: fit() hangs the fitting copy on the raw right hand.
   const fitting = prop('XuyenVu')
   m.raw.rightHand.add(fitting)
   const rig = { fitted: ['XuyenVu'] }

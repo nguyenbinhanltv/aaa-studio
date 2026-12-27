@@ -1,8 +1,11 @@
 // What is laid on the clip, as rows under the timeline's ruler (apps/studio/ui/lanes.ts): a row each, with a bar from the
 // frame it begins at to its end. A bar is a slider: a drag moves its start, and so do ← → (Shift: ten frames), Home and
-// End; Enter or a double click opens its settings, Delete takes it out, and a click goes to its first frame.
+// End; Enter or a double click opens its settings, Delete takes it out, and a click goes to its first frame. Esc in a drag
+// puts it back where it was (gesture.ts).
 import { t } from "../lang";
 import { h, keyed } from "./dom";
+import { drag, dragging, giveUp } from "./gesture";
+import { history } from "./history";
 import { measure } from "./table";
 
 export interface Bar {
@@ -19,8 +22,10 @@ export interface BarHost {
   kind: string;
   /** Those on the clip on the bar; a new list when one is another. */
   list(): readonly Bar[];
+  /** It is still laid on a clip, this one or another. */
+  has(id: string): boolean;
   move(id: string, frame: number): void;
-  /** The drag or the key press is over: the next one is another step to undo. */
+  /** The key press is over: the next one is another step to undo, as a drag is by itself. */
   settled(): void;
   open(id: string): void;
   remove(id: string): void;
@@ -38,7 +43,7 @@ export function barRows(host: BarHost, o: { fps(): number; frames(): number; see
     const w = want;
     want = null;
     if (!w || now.get(w.id)?.frame === w.frame) return;
-    host.move(w.id, w.frame);
+    history.during(() => host.move(w.id, w.frame));
     // At once: the next key may come before the next picture, and counts from here.
     draw();
   }
@@ -48,6 +53,8 @@ export function barRows(host: BarHost, o: { fps(): number; frames(): number; see
   }
   function remove(b: Bar) {
     if (host.locked()) return;
+    // In a drag it goes from where it was, and an undo brings it back there.
+    giveUp();
     const ids = [...now.keys()],
       at = ids.indexOf(b.id),
       next = ids[at + 1] ?? ids[at - 1];
@@ -60,11 +67,6 @@ export function barRows(host: BarHost, o: { fps(): number; frames(): number; see
   function make(first: Bar) {
     const { id } = first,
       bar = () => now.get(id)!;
-    let drag: { x: number; from: number; px: number; on: boolean } | null = null;
-    const end = () => {
-      if (drag?.on) flush(), host.settled();
-      drag = null;
-    };
     const el = h("div", {
       class: "ui-bar",
       role: "slider",
@@ -73,21 +75,30 @@ export function barRows(host: BarHost, o: { fps(): number; frames(): number; see
       "aria-valuemin": 0,
       on: {
         pointerdown(e: PointerEvent) {
-          if (e.button) return;
-          drag = { x: e.clientX, from: bar().frame, px: (el.parentElement!.clientWidth - 12) / o.frames(), on: false };
-          el.setPointerCapture(e.pointerId);
+          if (e.button || dragging()) return;
+          const x = e.clientX,
+            from = bar().frame,
+            px = (el.parentElement!.clientWidth - 12) / o.frames();
+          let on = false;
+          drag(el, e, {
+            move(e) {
+              if (held(bar())) return;
+              // A click that shakes a little is still a click.
+              on ||= Math.abs(e.clientX - x) > 3;
+              if (on) move(bar(), from + Math.round((e.clientX - x) / px));
+            },
+            end() {
+              if (!on) o.seek(from);
+              flush();
+              return bar().frame !== from;
+            },
+            cancel() {
+              want = null;
+              draw();
+            },
+            gone: () => !host.has(id),
+          });
         },
-        pointermove(e: PointerEvent) {
-          if (!drag || held(bar())) return;
-          // A click that shakes a little is still a click.
-          drag.on ||= Math.abs(e.clientX - drag.x) > 3;
-          if (drag.on) move(bar(), drag.from + Math.round((e.clientX - drag.x) / drag.px));
-        },
-        pointerup() {
-          if (drag && !drag.on) o.seek(bar().frame);
-          end();
-        },
-        lostpointercapture: end,
         dblclick: () => host.open(id),
         keydown(e: KeyboardEvent) {
           if (e.ctrlKey || e.altKey || e.metaKey) return;
@@ -100,7 +111,8 @@ export function barRows(host: BarHost, o: { fps(): number; frames(): number; see
           } else return;
           e.preventDefault();
         },
-        keyup: () => (flush(), host.settled()),
+        // In a drag the step ends with it, whatever key comes up (Shift, Ctrl+S).
+        keyup: () => (flush(), dragging() || host.settled()),
       },
     });
     const row = h("div", { class: "ui-lane", data: { hook: "bar-lane" } }, h("span", { class: "ui-lane-label" }, h("i", { class: "ui-lane-key", data: { kind: host.kind } }), h("span", { class: "truncate" })), h("div", { class: "ui-lane-track" }, el));

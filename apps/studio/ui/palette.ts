@@ -36,6 +36,8 @@ export interface Found {
   label: string;
   hint: string;
   args: unknown;
+  /** Other words it is found by, besides its hint. */
+  words?: string[];
 }
 interface Names {
   /** Names at hand. */
@@ -43,6 +45,9 @@ interface Names {
   /** Names that have to load: asked for with the first letter, once. If they do not come the search goes on without
    *  them and asks again the next time. */
   later?: () => Promise<Found[]>;
+  /** Too many for a row each: read with the first letter of each search, and of them only the best few show, in a group of
+   *  their own under the rest (HU21). */
+  many?: () => Found[];
 }
 const finds: (Names & { cmd: string; got?: Found[] })[] = [];
 /** Names that `cmd` opens, listed only while something is typed. */
@@ -98,6 +103,15 @@ export function palette() {
   const words = (r: Row) => {
     const here = [r.cmd.group, r.cmd.title, r.cmd.also ?? ""];
     return [r.cmd.id, ...here, ...[...here, ...r.label.split(": ")].map(otherWords)].filter(Boolean);
+  };
+  /** The names of `many`, as they are now, and each as an item of the list. */
+  const manyRows = () => {
+    const found = finds.flatMap((f) => (f.many ? f.many().map((x) => ({ cmd: f.cmd, x })) : []));
+    return found.flatMap(({ cmd, x }) => {
+      const [r] = foundRows(cmd, [x]),
+        keys = [x.hint, ...(x.words ?? [])];
+      return r ? [{ r, item: { id: r.id, label: r.label, hint: r.hint, keywords: [...keys, ...[r.label, ...(x.words ?? [])].map(otherWords)].filter(Boolean) } }] : [];
+    });
   };
   const foundGroup = (rs: Row[]) => ({ heading: t("By name"), typed: true, items: rs.map((r) => ({ id: r.id, label: r.label, hint: r.hint, keywords: [r.hint ?? ""] })) });
   function rows() {
@@ -171,11 +185,13 @@ export function palette() {
       ],
     };
   }
-  function run(id: string, all: ReturnType<typeof rows>["out"]) {
-    const r = all.find((x) => x.id === id.replace(/^recent:/, ""));
+  function run(id: string, all: ReturnType<typeof rows>["out"], many: Row[]) {
+    const known = all.find((x) => x.id === id.replace(/^recent:/, "")),
+      r = known ?? many.find((x) => x.id === id);
     if (!r || r.disabled) return;
     close();
-    remember(r.id);
+    // With nothing typed no setting is listed, so none takes a place in Vừa dùng.
+    if (known) remember(r.id);
     Promise.resolve()
       .then(() => commands.run(r.cmd.id, r.args))
       // U1.1: shown like a button's failure, as an error message with "Chép chi tiết" (apps/studio/ui/errors.ts).
@@ -184,7 +200,17 @@ export function palette() {
   function open() {
     if (d) return;
     const { out, named, groups } = rows();
-    const l = (list = command({ label: t("Search"), placeholder: t("Find a clip, a move, a sound, an effect or a command… (accents do not matter)"), empty: t("Nothing matches. Try another word, for example \"hong nguyet\", \"notes\" or \"stage\"."), groups, ranked: true, onSelect: (id) => run(id, out) }));
+    let many: Row[] = [];
+    const seek = {
+      heading: t("Settings"),
+      most: 8,
+      list() {
+        const found = manyRows();
+        many = found.map(({ r }) => r);
+        return found.map(({ item }) => item);
+      },
+    };
+    const l = (list = command({ label: t("Search"), placeholder: t("Find a clip, a move, a sound, an effect, a setting or a command… (accents do not matter)"), empty: t("Nothing matches. Try another word, for example \"hong nguyet\", \"notes\" or \"stage\"."), groups, ranked: true, seek, onSelect: (id) => run(id, out, many) }));
     l.input.addEventListener(
       "input",
       () => {
@@ -204,7 +230,7 @@ export function palette() {
     );
     d = dialog({
       title: t("Search"),
-      description: t("Clips, moves, sounds, effects and every command. ↑ ↓ to choose, Enter to open, Esc to close."),
+      description: t("Clips, moves, sounds, effects, settings and every command. ↑ ↓ to choose, Enter to open, Esc to close."),
       name: "palette",
       className: "ui-palette",
       body: h("div", { data: { ui: "palette" } }, list.root),
@@ -256,7 +282,7 @@ export function palette() {
     /** Run a row by its id, as Enter on it would, but settle with the command and reject a locked or unknown row:
      *  the sweep (tests/studio-sweep.mjs) runs every choice this way. */
     run(id: string): Promise<unknown> {
-      const r = rows().out.find((x) => x.id === id.replace(/^recent:/, ""));
+      const r = rows().out.find((x) => x.id === id.replace(/^recent:/, "")) ?? manyRows().find((x) => x.r.id === id)?.r;
       if (!r) return Promise.reject(new Error("no such row: " + id));
       if (r.disabled) return Promise.reject(new Error("locked: " + id));
       return Promise.resolve().then(() => commands.run(r.cmd.id, r.args));

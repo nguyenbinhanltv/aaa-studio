@@ -14,6 +14,8 @@
 //   GET    …/avatars/<id>/files/<rel>                                 a file the character lists
 //   GET    …/avatars/<id>/export.vrm | export.charakit                downloads (a finished character for the VRM)
 //   POST   …/avatars/<id>/remake        {from, copy, name?}           make again from a step (Character; 201 with copy)
+//   GET    …/avatars/<id>/before                                      the character around its last job, the other state (Before)
+//   POST   …/avatars/<id>/take-back     {job, to}                     take that job back, or bring its result back (Character)
 //   GET    …/avatars/<id>/early                                       the data of steps 1-4 (Early)
 //   PATCH  …/avatars/<id>/early         {features?, marks?, proportion?, threeView?, meshSource?, turn?}   autosave (Early)
 //   PUT    …/avatars/<id>/early/source  image bytes, X-Filename       the source picture (Early)
@@ -46,7 +48,8 @@
 // Round A2 serves these routes on the Vite server (dev and preview) and the local API; since A7 the workspace uses this
 // client by default, and `?avatars=mock` picks the in-browser mock (apps/studio/avatar/mock.ts) for the tests.
 import { SaidError, t } from "../lang";
-import type { KindId, MeshSource, Place, Stage, StepId } from "./steps";
+import { gone, why } from "../ui/chunks";
+import type { End, KindId, MeshSource, Place, Stage, StepId } from "./steps";
 
 export interface Thumb {
   /** "image", "video", "snapshot" or "none". */
@@ -74,6 +77,44 @@ export interface Job {
   staleAt?: string | null;
   stale?: boolean;
 }
+/** How a request of a character ended (HU8). */
+export interface Ended {
+  id: string;
+  kind: KindId;
+  end: End;
+  at: string;
+  /** This Wizard job ended before any changes were published. */
+  discarded?: boolean;
+  /** A Wizard edit can return a finished character to Test run. */
+  to?: StepId;
+  /** What the job had to make again and that is as it was before: pictures by their key, head or body, expressions, model. */
+  same?: string[];
+}
+/** The two states of a character around its last job (HU10): as it was when the job began, and as the job left it. */
+export type Side = "before" | "after";
+/** The last job of a character while both states are kept, and the one it has now. */
+export interface Kept {
+  id: string;
+  kind: KindId;
+  end: "finished" | "failed" | "expired";
+  at: string;
+  side: Side;
+}
+/** The state that it does not have now, and everything about that one but `side`. */
+export interface Before {
+  job: Omit<Kept, "side">;
+  /** The state it has now. */
+  side: Side;
+  /** What the user changed since the job ended, or since it was taken back. */
+  since: string[];
+  step: StepId;
+  finished: boolean;
+  /** What is not the same in the two: pictures by their key, head or body, the VRM. */
+  changed: { images: string[]; meshes: string[]; vrm: boolean };
+  early: Early;
+  files: Detail["files"];
+  gazeScale: number;
+}
 export interface Character {
   id: string;
   name: string;
@@ -85,6 +126,10 @@ export interface Character {
   finished: boolean;
   thumb: Thumb;
   job: Job | null;
+  /** Its last requests that ended, the newest first. */
+  ended?: Ended[];
+  /** Its last job, while it can be taken back. */
+  kept?: Kept;
   /** The folder is there but its project.json cannot be read. */
   error?: string;
 }
@@ -153,6 +198,8 @@ export interface Ask {
 }
 
 export interface AvatarApi {
+  /** Local review data, kept separately from exported characters. */
+  wizard?: import("./wizard/types").WizardApi;
   /** "http": the project's routes (the default); "mock": the in-browser mock (`?avatars=mock`, for the tests). */
   readonly kind: "mock" | "http";
   /** The reads the workspace repeats (the poll, the chosen character) take a signal: leaving or choosing again aborts them. */
@@ -174,11 +221,13 @@ export interface AvatarApi {
   currentRequest(o?: Ask): Promise<Request | null>;
   cancelJob(requestId: string): Promise<null>;
   dismissFailure(requestId: string): Promise<null>;
-  /** Round A7: end a request past its time limit, keeping what the agent saved. */
+  /** End an overdue request. Unpublished Wizard work is discarded. */
   closeRequest(requestId: string): Promise<null>;
+  lookBack(id: string, o?: Ask): Promise<Before>;
+  takeBack(id: string, job: string, to: Side): Promise<Character>;
   /** `name`: the copy's. */
-  remake(id: string, from: StepId, copy: boolean, name?: string): Promise<Character>;
-  finishCharacter(id: string): Promise<{ ok: true; id: string; finished: true }>;
+  remake(id: string, from: StepId, copy: boolean, name?: string, revision?: string): Promise<Character>;
+  finishCharacter(id: string, revision?: string): Promise<{ ok: true; id: string; finished: true }>;
   advanceToReview(id: string): Promise<{ ok: true; id: string; step: "review" }>;
   patchInfo(id: string, info: Partial<Info>): Promise<{ info: Info }>;
   patchGaze(id: string, scale: number): Promise<{ gazeScale: number }>;
@@ -228,6 +277,8 @@ const ERROR_WORDS: Record<string, string> = {
   request_busy: t("The agent is working on another character. Wait for that task to finish."),
   cancelled: t("The task was stopped."),
   request_done: t("This task has ended."),
+  nothing_kept: t("This job can no longer be taken back: only the last job of a character can, until the next one begins."),
+  request_waiting: t("A request for this character waits for the agent. Withdraw it first."),
   not_ready: t("The result is not enough for the next step yet."),
   bad_stage: t("This task cannot do that now."),
   too_large: t("The file is too large."),
@@ -299,6 +350,7 @@ export function errorWords(e: unknown): string {
   if (e instanceof AvatarError) return wordsOf(e.code) ?? (e.status ? statusWords(e.status) : ERROR_WORDS.internal);
   if (e instanceof SaidError) return e.message;
   if (e instanceof DOMException && e.name === "AbortError") return ERROR_WORDS.aborted;
+  if (gone(e)) return why(e);
   // fetch() itself refuses with a TypeError when the server cannot be reached.
   if (e instanceof TypeError && /fetch|network|load failed/i.test(e.message)) return ERROR_WORDS.network;
   console.warn(t("[Character workshop]"), e);
@@ -369,6 +421,12 @@ export function httpAvatarApi(project: string): AvatarApi {
   const bytes = (file: Blob) => ({ body: file, type: file.type || "application/octet-stream" });
   return {
     kind: "http",
+    wizard: {
+      read: (id, o) => call("GET", `/${enc(id)}/wizard`, o),
+      change: (id, json) => call("POST", `/${enc(id)}/wizard`, { json }),
+      upload: (id, file) => call("PUT", `/${enc(id)}/wizard/pictures`, bytes(file)),
+      picture: (id, picture) => `${base}/${enc(id)}/wizard/pictures/${enc(picture)}`,
+    },
     listCharacters: (o) => call("GET", "", o),
     getCharacter: (id, o) => call("GET", `/${enc(id)}`, o),
     createCharacter: (name) => call("POST", "", { json: name ? { name } : {} }),
@@ -387,8 +445,10 @@ export function httpAvatarApi(project: string): AvatarApi {
     cancelJob: (requestId) => call("POST", `/requests/${enc(requestId)}/cancel`, { json: {} }),
     dismissFailure: (requestId) => call("POST", `/requests/${enc(requestId)}/dismiss`, { json: {} }),
     closeRequest: (requestId) => call("POST", `/requests/${enc(requestId)}/close`, { json: {} }),
-    remake: (id, from, copy, name) => call("POST", `/${enc(id)}/remake`, { json: { from, copy, name } }),
-    finishCharacter: (id) => call("POST", `/${enc(id)}/finish`),
+    lookBack: (id, o) => call("GET", `/${enc(id)}/before`, o),
+    takeBack: (id, job, to) => call("POST", `/${enc(id)}/take-back`, { json: { job, to } }),
+    remake: (id, from, copy, name, revision) => call("POST", `/${enc(id)}/remake`, { json: { from, copy, name, revision } }),
+    finishCharacter: (id, revision) => call("POST", `/${enc(id)}/finish`, { json: { revision } }),
     advanceToReview: (id) => call("POST", `/${enc(id)}/review`),
     patchInfo: (id, info) => call("PATCH", `/${enc(id)}/info`, { json: info }),
     patchGaze: (id, scale) => call("PATCH", `/${enc(id)}/gaze`, { json: { scale } }),

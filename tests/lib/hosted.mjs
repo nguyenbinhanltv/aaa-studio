@@ -2,6 +2,7 @@
 // started from there, and requests sent to them exactly as written. tests/hosted.mjs and tests/hosted-store.mjs use it.
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
+import { constants, cpSync, existsSync, lstatSync, realpathSync, unlinkSync } from 'node:fs'
 import http from 'node:http'
 
 export const SITE = 'http://studio.test' // the test's own name: Chrome is told where it is, nothing asks a name server
@@ -14,6 +15,14 @@ export const killAll = () => running.forEach((child) => child.kill('SIGKILL'))
 
 /** Make the folder at `app`, and start programs from it. It stops by itself when a private model would be in there. */
 export function image(app, site = SITE) {
+  // The copy harbour is installed in shares the docs' packages through a link, and Astro builds only with packages that are
+  // in its own folder: there the link becomes a clone.
+  const packages = 'apps/docs/node_modules'
+  if (existsSync('projects/harbour') && lstatSync(packages, { throwIfNoEntry: false })?.isSymbolicLink()) {
+    const from = realpathSync(packages)
+    unlinkSync(packages)
+    cpSync(from, packages, { recursive: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE })
+  }
   console.log(execFileSync(process.execPath, ['tools/host-image.mjs', app], { encoding: 'utf8', env: { ...process.env, AAA_SITE: site } }).trim())
   return function start(mode, env) {
     const child = spawn(process.execPath, ['server.mjs', mode], { cwd: app, env: { ...clean, PORT: '0', HEALTH_PORT: '0', ...env }, stdio: ['ignore', 'pipe', 'pipe'] })

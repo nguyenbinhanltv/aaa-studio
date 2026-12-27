@@ -2,7 +2,7 @@
 // with how large the file will be; the film being taken, with Stop; and the film to look at and to save. The page loads this
 // with the first film.
 import { bare } from "../../api/clip-name";
-import { num, SaidError, t } from "../lang";
+import { num, SaidError, t, tn } from "../lang";
 import { clipTitle } from "../motion";
 import type { Timeline } from "../mount/parts";
 import { fpsOf, type Clip } from "../timeline";
@@ -30,7 +30,7 @@ const slug = (s: string) => bare(s).replace(/[^a-z0-9_]+/g, "-").replace(/^-+|-+
 const megabytes = (bytes: number) => num(bytes / 1e6, { maximumFractionDigits: 1 });
 const seconds = (frames: number) => num(frames / RATE, { maximumFractionDigits: 1 });
 
-export function filmWindow(o: FilmHost & { item(): string; tl: Pick<Timeline, "list"> }) {
+export function filmWindow(o: FilmHost & { item(): string; look(): string; hidden(): number; tl: Pick<Timeline, "list"> }) {
   const clip = o.tl.current;
   if (!clip) return;
   const fps = fpsOf(clip),
@@ -96,6 +96,9 @@ export function filmWindow(o: FilmHost & { item(): string; tl: Pick<Timeline, "l
       draw();
     });
   const about = h("p", { class: "m-0 text-sm text-dim tabular-nums", role: "status", data: { hook: "film-estimate" } });
+  // The film is what the stage shows, also while that is not the model's own look.
+  const look = o.look(),
+    hidden = o.hidden();
   const form = h(
     "div",
     { class: "grid gap-4 [&_.ui-select]:w-full [&_.ui-select]:max-w-full [&_select]:w-full [&_select]:max-w-full" },
@@ -111,6 +114,9 @@ export function filmWindow(o: FilmHost & { item(): string; tl: Pick<Timeline, "l
         h("label", { class: "flex min-h-7 w-fit cursor-pointer items-center gap-2 text-sm font-semibold" }, sound.root, t("With the clip's sound")),
         h("p", { class: "m-0 text-sm text-dim" }, t("The clip plays once at its own speed for it, and nothing comes from the speakers.")),
       ),
+    look && h("p", { class: "m-0 text-sm", data: { hook: "film-mode" } }, t("The film shows the model as it stands now: {mode}. For its own materials, turn that button on the picture off first.", { mode: look })),
+    hidden > 0 &&
+      h("p", { class: "m-0 text-sm", data: { hook: "film-hidden" } }, tn("{n} part of the model is hidden, and the film does not show it. For the whole model, press Show all on the picture first.", "{n} parts of the model are hidden, and the film does not show them. For the whole model, press Show all on the picture first.", hidden)),
     about,
   );
   const film = (takes: Take[]): Film => ({ takes, ...chosen, sound: !!sound && able && chosen.sound });

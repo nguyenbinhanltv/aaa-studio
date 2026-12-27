@@ -37,14 +37,14 @@ The first two answer this computer only, by its own address, and never a page of
 
 ## A script that works
 
-It looks into the project that comes with the Studio, then tries a change without making it. Save it in a file that ends in `.mjs`, start the local API and run it with `node`.
+It looks into a project, then tries a change without making it. Put the id of yours in place of `harbour`: it stands in the address of its page, after `?project=`. Save the script in a file that ends in `.mjs`, start the local API and run it with `node`.
 
 ```js
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-const project = 'studio-demo'
+const project = 'harbour'
 const home = process.env.AAA_HOME || join(process.env.LOCALAPPDATA || homedir(), 'AAAStudio', 'local')
 const api = `http://127.0.0.1:${process.env.AAA_PORT || 47831}/studio-api/v1/projects/${project}/`
 const key = (name) => readFileSync(join(home, 'sessions', project, name + '.key'), 'utf8')
@@ -78,7 +78,7 @@ The local API gives all of this in OpenAPI 3.1, by group: `http://127.0.0.1:4783
 
 ## Which call does what
 
-An example is a request as it is sent. `<read.key>` stands for what is in that file, and a body that is only `<` and a name for what is in a file of yours. The project `studio-demo` comes with the Studio, and so do the items and effects in the examples; an id of something you make is in the answer that made it.
+An example is a request as it is sent. `<read.key>` stands for what is in that file, and a body that is only `<` and a name for what is in a file of yours. The effects in the examples come with the Studio. The project `harbour` and what it contains are those of the Studio's own tests (`tests/fixtures/projects/harbour`): put the id of yours there, and the ids that `contents` says. An id of something you make is in the answer that made it.
 
 ### [The server](http-api/server.md)
 
@@ -118,7 +118,9 @@ An example is a request as it is sent. `<read.key>` stands for what is in that f
 | document.events | look | Tells each save of the working document as it happens, whoever made it, until the caller hangs up. |
 | document.save | never | Saves the working document as a new revision; with "upload", also a new model, or a new version of one. |
 | document.reset | never | Empties the working document, after keeping a copy of it. |
-| document.restore | never | Brings back the copy a reset kept, as a new revision. |
+| document.restore | never | Brings back a save that is still kept, as a new revision. None is taken away. |
+| document.saves | never | When the working document was saved and who said they saved it, newest first, 50 at a time: each save that can be brought back. |
+| document.saved | never | The working document as one save left it, to hold it against the present one before it is brought back. |
 
 ### [What agents change](http-api/changes.md)
 
@@ -219,6 +221,10 @@ An example is a request as it is sent. `<read.key>` stands for what is in that f
 
 | Call | Agent | What it is for |
 |---|---|---|
+| wizard.read | never | The local review graph for this character. A character without one keeps the original steps. |
+| wizard.change | never | Start, pause, resume or leave a Wizard, keep references, queue work, submit a comparison or record a human decision. |
+| wizard.upload | never | Keep a local picture to attach to a reference, comparison or comment. |
+| wizard.picture | never | Read a picture of this Wizard by its hash. |
 | steps.read | never | What the first four steps hold: the source picture, the drawn images, the marks, the model candidates and the proportions. |
 | steps.save | never | Saves what the user set in those steps. Send at least one field. |
 | steps.source | never | Sets the source picture of a character. |
@@ -230,21 +236,23 @@ An example is a request as it is sent. `<read.key>` stands for what is in that f
 | steps.review | never | The user goes on from the expressions to trying the character out. |
 | steps.finish | never | The user calls the character finished: its VRM is kept as a new version, ready for the project. |
 | steps.remake | never | Goes back to an earlier step, here or in a copy. |
+| steps.before | never | The state of a character from before the last job of an agent, to look at beside the one it has now. It is kept until the next job begins. |
+| steps.back | never | Takes the last job of an agent back, or brings its result back: the two states change places, with what the user changed in each. The project uses the finished version again that it had with that state. |
 
 ### [Requests to an agent](http-api/requests.md)
 
 | Call | Agent | What it is for |
 |---|---|---|
-| requests.create | never | The user asks for a step to be made: the answer holds the text to hand to an agent. One request at a time. |
+| requests.create | never | Prepare the text to hand to an agent. One request can be open per project. |
 | requests.current | look, hosted | The request in progress, or null. |
 | requests.attach | never | Adds a picture of the screen to the request. |
-| requests.begin | asked | The agent takes the request, or takes it up again; the character is locked until it ends. A character's id works in place of the request's. |
+| requests.begin | asked | Start or resume the request. The character stays locked until it ends. |
 | requests.progress | asked | The agent says which step it is at. |
-| requests.complete | asked | The agent is done; the character goes on to the next step when everything that step needs is there. |
-| requests.fail | asked | The agent cannot do it, and says why. |
+| requests.complete | asked | Check the required output and advance the character. The answer names any unchanged results. |
+| requests.fail | asked | The agent reports why it cannot finish the job. |
 | requests.cancel | never | The user stops the agent. |
 | requests.dismiss | never | The user puts a request that ended away. |
-| requests.close | never | The user closes a request past its time limit. |
+| requests.close | never | Close an overdue request. Wizard jobs discard unfinished changes. The original steps keep partial saves. |
 
 ### [Motions and settings of the workshop](http-api/workshop.md)
 

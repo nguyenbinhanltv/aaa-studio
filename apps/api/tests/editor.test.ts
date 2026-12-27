@@ -11,13 +11,15 @@ import { LocalStore } from '../local.ts'
 import { localOnly, open, whole } from './kept.ts'
 import { init, start, configuredProjects } from '../server.ts'
 import { client, keyPath, project } from '../client.ts'
-import { agentWork, editor, demoId, localEditor, savedAt } from '../editor.ts'
+import { agentWork, editor, demoId, history, localEditor, savedAt } from '../editor.ts'
 import { inboxOf, mayEdit, settings, type Work } from '../changes.ts'
-import { history } from '../contents.ts'
 import { register } from '../catalog.ts'
 import { addAvatarVersion, indexAvatars, pickAvatarVersion } from '../avatars.ts'
 import { createProject, listProjects } from '../projects.ts'
 import { snapshot, restore, verifyStore } from '../backup.ts'
+import { shorten } from '../tidy.ts'
+
+const TRIANGLE = new URL('../../../tests/fixtures/projects/minimal/content/triangle.glb', import.meta.url)
 
 test('model pictures: by the file, replaceable, only pictures, out of a backup', async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-pictures-'))
@@ -71,6 +73,22 @@ const glb = (name: string, n: number, clips = 0) =>
     meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }], accessors: [{ count: 4 }, { count: n * 3 }],
     skins: [{ joints: [1] }], animations: Array.from({ length: clips }, () => ({})),
   })
+test('model versions say what the Studio cannot read in the file, and the file is taken all the same', async () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-unread-'))
+  const s = await open(join(tmp.path, 'home'))
+  try {
+    const contract = await init(s, demoId), ask = async (input?: unknown) => editor(s, contract, input) as any
+    const packed = glbOf({ asset: { version: '2.0' }, scenes: [], extensionsUsed: ['KHR_draco_mesh_compression'], extensionsRequired: ['KHR_draco_mesh_compression'] })
+    let doc = await ask({ action: 'save', base: 0, state: (await ask()).state, upload: { label: 'Hộp', base64: glb('một', 2) } })
+    const { id } = doc.state.models[0]
+    doc = await ask({ action: 'save', base: doc.revision, state: doc.state, upload: { label: 'Hộp', replace: id, base64: packed } })
+    assert.deepEqual((await ask({ action: 'versions', id })).versions.map((v: any) => v.unread), [[{ is: 'packed', with: ['Draco'] }], undefined])
+    // The document tells no more of it than before.
+    assert.deepEqual(doc.state.models, [{ id, label: 'Hộp', rev: 2 }])
+  } finally {
+    await s.close()
+  }
+})
 test('model versions: listed with their numbers, gone back to, put back after a delete, deleted for good', async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-versions-'))
   const s = await open(join(tmp.path, 'home'))
@@ -139,12 +157,12 @@ test('what an agent changes: on the newest document, a model from the inbox, tol
     await s.files.put(inboxOf(demoId) + '/Thùng gỗ.glb', Buffer.from(glb('thùng', 3), 'base64'))
     const said = { author: 'An', source: 'a test', licence: 'CC0' }
     const crate = { change: 'model' as const, file: 'Thùng gỗ.glb'.normalize('NFD'), name: 'Thùng', ...said }
-    const level = { change: 'level' as const, sound: 'sfx_dodge_whoosh', level: 0.5 }
+    const level = { change: 'level' as const, sound: 'swing', level: 0.5 }
     assert.deepEqual([(await work({ action: 'change', changes: [level, crate], try: true })).saved, (await doc()).revision], [false, 0])
     // Two models of one file are two models.
     const made = await work({ action: 'change', changes: [level, crate, { ...crate, name: 'Thùng nữa' }] })
     const { revision, state, modelRights } = await doc()
-    assert.deepEqual([made.revision, revision, state.models.map((m: any) => m.label), state.cues], [1, 1, ['Thùng', 'Thùng nữa'], { sfx_dodge_whoosh: 0.5 }])
+    assert.deepEqual([made.revision, revision, state.models.map((m: any) => m.label), state.cues], [1, 1, ['Thùng', 'Thùng nữa'], { swing: 0.5 }])
     assert.partialDeepStrictEqual(modelRights[state.models[0].id], { scope: 'private', ...said })
     const { inbox } = await settings(s, demoId, await savedAt(s, demoId, 1), 1, 'here')
     assert.ok(state.models.some((m: any) => m.id === inbox.files[0].model))
@@ -284,7 +302,15 @@ test('local defaults, durable in-place edits, conflicting tabs, reversible reset
   const root = join(tmp.path, 'home')
   delete process.env.AAA_PROJECT
   delete process.env.AAA_PROJECTS
-  assert.deepEqual(await configuredProjects(), [demoId])
+  // On a store of its own: the one in the home folder may hold projects.
+  const home = process.env.AAA_HOME
+  process.env.AAA_HOME = join(tmp.path, 'empty')
+  try {
+    assert.deepEqual(await configuredProjects(), [demoId])
+  } finally {
+    if (home === undefined) delete process.env.AAA_HOME
+    else process.env.AAA_HOME = home
+  }
   assert.throws(() => project())
   const s = await LocalStore.open(root)
   try {
@@ -296,6 +322,7 @@ test('local defaults, durable in-place edits, conflicting tabs, reversible reset
     )
     const initial = await editor(s, contract) as any
     assert.equal(initial.revision, 0)
+    assert(!('savedAt' in JSON.parse(JSON.stringify(initial))), 'a project that was never saved has no time')
     const state = {
       ...initial.state,
       note: 'đã sửa',
@@ -303,13 +330,15 @@ test('local defaults, durable in-place edits, conflicting tabs, reversible reset
       presets: '{}',
       removed: ['test'],
     }
-    const glb = readFileSync(new URL('../../../public/assets/dummy.glb', import.meta.url)).toString(
+    const glb = readFileSync(TRIANGLE).toString(
       'base64',
     )
     const save = { action: 'save', base: 0, state, upload: { label: 'Bia', base64: glb } }
     const first = await editor(s, contract, save) as any
     assert.equal(first.revision, 1)
     assert.equal(first.state.models.length, 1)
+    assert(Math.abs(Date.now() - first.savedAt) < 60000)
+    assert.equal((await editor(s, contract) as any).savedAt, first.savedAt, 'reading does not change the time')
     await assert.rejects(async () => editor(s, contract, save), /STALE_BASE/)
     const id = first.state.models[0].id
     assert.deepEqual(first.modelHashes, { [id]: hash(Buffer.from(glb, 'base64')) })
@@ -318,7 +347,7 @@ test('local defaults, durable in-place edits, conflicting tabs, reversible reset
       async () => editor(s, contract, { ...save, base: 1, upload: { label: 'bad', base64: 'AQID' } }),
       /INVALID_GLB/,
     )
-    await assert.rejects(async () => editor(s, contract, { action: 'restore', base: 1, revision: 1 }), /NO_BACKUP/)
+    await assert.rejects(async () => editor(s, contract, { action: 'restore', base: 1, revision: 2 }), /NO_BACKUP/)
     const reset = await editor(s, contract, { action: 'reset', base: 1 }) as any
     assert.deepEqual(reset.state, initial.state)
     assert.deepEqual(reset.modelHashes, {})
@@ -345,7 +374,7 @@ test('local defaults, durable in-place edits, conflicting tabs, reversible reset
     assert.equal(saved.state.models.length, 1)
     assert.equal(
       saved.modelHashes[saved.state.models[0].id],
-      hash(readFileSync(new URL('../../../public/assets/dummy.glb', import.meta.url))),
+      hash(readFileSync(TRIANGLE)),
     )
     assert.equal(saved.state.cues.hit, 0.35)
     assert.deepEqual(saved.state.removed, ['test'])
@@ -353,6 +382,72 @@ test('local defaults, durable in-place edits, conflicting tabs, reversible reset
     assert.equal((await other.all('select * from projects')).length, 1)
   } finally {
     await other.close()
+  }
+})
+test('HU14: every save that is still kept can be read and brought back, and none is lost by it', async () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-saves-'))
+  const s = await open(tmp.path)
+  try {
+    const contract = await init(s, demoId)
+    const ask = async (input?: unknown) => (await editor(s, contract, input, demoId, 'Studio')) as any
+    const saves = async (before?: number) => ask({ action: 'saves', before })
+    const glb = readFileSync(TRIANGLE).toString('base64')
+    let doc = await ask()
+    const save = async (more: object, rest: object = {}) => (doc = await ask({ action: 'save', base: doc.revision, state: { ...doc.state, ...more }, ...rest }))
+    assert.deepEqual(await saves(), { project: demoId, revisions: [], next: null })
+    await save({ note: 'one' })
+    await save({ note: 'two' }, { upload: { label: 'Crate', base64: glb } })
+    const crate = doc.state.models[0].id
+    await save({ note: 'three', labels: { [demoId]: 'Three' }, view: JSON.stringify({ item: 'model:' + crate }) }, { upload: { label: 'Barrel', base64: glb } })
+    const third = doc.state
+    await save({ note: 'four', models: third.models.slice(1), view: '' })
+    for (let i = 5; i <= 10; i++) await save({ note: 'save ' + i })
+    const before = await saves()
+    assert.deepEqual(before.revisions.map((r: any) => [r.revision, r.by, r.action]), Array.from({ length: 10 }, (_, i) => [10 - i, 'Studio', 'save']))
+
+    const read = await ask({ action: 'saved', revision: 3 })
+    assert.deepEqual([read.state, read.gone, read.revision, read.savedAt], [third, [], 3, before.revisions[7].at])
+    assert.equal(Object.keys(read.modelHashes).length, 2)
+    assert.equal((await ask()).revision, 10, 'reading one saves nothing')
+    doc = await ask({ action: 'restore', base: 10, revision: 3 })
+    assert.deepEqual([doc.revision, doc.state], [11, third])
+    const after = await saves()
+    assert.deepEqual(after.revisions.slice(1), before.revisions)
+    assert.equal(after.revisions[0].action, 'restore')
+    // The one after the last, one that never was.
+    for (const revision of [12, 99]) await assert.rejects(ask({ action: 'saved', revision }), /NO_BACKUP/)
+    await assert.rejects(ask({ action: 'restore', base: 10, revision: 3 }), /STALE_BASE/)
+
+    // A model that is gone for good is left out, and the view that stood on it.
+    await save({ models: third.models.slice(1), view: '' })
+    await ask({ action: 'purge', id: crate })
+    const left = await ask({ action: 'saved', revision: 3 })
+    assert.deepEqual([left.gone, left.state], [[{ id: crate, label: 'Crate' }], { ...third, models: third.models.slice(1), view: '' }])
+    doc = await ask({ action: 'restore', base: 12, revision: 3 })
+    assert.deepEqual(doc.state, left.state)
+    assert.equal((await saves()).revisions.length, 13)
+    // Deleted for good and come back from another Studio under its id, its versions count anew: the first is not the one an
+    // older save named.
+    const boat = third.models[1].id
+    await s.tx((t) => t.run('update asset_versions set created=created+120000 where project=? and asset=?', demoId, boat))
+    assert.deepEqual((await ask({ action: 'saved', revision: 3 })).gone.map((m: any) => m.id), [crate, boat])
+
+    // One that was cleared away is in no list, and asking for it says so.
+    await shorten(s, demoId, { last: 4 }, Date.now() + 1000 * 86400_000)
+    const kept = (await saves()).revisions.map((r: any) => r.revision)
+    assert.deepEqual(kept.slice(0, 4), [13, 12, 11, 10])
+    assert(!kept.includes(5))
+    await assert.rejects(ask({ action: 'saved', revision: 5 }), /NO_BACKUP/)
+    await assert.rejects(ask({ action: 'restore', base: 13, revision: 5 }), /NO_BACKUP/)
+    assert.equal((await ask()).revision, 13)
+
+    // Fifty at a time.
+    for (let i = 0; i < 110; i++) await save({ note: 'more ' + i })
+    const first = await saves(), next = await saves(first.next), last = await saves(next.next)
+    assert.deepEqual([first.revisions.length, next.revisions.length, last.next], [50, 50, null])
+    assert.deepEqual([first.next, next.revisions[0].revision], [74, 73])
+  } finally {
+    await s.close()
   }
 })
 test('HTTP editor isolated to demo owner', localOnly, async () => {
@@ -380,7 +475,7 @@ test('HTTP editor isolated to demo owner', localOnly, async () => {
       await localEditor({ action: 'save', base: 0, state: { ...empty.state, note: 'private A' } }, a.id)
       assert.equal((await localEditor(undefined, b.id)).state.note, '')
       assert.equal((await localEditor(undefined, a.id)).state.note, 'private A')
-      const glb = readFileSync(join(import.meta.dirname, '../../../public/assets/dummy.glb')).toString('base64')
+      const glb = readFileSync(TRIANGLE).toString('base64')
       const { state } = await localEditor(undefined, a.id)
       await localEditor({ action: 'save', base: 1, state, upload: { label: 'dummy.glb', base64: glb } }, a.id)
       assert.deepEqual(

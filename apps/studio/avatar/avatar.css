@@ -105,6 +105,79 @@
   font-size: var(--st-text-xs);
 }
 
+/* The approved picture beside the model (HU9, steps/reference.ts): the right third, between the strip of steps and what
+   stands at the foot, the camera's bar and the step's frame (its height: workspace.ts). The mouse goes through to the stage, so the view turns from there too. */
+#studio .av-beside {
+  position: absolute;
+  top: calc(var(--st-space-4) + 64px);
+  right: var(--st-space-4);
+  bottom: calc(max(var(--st-control-md) + var(--st-space-4), var(--av-frame-high, 0px)) + 2 * var(--st-space-4));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(360px, 34%);
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--st-radius-md);
+  background: var(--st-surface-0);
+  pointer-events: none;
+}
+#studio .av-beside[hidden] {
+  display: none;
+}
+#studio .av-beside-box {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+#studio .av-beside img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+/* Over the model: the canvas shows through, with the model drawn flat in this very place (reference.ts lays the picture). */
+#studio .av-beside[data-over] {
+  /* Wider, as arms held out fill it. */
+  width: min(560px, 46%);
+  background: none;
+}
+#studio .av-beside[data-over] img {
+  max-width: none;
+  object-fit: fill;
+  opacity: var(--av-picture);
+}
+#studio .av-over-mix {
+  position: absolute;
+  right: var(--st-space-2);
+  bottom: var(--st-space-2);
+  left: var(--st-space-2);
+  display: flex;
+  align-items: center;
+  gap: var(--st-space-2);
+  margin: 0;
+  padding: var(--st-space-1) var(--st-space-3);
+  border-radius: var(--st-radius-sm);
+  background: var(--st-surface-1);
+  color: var(--foreground);
+  font-size: var(--st-text-xs);
+  pointer-events: auto;
+}
+#studio .av-over-mix[hidden] {
+  display: none;
+}
+#studio .av-beside figcaption {
+  position: absolute;
+  top: var(--st-space-2);
+  left: var(--st-space-2);
+  padding: 0 var(--st-space-2);
+  border-radius: var(--st-radius-sm);
+  background: var(--st-surface-1);
+  color: var(--foreground);
+  font-size: var(--st-text-xs);
+}
+
 /* ---- inspector ---- */
 #studio .av-pane {
   display: flex;

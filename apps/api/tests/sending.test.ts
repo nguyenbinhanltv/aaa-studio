@@ -231,7 +231,7 @@ function room({ p, root }: Set_) {
   }
   const write = (text = 'Too high') => {
     const at = new Date().toISOString()
-    return notes.change((all) => void all.push({ id: 'n20261224-080000-aaa', created: at, updated: at, status: 'new', text, item: 'tacet', itemName: 'Tacet' } as Note))
+    return notes.change((all) => void all.push({ id: 'n20261224-080000-aaa', created: at, updated: at, status: 'new', text, item: 'crane', itemName: 'Crane' } as Note))
   }
   return { shelf, notes, make, write }
 }
@@ -249,8 +249,8 @@ test('looking sends nothing and asks nobody', () =>
     await refused(it().begin(empty, { ticket }), 'SEND_UNSAVED')
     await refused(it().read(empty), 'SEND_UNSAVED')
     await refused(it().begin(empty, { notes: true }), 'SEND_UNSAVED')
-    await register(s, 'studio-demo')
-    await refused(it().read('studio-demo'), 'SEND_UNSAVED')
+    await register(s, 'harbour')
+    await refused(it().read('harbour'), 'SEND_UNSAVED')
     await save('Again')
     assert.deepEqual([site.calls, it().now()], [[], undefined])
   }))
@@ -717,21 +717,21 @@ test('again: into the project it became, with the document before the yes, and b
 test('again: the project that comes with the Studio goes into itself, and nothing else does', () =>
   on(async ({ s, p, site, it }) => {
     remember(s.root, AN)
-    const contract = await register(s, 'studio-demo'), { state } = (await editor(s, contract, undefined, 'studio-demo')) as any
-    await editor(s, contract, { action: 'save', base: 0, state: { ...state, note: 'Louder' } }, 'studio-demo')
-    assert.deepEqual((await it().read('studio-demo')).online, { project: 'studio-demo', link: site.at + '/studio?project=studio-demo' })
-    await refused(it().begin('studio-demo', { ticket: site.deliver().ticket }), 'SEND_SHIPPED')
-    await refused(it().begin('studio-demo', { ticket: site.deliver(AN, { into: 'local-there' }).ticket }), 'DELIVERY_ELSEWHERE')
-    await refused(it().begin(p, { ticket: site.deliver(AN, { into: 'studio-demo' }).ticket }), 'DELIVERY_ELSEWHERE')
+    const contract = await register(s, 'harbour'), { state } = (await editor(s, contract, undefined, 'harbour')) as any
+    await editor(s, contract, { action: 'save', base: 0, state: { ...state, note: 'Louder' } }, 'harbour')
+    assert.deepEqual((await it().read('harbour')).online, { project: 'harbour', link: site.at + '/studio?project=harbour' })
+    await refused(it().begin('harbour', { ticket: site.deliver().ticket }), 'SEND_SHIPPED')
+    await refused(it().begin('harbour', { ticket: site.deliver(AN, { into: 'local-there' }).ticket }), 'DELIVERY_ELSEWHERE')
+    await refused(it().begin(p, { ticket: site.deliver(AN, { into: 'harbour' }).ticket }), 'DELIVERY_ELSEWHERE')
     assert.equal(site.count('list'), 0)
-    const { row, ticket } = site.deliver(AN, { into: 'studio-demo' })
-    assert.equal((await it().begin('studio-demo', { ticket })).state, 'listed')
-    assert.deepEqual(row.list!.into, { project: 'studio-demo', from: 'studio-demo', without: [] })
+    const { row, ticket } = site.deliver(AN, { into: 'harbour' })
+    assert.equal((await it().begin('harbour', { ticket })).state, 'listed')
+    assert.deepEqual(row.list!.into, { project: 'harbour', from: 'harbour', without: [] })
     await until('the document is there', () => row.files.size)
     row.state = 'agreed'
     let now: any
-    await until('done', async () => (now = await it().read('studio-demo')).state === 'done')
-    assert.equal(now.link, site.at + '/studio?project=studio-demo')
+    await until('done', async () => (now = await it().read('harbour')).state === 'done')
+    assert.equal(now.link, site.at + '/studio?project=harbour')
     assert.equal((await it().read(p)).state, 'look') // of the other project nothing is told
   }))
 
@@ -933,7 +933,7 @@ test('characters and notes go as they were when the list was made, whatever beco
   on(async (t) => {
     const { p, site, root, it, is, anew } = t, { shelf, notes, make } = room(t), held = join(root, 'sessions/sending')
     const lan = await make('Lan'), mai = await make('Mai'), at = new Date().toISOString(), N = 'n20261224-080000-aaa', picture = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2])
-    await notes.change((all) => void all.push({ id: N, created: at, updated: at, status: 'new', text: 'Too high', item: 'tacet', itemName: 'Tacet' } as Note))
+    await notes.change((all) => void all.push({ id: N, created: at, updated: at, status: 'new', text: 'Too high', item: 'crane', itemName: 'Crane' } as Note))
     await notes.keepPicture(N, picture)
     let now = await it().read(p)
     assert.deepEqual([now.characters.map((c) => [c.name, c.finished]).sort(), now.notes], [[['Lan', false], ['Mai', false]], { count: 1, go: false }])

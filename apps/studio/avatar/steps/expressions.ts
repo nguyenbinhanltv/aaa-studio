@@ -15,29 +15,32 @@ import { keyText } from "../../ui/keymap";
 import { button } from "../../ui/button";
 import { bind, commands } from "../../ui/commands";
 import { pressed } from "../../ui/field";
+import { dragging } from "../../ui/gesture";
 import { history } from "../../ui/history";
 import { offer } from "../../ui/palette";
 import { slider } from "../../ui/slider";
 import { effect } from "../../ui/store";
 import { switchControl } from "../../ui/toggle";
 import { errorWords } from "../api";
+import type { Around } from "../last-job";
 import { changeScope } from "../scope";
 import { BLINKS, faceOrder, faceWords, GAZE, GAZE_RANGE, GAZE_WORDS, GROUP, put, putValue, section, VOWELS, when, type Gaze, type LateContext, type LateState } from "./state";
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
-export function expressionTools(s: LateState, c: LateContext) {
+export function expressionTools(s: LateState, c: LateContext, last: Around) {
   const names = () => s.facts.peek()?.expressions ?? [];
   const faced = () => (names().length ? undefined : t("this VRM has no expressions yet"));
   const anyFace = when(s, c, ["expressions", "finished"], faced);
   const here = when(s, c, ["expressions"], faced);
   const writable = when(s, c, ["expressions"], () =>
-    c.locked.peek() ? t("the agent is working on this character") : c.reviewing.peek() ? t("this is a past step") : !s.facts.peek()!.gaze ? t("this VRM does not turn its eyes with bones") : undefined,
+    c.locked.peek() ? t("the agent is working on this character") : last.look.peek() ? t("this is not how the character is now") : c.reviewing.peek() ? t("this is a past step") : !s.facts.peek()!.gaze ? t("this VRM does not turn its eyes with bones") : undefined,
   );
   const target = () => (c.view.peek() === "finished" ? s.look : s.face);
 
   // ---- the gaze range: on screen at once, saved a moment after the last change, one undo entry per drag
-  let timer = 0;
+  let timer = 0,
+    sending = 0;
   let saving: Promise<boolean> = Promise.resolve(true);
   /** Who waits for the save on its way: every change since the last one goes with it. */
   let waiting: ((saved: boolean) => void)[] = [];
@@ -60,10 +63,16 @@ export function expressionTools(s: LateState, c: LateContext) {
     window.clearTimeout(timer);
     saving = new Promise((done) => {
       waiting.push(done);
-      timer = window.setTimeout(async () => {
+      const save = async () => {
+        // Still in the hand: a drag that is given up saves nothing.
+        if (dragging()) return void (timer = window.setTimeout(save, 300));
         const all = waiting;
         waiting = [];
         const answer = (saved: boolean) => all.forEach((d) => d(saved));
+        // Back to what is saved already.
+        const kept = s.detail.peek();
+        if (!sending && kept?.id === id && (kept.gazeScale ?? 1) === next) return answer(true);
+        sending++;
         try {
           // The value of this change: the slider may show another character's by now, or the saved one read again.
           const r = await c.api.patchGaze(id, next);
@@ -75,7 +84,9 @@ export function expressionTools(s: LateState, c: LateContext) {
           if (c.chosen.peek()?.id === id) s.gazeScale.set(s.detail.peek()?.gazeScale ?? 1);
           answer(false);
         }
-      }, 300);
+        sending--;
+      };
+      timer = window.setTimeout(save, 300);
     });
     return saving;
   }
@@ -160,10 +171,10 @@ export function expressionTools(s: LateState, c: LateContext) {
     const v = Math.round(k * 100);
     if (rangeSlider.value() !== v) rangeSlider.set(v);
     putValue(rangeSlider.root, rangeOut, f?.gaze ? `${Math.round(f.outer * k)}°` : "");
-    put(rangeHint, f && !f.gaze ? t("This VRM does not turn its eyes with bones.") : keyText(t("Written into the VRM on export. Ctrl+Z to undo.")));
-  });
-  effect(() => {
-    rangeSlider.root.disabled = !!(c.locked() || c.reviewing());
+    // Ctrl+Z takes it back only where it can be changed (../scope.ts).
+    const off = !!(c.locked() || c.reviewing());
+    put(rangeHint, f && !f.gaze ? t("This VRM does not turn its eyes with bones.") : off ? t("Written into the VRM on export.") : keyText(t("Written into the VRM on export. Ctrl+Z to undo.")));
+    rangeSlider.root.disabled = off;
   });
 
   const only = [

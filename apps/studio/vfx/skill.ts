@@ -15,7 +15,9 @@ import { button, TOOL } from "../ui/button";
 import { commands } from "../ui/commands";
 import { dialog } from "../ui/dialog";
 import { h } from "../ui/dom";
+import { saveJson } from "../ui/download";
 import { field, input, numberField, numbersField, pressed } from "../ui/field";
+import { drag, dragging } from "../ui/gesture";
 import { history } from "../ui/history";
 import { icon } from "../ui/icons";
 import { refill } from "../ui/refill";
@@ -210,7 +212,7 @@ export function skillWorkshop(host: SkillHost) {
         step: 0.005,
         value: 0,
         attrs: { data: { skill: "hold" } },
-        reset: { label: tune.hold.reset, cmd: "skill.hold", args: null, changed: () => L.holding() !== null },
+        reset: { label: tune.hold.reset, cmd: "skill.hold", args: null, changed: () => L.holding() !== null, to: () => L.unheld() },
         onInput: (v) => L.hold(v),
         onCommit: history.seal,
       })
@@ -336,8 +338,8 @@ export function skillWorkshop(host: SkillHost) {
     const b = plot.getBoundingClientRect();
     return [((e.clientX - b.left) * W) / b.width, ((e.clientY - b.top) * H) / b.height];
   };
-  let drag: { i: number; was: Ramp } | null = null;
   plot.addEventListener("pointerdown", (e) => {
+    if (e.button || dragging()) return;
     const [x, y] = local(e);
     let i = nearest(x, y);
     const was = copyRamp(ramp);
@@ -348,27 +350,26 @@ export function skillWorkshop(host: SkillHost) {
       i = ramp.findIndex(([u]) => u > t);
       ramp.splice(i, 0, [t, toRate(y)]);
     }
-    drag = { i, was };
-    plot.setPointerCapture(e.pointerId);
+    // Another curve set meanwhile (an agent) stands: the point in the hand is not on it.
+    const held = ramp;
+    drag(plot, e, {
+      move(e) {
+        if (ramp !== held) return;
+        const [x, y] = local(e),
+          t = i === 0 ? 0 : i === ramp.length - 1 ? 1 : Math.min(ramp[i + 1][0] - 0.01, Math.max(ramp[i - 1][0] + 0.01, toT(x)));
+        ramp[i] = [+t.toFixed(4), +toRate(y).toFixed(4)];
+        drawRamp();
+      },
+      end() {
+        const now = copyRamp(ramp);
+        if (ramp !== held || rampText(was) === rampText(now)) return false;
+        history.push({ label: t("Speed curve"), undo: () => setRamp(was), redo: () => setRamp(now) });
+        return true;
+      },
+      cancel: () => ramp === held && setRamp(was),
+    });
     drawRamp();
   });
-  plot.addEventListener("pointermove", (e) => {
-    if (!drag) return;
-    const [x, y] = local(e),
-      i = drag.i;
-    const t = i === 0 ? 0 : i === ramp.length - 1 ? 1 : Math.min(ramp[i + 1][0] - 0.01, Math.max(ramp[i - 1][0] + 0.01, toT(x)));
-    ramp[i] = [+t.toFixed(4), +toRate(y).toFixed(4)];
-    drawRamp();
-  });
-  const letGo = () => {
-    if (!drag) return;
-    const was = drag.was,
-      now = copyRamp(ramp);
-    drag = null;
-    if (rampText(was) !== rampText(now)) history.push({ label: t("Speed curve"), undo: () => setRamp(was), redo: () => setRamp(now) });
-  };
-  plot.addEventListener("pointerup", letGo);
-  plot.addEventListener("pointercancel", letGo);
   plot.addEventListener("dblclick", (e) => {
     const [x, y] = local(e),
       i = nearest(x, y);
@@ -470,9 +471,7 @@ export function skillWorkshop(host: SkillHost) {
   }
   function download() {
     const p = current();
-    const a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(p, null, 2)], { type: "application/json" })), download: `skill-${(p.source || "preset").replace(/[^a-z0-9_-]+/gi, "-")}.json` });
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    saveJson(`skill-${(p.source || "preset").replace(/[^a-z0-9_-]+/gi, "-")}.json`, p, 2);
     return p;
   }
   function setLayer(id: string, on: boolean) {

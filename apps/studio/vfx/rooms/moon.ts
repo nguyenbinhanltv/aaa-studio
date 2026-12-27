@@ -15,7 +15,8 @@ import { moonStage } from "../../../../packages/vfx/library/moon-stage.mjs";
 import { defaultShot } from "../../../../packages/vfx/library/moon-motion.mjs";
 import { stageSource } from "../../../../packages/project-api/stage-source";
 import { paintPad, type PaintPad } from "../paintpad";
-import { download, settle, type LabHost } from "../labhost";
+import { saveFile } from "../../ui/download";
+import { settle, type LabHost } from "../labhost";
 import type { EffectSource } from "../source";
 import { libName } from "./names";
 
@@ -155,7 +156,7 @@ export function moonRoom(): LabHost {
         () => {
           const { data, width, height } = fx.vat.image as { data: Float32Array; width: number; height: number };
           const json = { width, height, fps: 36, format: "RGBA32F", space: "local", layout: "frame-major", geometry: "PlaneGeometry(2.24,.32,44,5).translate(-1.12,0,0)", data: Array.from(data) };
-          download("scarf-vat.json", new Blob([JSON.stringify(json)], { type: "application/json" }));
+          saveFile("scarf-vat.json", new Blob([JSON.stringify(json)], { type: "application/json" }));
         },
         t("Save the scarf's vertex animation (48 frames, 36 a second) as a JSON file"),
       );
@@ -204,7 +205,7 @@ export function moonRoom(): LabHost {
       ctx.command(
         "room.track",
         t("Download the camera"),
-        () => download("moon-shot.json", new Blob([JSON.stringify({ columns: ["seconds", "fovDegrees", "x", "y"], keys: look.keys })], { type: "application/json" })),
+        () => saveFile("moon-shot.json", new Blob([JSON.stringify({ columns: ["seconds", "fovDegrees", "x", "y"], keys: look.keys })], { type: "application/json" })),
         t("Save the camera keys as a JSON file"),
       );
 

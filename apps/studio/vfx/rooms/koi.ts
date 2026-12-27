@@ -14,7 +14,8 @@ import { tide } from "../../../../packages/vfx/library/koi-stage.mjs";
 import { stageSource } from "../../../../packages/project-api/stage-source";
 import { finds, written } from "../../ui/find";
 import { paintPad, type PaintPad } from "../paintpad";
-import { download, settle, type LabHost } from "../labhost";
+import { saveFile } from "../../ui/download";
+import { settle, type LabHost } from "../labhost";
 import { h } from "../../ui/dom";
 import type { EffectSource } from "../source";
 import { libName } from "./names";
@@ -217,7 +218,7 @@ export function koiRoom(): LabHost {
       ctx.command(
         "room.variantSave",
         t("Download JSON"),
-        () => download(variant().id + ".json", new Blob([JSON.stringify(variant())], { type: "application/json" })),
+        () => saveFile(variant().id + ".json", new Blob([JSON.stringify(variant())], { type: "application/json" })),
         t("Save the move on show as a JSON file"),
       );
       ctx.file(

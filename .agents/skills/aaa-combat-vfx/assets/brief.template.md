@@ -25,7 +25,7 @@ For reference work, specify the output (review video, compositing layers, editab
 | | | the next move may start | kit |
 | | | clip ends | clip table |
 
-Use the fields of the kit the Studio runs (the character's kit in the project's content (`projects/<project>/content/practice/team.ts` for the fighters, the kit folder under `projects/<project>/content/characters/` for HIYUKI's moves), and its clip table) with their own meaning, and add rows for the fields this kit has. Search the project's code for the move's id as well: a window such as a guard or an untouchable span can live outside the kit. The clip table decides the clip's length. Copies of the kit under `work/` are background: where they disagree, the shipped values go in the table and the difference goes in the open questions. Give the clip frame rate, clip length and cancel window. Name any frame the brief wants that the kit does not define. Read it from the clip at step 01 or ask for it. Do not invent it.
+Use the fields of the kit the Studio runs (the character's kit in the project's content, `projects/<project>/content/`, and its clip table) with their own meaning, and add rows for the fields this kit has. Search the project's code for the move's id as well: a window such as a guard or an untouchable span can live outside the kit. The clip table decides the clip's length. Copies of the kit under `work/` are background: where they disagree, the shipped values go in the table and the difference goes in the open questions. Give the clip frame rate, clip length and cancel window. Name any frame the brief wants that the kit does not define. Read it from the clip at step 01 or ask for it. Do not invent it.
 
 ## Shot description
 
@@ -40,7 +40,7 @@ Three to five sentences: what builds, what travels, what lands, what is left beh
 | rim | | |
 | dark underlayer | | |
 
-Use a key of the project's palette (Studio Demo: `projects/studio-demo/runtime/effects/theme.ts`), or the colour constant the character's effects already use when the theme has no palette for the character. Give the file and position of a constant that has no name. No new colour values here.
+Use a key of the project's palette (one file of its effects code), or the colour constant the character's effects already use when the theme has no palette for the character. Give the file and position of a constant that has no name. No new colour values here.
 
 ## Layers expected
 

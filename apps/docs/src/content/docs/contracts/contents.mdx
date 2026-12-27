@@ -1,17 +1,17 @@
 ---
 title: catalog/contents.json
-description: The list of the items, clips, moves, arenas, sounds and effects of a package by id, so that a program can look them up without a browser.
+description: The list of the items, clips, moves, arenas and sounds of a package by id, so that a program can look them up without a browser.
 ---
 
 import Fields from '../../../components/Fields.astro'
 
-Characters, clips and effects are code and model files. Only an open Studio knows all of them. `projects/<id>/catalog/contents.json` is what that Studio lists, written down once, so an agent or a script can ask "which clips does this character have?" without opening a page.
+Characters, clips and moves are code and model files. Only an open Studio knows all of them. `projects/<id>/catalog/contents.json` is what that Studio lists, written down once, so an agent or a script can ask "which clips does this character have?" without opening a page.
 
 - **Written by** `tools/studio/contents.mjs --write`, from an open page. Never edit it by hand
 - **Read by** the API, `GET /studio-api/v1/projects/<id>/contents`, the agents' tools `find`, `list_contents` and `describe_item`, and `tools/studio-note.mjs`
 - **Schema** [contents.schema.json](/docs/schemas/contents.schema.json)
 
-A package without this file works. The API then answers with empty lists, and an agent finds only the saved models and the characters of the workshop.
+A package without this file works. An agent then finds only the saved models, the characters of the workshop and the effects of the [VFX library](/docs/modules/vfx-library). Those 220 effects are the Studio's own: the API adds them to every project, and no package lists them.
 
 ## A small one
 
@@ -59,12 +59,6 @@ Under `rooms`:
 Under `sounds`:
 
 <Fields of="contents" at="sounds[]" />
-
-## Effects
-
-Under `effects`:
-
-<Fields of="contents" at="effects[]" />
 
 ## Checking and writing
 

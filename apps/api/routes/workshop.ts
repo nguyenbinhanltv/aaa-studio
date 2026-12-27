@@ -35,6 +35,23 @@ const step = z.enum(STEP)
 const Job = z
   .looseObject({ id: request, kind: z.enum(KIND), stage: z.string(), from: z.string(), to: z.string().nullable(), steps: z.array(z.string()), index: z.number().int(), line: z.string(), progress: z.number(), error: z.unknown() })
   .meta({ id: 'WorkshopJob', description: 'How far an agent is with a request.' })
+const same = z.array(z.string()).optional().describe('What the job had to make again and that is as it was before: pictures by their key (head-front, body-back …), head or body, expressions, or model. Left out when there is nothing to name.')
+const Ended = z
+  .strictObject({
+    id: request,
+    kind: z.enum(KIND),
+    end: z.enum(['finished', 'stopped', 'withdrawn', 'failed', 'expired']).describe('finished; stopped by the user while the agent worked, or withdrawn before it began (the character is as it was); failed, and the user closed it; expired: closed after 30 minutes without a report. The original steps keep partial saves after failure or expiry.'),
+    to: step.optional().describe('Destination when it differs from the original steps. A Wizard edit on a finished character returns to Test run.'),
+    discarded: z.boolean().optional().describe('A failed or overdue Wizard job was discarded. The character is unchanged.'),
+    at: z.string(),
+    same,
+  })
+  .meta({ id: 'EndedJob', description: 'How a request to an agent ended.' })
+const side = z.enum(['before', 'after']).describe('before: as the character was when the job began; after: with what the job made.')
+const kept = z
+  .strictObject({ id: request, kind: z.enum(KIND), end: z.enum(['finished', 'failed', 'expired']), at: z.string(), side })
+  .meta({ id: 'KeptJob', description: 'The last job of an agent on a character, while the state from before it is kept, and which of the two states the character has now.' })
+const SINCE = ['name', 'features', 'marks', 'source', 'meshSource', 'images', 'meshes', 'proportion', 'info', 'gaze', 'step'] as const
 const item = {
   id: character,
   name: z.string(),
@@ -43,6 +60,8 @@ const item = {
   level: z.number().int(),
   finished: z.boolean(),
   job: Job.nullable(),
+  ended: z.array(Ended).optional().describe('How its last requests ended, the newest first, on the user\'s own computer. A project keeps 30 in all.'),
+  kept: kept.optional().describe('Its last job, when it can still be taken back, on the user\'s own computer.'),
   thumb: z.strictObject({ kind: z.string(), url: z.string().nullable() }),
   error: z.string().optional().describe('Why the character cannot be opened.'),
 }
@@ -297,6 +316,51 @@ export const WORKSHOP = {
     example: { params: { character: C, version: 1, level: '1' } },
   }),
 
+  // ---- The optional local review graph ----
+  'wizard.read': route({
+    ...STEPS, ...OWN, ...at('/{character}/wizard'), method: 'GET', agent: 'never',
+    does: 'The local review graph for this character. A character without one keeps the original steps.',
+    more: 'Each node says what it needs, what can be done now and which comparison the owner has reviewed. Send the revision back on every change after start. The reviewed version is the number of the saved VRM matching the approved output, even if a different version is in use.',
+    params: WHO,
+    answer: z.looseObject({ character, active: z.boolean(), exists: z.boolean(), revision: digest.optional(), reviewedVersion: z.number().int().positive().optional(), nodes: z.record(z.string(), z.unknown()).optional() }),
+    errors: ['hosted', ...BROKEN],
+    example: { params: { character: C }, answer: { character: C, active: false, exists: false } },
+  }),
+  'wizard.change': route({
+    ...STEPS, ...OWN, ...at('/{character}/wizard'), agent: 'never',
+    does: 'Start, pause, resume or leave a Wizard, keep references, queue work, submit a comparison or record a human decision.',
+    more: 'A picture is the hash returned by wizard.upload. The images action assigns uploaded PNGs to head and body views or fitting guides in a single save. Approve and reject require the comparison id. Confirm the checks for fitting and the final result. Leaving keeps the review history and turns off its gates.',
+    params: WHO,
+    body: z.strictObject({
+      action: z.enum(['start', 'pause', 'resume', 'leave', 'reference', 'remove-reference', 'images', 'queue', 'unqueue', 'feedback', 'submit', 'approve', 'reject']),
+      revision: digest.optional(), picture: digest.optional(), comparison: z.uuid().optional(),
+      view: z.enum(['front', 'left', 'right', 'back']).optional().describe('The approved picture against which a part was checked.'),
+      slots: z.array(z.strictObject({ slot: z.string().regex(/^(?:(?:head|body)-(?:front|left|right|back)|guide-(?:front|side|back))$/), picture: digest })).min(1).max(11).optional(),
+      node: z.enum(['ideation', 'preview', 'body', 'head', 'hair', 'clothing', 'fitting', 'result']).optional(),
+      note: z.string().max(2000).optional(), checks: z.boolean().optional(),
+    }),
+    answer: ok,
+    errors: ['bad_stage', 'not_ready', 'invalid_image', 'hosted', ...CHANGES],
+    example: { params: { character: C }, body: { action: 'start' }, answer: { ok: true } },
+  }),
+  'wizard.upload': route({
+    ...STEPS, ...OWN, ...at('/{character}/wizard/pictures'), method: 'PUT', agent: 'never',
+    does: 'Keep a local picture to attach to a reference, comparison or comment.',
+    params: WHO,
+    body: { type: 'application/octet-stream', is: 'a PNG, JPEG or WebP up to 20 MB' },
+    answer: z.strictObject({ picture: digest }),
+    errors: ['bad_stage', 'invalid_image', 'hosted', ...BROKEN],
+    example: { params: { character: C }, file: 'front.png', answer: { picture: VRM } },
+  }),
+  'wizard.picture': route({
+    ...STEPS, ...OWN, ...at('/{character}/wizard/pictures/{picture}'), method: 'GET', agent: 'never',
+    does: 'Read a picture of this Wizard by its hash.',
+    params: { ...WHO, picture: digest },
+    answer: { type: 'application/octet-stream', is: 'the private picture' },
+    errors: ['bad_request', 'bad_stage', 'invalid_image', 'hosted', ...BROKEN],
+    example: { params: { character: C, picture: VRM } },
+  }),
+
   // ---- Making a character ----
   'steps.read': route({
     ...STEPS, ...READ, ...at('/{character}/early'), method: 'GET', agent: 'never',
@@ -389,26 +453,55 @@ export const WORKSHOP = {
     ...STEPS, ...OWN, ...at('/{character}/finish'), agent: 'never',
     does: 'The user calls the character finished: its VRM is kept as a new version, ready for the project.',
     params: WHO,
+    body: z.object({ revision: digest.optional().describe('Current revision of an active Wizard after approval of the final comparison. Omit for the original steps.') }),
     answer: ok.extend({ id: character, finished: z.literal(true) }).strict(),
     errors: ['bad_stage', 'not_ready', 'no_vrm', ...CHANGES],
-    example: { params: { character: C }, answer: { ok: true, id: C, finished: true } },
+    example: { params: { character: C }, body: {}, answer: { ok: true, id: C, finished: true } },
   }),
   'steps.remake': route({
     ...STEPS, ...OWN, ...at('/{character}/remake'), agent: 'never',
     does: 'Goes back to an earlier step, here or in a copy.',
     params: WHO,
-    body: z.object({ from: step, copy: z.boolean().optional(), name: z.string().optional().describe('Of the copy.') }),
+    body: z.object({ from: step, revision: digest.optional().describe('Current Wizard revision when going back on the original character.'), copy: z.boolean().optional(), name: z.string().optional().describe('Of the copy.') }),
     status: 201,
     or: 200,
     answer: Item,
     errors: ['bad_stage', 'invalid_name', ...CHANGES],
     example: { params: { character: C }, body: { from: 'images', copy: true, name: 'Knight 2' }, answer: { ...row, id: COPY, name: 'Knight 2', step: 'images', level: 1, thumb: { kind: 'image', url: `/studio-api/v1/projects/my-game/avatars/${COPY}/files/assets/source/0b9d7c52-4e1f-4a63-8f27-d5c6b3a1e094.png` } } },
   }),
+  'steps.before': route({
+    ...STEPS, method: 'GET', who: ['owner', 'read'], ...at('/{character}/before'), agent: 'never',
+    does: 'The state of a character from before the last job of an agent, to look at beside the one it has now. It is kept until the next job begins.',
+    params: WHO,
+    answer: z.strictObject({
+      job: kept.omit({ side: true }).strict(),
+      side,
+      since: z.array(z.enum(SINCE)).describe('What a person changed since the job ended, or since it was taken back.'),
+      step: z.string().describe('Of the other state, as everything below.'),
+      finished: z.boolean(),
+      changed: z.strictObject({ images: z.array(z.string()), meshes: z.array(z.string()), vrm: z.boolean() }).describe('What is not the same in the two: pictures by their key, the mesh of the head or the body, and the model with its bones and expressions.'),
+      early: Early,
+      files: z.looseObject({ source: z.string().nullable(), vrm: z.string().nullable(), expressions: z.string().nullable() }),
+      gazeScale: z.number(),
+    }),
+    errors: ['nothing_kept', 'broken'],
+    example: { params: { character: C }, answer: { job: { id: R, kind: 'models', end: 'finished', at: DAY }, side: 'after', since: [], step: 'images', finished: false, changed: { images: [], meshes: ['head', 'body'], vrm: false }, early, files: { source: early.source.url, vrm: null, expressions: null }, gazeScale: 1 } },
+  }),
+  'steps.back': route({
+    ...STEPS, ...OWN, ...at('/{character}/take-back'), agent: 'never',
+    does: 'Takes the last job of an agent back, or brings its result back: the two states change places, with what the user changed in each. The project uses the finished version again that it had with that state.',
+    params: WHO,
+    body: z.strictObject({ job: request, to: side }),
+    answer: Item,
+    errors: ['nothing_kept', 'request_waiting', ...CHANGES],
+    example: { params: { character: C }, body: { job: R, to: 'before' }, answer: { ...row, step: 'images', level: 1, thumb: { kind: 'image', url: early.source.url }, ended: [{ id: R, kind: 'models', end: 'finished', at: DAY }], kept: { id: R, kind: 'models', end: 'finished', at: DAY, side: 'before' } } },
+  }),
 
   // ---- Requests to an agent ----
   'requests.create': route({
     ...AGENT, ...OWN, ...at('/requests'), agent: 'never',
-    does: 'The user asks for a step to be made: the answer holds the text to hand to an agent. One request at a time.',
+    does: 'Prepare the text to hand to an agent. One request can be open per project.',
+    more: 'With a Wizard, send the current input.wizard.revision and input.wizard.node in the draft and the copy. For a Tripo step set input.wizard.confirm only after the owner confirms preparing the request. The agent must still ask before each paid operation or external upload.',
     body: z.object({
       characterId: character,
       kind: z.enum(KIND),
@@ -420,7 +513,7 @@ export const WORKSHOP = {
     status: 201,
     or: 200,
     answer: z.strictObject({ request: Request, text: z.string() }),
-    errors: ['bad_stage', 'request_busy', 'locked', 'not_ready', ...BROKEN],
+    errors: ['bad_stage', 'request_busy', 'not_ready', ...CHANGES],
     example: { body: { characterId: C, kind: 'models' }, answer: { request: asked, text: '[AAA Studio] Knight …' } },
   }),
   'requests.current': route({
@@ -439,8 +532,9 @@ export const WORKSHOP = {
   }),
   'requests.begin': route({
     ...AGENT, ...ASKED, ...at('/requests/{request}/begin'),
-    does: 'The agent takes the request, or takes it up again; the character is locked until it ends. A character\'s id works in place of the request\'s.',
-    params: { request: z.string().describe('The id of the request, or of the character.') },
+    does: 'Start or resume the request. The character stays locked until it ends.',
+    more: 'For a Wizard request, always use the request ID. Pass the full character.folder path to the registration scripts. It is private to this job. A second begin on the same live request returns the same working folder and attachments.',
+    params: { request: z.string().describe('The request ID. Only the original steps also accept a character ID.') },
     body: z.object({ kind: z.enum(KIND).optional() }),
     answer: z.looseObject({
       request: Request,
@@ -452,7 +546,7 @@ export const WORKSHOP = {
       attachments: z.array(z.string()),
       language: z.string(),
     }),
-    errors: ['request_done', 'cancelled', 'request_busy', 'bad_stage', ...BROKEN],
+    errors: ['request_done', 'cancelled', 'request_busy', 'bad_stage', 'not_ready', ...CHANGES],
     example: {
       params: { request: R },
       body: {},
@@ -470,15 +564,17 @@ export const WORKSHOP = {
   }),
   'requests.complete': route({
     ...AGENT, ...ASKED, ...at('/requests/{request}/complete'),
-    does: 'The agent is done; the character goes on to the next step when everything that step needs is there.',
+    does: 'Check the required output and advance the character. The answer names any unchanged results.',
+    more: 'For a Wizard job this is the only operation that publishes the working files. The request must have started, the original character revision must still match and the files must pass the checks. A change to a finished character returns it to Test run for review.',
     params: { request },
-    answer: ok.extend({ step: z.string().nullable() }).strict(),
+    answer: ok.extend({ step: z.string().nullable(), same }).strict(),
     errors: ['request_done', 'cancelled', 'bad_stage', 'not_ready', ...CHANGES],
     example: { params: { request: R }, answer: { ok: true, step: 'candidates' } },
   }),
   'requests.fail': route({
     ...AGENT, ...ASKED, ...at('/requests/{request}/fail'),
-    does: 'The agent cannot do it, and says why.',
+    does: 'The agent reports why it cannot finish the job.',
+    more: 'A Wizard job discards its working files without changing the live character. The error stays until the owner dismisses it.',
     params: { request },
     body: z.object({ reason: z.string().optional() }),
     answer: ok.extend({ stage: z.string() }).strict(),
@@ -544,6 +640,6 @@ function ends() {
   return {
     'requests.cancel': end('cancel', 'The user stops the agent.', ['request_done']),
     'requests.dismiss': end('dismiss', 'The user puts a request that ended away.'),
-    'requests.close': end('close', 'The user closes a request past its time limit.', ['request_done']),
+    'requests.close': end('close', 'Close an overdue request. Wizard jobs discard unfinished changes. The original steps keep partial saves.', ['request_done']),
   }
 }

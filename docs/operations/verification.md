@@ -31,7 +31,9 @@ After the merge: replace the evidence block below with the new results, move ope
 3. Branches cut before the move to the `apps/`, `packages/`, `projects/` structure: the layout.csv table in `D:\METAGRIT\AAAStudio-Data` records the before and after path with the SHA-256 of each moved file. Rename paths by the table on both sides before the three-way merge, so files that differ only in path match on their own.
 4. Run the full gate and the golden images again on the merge result before opening the PR.
 
-## Current evidence
+## Evidence of 2026-12-21
+
+The record of one early gate. Since then the gate has grown to about 140 steps, and each pull request carries its own results.
 
 Main at `7b32de8` (pull request 3: the `apps/`, `packages/`, `projects/` structure merged with the interface already on main; per-project browser data; the demo project test suite; the VFX room on the shared stage). Logs are in `work/logs/` of the main checkout.
 
@@ -56,7 +58,7 @@ Each required test in the [demo plan](../planning/studio-demo.md), part by part,
 | | The default build still has exactly one card; files copied from public/ equal their source in the catalog, same SHA-256 | `tests/project.mjs`; `tests/project-lifecycle.mjs` (42 files) | Passed |
 | Opening the demo | Catalog | `tools/studio/project-catalog.mjs` (59 assets) | Passed |
 | | Clips, sound by cue | `tests/studio-workshops.mjs` inspect, `tests/studio-character.mjs`, `tests/studio-sfx.mjs` | Passed |
-| | Seven workspaces, **Phòng tập** (Practice room) | `tests/studio-ui.mjs` workspaces, `tests/studio-sweep.mjs`, `tests/practice.mjs` | Passed |
+| | Seven workspaces, **Phòng tập** (Practice room) | `tests/studio-ui.mjs` workspaces, `tests/studio-sweep.mjs`, *projects/studio-demo/tests/browser/practice.mjs* | Passed |
 | | Golden images | `tools/studio/golden.mjs --compare work/f3-base` (run by hand, outside the gate): 114 frames, 56 identical, 0 over the noise threshold | Passed |
 | | Demo opening measured separately from the first screen | `tests/studio-boot.mjs` and `tools/studio/load-budget.mjs`. The default avatar and session resolve before ready (42.01 MB). Tacet loads 9.81 MB. The default route excludes the fight runtime. | Passed |
 | Edit and save on the machine | Outside traffic blocked; edit a VFX preset, an SFX cue, import a model, remove and delete items; save, reload | `tests/project.mjs` | Passed |
@@ -71,7 +73,7 @@ Each required test in the [demo plan](../planning/studio-demo.md), part by part,
 | | Close while the model is loading, then open an empty test project; no stale callbacks, no errors | `tests/project-lifecycle.mjs`; `tests/project.mjs` (10 cancelled loads) | Passed |
 | Isolation | Two projects with the same asset id; wrong-project key; cross-project notes, blobs, jobs and leases are refused; a new project has an empty catalog | `apps/api/tests/core.test.ts`, `apps/api/tests/api.test.ts`, `apps/api/tests/editor.test.ts` | Passed |
 | One project registry | Two non-legacy packages, a folder with only `project.json`, a wrong id and a package left out of `AAA_PROJECTS`: the Vite editor, character, notes and VFX routes and the API give the same answer with the API off, on by default and on with an allow list; open, save and reopen keep each project's data; the API opens exactly what Vite opens | `tests/project-registry.mjs` endpoints (59 checks); `apps/api/tests/registry.test.ts` | Passed |
-| | A tree with two packages that declare no VFX and no `vendor/` builds, and a package without its own page gets the Studio's page (build and dev); a package declaring `vfx-library` stops the build when the vendor manifest is missing or a SHA-256 is wrong | `tests/project-registry.mjs` build (10 checks) | Passed |
+| | A tree with three packages builds, and a package without its own page gets the Studio's page (build and dev); the build stops when the manifest in `vendor/` is missing or a SHA-256 is wrong | `tests/project-registry.mjs` build (10 checks) | Passed |
 | | No test project in a normal install | `apps/api/tests/editor.test.ts` (default `configuredProjects`), `tests/project.mjs` (one card) | Passed |
 | Upgrade and rollback | Back up SQLite, objects, manifests, notes and images; restore into an empty folder, refuse a folder that has data | `apps/api/tests/core.test.ts`, `apps/api/tests/editor.test.ts` | Passed |
 | | Mismatched rights, hash or data stops the write | `apps/api/tests/core.test.ts` (RIGHTS, BACKUP_CHECKSUM, STALE_CANDIDATE) | Passed |

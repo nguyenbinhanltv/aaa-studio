@@ -24,7 +24,7 @@ Checked on the live site on 2026-12-23, before S1.
 | 6 | 30 lines of the page have a picture with an empty `alt` | Right for screen readers where the name stands beside the picture, but image search learns little |
 | 7 | Cloudflare puts its own rules before ours in `robots.txt`: it asks ChatGPT-User, Claude-User and Perplexity-User to stay away, next to the training crawlers | Assistants that respect it cannot open the page when a person asks about it. The search crawlers (Googlebot, Bingbot, OAI-SearchBot, Claude-SearchBot, PerplexityBot) are let in |
 | 8 | A second page about the project, `alandev.io.vn/lab/aaa-studio/`, has a better title and is what the GitHub repository links to | Two pages compete, and neither sends people to the other as the main one |
-| 9 | The repository is public without a licence of its own | The page cannot call the project open source, and a careful reader will not use it |
+| 9 | The repository was public without a licence of its own. Since 2026-12-24 it has one, AGPL-3.0 | The page may call the project open source |
 
 Not measured yet: loading speed on a phone (Core Web Vitals), and how often anyone searches for these words.
 
@@ -49,8 +49,8 @@ Chosen from what the Studio does and from who answers these searches today. Thei
 
 | | Title | Description |
 |---|---|---|
-| English | AAA Studio: 3D character and combat animation editor | Build 3D characters, edit combat moves frame by frame and tune effects in the browser. Made with three.js. Run your own copy from GitHub. |
-| Vietnamese | AAA Studio: làm nhân vật 3D và dựng chiêu trên trình duyệt | Làm nhân vật 3D, chỉnh chiêu từng khung hình và hiệu ứng ngay trên trình duyệt. Dựng bằng three.js. Tải từ GitHub về chạy trên máy bạn. |
+| English | AAA Studio: 3D character and combat animation editor | Build 3D characters, check combat moves frame by frame and tune effects in the browser. Made with three.js. Run your own copy from GitHub. |
+| Vietnamese | AAA Studio: làm nhân vật 3D và dựng chiêu trên trình duyệt | Làm nhân vật 3D, xem chiêu từng frame và chỉnh hiệu ứng ngay trên trình duyệt. Dựng bằng three.js. Tải từ GitHub về chạy trên máy bạn. |
 
 The large headline ("Make characters. Build moves. Fight.") stays: it is the page's voice, and the title and the line under it carry the words.
 
@@ -58,21 +58,21 @@ The large headline ("Make characters. Build moves. Fight.") stays: it is the pag
 
 | Round | Work | Done when |
 |---|---|---|
-| **S1 · Every visitor arrives** · done | Only the Studio's own links (`project`, `ws`, `item`, the two QA hooks and the one-time flags `practice`, `model`, `manage`) lead to `/studio`; anything else opens the front page. `/` is English, `/vi` Vietnamese, both made from the one `page.html`, each with only its own language in the file. The language button becomes a link and still sets the Studio's language; nobody is redirected by their browser's language, and only someone who chose Vietnamese here before gets it at `/`. Title, description, canonical address, language links with `x-default`, `/sitemap.xml`, `robots.txt` that names it | The three addresses of finding 1 behave; each language's HTML holds no text of the other; `host-check` still finds every private address closed; `landing`, `hosted` and the gate pass |
-| **S2 · The page answers** | A short part "What is AAA Studio?" with two or three plain sentences, then five or six questions people ask: can I use it here, how do I run it, which files does it open, can it start from a drawing, what is it made with, may I use it in my game. Every answer checked against the [guide](../studio/guide.md). Picture texts that say what is shown | Each answer stands alone when quoted; no number, claim or review that is not in the repository; both languages; the first screen unchanged; the page's accessibility checks pass |
-| **S3 · A link that looks good** | The 1200 × 630 share picture ([logo, B5](logo.md#rounds)), its tags in both languages, `WebSite` and `SoftwareApplication` data without a rating | Previews show the picture and the right language; the markup has no errors in Google's rich results test |
+| **S1 · Every visitor arrives** · done | Only the Studio's own links (`project`, `ws`, `item`, the two QA hooks and the one-time flags `practice`, `model`, `manage`) lead to `/studio`; anything else opens the front page. `/` is English, `/vi` Vietnamese, both made from the one `apps/landing/page.html`, each with only its own language in the file. The language button becomes a link and still sets the Studio's language; nobody is redirected by their browser's language, and only someone who chose Vietnamese here before gets it at `/`. Title, description, canonical address, language links with `x-default`, `/sitemap.xml`, `robots.txt` that names it | The three addresses of finding 1 behave; each language's HTML holds no text of the other; `host-check` still finds every private address closed; `landing`, `hosted` and the gate pass |
+| **S2 · The page answers** | A short part "What is AAA Studio?" with two or three plain sentences, then five or six questions people ask: can I use it here, how do I run it, which files does it open, can it start from a drawing, what is it made with, may I use it in my game. Every answer checked against the [guide](../studio/guide.md). The page as [it is drawn now](landing.md) already says what the Studio is, what it opens and needs, its licence and the commands. It has no picture file, so whatever should be found must stand in words | Each answer stands alone when quoted; no number, claim or review that is not in the repository; both languages; the first screen unchanged; the page's accessibility checks pass |
+| **S3 · A link that looks good** | The 1200 × 630 share picture, drawn by the front page's own scene ([logo, B5](logo.md#rounds)), its tags in both languages, `WebSite` and `SoftwareApplication` data without a rating | Previews show the picture and the right language; the markup has no errors in Google's rich results test |
 | **S4 · The rest of the web agrees** | The README's first lines, the repository's description and its link say the same as the page; `alandev.io.vn/lab/aaa-studio/` links to the page as the project's home, and back | One description everywhere. The lab page is in another repository: a separate change |
 | **S5 · Measure, then write** | A baseline on the day S1 to S3 are live, and again four weeks later: pages indexed, words shown, clicks, clicks to GitHub, phone speed. Then up to three guide pages, only for words that already bring people: a drawing to a moving character, a combat move frame by frame, running a copy | The two readings stand in this file; each new page answers one question with the Studio's own pictures |
 
 S1 to S3 are one build and one deployment each, in this order. S4 can run beside them.
 
-**Where S1 is:** `tools/front-page.ts` cuts `projects/studio-demo/landing/page.html` into the two pages and writes `robots.txt` and the sitemap; `opensStudio` in `tools/project-route.ts` tells a Studio link from any other; `apps/host/server.ts` serves them. The ingress decides what is public, so `/vi` and `/sitemap.xml` are `Exact` there, never `Prefix`. The page for agents, `/agents` and `/vi/agents`, follows the same rules since 2026-12-24: one language an address, each naming the other, both in the sitemap and allowed in `robots.txt`.
+**Where S1 is:** `tools/front-page.ts` cuts `apps/landing/page.html` into the two pages and writes `robots.txt` and the sitemap; `opensStudio` in `tools/project-route.ts` tells a Studio link from any other; `apps/host/server.ts` serves them. The ingress decides what is public, so `/vi` and `/sitemap.xml` are `Exact` there, never `Prefix`. The page for agents, `/agents` and `/vi/agents`, follows the same rules since 2026-12-24: one language an address, each naming the other, both in the sitemap and allowed in `robots.txt`.
 
 ## Only the user can do
 
-1. **Cloudflare:** Security → Settings, filter Bot traffic, "AI Crawler and Agent access policies": set **Agent** to "Allow (do not block)", leave **Training** as it is ([where](https://developers.cloudflare.com/bots/additional-configurations/block-ai-bots/)). It counts for the whole domain, so for `alandev.io.vn` and its other sites too.
-2. **Google Search Console and Bing Webmaster Tools:** sign in, confirm the domain, send the sitemap.
-3. **A licence for the code,** if others may use it. Without one, S2 answers "may I use it" with no.
+1. **Cloudflare** · done 2026-12-25, `robots.txt` lets the three assistants in: Security → Settings, filter Bot traffic, "AI Crawler and Agent access policies": set **Agent** to "Allow (do not block)", leave **Training** as it is ([where](https://developers.cloudflare.com/bots/additional-configurations/block-ai-bots/)). It counts for the whole domain, so for `alandev.io.vn` and its other sites too.
+2. **Google Search Console and Bing Webmaster Tools:** sign in, confirm the domain, send the sitemaps, `/sitemap.xml` and `/docs/sitemap-index.xml`. The one of the docs went to Google on 2026-12-25.
+3. **A licence for the code** · done 2026-12-24, AGPL-3.0.
 4. **Posting about it** where makers of browser games meet (the three.js forum has several such posts). Drafts can be written here; the user posts them.
 
 ## `llms.txt`
@@ -83,6 +83,6 @@ Google does not use it, and it is no work for search. The [docs site](../develop
 
 - Paid links, invented reviews, pages written in bulk for search words, or comparisons with other tools that nobody has tested.
 - Opening any part of the Studio to crawlers.
-- New characters or effects on the page: the [landing page's rules](landing.md) on what may be shown still hold.
+- Characters, effects or screenshots of a project on the page. It holds no picture file: all it shows is drawn by its own code ([decisions](../overview/current-state.md)).
 
 No ranking or date is promised: the engines decide both.

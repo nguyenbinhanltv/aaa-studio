@@ -27,6 +27,8 @@ export interface Heard {
   description: Uint8Array;
   /** As long as the film, in samples: the last frame may reach over it. */
   samples: number;
+  /** The samples the encoder put before it, which are not played. */
+  lead: number;
 }
 
 type Part = Uint8Array | number[];
@@ -60,6 +62,8 @@ interface Track {
   /** Parts of a second it counts in, and its length in these. */
   scale: number;
   length: number;
+  /** What stands before its beginning, in these parts too: the film starts after it. */
+  lead?: number;
   /** Frames of the same length, one after another: [how many, how long]. */
   lasts: [n: number, length: number][];
   /** The frames that can be read without the ones before them, from 1; all of them where nothing is said. */
@@ -90,9 +94,10 @@ function pictures({ frames, description, colour }: Coded, width: number, height:
     size: [width, height],
   };
 }
-function sounds({ frames, description, samples }: Heard): Track {
+function sounds({ frames, description, samples, lead }: Heard): Track {
   // What the encoder adds at the end to fill its frame is not played.
-  const n = Math.min(frames.length, Math.ceil(samples / AAC)),
+  const long = lead + samples,
+    n = Math.min(frames.length, Math.ceil(long / AAC)),
     chunks: Track["chunks"] = [];
   frames.slice(0, n).forEach((f, i) => (chunks[Math.floor((i * AAC) / (SOUND_RATE / 2))] ??= []).push(f));
   /** A descriptor of MPEG-4 systems, each shorter than 128 bytes. */
@@ -103,8 +108,9 @@ function sounds({ frames, description, samples }: Heard): Track {
   return {
     chunks,
     scale: SOUND_RATE,
-    length: samples,
-    lasts: [[n - 1, AAC], [1, samples - (n - 1) * AAC]],
+    length: long,
+    lead,
+    lasts: [[n - 1, AAC], [1, long - (n - 1) * AAC]],
     kind: "soun",
     about: full("smhd", 0, none(4)),
     entry: box(
@@ -125,13 +131,14 @@ export function mp4(film: Coded, width: number, height: number, heard?: Heard): 
     inTurn = Array.from({ length: turns }, (_, i) => tracks.flatMap((t) => (t.chunks[i] ? [t.chunks[i]] : []))).flat(),
     bytesOf = (chunk: Uint8Array[]) => chunk.reduce((n, f) => n + f.length, 0);
 
-  const trak = ({ chunks, scale, length: own, lasts, keys, kind, about, entry, size }: Track, i: number, at: Map<Uint8Array[], number>) => {
+  const trak = ({ chunks, scale, length: own, lead, lasts, keys, kind, about, entry, size }: Track, i: number, at: Map<Uint8Array[], number>) => {
     // Chunks of the same number of frames are said once: [first of them, frames in each].
     const runs = chunks.flatMap((c, k) => (k && c.length === chunks[k - 1].length ? [] : [[k + 1, c.length]])),
       frames = chunks.flat();
     return box(
       "trak",
       full("tkhd", 3, none(8), u32(i + 1), none(4), u32(length), none(12), u16(kind === "soun" ? 0x100 : 0), none(2), UPRIGHT, u32(size[0] << 16), u32(size[1] << 16)),
+      ...(lead ? [box("edts", full("elst", 0, u32(1), u32(length), u32(lead), u32(0x10000)))] : []),
       box(
         "mdia",
         // No language said ("und").

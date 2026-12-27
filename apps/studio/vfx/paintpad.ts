@@ -7,6 +7,7 @@
 // in alpha) and the Cẩm Lý room (a flow map: the ink is the stroke's direction).
 import { t } from "../lang";
 import { h } from "../ui/dom";
+import { saveFile } from "../ui/download";
 import type { LabCtx } from "./labhost";
 import { offWhy } from "../ui/button";
 
@@ -223,12 +224,7 @@ export function paintPad(
     "pad.export",
     t("Export PNG"),
     () =>
-      surface?.canvas.toBlob((blob) => {
-        if (!blob) return;
-        const a = h("a", { download: surface!.file, href: URL.createObjectURL(blob) });
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-      }, "image/png"),
+      surface?.canvas.toBlob((blob) => blob && saveFile(surface!.file, blob), "image/png"),
     t("Save the mask being drawn as a PNG file"),
   );
   const file = h("input", { type: "file", accept: "image/png", hidden: true, data: { cmd: "pad.import" } });

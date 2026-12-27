@@ -7,7 +7,7 @@ import { Steps } from '@astrojs/starlight/components'
 
 The **Training room** (Alt+7) is the Studio's sandbox: you take the controls and play. Clips, effects, sounds and camera are checked one by one in the other workspaces; here you find out whether they work together.
 
-It shows only for a package that brings a practice room, as the sample Studio Demo does. A project made in the Studio has none.
+It needs a project with code of its own: a [package](/docs/contracts/project) that brings a practice room. A project made in the Studio has none. Studio Demo, the project in the Studio of this site, is one; where this page names a fighter, an opponent or a backdrop, it is from there.
 
 ## Take control, and give it back
 
@@ -25,7 +25,7 @@ It shows only for a package that brings a practice room, as the sample Studio De
 
 </Steps>
 
-Add `&practice` to the address, as in `/?project=studio-demo&practice`, to start in the fight.
+Add `&practice` to the address, as in `/?project=harbour&practice`, to start in the fight.
 
 ## Keys in the fight
 
@@ -40,17 +40,17 @@ Add `&practice` to the address, as in `/?project=studio-demo&practice`, to start
 | M | Mute or unmute |
 | Esc | Leave control |
 
-Every fighter adds its own keys for attacks, dodges and skills. In the sample, the **Stand-in fighter** only runs (Shift) and calls the Echo (Q): it has no attacks, and says so when you press one. While you fight, the other keys of the Studio are off, N for a note and P for a picture among them.
+Every fighter adds its own keys for attacks, dodges and skills; they stand below the cards under **Fighter**. A project may bring a **Stand-in fighter**, who only walks about while nobody else can fight. While you fight, the other keys of the Studio are off, N for a note and P for a picture among them.
 
 ## What to try
 
 | To check | Set |
 |---|---|
 | Whether a move reads well | Opponent **Dummy**: it never hits back and never falls |
-| The timing of a parry or a dodge | Opponent **Tacet hits back**: a yellow warning means parry, a red one dodge. This needs a fighter with moves |
+| The timing of a parry or a dodge | An opponent that hits back. In Studio Demo a yellow warning means parry, a red one dodge. This needs a fighter with moves |
 | A move without the pause on a hit | **Hit-stop** off |
 | Whether the shake hides the hit | **Camera shake** at 0, then at 1 |
-| The outline of the character on another ground | **Test backdrop**: **Shared stage**, **Ink wash stage** or **Old arena**, or the keys 1, 2, 3 before you enter the fight |
+| The outline of the character on another ground | **Test backdrop**: **Shared stage** or one that the project brings. The keys 1, 2, 3 choose them too, before you enter the fight |
 | The picture without health bars | **Fight HUD** off |
 
 **Hit-stop** and **Camera shake** (0 to 1) are in the tab **Testing**. Ctrl+Z takes a change back, and after a reload they are on and 1 again. The opponent and the **Fight HUD** are remembered for the project in this browser.
@@ -83,9 +83,9 @@ Declare `practice` in [project.json](/docs/contracts/project#capabilities), and 
 
 A fighter is a data file and a module. The data file, `FighterData`, holds its health, its `actions` with the keys that ask for them, and its `moves` with the damage, the seconds of hit-stop and the sound of each. The module turns that into motion.
 
-Other backdrops come from the project's `environment`, and buttons such as **Reset the fight** from its `controls`.
+Other backdrops come from the project's `environment`, and buttons such as a reset of the fight from its `controls`.
 
-Read [packages/project-api/practice.ts](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/packages/project-api/practice.ts) for the whole interface, and the sample's [stand-in.data.ts](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/projects/studio-demo/content/practice/stand-in.data.ts) and [stand-in.ts](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/projects/studio-demo/content/practice/stand-in.ts) for the smallest fighter.
+Read [packages/project-api/practice.ts](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/packages/project-api/practice.ts) for the whole interface. The smallest fighter is one without moves: a data file with `actions` and empty `moves`, and a module that walks a model about.
 
 ## When something is wrong
 

@@ -5,6 +5,7 @@ import { onlyLook } from "../project/shared";
 import type { ClipHost } from "../sfx/onclip";
 import type { Clip } from "../timeline";
 import { button } from "../ui/button";
+import { part, withOwn } from "../ui/chunks";
 import { commands, type Command } from "../ui/commands";
 import { h } from "../ui/dom";
 import { icon } from "../ui/icons";
@@ -16,10 +17,13 @@ import { STAGE_ITEM, type WorkspaceId } from "../workspaces";
 import type { Player, Shell, Timeline } from "./parts";
 import type { PlacedEffects } from "./placed";
 
-/** Kéo để xoay, Cuộn để zoom: in the status bar while the picture shows; the wheel does nothing in a fight. */
+const panelChunk = part(() => import("../sfx/panel"));
+
+/** Kéo để xoay, Shift và kéo để dời, Cuộn để zoom: in the status bar while the picture shows; a fight takes only the first,
+ *  and a narrow window has no room for the second. */
 export function pointerHints() {
   const hints = h("div", { data: { hook: "status-hints" }, class: "st-hints [.pf-open_&]:hidden" });
-  for (const [pic, word, where] of [["moveHorizontal", t("Drag to turn"), ""], ["zoomIn", t("Scroll to zoom"), "st-hint-stage"]] as const) {
+  for (const [pic, word, where] of [["moveHorizontal", t("Drag to turn"), ""], ["move", t("Shift and drag to move"), "st-hint-stage st-hint-move"], ["zoomIn", t("Scroll to zoom"), "st-hint-stage"]] as const) {
     const s = h("span", { class: where }, word);
     s.prepend(icon(pic));
     hints.append(s);
@@ -101,7 +105,7 @@ export function libraryWorkspace(o: {
   const noRoom = () => (!o.reference ? t("the project does not use the reference VFX library") : o.item() === STAGE_ITEM ? t("put a model or a character on the stage first") : !o.tl()?.clip ? t("choose a clip first") : undefined);
   /** The grid of cards and rooms, once the player is there. */
   function start(vfx: Player, placed: PlacedEffects | null) {
-    // The reference cards are the optional VFX library's: only for a project that declares it; its own rooms show without.
+    // The reference cards are the library's: not for whoever only looks.
     return vfx.library({
       main: (page = sh.main("library", t("VFX library"))),
       browser: libGroups,
@@ -218,7 +222,7 @@ export function sfxWorkspace(o: {
     group: t("SFX library"),
     // The project's library (its audio capability) comes with the panel's chunk.
     load: () =>
-      (o.sounds ? Promise.all([import("../sfx/panel"), o.sounds.sounds()]) : Promise.reject(new Error(t("the project has no sound")))).then(([m, library]) =>
+      (o.sounds ? withOwn(panelChunk(), o.sounds.sounds()) : Promise.reject(new Error(t("the project has no sound")))).then(([m, library]) =>
         m.sfxLibrary({ browser: sfxPane, listed: sh.seen("browser"), inspector: sh.tabs.inspector.pane("sound"), main: sfxMain, library, clips, shown, own: o.own }),
       ),
   });

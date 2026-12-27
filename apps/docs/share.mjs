@@ -1,10 +1,8 @@
 // The picture a shared link to the docs shows, public/share-<en|vi>.jpg, 1200 x 630: the name, one line, and the Studio
-// itself. Run it again after changing the words or the front page's pictures (needs the packages of the root and Chrome):
+// itself. Run it again after changing the words or the pictures in media/ (needs the packages of the root and Chrome):
 //   node apps/docs/share.mjs
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { chromium } from 'playwright-core'
-import { MEDIA } from './front.mjs'
 
 const file = (path) => new URL(path, import.meta.url).pathname
 const inline = (path, type) => `data:${type};base64,${readFileSync(path).toString('base64')}`
@@ -25,7 +23,7 @@ try {
       h1 { margin: auto 0 20px; font-size: 62px; line-height: 1.05; font-weight: 650; letter-spacing: -0.045em } p { margin: 0; font-size: 27px; line-height: 1.4; color: #525252 }
       .screen { position: absolute; left: 540px; top: 72px; height: 640px; width: 1024px; border-radius: 14px; border: 1px solid #e5e5e5; box-shadow: 0 30px 80px #0003 }
     </style><div><b><img src="${inline(file('public/favicon.svg'), 'image/svg+xml')}">AAA Studio</b><h1>${title}</h1><p>${line}</p></div>
-    <img class="screen" src="${inline(join(MEDIA, `man-khung-${lang}-light.jpg`), 'image/jpeg')}"></html>`)
+    <img class="screen" src="${inline(file(`media/man-khung-${lang}-light.jpg`), 'image/jpeg')}"></html>`)
     await page.evaluate(() => document.fonts.ready)
     await page.screenshot({ path: file(`public/share-${lang}.jpg`), type: 'jpeg', quality: 86 })
   }

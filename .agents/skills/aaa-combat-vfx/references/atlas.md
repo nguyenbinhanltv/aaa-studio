@@ -8,7 +8,7 @@ Open the reference room in the project Studio (the "00GameDevs" button of the VF
 
 ```powershell
 node tests/vfx-vendor.mjs work/<build>
-node tests/vfx-vendor-all.mjs work/<build>
+node tools/test/harbour.mjs --back node tests/vfx-vendor-all.mjs work/<name>-harbour
 ```
 
 The [plugin](../../../../tools/vite-vfx-vendor.ts) checks every pinned digest and MIT marker when the server or build starts and points the files' bare `three` imports at the app's own copy through an import map. The [byte test](../../../../tests/vfx-vendor.mjs) checks the files and that the build carries none of them. The [room test](../../../../tests/vfx-vendor-all.mjs) loads every effect from a preview server, draws five moments of each and checks the browser error stream, GL status and that the picture differs from the empty room. It exercises reset, replacement, portrait layout and monochrome. It does not certify artistic quality or benchmark a GPU.

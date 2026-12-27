@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
 import {
   allowList,
   assertValid,
@@ -59,31 +59,15 @@ test('manifest rules: required fields, unknown fields and capabilities, data-onl
   assert.ok('package' in pageless && pageless.package.entry === '/projects/a/index.html' && !pageless.package.ownPage, 'no page of its own')
   assert.match(problem(base, (rel) => rel !== 'index.html').reason, /index.html is missing/)
   assert.match(problem(base, (rel) => rel !== 'studio/index.ts').reason, /studio\/index.ts is missing/)
-  const fronted = parseManifest('a', { ...base, front: 'landing/page.html' }, has)
-  assert.ok('package' in fronted && fronted.package.front === '/projects/a/landing/page.html', 'a page of its own for `/`')
-  for (const front of ['index.html', '../b/page.html', 'landing/page.ts', '/landing/page.html', 1]) assert.match(problem({ ...base, front }).reason, /front/)
-  assert.match(problem({ ...base, front: 'landing/page.html' }, (rel) => rel !== 'landing/page.html').reason, /front/)
   assert.match(problem({ ...base, capabilities: ['asset-budgets'] }, (rel) => !rel.startsWith('catalog/')).reason, /asset-budgets/)
   assert.deepEqual(problem({ id: 'a', name: 'A' }).status, 'unsupported')
   assert.equal(problem({ id: 'a', name: 'A', capabilities: ['oops'] }).status, 'invalid')
   const legacy = { ...base, legacy: true }
-  const r = parseManifest('a', { ...legacy, capabilities: ['vfx-library'], qa: { golden: ['tacet'] } }, has)
+  const r = parseManifest('a', { ...legacy, capabilities: ['vfx-jobs'], qa: { golden: ['crane'] } }, has)
   assert.ok('package' in r)
-  assert.deepEqual(r.package.capabilities, ['vfx-library'])
-  assert.deepEqual(r.package.qa.golden, ['tacet'])
-})
-
-test('only one package may bring the front page', () => {
-  using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-registry-'))
-  fixture(tmp.path)
-  for (const id of ['alpha', 'beta']) {
-    const file = join(tmp.path, id, 'project.json')
-    writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), front: 'front.html' }))
-    writeFileSync(join(tmp.path, id, 'front.html'), '')
-    if (id === 'alpha') assert.equal(scanPackages(tmp.path).packages.find((p) => p.id === id)?.front, '/projects/alpha/front.html')
-  }
-  const scan = scanPackages(tmp.path)
-  assert.deepEqual([scan.packages, scan.problems.filter((p) => /front/.test(p.reason)).map((p) => p.id).sort()], [[], ['alpha', 'beta']])
+  assert.deepEqual(r.package.capabilities, ['vfx-jobs'])
+  assert.match(problem({ ...base, capabilities: ['vfx-library'] }).reason, /capabilities/, 'the library is the Studio\'s own')
+  assert.deepEqual(r.package.qa.golden, ['crane'])
 })
 
 test('statuses: installed, local, listed, unsupported, invalid, missing, bad id, not authorized', () => {
@@ -91,7 +75,7 @@ test('statuses: installed, local, listed, unsupported, invalid, missing, bad id,
   fixture(tmp.path)
   const scan = scanPackages(tmp.path)
   assert.deepEqual(scan.packages.map((p) => p.id).sort(), ['alpha', 'beta'])
-  assert.deepEqual(scan.problems, [{ id: 'plain', status: 'unsupported', reason: 'project.json declares no integration (studio/index.ts)' }])
+  assert.deepEqual(scan.problems, [{ id: 'plain', name: 'PLAIN', status: 'unsupported', reason: 'project.json declares no integration (studio/index.ts)', file: 'projects/plain/project.json' }])
   assert.deepEqual(scan.packages.find((p) => p.id === 'beta')?.capabilities, ['practice'])
   assert.deepEqual(scan.packages.find((p) => p.id === 'alpha')?.capabilities, [], 'no capability unless declared')
   const open = ctx(tmp.path)
@@ -101,10 +85,8 @@ test('statuses: installed, local, listed, unsupported, invalid, missing, bad id,
   }
   assert.deepEqual(status('alpha'), ['available', 200, 'OK', 'package', true])
   assert.deepEqual(status(LOCAL), ['available', 200, 'OK', 'local', true])
-  // The library of effects comes to a project made in the Studio with the installed package that uses it.
-  assert.deepEqual(resolveProject(LOCAL, open).capabilities, [])
-  const alpha = { ...scan.packages[0], capabilities: ['vfx-library' as const] }
-  assert.deepEqual(resolveProject(LOCAL, { ...open, scan: { ...scan, packages: [alpha] } }).capabilities, ['vfx-library'])
+  // The library of effects is the Studio's own: every project that opens has it, first in the list.
+  assert.deepEqual([LOCAL, 'alpha', 'beta'].map((id) => resolveProject(id, open).capabilities), [['vfx-library'], ['vfx-library'], ['vfx-library', 'practice']])
   assert.deepEqual(status('local-00000000-0000-4000-8000-000000000009'), ['missing', 404, 'PROJECT_NOT_FOUND', null, false])
   assert.deepEqual(status('plain'), ['unsupported', 404, 'PROJECT_UNSUPPORTED', null, false])
   assert.deepEqual(status('nope'), ['missing', 404, 'PROJECT_NOT_FOUND', null, false])
@@ -126,6 +108,60 @@ test('statuses: installed, local, listed, unsupported, invalid, missing, bad id,
   const broken = ctx(tmp.path)
   assert.deepEqual(status('beta', broken), ['invalid', 422, 'PROJECT_INVALID', null, false])
   assert.throws(() => assertValid(broken.scan), /projects\/beta: "entry"/)
+})
+
+test('a broken package is left out and named: its reason in one line, the file to repair, no path of this computer', () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-registry-'))
+  fixture(tmp.path)
+  const good = { name: 'Good', integration: 'studio/index.ts' }
+  const put = (id: string, data: unknown, file = 'project.json') => {
+    mkdirSync(join(tmp.path, id, 'studio'), { recursive: true })
+    mkdirSync(join(tmp.path, id, 'catalog'), { recursive: true })
+    writeFileSync(join(tmp.path, id, 'studio', 'index.ts'), '')
+    writeFileSync(join(tmp.path, id, file), typeof data === 'string' ? data : JSON.stringify(data))
+  }
+  put('torn', 'no JSON\r\nat all')
+  put('nameless', { id: 'nameless', integration: 'studio/index.ts' })
+  put('twin', { ...good, id: 'alpha', name: 'ALPHA' }) // a copied folder: two packages with one id
+  put('typo', { ...good, id: 'typo', capabilities: ['practice', 'vfx\u001b[2J\n<b>'] })
+  put('many', { ...good, id: 'many', ['x'.repeat(5000)]: 1 })
+  put('list', { ...good, id: 'list' })
+  put('list', '{ "assets": [', 'catalog/assets.json')
+  put('bare', { id: 'bare', name: 'Bare', integration: 'studio/index.ts', entry: '/projects/bare/index.html' })
+  mkdirSync(join(tmp.path, 'folder', 'project.json'), { recursive: true })
+  put('Harbour copy', { ...good, id: 'harbour' })
+  put('locked', { ...good, id: 'locked' })
+  chmodSync(join(tmp.path, 'locked', 'project.json'), 0)
+  const guarded = process.platform !== 'win32' && process.getuid?.() !== 0 // who may read everything finds nothing wrong with it
+  const { packages, problems } = scanPackages(tmp.path)
+  assert.deepEqual(packages.map((p) => p.id).sort(), ['alpha', 'beta', ...(guarded ? [] : ['locked'])], 'the right ones stay')
+  const said = Object.fromEntries(problems.map((p) => [p.id, p]))
+  const is = (id: string, name: string, file: string, reason: RegExp) => {
+    assert.deepEqual([said[id]?.status, said[id]?.name, said[id]?.file], ['invalid', name, 'projects/' + file], id)
+    assert.match(said[id].reason, reason)
+  }
+  is('torn', 'torn', 'torn/project.json', /^project\.json cannot be read as JSON: /)
+  is('nameless', 'nameless', 'nameless/project.json', /^"name" must be/)
+  is('twin', 'ALPHA', 'twin/project.json', /^"id" must be "twin", the folder's name$/)
+  is('typo', 'Good', 'typo/project.json', /^"capabilities" must list only vfx-jobs, .*, not "vfx.*<b>"$/)
+  is('many', 'Good', 'many/project.json', /^unknown field "x+…$/)
+  is('list', 'Good', 'list/catalog/assets.json', /^catalog\/assets\.json cannot be read as JSON: /)
+  is('bare', 'Bare', 'bare/index.html', /^index\.html is missing$/)
+  is('folder', 'folder', 'folder/project.json', /^project\.json cannot be read \(EISDIR\)$/)
+  is('Harbour copy', 'Harbour copy', 'Harbour copy', /not a project id/)
+  if (guarded) is('locked', 'locked', 'locked/project.json', /^project\.json cannot be read \(EACCES\)$/)
+  for (const p of problems) {
+    assert.match(p.reason, /^\P{Cc}{1,300}$/u, p.id + ': one line, and no sign that moves a terminal')
+    assert.ok(!JSON.stringify(p).includes(tmp.path), p.id + ': no path of this computer')
+  }
+  // The answer of every route and of the API holds the same reason and name; a build stops and names each.
+  const c = ctx(tmp.path)
+  const twin = resolveProject('twin', c)
+  assert.deepEqual([twin.http, twin.code, twin.name, twin.message.endsWith(said.twin.reason)], [422, 'PROJECT_INVALID', 'ALPHA', true])
+  assert.deepEqual(backendProjects(c).filter((id) => id !== 'locked').sort(), ['alpha', 'beta', LOCAL].sort(), 'the API opens the others')
+  assert.throws(() => assertValid(c.scan), /projects\/torn: .*projects\/twin: /)
+  // The tool that writes a catalogue has to open the package whose catalogue is broken.
+  assert.ok(scanPackages(tmp.path, false).packages.some((p) => p.id === 'list'))
 })
 
 test('the API opens the same projects the editor routes accept', () => {

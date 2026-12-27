@@ -3,14 +3,13 @@
 // docs/reference/http-api/, stands a page for each group of calls and one with every refusal.
 //   node tools/studio/api-doc.mjs           compare: exit 1 and say where when a page is not what the table says
 //   node tools/studio/api-doc.mjs --write   write the pages
-// The table names no project. The names in its examples stand for those of the installed project that has a
-// catalog/examples.json, and the pages print that one's, so an example runs as it stands: tests/api-calls.mjs sends each,
-// and runs the script of the first page.
+// The table names no project. The names in its examples stand for those of the package the tests run on, the one in
+// tests/fixtures/projects that has a catalog/examples.json, and the pages print that one's, so an example runs as it stands:
+// tests/api-calls.mjs sends each, and runs the script of the first page.
 import fs from 'node:fs'
 import path from 'node:path'
 import { AGENT, GAME, GROUPS, NAMES, ROUTES, addressOf, errorsOf, isBytes, isWorkshop } from '../../apps/api/routes/index.ts'
 import { openapi } from '../../apps/api/routes/openapi.ts'
-import { repoPackages } from '../../apps/api/registry.ts'
 
 const REFERENCE = path.resolve(import.meta.dirname, '../../docs/reference')
 const FIRST = 'http-api.md', REFUSALS = 'http-api/refusals.md'
@@ -19,10 +18,9 @@ const cell = (s) => s.replaceAll('|', '\\|').replaceAll('\n', ' ')
 /** A sentence outside a table; a `<name>` in it would be read as a tag. */
 const prose = (s) => s.replace(/`[^`]*`|[\w/-]*(?:<[^>\s]+>[\w/-]*(?:\.\w+)?)+/g, (w) => (w[0] === '`' ? w : '`' + w + '`'))
 const anchor = (s) => s.toLowerCase().replace(/[^a-z0-9 -]/g, '').replaceAll(' ', '-')
-const { root, packages } = repoPackages()
-const EXAMPLES = packages.map((p) => path.join(root, p.id, 'catalog/examples.json')).find((f) => fs.existsSync(f))
-if (!EXAMPLES) throw Error('no installed project has a catalog/examples.json: the pages need one for their examples')
-const { names: STANDS } = JSON.parse(fs.readFileSync(EXAMPLES, 'utf8'))
+const FIXTURES = path.resolve(import.meta.dirname, '../../tests/fixtures/projects')
+const [EXAMPLES] = fs.globSync('*/catalog/examples.json', { cwd: FIXTURES })
+const { names: STANDS } = JSON.parse(fs.readFileSync(path.join(FIXTURES, EXAMPLES), 'utf8'))
 /** An example with the names of that project. */
 const real = (v) => v === undefined ? v : JSON.parse(Object.entries(STANDS).reduce((s, [name, its]) => s.replace(new RegExp(`(?<![\\w-])${name}(?![\\w-])`, 'g'), JSON.stringify(its).slice(1, -1)), JSON.stringify(v)))
 const PROJECT = real(GAME)
@@ -133,7 +131,7 @@ const first = [
   '',
   '## A script that works',
   '',
-  'It looks into the project that comes with the Studio, then tries a change without making it. Save it in a file that ends in `.mjs`, start the local API and run it with `node`.',
+  `It looks into a project, then tries a change without making it. Put the id of yours in place of \`${PROJECT}\`: it stands in the address of its page, after \`?project=\`. Save the script in a file that ends in \`.mjs\`, start the local API and run it with \`node\`.`,
   '',
   '```js',
   "import { readFileSync } from 'node:fs'",
@@ -174,7 +172,7 @@ const first = [
   '',
   '## Which call does what',
   '',
-  `An example is a request as it is sent. \`<read.key>\` stands for what is in that file, and a body that is only \`<\` and a name for what is in a file of yours. The project \`${PROJECT}\` comes with the Studio, and so do the items and effects in the examples; an id of something you make is in the answer that made it.`,
+  `An example is a request as it is sent. \`<read.key>\` stands for what is in that file, and a body that is only \`<\` and a name for what is in a file of yours. The effects in the examples come with the Studio. The project \`${PROJECT}\` and what it contains are those of the Studio's own tests (\`tests/fixtures/projects/${PROJECT}\`): put the id of yours there, and the ids that \`contents\` says. An id of something you make is in the answer that made it.`,
   '',
 ]
 for (const { id, name, calls } of groups) {

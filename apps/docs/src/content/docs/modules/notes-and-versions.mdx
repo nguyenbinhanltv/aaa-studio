@@ -13,7 +13,7 @@ A note says what is wrong at one frame, and takes you or an agent back to that f
 
 1. Stop where you see the problem and press N, or choose **Notes** in the top bar. The picture freezes.
 
-2. Drag over the picture to ring the place. **Clear the ring** takes the ring away.
+2. Drag over the picture to ring the place. **Clear the ring** takes the ring away. On an item on the stage the card says what lies in the ring: the material, the mesh and the bone, by their names in the file. An agent then knows which part you mean. Quicker: right-click the spot and choose **Write a note about this…**; the ring is there already.
 
 3. Write what is wrong, then press Ctrl+Enter or choose **Save**.
 
@@ -21,7 +21,7 @@ A note says what is wrong at one frame, and takes you or an agent back to that f
 
 A note keeps the picture, the item, the clip and frame, the camera and the state of the Studio. It saves itself at once; **Save the project** is not needed. The timeline gets a red mark at that frame.
 
-The list is in the tab **Notes**. Click a note to go back to its exact place; the clip is held there until you press Space. **Copy the link** gives the address of that place.
+The list is in the tab **Notes**. Click a note to go back to its exact place; the clip is held there until you press Space. **Copy the link** gives the address of that place. If you were at one setting in **Shader** or **Rig**, the note and the link open that very row again.
 
 ## States of a note
 
@@ -33,7 +33,7 @@ The list is in the tab **Notes**. Click a note to go back to its exact place; th
 | **Reopened** | The fix was not enough | You, with **Not yet** |
 | **Done** | Closed | You, with **OK** |
 
-The list opens on **Not done**. The other filters are **Item on view**, **All** and one for each state. While the tab is open it is read again every 4 seconds, so an agent's answer appears by itself. An answered note on a clip has **Before and now**: it opens the clip with the motion as it was over it ([Compare a clip with how it was](/docs/modules/animation#compare-a-clip-with-how-it-was)).
+The list opens on **Not done**. The other filters are **Item on view**, **All** and one for each state. While the tab is open, or a note waits for an agent, it is read again every 4 seconds. An agent's answer appears by itself, and in every workspace a message says so; its **See** button leads to the note. An answered note on a clip has **Before and now**: it opens the clip with the motion as it was over it ([Compare a clip with how it was](/docs/modules/animation#compare-a-clip-with-how-it-was)).
 
 ## Ask an agent from a note
 
@@ -50,7 +50,7 @@ node tools/studio-note.mjs set <id> fixed "The trail now starts at frame 12"
 
 ## Undo and redo
 
-Ctrl+Z takes back a step, Ctrl+Shift+Z or Ctrl+Y brings it back. The Studio remembers 100 steps, in the open window only: a reload clears them. One drag of a slider is one step.
+Ctrl+Z takes back a step, Ctrl+Shift+Z or Ctrl+Y brings it back. The Studio remembers 100 steps, in the open window only: a reload clears them. One drag of a slider is one step; Esc before you let go gives the drag up, and leaves no step.
 
 Steps belong to the item and the workspace where you made them. If nothing is left to undo here, a message says where there still is something.
 
@@ -65,7 +65,11 @@ An agent's changes are listed in **Assets** under **Agents**, the last ten calls
 
 ## Save
 
-**Save the project**, in **Assets**, keeps the models, names, project notes, sound levels, presets, placed effects and the view you are on. **Close the project** names what is not saved and lets you choose: **Save the project**, **Discard changes** or **Keep it open**.
+Ctrl+S saves the project from anywhere in the Studio, and so does **Save the project** in **Assets**. It keeps the models, names, project notes, sound levels, presets, placed effects and the view you are on. A note you are still writing and a drawing in a [test room](/docs/modules/vfx-library#test-rooms) are not part of the project: the message names them, and you save the note with Ctrl+Enter and the drawing with **Export PNG**.
+
+A dot on **Project** in the left rail means that this window holds something the project does not have. Point at the button to read what, and when you saved last. The dot does not count a speed curve or a shake factor that is not in a preset, nor a held blendshape: they are trials, and no save keeps them.
+
+**Close the project** names what is not saved and lets you choose: **Save the project**, **Discard changes** or **Keep it open**.
 
 If you close the browser tab instead, the next visit offers the view you left with **Go back there**, and unsaved presets are still in this browser. The browser asks first when a note is half written, or when an edit in **Assets** or a sound level is not saved.
 
@@ -80,16 +84,23 @@ A save in one window reaches the others at once, and their unsaved work stays. I
 | The file of a model | **Assets**, choose the model, **Versions**, then **Use this version** and save. **Replace the file** never deletes the old one |
 | A character from the workshop | **Character**, on its sheet under **Version**. Each **Finish** in the workshop makes a version |
 | A model you removed | **Assets**, tab **Removed**, **Put back** |
-| The whole project | **Assets**, **Backups and restore**, **Restore** |
+| The whole project | **Assets**, **Backups and restore**, choose one of the **Earlier saves**, **Restore** |
 
 **Delete for good** in **Removed** cannot be undone.
 
+To work on a model somewhere else, in Blender for example, choose the version on its sheet in **Assets** and press **Download**. You get the file as it went in, as `.vrm` or `.glb`. A character from the workshop comes out there instead, with **Export VRM**. In a project that somebody shares with you there is no **Download**.
+
 ## Backups
 
-The Studio makes a backup of a project at one moment only: when you choose **Reset the project**. The reset empties names, project notes, levels, presets, models and placed effects. Notes on frames stay. The newest 20 backups are listed with their dates.
+Every save of a project stays, and you can go back to any of them. Open **Assets**, then **Backups and restore**. **Earlier saves** lists them, newest first, with the date and what each one was. Press one to read what differs from now, then choose **Restore**. The Studio writes that state as a new save, so the state you leave is still in the list.
+
+- On your own computer nothing is cleared away. An account on a hosted Studio keeps its last 10 saves, or those of 90 days with Premium.
+- Models that the older save did not have yet go to **Removed**. An account on a hosted Studio deletes them there for good after 7 days, or after 30 with Premium.
+- A model that is no longer kept does not come back. The Studio names it, and the models it takes out, before you decide.
+- **Reset the project** empties names, project notes, levels, presets, models and placed effects. Notes on frames stay. The save before it is marked **backup of a reset** in the list.
 
 :::caution
-**Restore** does not back up the present state first. What you have not saved is lost, and so is the state you replace, unless it is in a backup already.
+What you have not saved is lost when you restore. The Studio names it and asks first.
 :::
 
 To keep a copy of everything, back up the whole store. Stop the Studio and disconnect agents first, then run this in the folder `apps`:

@@ -1,11 +1,15 @@
 // Runs in fixed steps: the entries of the item (its moves and the player's scrubbable sources) played for the replay
 // check, the baselines, the seed and the speed curve, and the pictures compared; taken out of apps/studio/studio.ts (U4.2).
+import { studioCompare } from "../compare";
 import type { ShellHost } from "../project/host";
+import type { StudioState } from "../state";
 import type { Now } from "../subject";
+import type { Read } from "../ui/store";
 import type { Task } from "../ui/tasks";
-import { baselineSteps, effectSources, stepsOf, type SourceInfo } from "../vfx/sources";
+import { baselineSteps, effectSources, GROUP_NAMES, stepsOf, type SourceInfo } from "../vfx/sources";
 import type { Cast } from "./cast";
 import type { Moves } from "./moves";
+import type { Panes } from "./panes";
 import type { Player, Replay, Skill, Timeline } from "./parts";
 
 export function effectRuns(o: {
@@ -153,8 +157,22 @@ export function effectRuns(o: {
     replay.release();
     return { id, steps, expected, frames };
   }
+  /** So sánh, on the entries of the item (apps/studio/compare.ts). `stage`: the item and its sources, as they change. */
+  const compare = (c: { panes: Panes; stage: Read<string>; item(): string; read(): StudioState }) =>
+    studioCompare(c.panes.lab("compare"), c.panes.shown("compare"), c.stage, replay, {
+      entries: () => sources.entries().map((e) => ({ id: e.id, name: e.name, group: GROUP_NAMES[e.group] })),
+      item: c.item,
+      now: () => o.vfx()?.api.active()?.id.replace(/^game:[^:]+:/, ""),
+      run: (id) => void sources.run(id),
+      ready: (id) => sources.ready(id),
+      twice: (id, t) => check(id, 45, t),
+      plan: (id) => sources.plan(id),
+      state: c.read,
+      heldAt: (id) => sources.heldAt(id),
+    });
   return {
     sources,
+    compare,
     again,
     /** Phát lại of a source. */
     replay: (id: string) => sources.run(id),

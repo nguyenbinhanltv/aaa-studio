@@ -23,7 +23,7 @@ description: "Read it for a free request (free) from the Character workshop: cha
 
 | 手順 | 画面の1行 | やること |
 | --- | --- | --- |
-| 1/4 | 依頼の内容と添付を読んでいます | 依頼文と、添付があれば `begin` の出力の `attachments`（画面の画像）を見る。`node pipelines/avatar/rig.mjs edit CHARACTER` で、今のモデルの制作元 Blend を `work/character.blend` に用意する |
+| 1/4 | 依頼の内容と添付を読んでいます | 依頼文と、添付があれば `begin` の出力の `attachments`（画面の画像。左が今のモデルで、右に採用した画像が並んでいることがある）を見る。`node pipelines/avatar/rig.mjs edit CHARACTER` で、今のモデルの制作元 Blend を `work/character.blend` に用意する |
 | 2/4 | 作業用のBlendで直しています | `work/character.blend` を Blender で開き、Computer Use で直して保存する |
 | 3/4 | 確認用VRMを作り直しています | `node pipelines/avatar/rig.mjs finish CHARACTER` |
 | 4/4 | 自動検査を通しています | 出力の `warnings` を確かめて `complete` |

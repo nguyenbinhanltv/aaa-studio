@@ -1,6 +1,7 @@
 // The VFX player's two hosts (Studio upgrade U4.3, apps/studio/vfx/player.ts and labhost.ts).
 //   node tests/studio-vfx-hosts.mjs              in Node with TypeScript's checker: no build or browser
-//   node tests/studio-vfx-hosts.mjs <buildDir>   the same, then the Studio page headless and muted
+//   node tests/studio-vfx-hosts.mjs <buildDir>   the same, then the Studio page headless and muted, on
+//                                                harbour (tests/lib/harbour.mjs)
 // Proves:
 //   hosts   studioVfx takes two hosts, PlayerHost and RoomHost, of at most 10 members each. They share no member, so
 //           nothing is handed over twice. A group inside a host has at most 10 members, holds no group of its own and is
@@ -16,6 +17,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 
+if (process.argv[2]) await import('./lib/harbour.mjs')
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const MAX = 10
 /** The groups a host may hold: host.member → the module whose interface types it (the user of the group). */

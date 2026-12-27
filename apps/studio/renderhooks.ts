@@ -44,10 +44,13 @@ export const ORDER = {
     ["close", "scene.prior"],
     ["close", "arenas.count"], // draws() ends its count
     ["overlay", "proportion.views"], // the Tỉ lệ step's front and side views drawn over the frame
+    ["overlay", "reference.over"], // the model drawn flat under the approved picture (avatar/steps/reference.ts)
     ["measure", "film.hear"], // the second of the clip in this frame, for a film's sound (video/sound.ts)
     ["measure", "perf.sample"], // Hiệu năng's frame sample (perf.ts)
     ["measure", "perf.room"], // the same for a room's own scene (perf.ts watch)
     ["measure", "measure.read"], // Số đo reads the finished canvas in a microtask (measure.ts)
+    ["measure", "reference.lay"], // the reference video goes with the camera that Số đo has just seen (refvideo.ts)
+    ["measure", "pick.eye"], // the camera of the last picture, for what lies under a point of it (mount/pickmenu.ts)
     ["measure", "qa.read"], // Kiểm thử's per-frame hooks and its next-frame copy (qa.ts)
   ],
 } as const satisfies Record<When, readonly (readonly [Phase, string])[]>;

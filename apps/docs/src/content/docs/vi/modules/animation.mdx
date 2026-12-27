@@ -10,6 +10,8 @@ import Shot from '../../../../components/Shot.astro'
 
 <Shot of="animation" alt="Không gian Hoạt ảnh: danh sách clip, HIYUKI giữa một chiêu, và thẻ Soi clip." />
 
+Hình chụp trong Studio Demo, dự án có trên Studio của site này. Model bạn tự thêm thì danh sách là các clip của chính nó.
+
 ## Phát một clip
 
 Chọn nhân vật ở **Nhân vật**, rồi chọn clip trong danh sách bên dưới. Ô tìm không cần gõ dấu. Bấm vào hình một lần để các phím có tác dụng với nó.
@@ -35,7 +37,7 @@ Số frame tính theo tốc độ riêng của clip: frame 30 của clip 60 fps 
 
 Mốc do dự án khai báo, không nằm trong tệp model. Model bạn tự thêm sẽ báo "Clip này không có mốc nào."; ghi chú của bạn vẫn có làn riêng.
 
-Dưới các làn, mỗi hiệu ứng và mỗi âm đã đặt lên clip này có một hàng riêng, với một thanh bắt đầu từ frame của nó. Kéo thanh, hoặc dời từng frame bằng phím mũi tên. **Đặt hiệu ứng ở đây** và **Đặt âm thanh ở đây** giữ frame đó lại và mở thư viện để bạn chọn.
+Dưới các làn, mỗi hiệu ứng và mỗi âm đã đặt lên clip này có một hàng riêng, với một thanh bắt đầu từ frame của nó. Kéo thanh, hoặc dời từng frame bằng phím mũi tên. Bấm Esc trước khi thả thì thanh về chỗ cũ. **Đặt hiệu ứng ở đây** và **Đặt âm thanh ở đây** giữ frame đó lại và mở thư viện để bạn chọn.
 
 ## Kiểm tra chân
 
@@ -47,6 +49,8 @@ Một bàn chân được tính là chạm đất khi nó cao hơn điểm thấ
 | **Lấy mọi frame** | **Soi clip** | Bảng mọi lần chạm đất của clip này |
 | **Đo clip này** | **Chuyển động** | **Trượt trái**, **Trượt phải**, **Chạm đất**, **Mang**, và đồ thị hai bàn chân |
 | **Quét tất cả** | **Chuyển động** | Các số đó cho cả danh sách; clip trượt quá 15 cm bị cảnh báo |
+
+Hai nút ở **Chuyển động** đọc từng frame của clip mà không phát clip: quét cả một nhân vật chỉ mất vài giây, và đo lại cùng một clip luôn ra cùng một số.
 
 Muốn kiểm nhanh cả một nhân vật, bấm **Quét tất cả**, xếp theo một cột trượt, rồi mở clip tệ nhất và bật **Khóa chân**.
 
@@ -61,7 +65,7 @@ Muốn kiểm nhanh cả một nhân vật, bấm **Quét tất cả**, xếp th
 - bàn tay gập ngược ở cổ tay, lệch hơn 130° so với cẳng tay trong ít nhất 3 frame;
 - bàn tay hoặc cẳng tay lún vào thân hơn 1 cm trong ít nhất 2 frame.
 
-Chỗ tệ nhất đứng đầu. Bấm một dòng để giữ clip đó ở frame tệ nhất. Lần soát sau cho biết chỗ nào mới, tệ hơn hoặc đỡ hơn. Chỗ nào đúng ý bạn thì đánh dấu **Cố ý**: các lần sau bỏ qua nó cho tới khi nó tệ hơn hẳn. Agent cũng chạy được phép kiểm này: [tìm lỗi chuyển động](/docs/reference/agents/motion) (tiếng Anh).
+Chỗ tệ nhất đứng đầu. Bấm một dòng để giữ clip đó ở frame tệ nhất. Lần soát sau cho biết chỗ nào mới, tệ hơn hoặc đỡ hơn. Chỗ nào đúng ý bạn thì đánh dấu **Cố ý**: các lần sau bỏ qua nó cho tới khi nó tệ hơn hẳn. Agent cũng chạy được phép kiểm này, và nhận kèm ảnh của tám chỗ đầu tiên: [tìm lỗi chuyển động](/docs/reference/agents/motion) (tiếng Anh).
 
 ## So với video
 
@@ -84,6 +88,8 @@ Chỗ tệ nhất đứng đầu. Bấm một dòng để giữ clip đó ở fr
 Video đã giữ nằm trong kho trên máy bạn và có trong bản sao lưu. Nó không bao giờ lên mạng. Agent chỉ thấy nó khi bạn bật **Cho agent xem**; khi đó hình được gửi tới công ty vận hành mô hình của agent.
 
 **Cạnh** đặt video vào một góc, **Chồng** phủ video lên hình. Khi **Chồng**, **Hiệu số** làm chỗ khớp tối đi và chỗ lệch sáng lên.
+
+Muốn so kích thước và tầm với, hãy đặt video đúng lên nhân vật: dừng ở frame mà cả hai đều đứng thẳng, bấm **Khớp vào nhân vật**, rồi bấm đỉnh đầu và gót chân của người trong video. Từ đó video phóng to, dời theo camera. **Phủ kín sân** đưa về như cũ.
 
 Cần con số thì mở **Số đo**. **Thước H** lấy chiều cao nhân vật làm 1 H, **Đo đoạn** đo một đoạn bạn kéo trên sân khấu hoặc trên video, còn **Đo chiêu** so độ phủ, độ sáng và độ dài với video. **LỆCH** ở cột **1:1** là giá trị vượt sai số cho phép, ví dụ độ phủ lệch quá 15 %.
 
@@ -115,7 +121,7 @@ Cần con số thì mở **Số đo**. **Thước H** lấy chiều cao nhân v�
 
 </Steps>
 
-Video có sân khấu và các hiệu ứng, không có nút, ghi chú hay khung xương.
+Video có sân khấu và các hiệu ứng, không có nút, ghi chú hay khung xương. Model đang ở **Đất sét** hoặc **Wireframe** thì được quay đúng như vậy, và cửa sổ báo trước điều đó.
 
 ## Thử clip của tệp khác
 
@@ -133,7 +139,7 @@ Video có sân khấu và các hiệu ứng, không có nút, ghi chú hay khung
 |---|---|---|
 | Phím không có tác dụng | Con trỏ đang ở một ô nhập hoặc danh sách | Bấm vào hình |
 | VRM mở từ máy không có clip | Tệp VRM không chứa chuyển động | Lưu nó ở **Tài nguyên**: nó có dáng đi mẫu |
-| **Đo clip này** bị tắt | Mục không có bàn chân hoặc không có clip | Chọn một nhân vật có clip |
+| **Đo clip này** bị tắt | Mục không có bàn chân, chưa có clip trên thanh, hoặc clip trên thanh dài thêm khi chạy | Trỏ vào nút để biết lý do nào. Chọn một nhân vật có clip, hoặc gắn một clip cho nó |
 | Clip không gắn được | Quá ít tên xương trùng nhau | Xuất lại trên cùng bộ xương |
 | **Quay video** bị tắt | Chưa có clip trên thanh, đang mở trận đấu hoặc phòng thử, hoặc trình duyệt không tạo được H.264 | Trỏ vào nút để biết lý do nào. Chrome và Edge quay được |
 | Video lệch dần | **FPS của video** sai | Sửa lại, rồi **Khớp frame này** lần nữa |

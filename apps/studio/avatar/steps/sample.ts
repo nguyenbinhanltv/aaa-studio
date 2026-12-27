@@ -28,7 +28,7 @@ const SKIN = "#f2d6c4",
   CLOTH = "#2f3a56",
   INK = "#1d1f24";
 
-async function picture(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, caption: string): Promise<Pic> {
+async function picture(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, caption = ""): Promise<Pic> {
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
@@ -71,10 +71,11 @@ function head(g: CanvasRenderingContext2D, cx: number, cy: number, r: number, vi
   const eyes = side ? [cx + side * r * 0.45] : [cx - r * 0.35, cx + r * 0.35];
   for (const x of eyes) g.fillRect(x - r * 0.07, cy - r * 0.05, r * 0.14, r * 0.22);
 }
-/** A T-pose body seen from one side (the arms show from the front and the back). */
-function body(g: CanvasRenderingContext2D, cx: number, top: number, s: number, view: string, hair: string) {
+/** A T-pose body seen from one side (the arms show from the front and the back): with its head, or its neck alone. */
+function body(g: CanvasRenderingContext2D, cx: number, top: number, s: number, view: string, hair: string, whole = true) {
   const side = view === "left" || view === "right";
-  head(g, cx, top + 60 * s, 52 * s, view, hair);
+  if (whole) head(g, cx, top + 60 * s, 52 * s, view, hair);
+  else box(g, cx - 18 * s, top + 96 * s, 36 * s, 24 * s, SKIN);
   const tw = (side ? 70 : 120) * s;
   box(g, cx - tw / 2, top + 118 * s, tw, 210 * s, CLOTH);
   if (!side) {
@@ -83,6 +84,7 @@ function body(g: CanvasRenderingContext2D, cx: number, top: number, s: number, v
   }
   const lw = (side ? 46 : 40) * s;
   for (const x of side ? [cx - lw / 2] : [cx - tw / 2 + 6 * s, cx + tw / 2 - 6 * s - lw]) box(g, x, top + 328 * s, lw, 240 * s, SKIN);
+  if (!whole) box(g, cx - tw / 2, top + 296 * s, tw, 32 * s, hair); // a belt: another take has another colour
 }
 
 const cache = new Map<string, Promise<unknown>>();
@@ -94,14 +96,15 @@ const once = <T>(key: string, make: () => Promise<T>) => {
 /** The source picture: the whole character, front. */
 export const sourcePicture = () => once("source", () => picture(600, 800, (g) => body(g, 300, 70, 1, "front", HAIR[0]), t("Sample source picture")));
 
-/** The 8 images and the three views, as the agent's images request (version 1) or a redo (2 and up) gives them. */
+/** The 8 images and the three views, as the agent's images request (version 1) or a redo (2 and up) gives them. The 8 are as
+ *  the agent's contract has them: no words, and the body without its head. */
 export function sampleImages(version = 1) {
   return once("images" + version, async () => {
     const hair = HAIR[(version - 1) % HAIR.length];
-    const views: [string, string][] = [["front", t("front")], ["left", t("left")], ["right", t("right")], ["back", t("back")]];
+    const views = ["front", "left", "right", "back"];
     const images: Record<string, Pic> = {};
-    for (const [v, w] of views) images["head-" + v] = await picture(512, 512, (g) => head(g, 256, 270, 150, v, hair), t("Sample · head {w} · take {version}", { w, version }));
-    for (const [v, w] of views) images["body-" + v] = await picture(512, 720, (g) => body(g, 256, 40, 1, v, hair), t("Sample · body {w} · take {version}", { w, version }));
+    for (const v of views) images["head-" + v] = await picture(512, 512, (g) => head(g, 256, 270, 150, v, hair));
+    for (const v of views) images["body-" + v] = await picture(512, 720, (g) => body(g, 256, 40, 1, v, hair, false));
     const threeViews: Record<string, { url: string }> = {};
     for (const [k, v, w] of [["front", "front", t("front view")], ["side", "right", t("right side")], ["back", "back", t("from behind")]]) threeViews[k] = { url: (await picture(480, 800, (g) => body(g, 240, 80, 0.85, v, hair), t("Three views · {w}", { w }))).url };
     return { images, threeViews };

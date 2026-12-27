@@ -10,6 +10,8 @@ import Shot from '../../../components/Shot.astro'
 
 <Shot of="animation" alt="The workspace Animation: the list of clips, HIYUKI in the middle of a move, and the Clip inspector." />
 
+The picture shows Studio Demo, the project in the Studio of this site. A model you added yourself has its own clips in the list.
+
 ## Play a clip
 
 Choose the character in **Character**, then a clip in the list below. The search box needs no accents. Click the picture once, so that the keys go to it.
@@ -35,7 +37,7 @@ Frame numbers follow the clip's own rate: frame 30 of a 60 fps clip is at half a
 
 The marks come from the project, not from the file. A model you added yourself says "This clip has no marks."; your notes still get a lane.
 
-Under the lanes, each effect and each sound placed on this clip has a row of its own, with a bar from the frame it begins at. Drag the bar, or move it by one frame with the arrow keys. **Put an effect here** and **Put a sound here** hold the frame and open the library to choose from.
+Under the lanes, each effect and each sound placed on this clip has a row of its own, with a bar from the frame it begins at. Drag the bar, or move it by one frame with the arrow keys. Esc before you let go puts it back. **Put an effect here** and **Put a sound here** hold the frame and open the library to choose from.
 
 ## Check the feet
 
@@ -47,6 +49,8 @@ A foot counts as planted while it is less than 2.5 cm above its lowest point and
 | **Take every frame** | **Clip inspector** | The table of all contacts of this clip |
 | **Measure this clip** | **Motion** | **Left slide**, **Right slide**, **Planted**, **Travel**, and a graph of both feet |
 | **Scan every clip** | **Motion** | The same for the whole list; a clip that slides over 15 cm gets a warning |
+
+The two in **Motion** read the clips frame by frame without playing them: a whole character takes seconds, and the same clip gives the same numbers every time.
 
 For a quick check of a whole character, run **Scan every clip**, sort by a slide column, and open the worst clip with **Foot lock** on.
 
@@ -61,7 +65,7 @@ For a quick check of a whole character, run **Scan every clip**, sort by a slide
 - a hand folded back at the wrist, more than 130° from the forearm for 3 frames or longer;
 - a hand or forearm more than 1 cm inside the body for 2 frames or longer.
 
-The worst places stand first. Press a row to hold its clip on its worst frame. The next check says what is new, worse or better since then. When a place is as you want it, tick **Meant**: later checks leave it out until it gets clearly worse. An agent can run the same check: [find faults in motion](/docs/reference/agents/motion).
+The worst places stand first. Press a row to hold its clip on its worst frame. The next check says what is new, worse or better since then. When a place is as you want it, tick **Meant**: later checks leave it out until it gets clearly worse. An agent can run the same check, and gets a picture of the first eight places with it: [find faults in motion](/docs/reference/agents/motion).
 
 ## Compare with a video
 
@@ -84,6 +88,8 @@ The worst places stand first. Press a row to hold its clip on its worst frame. T
 A kept video lies in your store on this computer and is part of a backup. It never goes online. An agent sees it only after you switch on **Agents may see it**; the pictures then go to the company that runs its model.
 
 **Beside** puts the video in a corner, **Over** lays it on the picture. With **Over**, **Difference** makes what matches dark and what differs bright.
+
+To compare size and reach, lay the video on the figure: hold a frame where both stand upright, press **Fit to the figure**, then press the crown and the heel of whoever performs in the video. It then grows and moves with the camera. **Fill the stage** goes back.
 
 For numbers, open **Measures**. **H ruler** shows the character's height as 1 H, **Measure a line** measures a drag on the stage or on the video, and **Measure the move** compares coverage, brightness and duration with the video. **OFF** in the column **1:1** is a value outside its tolerance, for example coverage more than 15 % away.
 
@@ -115,7 +121,7 @@ For numbers, open **Measures**. **H ruler** shows the character's height as 1 H,
 
 </Steps>
 
-The video shows the stage with its effects, without buttons, notes or skeleton.
+The video shows the stage with its effects, without buttons, notes or skeleton. A model in **Clay** or **Wireframe** is filmed so, and the window says it first.
 
 ## Try a clip from another file
 
@@ -133,7 +139,7 @@ The video shows the stage with its effects, without buttons, notes or skeleton.
 |---|---|---|
 | The keys do nothing | The focus is in a field or a list | Click the picture |
 | No clips for a VRM from your computer | A VRM file holds no motion | Save it in **Assets**: it gets a sample walk |
-| **Measure this clip** is off | The item has no feet or no clip | Choose a character with clips |
+| **Measure this clip** is off | The item has no feet, no clip is on the bar, or the clip there grows as it is played | Point at the button: it says which. Choose a character with clips, or attach one to it |
 | The clip is not attached | Too few bone names match | Export it on the same skeleton |
 | **Record video** is off | No clip on the bar, a fight or an effect's room is open, or the browser cannot make H.264 | Point at the button: it says which. Chrome and Edge can record |
 | The video drifts | Wrong **Video FPS** | Correct it, then **Match this frame** again |

@@ -26,7 +26,7 @@ const [studio, { shelfOf }, { RowShelf }, characters, projects, early, sample, v
 )
 const JPEG = (text: string) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from(text)])
 const note = (id: string, text: string, more: Partial<Note> = {}): Note =>
-  ({ id, created: '2026-12-24T08:00:00.000Z', updated: '2026-12-24T08:00:00.000Z', status: 'new', text, item: 'tacet', itemName: 'Tacet', history: [{ at: '2026-12-24T08:00:00.000Z', status: 'new' }], ...more }) as Note
+  ({ id, created: '2026-12-24T08:00:00.000Z', updated: '2026-12-24T08:00:00.000Z', status: 'new', text, item: 'crane', itemName: 'Crane', history: [{ at: '2026-12-24T08:00:00.000Z', status: 'new' }], ...more }) as Note
 const N1 = 'n20261224-080000-aaa', N2 = 'n20261224-090000-bbb', N3 = 'n20261224-100000-ccc'
 const never = { before: async () => undefined, after: async () => {} }
 
@@ -110,7 +110,7 @@ test('what goes of a character is what it names, its pictures and the version in
 
     // One stays: said in the list when it goes into a project that is there. One the project does not have is refused.
     assert.deepEqual((await pack(s, p, { without: [begun] })).list.characters!.map((c) => c.id), [done])
-    assert.deepEqual((await pack(s, p, { without: [done, begun], into: { project: 'studio-demo', characters: true } })).list.into!.without, [done, begun])
+    assert.deepEqual((await pack(s, p, { without: [done, begun], into: { project: 'harbour', characters: true } })).list.into!.without, [done, begun])
     await assert.rejects(pack(s, p, { without: ['c_aaaaaaaa'] }), /UNKNOWN_MODEL/)
     // What tells one time from another: a change of a character or of a note, and nothing else.
     const was = besideIn(all.list), now = () => besideOf(s, p, [], true)

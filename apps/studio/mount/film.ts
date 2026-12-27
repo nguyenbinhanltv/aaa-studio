@@ -7,12 +7,15 @@ import type { AgentHost } from "../agent/act";
 import { canFilm, canHear } from "../video/codec";
 import type { FilmHost } from "../video/record";
 import { offWhy } from "../ui/button";
+import { part } from "../ui/chunks";
 import type { Command } from "../ui/commands";
 import { lockWhileBusy } from "../ui/progress";
 import { computed, every, signal } from "../ui/store";
 import { job } from "../ui/tasks";
 import type { Cast } from "./cast";
 import type { Player, Replay, Shell, Timeline } from "./parts";
+
+const filmChunk = part(() => import("../video/film"));
 
 export function filming(o: Omit<FilmHost, "tl" | "replay"> & {
   replay: Pick<Replay, "film" | "heard" | "heldAt">;
@@ -22,6 +25,10 @@ export function filming(o: Omit<FilmHost, "tl" | "replay"> & {
   vfx: Pick<Player, "onRow">;
   /** On the camera's bar (mount/topbar.ts). */
   button: HTMLButtonElement;
+  /** The material mode on stage, by name; nothing in Original (../rig.ts). */
+  look(): string;
+  /** How many parts of the model are put away (../characters/hidden.ts). */
+  hidden(): number;
 }): { command: Command; film: AgentHost["film"] } {
   // Until the browser has answered it counts as able: the answer is there before anybody can press.
   const able = signal(true);
@@ -45,7 +52,7 @@ export function filming(o: Omit<FilmHost, "tl" | "replay"> & {
     also: t("film, movie, MP4"),
     enabled: () => !why(),
     why,
-    run: async () => (await import("../video/film")).openFilm({ ...o, item: () => o.cast.item.name }),
+    run: async () => (await filmChunk()).openFilm({ ...o, item: () => o.cast.item.name }),
   });
   return {
     command,

@@ -13,9 +13,10 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../../", import.meta.url));
 import { selectedPackage } from "./selected-package.mjs";
 import { checkSources } from "./sources-check.mjs";
+import { sourceFile } from "../../apps/api/registry.ts";
 const { id, base, config } = selectedPackage();
 const file = resolve(root, base + "/catalog/assets.json");
-const read = (p) => readFileSync(resolve(root, p));
+const read = (p) => readFileSync(sourceFile(id, p));
 function walk(dir) {
   return readdirSync(resolve(root, dir), { withFileTypes: true }).flatMap(
     (e) => {
@@ -60,7 +61,7 @@ function describe(path) {
 }
 if (process.argv.includes("--write")) {
   for (const source of optional)
-    if (!existsSync(resolve(root,source)))
+    if (!existsSync(sourceFile(id, source)))
       throw Error("Install external file before indexing " + source);
   const assets = sources.map(describe);
   if (new Set(assets.map((a) => a.id)).size !== assets.length)
@@ -84,7 +85,7 @@ for (const entry of assets) {
   if (keys.has(entry.id) || !/^[a-z0-9-]{1,64}$/.test(entry.id))
     throw Error("Invalid asset ID " + entry.id);
   keys.add(entry.id);
-  if (!existsSync(resolve(root, entry.source))) {
+  if (!existsSync(sourceFile(id, entry.source))) {
     if (!optional.has(entry.source)) throw Error("Missing " + entry.source);
     missing++;
   } else {

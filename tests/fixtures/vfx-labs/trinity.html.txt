@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="vi">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Vesper · Tam Ấn</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: auto;
+      max-width: 1470px;
+      padding: 2.3vw;
+      background: #090b15;
+      color: #f7f0e4;
+      font: 14px system-ui;
+      --amber: #ffc37a;
+    }
+    header,
+    nav,
+    footer,
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-wrap: wrap;
+    }
+    header,
+    footer {
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    b,
+    small {
+      color: var(--amber);
+      font: 600 12px monospace;
+      letter-spacing: 1.4px;
+    }
+    h1 {
+      margin: 3px 0;
+      font: 450 35px system-ui;
+    }
+    button,
+    select {
+      background: #1f2337;
+      border: 1px solid #383d53;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+      padding: 9px 12px;
+      border-radius: 7px;
+    }
+    button:hover,
+    button[aria-pressed="true"] {
+      background: #382a26;
+      color: var(--amber);
+      border-color: #bc865a;
+    }
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 287px;
+      gap: 14px;
+    }
+    aside,
+    section {
+      background: #111524;
+      border-radius: 14px;
+      border: 1px solid #2a3046;
+      overflow: hidden;
+      min-width: 0;
+    }
+    #view {
+      display: block;
+      width: 100%;
+      height: clamp(280px, 39vw, 558px);
+    }
+    nav,
+    aside {
+      padding: 14px;
+    }
+    #seek {
+      flex: 1;
+      min-width: 85px;
+    }
+    #play {
+      background: var(--amber);
+      color: #1f1520;
+      width: 72px;
+    }
+    input {
+      accent-color: var(--amber);
+    }
+    input[type="color"] {
+      width: 48px;
+      cursor: pointer;
+    }
+    #layers {
+      margin: 0 14px 12px;
+    }
+    #layers button {
+      font-size: 13px;
+    }
+    aside .row {
+      margin: 10px 0;
+    }
+    aside button,
+    aside select {
+      padding: 7px;
+      font-size: 13px;
+    }
+    label,
+    output,
+    p {
+      color: #bdc6da;
+      line-height: 1.5;
+    }
+    hr {
+      margin: 13px 0;
+      border: 0;
+      border-top: 1px solid #32374c;
+    }
+    #pad {
+      width: 164px;
+      display: block;
+      margin: auto;
+      background: #060810;
+      touch-action: none;
+      cursor: crosshair;
+      border-radius: 8px;
+    }
+    #hint {
+      margin: 0 14px 16px;
+    }
+    footer {
+      margin-top: 14px;
+    }
+    #report {
+      font-size: 13px;
+      margin: 0 14px 14px;
+      font-family: monospace;
+      display: block;
+    }
+    #stamp {
+      display: block;
+      margin-top: 10px;
+    }
+    @media (max-width: 890px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+      #pad {
+        width: 210px;
+      }
+      h1 {
+        font-size: 28px;
+      }
+      header {
+        gap: 5px;
+      }
+      nav {
+        padding: 9px;
+        gap: 5px;
+      }
+      button,
+      select {
+        padding: 7px;
+      }
+      output {
+        font-size: 12px;
+      }
+    }
+  </style>
+  <header>
+    <div>
+      <small>VESPER　/　VFX STUDIO　　 41 — 50</small>
+      <h1>Tam Ấn</h1>
+    </div>
+    <div class="row" id="names"></div>
+    <div class="row">
+      <label><input type="checkbox" id="gray" /> Thang xám</label
+      ><label><input type="checkbox" id="lock" /> Khóa máy</label>
+    </div>
+  </header>
+  <main>
+    <section>
+      <canvas id="view"></canvas>
+      <nav>
+        <button id="play">Phát</button
+        ><select id="speed" aria-label="Tốc độ">
+          <option value=".25">0.25×</option>
+          <option value=".5" selected>0.5×</option>
+          <option value="1">1×</option></select
+        ><input
+          id="seek"
+          type="range"
+          min="0"
+          max="3800"
+          value="1580"
+          aria-label="Thời gian"
+        /><output id="time"></output>
+      </nav>
+      <div class="row" id="layers"></div>
+      <p id="hint"></p>
+      <hr />
+      <nav>
+        <b>50　ĐÁNH GIÁ</b><button id="review">So 3 mốc</button
+        ><button id="bench">Đo 30 khung</button
+        ><button id="export">Tải báo cáo</button>
+      </nav>
+      <output id="report"
+        >Chọn một phép đo để xem số liệu ở kích thước hiện tại.</output
+      >
+    </section>
+    <aside>
+      <b>49　CẤU HÌNH CHIÊU</b>
+      <div class="row">
+        <label>Màu <input type="color" id="tint" /></label
+        ><label>Điểm sáng <input id="accent" type="color" /></label>
+      </div>
+      <label
+        >Chạm　<input
+          id="strike"
+          type="range"
+          min=".8"
+          max="2"
+          step=".01" /><span id="at"></span
+      ></label>
+      <br /><label
+        >Độ mở　<input id="spread" type="range" min=".6" max="1.25" step=".01"
+      /></label>
+      <div class="row">
+        <button id="save">Tải JSON</button><button id="load">Nạp JSON</button
+        ><input type="file" id="file" hidden accept=".json" /><label
+          ><input id="hit" type="checkbox" checked /> Trúng</label
+        >
+      </div>
+      <hr />
+      <b>42　THƯ VIỆN NÉT CỌ</b>
+      <div class="row">
+        <select id="mask" aria-label="Texture"></select
+        ><button id="png">Tải PNG</button><button id="import">Nạp PNG</button
+        ><input type="file" accept="image/png" id="asset" hidden />
+      </div>
+      <canvas id="pad" width="512" height="512"></canvas>
+      <div class="row">
+        <label
+          >Cỡ　<input type="range" id="size" min="3" max="70" value="21"
+        /></label>
+      </div>
+      <label
+        >Sắc độ　<input id="value" type="range" min="0" max="255" value="250"
+      /></label>
+      <div class="row">
+        <button id="erase" aria-pressed="false">Tẩy</button
+        ><button id="undo">Hoàn tác</button
+        ><button id="reset">Khôi phục</button>
+      </div>
+      <output id="stamp"
+        >Tải PNG để giữ nét vẽ. JSON lưu thông số riêng.</output
+      >
+    </aside>
+  </main>
+  <footer>
+    <small>THREE.JS　×　GLSL</small
+    ><label
+      >Nền
+      <select id="bg">
+        <option value="#080c20">Đêm</option>
+        <option value="#868699">Xám</option>
+        <option value="#ecdcca">Sáng</option>
+      </select></label
+    >
+  </footer>
+  <script>
+    /*BUNDLE*/
+  </script>
+</html>

@@ -65,7 +65,8 @@ export function sceneHandle(o: {
     },
     dummy: o.wantDummy,
     spin: (on: boolean) => ((cam.spin = on), o.sync()),
-    weapon: () => ({ visible: cast.stand.holder.visible, ...cast.stand.size }),
+    /** `turned`: how far its turntable has turned it (radians). */
+    weapon: () => ({ visible: cast.stand.holder.visible, turned: cast.stand.holder.rotation.y, ...cast.stand.size }),
     // Studio v3 N1: the shared stage, for tests/studio-stagekit.mjs.
     stage: () => {
       const kit = stage.book.kit;
@@ -144,9 +145,11 @@ export function testHandle(o: { hooks: Pick<RenderHooks, "intact" | "rows">; fau
     /** U4.1: the scene's render hooks in the order they run, with how many each id holds, and whether the scene's two
      *  callbacks are still the registry's. */
     renderHooks: () => ({ intact: o.hooks.intact(), rows: o.hooks.rows() }),
-    /** Show a message as the Studio does (apps/studio/toast.ts); `action` is the label of a button that only closes it. */
-    toast: (text: string, says: { error?: boolean; action?: string; ms?: number } = {}) =>
-      void toast(text, { error: says.error, ms: says.ms, action: says.action ? { label: says.action, run: () => {} } : undefined }),
+    /** Show a message as the Studio does (apps/studio/toast.ts); `action` is the label of a button that only closes it, or of two. */
+    toast: (text: string, says: { error?: boolean; action?: string | [string, string]; ms?: number } = {}) => {
+      const close = (label: string) => ({ label, run: () => {} });
+      toast(text, { error: says.error, ms: says.ms, action: Array.isArray(says.action) ? [close(says.action[0]), close(says.action[1])] : says.action ? close(says.action) : undefined });
+    },
     errors: {
       /** What the channel showed as messages (the last 20): where, the message, when. */
       list: () => o.faults.map((f) => ({ ...f })),

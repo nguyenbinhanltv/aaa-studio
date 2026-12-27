@@ -23,7 +23,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: landing
-          image: ghcr.io/nguyenbinhanltv/aaa-studio:RELEASE
+          image: ghcr.io/nguyenbinhanltv/aaa-studio-online:RELEASE
           args: [landing]
           env: [{ name: PORT, value: "8080" }]
           ports: [{ name: http, containerPort: 8080 }]

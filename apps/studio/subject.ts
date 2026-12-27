@@ -33,8 +33,11 @@ export interface SubjectKind {
   seek(t: number): void;
   /** "Tại chỗ" on or off; every kind is told, so the setting holds when the item changes. */
   inPlace(on: boolean): void;
-  /** Back to the stance before a clip, nothing left from the last one (before each clip Quét tất cả measures). */
+  /** Back to the stance before a clip, nothing left from the last one. */
   settle(): void;
+  /** What `now` does not tell of where it stands: which round of a walk it is in, how its hair and cloth hang. What this
+   *  gives back puts that there again, once the same clip is back on. */
+  keep?(): () => void;
 }
 
 /** A clip that borrows the bar while it is on (apps/studio/inspect.ts, apps/studio/vfx/player.ts): false and undefined
@@ -74,10 +77,14 @@ const NAMES = {
   leftLowerArm: ["lower_arml", "leftlowerarm", "leftforearm", "j_bip_l_lowerarm"],
   leftHand: ["handl", "lefthand", "lefthand", "j_bip_l_hand"],
   leftMiddleProximal: ["middle_proximall", "leftmiddleproximal", "lefthandmiddle1", "j_bip_l_middle1"],
+  leftIndexProximal: ["index_proximall", "leftindexproximal", "lefthandindex1", "j_bip_l_index1"],
+  leftLittleProximal: ["little_proximall", "leftlittleproximal", "lefthandpinky1", "j_bip_l_little1"],
   rightUpperArm: ["upper_armr", "rightupperarm", "rightarm", "j_bip_r_upperarm"],
   rightLowerArm: ["lower_armr", "rightlowerarm", "rightforearm", "j_bip_r_lowerarm"],
   rightHand: ["handr", "righthand", "righthand", "j_bip_r_hand"],
   rightMiddleProximal: ["middle_proximalr", "rightmiddleproximal", "righthandmiddle1", "j_bip_r_middle1"],
+  rightIndexProximal: ["index_proximalr", "rightindexproximal", "righthandindex1", "j_bip_r_index1"],
+  rightLittleProximal: ["little_proximalr", "rightlittleproximal", "righthandpinky1", "j_bip_r_little1"],
 } as const;
 export type ArmBone = keyof typeof NAMES;
 
@@ -97,7 +104,7 @@ function armsBy(skins: readonly T.SkinnedMesh[], bone: (name: ArmBone) => T.Obje
     const upper = bone(`${side}UpperArm`),
       lower = bone(`${side}LowerArm`),
       hand = bone(`${side}Hand`);
-    return upper && lower && hand ? { upper, lower, hand, finger: bone(`${side}MiddleProximal`) } : null;
+    return upper && lower && hand ? { upper, lower, hand, finger: bone(`${side}MiddleProximal`), index: bone(`${side}IndexProximal`), little: bone(`${side}LittleProximal`) } : null;
   };
   const left = arm("left"),
     right = arm("right"),
@@ -166,6 +173,7 @@ export function subjects(o: { kinds: readonly SubjectKind[]; clocks: readonly ((
       for (const k of kinds) k.inPlace(on);
     },
     settle: () => current()?.settle(),
+    keep: () => current()?.keep?.() ?? (() => {}),
     bones: () => o.bones(),
     /** Ankle and toe of each foot of the subject's skeleton, or null. */
     feet: () => feetOf(o.bones()),

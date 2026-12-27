@@ -3,7 +3,7 @@
 // characters, practice, effects, audio and environment are optional capabilities in their own modules.
 
 /** What project.json may declare (apps/api/registry.ts CAPABILITIES). */
-export type Capability = 'vfx-library' | 'vfx-jobs' | 'asset-budgets' | 'practice' | 'avatar' | 'audio'
+export type Capability = 'vfx-jobs' | 'asset-budgets' | 'practice' | 'avatar' | 'audio'
 
 /** Metadata is safe to read before creating any renderer, audio context or worker (the registry's Package). */
 export interface Project {
@@ -65,7 +65,7 @@ export interface StudioServices {
   }
 }
 
-export type {Clip, SceneItem, CameraFrame, Contributions, ProjectStage} from "./scene"
+export type {Clip, SceneItem, CameraFrame, CameraLens, Contributions, ProjectStage} from "./scene"
 export type {CharacterEntry, EquipmentModel, VrmRow, VrmCharacter, MotionPlayer, RigMotion, Rig, Stand, Showcase, CharactersCapability} from "./characters"
 export type {PracticeFighter, FighterBuilder, FighterEntry, FighterData, FighterMove, FighterAction, FighterPick, FighterSound, FighterInput, PressResult, PracticeHost, PracticeBoss, PracticeSlot, PracticeCapability} from "./practice"
 export type {Arena, ArenaId, Ground, EnvironmentCapability} from "./environment"

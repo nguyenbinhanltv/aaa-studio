@@ -15,7 +15,7 @@ description: "Where every request from the Character workshop begins: work only 
 | --- | --- |
 | `project.json` | 今の状態（正本）。読むだけにします |
 | `project.prev.json` | 1つ前の世代。アプリが管理します |
-| `project.request.json` | 作業中だけある、依頼の前の状態。アプリが中断のときに戻すためのもので、触りません |
+| `project.request.json` | 依頼の前の状態。`begin` で作られ、このキャラクターの次の依頼が始まるまで残ります。中断のときや、ユーザーが依頼を取り消すときにアプリが戻すためのもので、触りません |
 | `assets/`・`images/`・`documents/` | `project.json` が並べるファイル。並べていないファイルはアプリが片付けます |
 | `work/` | 作業用の場所。Blend や途中のファイルは `work/<作業名>/` に置きます |
 | `thumb/` | ホームのサムネ。触りません |
@@ -35,7 +35,7 @@ description: "Where every request from the Character workshop begins: work only 
 | いつ | コマンド（`begin` の `report` にそのまま入っています） |
 | --- | --- |
 | 手順が変わるたび | `progress … --step 今の番号/全体の数 --line "1行の状況"` |
-| 登録が済んだら | `complete …`（次の工程が壊れる不足があれば理由が返ります。足してからもう一度） |
+| 登録が済んだら | `complete …`（次の工程が壊れる不足があれば理由が返ります。足してからもう一度。`same` が返ったら、その名前のものは依頼の前と同じままです。ユーザーにそう伝えます） |
 | 続けられないとき | `fail … --reason "ユーザーが読む短い理由"` |
 
 - 終了コード2で「中断されました」が返ったら、ユーザーが作業を止めています。すぐにやめ、途中の結果を登録しません。

@@ -52,6 +52,7 @@ Any call of [the API](../http-api.md) may be refused because of who asks and how
 | `EXTRA_FILE` | 422 | The published folder holds a file the package does not name. | Restore the store from a backup. |
 | `forbidden` | 403 | This file cannot be opened. | A character serves only the files it lists. A write from the Studio's server wants the header X-Studio: 1. |
 | `FORBIDDEN` | 403 | This key, or this caller, may not make this call. | See who may make it in the description of the API. The Studio's own routes answer only this computer, and want the header X-Studio: 1. |
+| `hosted` | 403 | This step runs on your own machine, not on the server. | Open the project in the Studio on your own machine. |
 | `in_use` | 409 | Some files are in use, so the character could not be deleted. Close other apps (such as Blender) and try again. | Nothing was deleted. |
 | `internal` | 500 | Something went wrong. Please try again. | If it stays, see the server's output. |
 | `INTERNAL` | 500 | Something went wrong in the server. | Try again. If it stays, see the server's output. |
@@ -74,7 +75,7 @@ Any call of [the API](../http-api.md) may be refused because of who asks and how
 | `MODEL_IN_USE` | 409 | The project still uses this model, or a package, a review or a job does. | Take it out of the list first. Nothing was deleted. |
 | `NAME_TAKEN` | 409 | A project of this name is here already. | Use that one, or choose another name. |
 | `NEWER_PART` | 409 | This part of the document was saved by a newer version of the Studio. | Update the program. |
-| `NO_BACKUP` | 422 | There is no copy of that revision. | Use one of the revisions in "backups" of the document. |
+| `NO_BACKUP` | 422 | That save is not kept any more. | The history of the project lists the saves that are. |
 | `NO_SUCH_FRAME` | 422 | The clip has no such frame, or the effect has no clip to begin in: it plays on every clip, or goes with the move. | Name the clip with the frame. A clip has the frames 0 to "frames" less one; the contents of the project list them. |
 | `NO_SUCH_PASSAGE` | 409 | The note does not hold these words exactly once. | Read the settings of the project again and copy the passage as it stands, long enough to be the only one. |
 | `no_vrm` | 409 | There is no VRM to export yet. | The character needs its last step, and an author in its information. |
@@ -86,13 +87,14 @@ Any call of [the API](../http-api.md) may be refused because of who asks and how
 | `NOT_IN_INBOX` | 422 | There is no such file in the inbox of the project. | Put the file in the inbox folder, which the settings of the project name, and give its name alone. |
 | `NOT_PLACED` | 422 | Nothing is placed under this id. | Read the settings of the project for the ids of the effects and the sounds placed in it. |
 | `not_ready` | 409 | The result is not complete yet. Register what the next step needs, then complete again. | See the text of the request. |
+| `nothing_kept` | 409 | The state from before this job is not kept any more. | Only the last job of a character can be taken back, until the next one begins. |
 | `PLAN_EDITS` | 403 | Programs may edit only in an account with Premium. | Tell the user what you want to change. The account page shows the ways to Premium. |
 | `PROFILE_CONFLICT` | 409 | The store knows this project id with another profile. | Use another id, or the store the project was made in. |
 | `PROGRAM_LOOKS` | 403 | The user lets this program only look. | Tell the user what you want to change. They let it edit on the page "Programs and keys". |
 | `PROJECT_CONFLICT` | 409 | What the store holds here is not a document of the Studio. | Nothing was overwritten. Check which store this is (AAA_HOME). |
 | `PROJECT_CREATE_FAILED` | 503 | The local API did not make the project. | Check that the local API answers, then try again. |
-| `project_invalid` | 422 | The project.json of this project breaks a rule. | The sentence says which one. Correct the file. |
-| `PROJECT_INVALID` | 422 | The project.json of this project breaks a rule. | The sentence says which one. Correct the file. |
+| `project_invalid` | 422 | A file of this project breaks a rule. | The sentence says which one. Correct the file. |
+| `PROJECT_INVALID` | 422 | A file of this project breaks a rule. | The sentence says which one. Correct the file. |
 | `project_not_authorized` | 403 | The project is on this computer but not in the list that may be opened (AAA_PROJECTS). | Only the owner of the computer changes that list. |
 | `PROJECT_NOT_AUTHORIZED` | 403 | The project is on this computer but not in the list that may be opened (AAA_PROJECTS). | Only the owner of the computer changes that list. |
 | `project_not_found` | 404 | This project is not on this computer. | List the projects to see their ids. |
@@ -103,6 +105,7 @@ Any call of [the API](../http-api.md) may be refused because of who asks and how
 | `PROJECT_UNSUPPORTED` | 404 | The project has only project.json; its Studio part (studio/index.ts) is missing. | Add `projects/<id>/studio/index.ts` and name it as "integration". |
 | `request_busy` | 409 | Another character is being worked on. Wait until that work is done. | Read requests/current to see which one. |
 | `request_done` | 409 | This request has already ended. | Stop working on it. |
+| `request_waiting` | 409 | A request for this character waits for the agent. Take that request back first. | Read requests/current to see it. |
 | `RESERVED_ASSET` | 422 | This id belongs to the Studio. | Save the document and its models through the editor route, or use another id. |
 | `rigged_model` | 400 | This FBX has bones. Export the meshes without the skeleton. | The workshop makes the skeleton itself, in a later step. |
 | `RIGHTS_DENIED` | 403 | The rights of a file do not allow this. | Only a file with scope "redistributable" goes into a package; the user decides that. |

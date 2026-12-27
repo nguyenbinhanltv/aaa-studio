@@ -81,14 +81,12 @@ const offered = (caps, declared = []) => {
   const a = workspaceAccess(s)
   return ['character', 'charakuru', 'animation', 'vfx', 'sfx', 'library', 'arena'].filter((id) => a.has(id))
 }
-assert.deepEqual(offered({}), ['character', 'animation'], 'a project with no capability: Nhân vật and Hoạt ảnh only')
-assert.deepEqual(offered({ effects: { moves: { a: [] } } }), ['character', 'animation'], 'an empty move list opens no Kỹ năng VFX')
-assert.deepEqual(offered({ effects: { moves: { a: [{}] } } }), ['character', 'animation', 'vfx'])
-assert.deepEqual(offered({ effects: { moves: {}, rooms: [{}] } }), ['character', 'animation', 'library'])
-assert.deepEqual(offered({}, ['vfx-library']), ['character', 'animation', 'library'])
-assert.deepEqual(offered({}, ['avatar']), ['character', 'charakuru', 'animation'])
-assert.deepEqual(offered({ practice, audio }, ['practice', 'audio']), ['character', 'animation', 'sfx', 'arena'])
-assert.deepEqual(offered({ practice, audio }), ['character', 'animation'], 'undeclared practice and audio open nothing')
+assert.deepEqual(offered({}), ['character', 'animation', 'library'], 'a project with no capability: Nhân vật, Hoạt ảnh and the library of effects')
+assert.deepEqual(offered({ effects: { moves: { a: [] } } }), ['character', 'animation', 'library'], 'an empty move list opens no Kỹ năng VFX')
+assert.deepEqual(offered({ effects: { moves: { a: [{}] } } }), ['character', 'animation', 'vfx', 'library'])
+assert.deepEqual(offered({}, ['avatar']), ['character', 'charakuru', 'animation', 'library'])
+assert.deepEqual(offered({ practice, audio }, ['practice', 'audio']), ['character', 'animation', 'sfx', 'library', 'arena'])
+assert.deepEqual(offered({ practice, audio }), ['character', 'animation', 'library'], 'undeclared practice and audio open nothing')
 {
   const s = projectSession(project())
   s.activate()
@@ -96,21 +94,18 @@ assert.deepEqual(offered({ practice, audio }), ['character', 'animation'], 'unde
   assert.match(workspaceAccess(s).why('arena') ?? '', /Phòng tập/, 'a closed workspace says why')
   assert.equal(workspaceAccess(s).why('animation'), undefined)
 }
-// The library of effects: a project made in the Studio lacks it only where the build does. For somebody who only looks it is
-// closed, whatever is declared for the effects placed there.
+// The library of effects is in every project. For somebody who only looks it is closed; the effects placed there show.
 {
   const of = (p) => {
     const s = projectSession(p)
     s.activate()
     s.mount(stage())
     const a = workspaceAccess(s)
-    return [a.has('library'), a.reference, a.why('library')]
+    return [a.has('library'), a.why('library')]
   }
   const made = { ...project(), entry: '/editor.html' }, { markShared } = await import('../apps/studio/project/shared.ts')
-  assert.deepEqual(of(project()), [false, false, 'Dự án chưa có thư viện hiệu ứng'])
-  assert.deepEqual(of(made), [false, false, 'Bản Studio này không có thư viện hiệu ứng'])
-  assert.deepEqual(of({ ...made, capabilities: ['vfx-library'] }), [true, true, undefined])
+  assert.deepEqual([of(project()), of(made)], [[true, undefined], [true, undefined]])
   markShared({ of: 'An', may: 'look' })
-  assert.deepEqual(of({ ...made, capabilities: ['vfx-library'] }), [false, false, 'An chia sẻ dự án này chỉ để xem'])
+  assert.deepEqual(of(made), [false, 'An chia sẻ dự án này chỉ để xem'])
 }
 console.log('project-session: lifecycle, declared capabilities and the workspace gate pass')

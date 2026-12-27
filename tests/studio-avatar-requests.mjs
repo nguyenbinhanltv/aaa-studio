@@ -19,16 +19,24 @@
 //   remake     from a step already passed, on the real store
 //   free       Đã xong: the kind of change, the words (needed), the switch; the copy sends the picture of the view
 //              (PNG, at most 1280 px wide) kept with the character and listed by begin; complete keeps it finished
+//   redo       (HU11) Làm lại biểu cảm with what to change and a picture: the text, begin's one picture, the words still there
+//              after a failure and gone once the agent made new expressions
+//   last job   (HU10) Giữ một bản sao trước puts a copy in the project before the request, which goes to the character
+//              itself; after the job Trước khi làm shows the VRM of before; Trả lại như trước puts project.json back as it
+//              was, byte for byte, and Ctrl+Z the agent's; the lists of the project have both
 //   errors     another character's request while one works (request_busy in the dialog), the local API's {code}
 //              refusal and a server that does not answer (the browser's line), an unknown request id and a wrong state
 //              (Vietnamese words, never a bare HTTP status)
 //   a11y       axe (wcag2a/aa, 2.1, 2.2 aa) on the notices and the dialog: 0 serious or critical
 // Writes <buildDir>/studio-avatar-requests.json.
 //   node tests/studio-avatar-requests.mjs <buildDir>
+// On harbour (tests/lib/harbour.mjs).
+import './lib/harbour.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import { freePort } from './lib/avatar-agent.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
@@ -39,9 +47,9 @@ const outDir = buildDir('node tests/studio-avatar-requests.mjs <buildDir>', true
 const say = (...a) => console.log('[studio-avatar-requests]', ...a)
 const report = {}
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
-// demo-url.mjs gave this process a temporary AAA_HOME: the preview server keeps studio-demo's characters there.
+// demo-url.mjs gave this process a temporary AAA_HOME: the preview server keeps harbour's characters there.
 const home = process.env.AAA_HOME
-const store = path.join(home, 'projects', 'studio-demo', 'avatars')
+const store = path.join(home, 'projects', 'harbour', 'avatars')
 const folderOf = (id) => path.join(store, id)
 const project = (id) => JSON.parse(fs.readFileSync(path.join(folderOf(id), 'project.json'), 'utf8'))
 const { updateCharacter } = await import('../pipelines/avatar/early-store.mjs')
@@ -76,7 +84,7 @@ function age() {
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: await freePort(), strictPort: true }, logLevel: 'error' })
 const base = server.resolvedUrls.local[0]
-const routes = `${base}studio-api/v1/projects/studio-demo/avatars`
+const routes = `${base}studio-api/v1/projects/harbour/avatars`
 const http = async (method, route, body, headers = {}) => {
   const raw = body instanceof Uint8Array
   const r = await fetch(routes + route, { method, headers: { ...(method === 'GET' ? {} : { 'X-Studio': '1' }), ...(body !== undefined && !raw ? { 'Content-Type': 'application/json' } : {}), ...headers }, body: body === undefined ? undefined : raw ? body : JSON.stringify(body) })
@@ -213,7 +221,7 @@ try {
   const clipboard = async () => (await v(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n')
   // U0.5: the server keeps the request before it is copied. Refused (request_busy here), the dialog says why and the
   // clipboard keeps what it held.
-  const requestsRoute = '**/studio-api/v1/projects/studio-demo/avatars/requests'
+  const requestsRoute = '**/studio-api/v1/projects/harbour/avatars/requests'
   await v(() => navigator.clipboard.writeText('giữ nguyên'))
   await page.route(requestsRoute, (route) => (route.request().method() === 'POST' ? route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: { code: 'request_busy' } }) }) : route.fallback()))
   await page.click('[data-dialog="request"] [data-act="copy-request"]')
@@ -248,7 +256,8 @@ try {
   await refresh()
   s = await st()
   const lockUi = await v(() => ({
-    strip: [...document.querySelectorAll('#studio [data-ui="avatar-steps"] [data-step]')].every((b) => b.disabled),
+    // The steps already passed stay open to look at (HU8).
+    strip: [...document.querySelectorAll('#studio [data-ui="avatar-steps"] [data-step]')].every((b) => b.disabled === (b.dataset.state === 'ahead')),
     rename: window.__studio.commands.list().find((c) => c.id === 'avatar.rename').enabled,
     tasks: window.__studio.tasks.list().map((t) => t.label),
     kinds: window.__studio.tasks.list().map((t) => t.kind),
@@ -300,7 +309,7 @@ try {
   await run('ui.show', 'ws:charakuru')
   await refresh()
   s = await st()
-  assert(!s.request && s.place === 'images' && s.log.includes('Xong: sang Bước 2 · Ảnh'), 'complete: ' + JSON.stringify({ place: s.place, log: s.log.slice(0, 4) }))
+  assert(!s.request && s.place === 'images' && s.log.some((l) => /^Agent đã xong: .+ sang Bước 2 · Ảnh\.$/.test(l)), 'complete: ' + JSON.stringify({ place: s.place, log: s.log.slice(0, 4) }))
   say('complete: the dialog closed at begin, the character moved to Ảnh')
 
   // ---- fail
@@ -339,7 +348,7 @@ try {
   await refresh()
   await page.waitForSelector('[data-dialog="request"]', { state: 'detached', timeout: 5000 })
   r = await agent('begin', q.url, q.id)
-  assert(r.code === 2 && (await toasts()).includes('Đã rút lời nhờ.'), 'take back: ' + r.code + ' ' + JSON.stringify(await toasts()))
+  assert(r.code === 2 && (await toasts()).some((t) => t.startsWith('Đã rút lời nhờ: ')), 'take back: ' + r.code + ' ' + JSON.stringify(await toasts()))
   say('take back: Rút lại in the dialog, begin is told to stop')
 
   // ---- time limit: close keeps what the agent saved
@@ -397,6 +406,36 @@ try {
   // Two different VRMs (each is a document of its own, as in tests/avatar-export.mjs).
   await updateCharacter(folderOf(F), (p, f) => sample.rig(p, f, sampleVRM({ name: 'Đã xong F', expressions: false })))
   await updateCharacter(folderOf(F), (p, f) => void sample.expressions(p, f, sampleVRM({ name: 'Đã xong F' })))
+  // HU11: the expressions made again, with what to change and a picture of the figure.
+  {
+    await updateCharacter(folderOf(F), (p) => void (p.app = { ...(p.app || {}), step: 'expressions' }))
+    await refresh()
+    assert(await run('avatar.pick', F))
+    await refresh()
+    await page.waitForFunction(() => window.__studio.avatar.late.probe() && !window.__studio.avatar.stage().loading, null, { timeout: 20000 })
+    const WORDS = '#studio [data-again="expressions-redo"] textarea', words = 'Cười rõ hơn.\nMắt khép ít hơn'
+    const typed = () => v((sel) => document.querySelector(sel).value, WORDS)
+    await page.fill(WORDS, words)
+    await page.click('#studio [data-again="expressions-redo"] [data-cmd="avatar.redoAttach"]')
+    await axe('what to change in the expressions')
+    for (const how of ['fail', 'complete']) {
+      const q = await ask('expressions-redo')
+      assert(q.text.includes('What to change: ' + words + '\nA picture of the current screen is attached'), 'the text of the redo: ' + q.text)
+      const file = path.join(folderOf(F), 'work', 'requests', q.id, 'screen.png')
+      for (let i = 0; i < 50 && !fs.existsSync(file); i++) await page.waitForTimeout(100)
+      const begun = JSON.parse((await agent('begin', q.url, q.id)).out)
+      assert.deepEqual([begun.input, begun.attachments.map((f) => path.resolve(f).toLowerCase())], [{ note: words, attach: true }, [file.toLowerCase()]], 'begin does not give the agent the words and the picture')
+      if (how === 'complete') await updateCharacter(folderOf(F), (p, f) => void sample.expressions(p, f, sampleVRM({ name: 'Đã xong F, lần hai' })))
+      const r = await agent(how, q.url, q.id, ...(how === 'fail' ? ['--reason', 'hết lượt'] : []))
+      assert.equal(r.code, 0, `the redo: ${how} ` + r.err)
+      await refresh()
+      if (how === 'fail') assert(await run('avatar.stop', true))
+      await refresh()
+      assert.equal(await typed(), how === 'fail' ? words : '', `the words after ${how}`)
+    }
+    assert.equal((await st()).place, 'expressions', 'the redo approved something')
+    await run('avatar.redoAttach', false)
+  }
   await updateCharacter(folderOf(F), (p) => void (p.app = { ...(p.app || {}), step: 'review', finished: true }))
   await refresh()
   assert(await run('avatar.pick', F))
@@ -458,24 +497,60 @@ try {
   assert(lost.some((t) => t.includes('Không gửi được ảnh màn hình: Không đọc được hình trên sân')), 'the picture that failed: ' + JSON.stringify(lost))
   for (const step of ['begin', 'complete']) assert.equal((r = await agent(step, q.url, q.id)).code, 0, `free without its picture: ${step} ` + r.err)
   await refresh()
+
+  // ---- the last job on the real store: a copy made first, before and now, taken back and brought again
+  const sha = () => createHash('sha256').update(fs.readFileSync(path.join(folderOf(F), 'project.json'))).digest('hex')
+  const all = async () => (await st()).characters.map((c) => c.name)
+  const lastJob = (side) => page.waitForFunction((side) => window.__studio.avatar.lastJob().kept?.side === side, side, { timeout: 15000 })
+  const stands = (url) => page.waitForFunction((url) => { const p = window.__studio.avatar.late.probe(); return p && !window.__studio.avatar.stage().loading && (p.url === url[0]) === url[1] }, url, { timeout: 20000 })
+  await page.fill('#studio [data-field="free-text"]', 'Tóc đỏ hơn')
+  await frames()
+  const known = await all()
+  q = await ask('free', { edit: () => page.click('[data-dialog="request"] [data-hook="request-keep"]') })
+  const copies = (await all()).filter((n) => !known.includes(n))
+  assert(copies.length === 1 && copies[0].startsWith('Đã xong F, trước khi nhờ: Đã xong, '), 'the copy made first: ' + JSON.stringify(copies))
+  assert.equal((await http('GET', '/requests/current')).json.characterId, F, 'the request went to the copy')
+  const shas = [sha()]
+  assert.equal((r = await agent('begin', q.url, q.id)).code, 0, 'last job: begin ' + r.err)
+  await updateCharacter(folderOf(F), (p, f) => void sample.expressions(p, f, sampleVRM({ name: 'Đã xong F, tóc đỏ' })))
+  assert.equal((r = await agent('complete', q.url, q.id)).code, 0, 'last job: complete ' + r.err)
+  shas.push(sha())
+  assert.notEqual(shas[1], shas[0])
+  await refresh()
+  await page.waitForFunction(() => window.__studio.avatar.lastJob().can && window.__studio.avatar.late.probe(), null, { timeout: 20000 })
+  await stands(['', false])
+  const red = await v(() => window.__studio.avatar.late.probe().url)
+  assert.equal(await run('avatar.before', 'other'), true)
+  await stands([red, false])
+  assert.equal(await run('avatar.takeBack', true), true)
+  await lastJob('before')
+  assert.equal(sha(), shas[0], 'the character is not byte for byte as it was before the job')
+  await stands([red, false])
+  await v(() => document.activeElement?.blur())
+  await page.keyboard.press('Control+z')
+  await lastJob('after')
+  assert.equal(sha(), shas[1], 'Ctrl+Z does not give the agent\'s work back byte for byte')
+  await stands([red, true])
+  report.lastJob = { copy: copies[0], shas }
+  say('last job: “' + copies[0] + '” first; before, now; taken back and brought again, the same bytes')
   assert(await run('avatar.pick', A))
   await refresh()
   report.free = { picture: size, skill: 'shape' }
   say('free: words needed, kind of change, the picture', `${size.w}x${size.h}`, 'kept and listed by begin; request_busy in words')
 
   // ---- errors in words
-  await page.route('**/studio-api/v1/projects/studio-demo/avatars', (route) => route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ code: 'UNAUTHORIZED', requestId: 'r1', retryable: false, fieldErrors: [] }) }))
+  await page.route('**/studio-api/v1/projects/harbour/avatars', (route) => route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ code: 'UNAUTHORIZED', requestId: 'r1', retryable: false, fieldErrors: [] }) }))
   await refresh()
   const keyLine = await v(() => document.querySelector('#studio [data-pane="workshop"] [role="alert"]')?.textContent)
-  await page.unroute('**/studio-api/v1/projects/studio-demo/avatars')
-  await page.route('**/studio-api/v1/projects/studio-demo/avatars', (route) => route.abort('connectionrefused'))
+  await page.unroute('**/studio-api/v1/projects/harbour/avatars')
+  await page.route('**/studio-api/v1/projects/harbour/avatars', (route) => route.abort('connectionrefused'))
   await refresh()
   const downLine = await v(() => document.querySelector('#studio [data-pane="workshop"] [role="alert"]')?.textContent)
-  await page.unroute('**/studio-api/v1/projects/studio-demo/avatars')
-  await page.route('**/studio-api/v1/projects/studio-demo/avatars', (route) => route.fulfill({ status: 502, contentType: 'text/html', body: '<h1>Bad gateway</h1>' }))
+  await page.unroute('**/studio-api/v1/projects/harbour/avatars')
+  await page.route('**/studio-api/v1/projects/harbour/avatars', (route) => route.fulfill({ status: 502, contentType: 'text/html', body: '<h1>Bad gateway</h1>' }))
   await refresh()
   const gatewayLine = await v(() => document.querySelector('#studio [data-pane="workshop"] [role="alert"]')?.textContent)
-  await page.unroute('**/studio-api/v1/projects/studio-demo/avatars')
+  await page.unroute('**/studio-api/v1/projects/harbour/avatars')
   await refresh()
   const fine = await v(() => document.querySelector('#studio [data-pane="workshop"] [role="alert"]')?.hidden)
   q = await ask('images') // A is back at Nguồn

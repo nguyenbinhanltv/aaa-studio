@@ -17,6 +17,7 @@ import type { EffectSource, Outcome } from "./source";
 import type { RoomView } from "./viewport";
 import type { CastRoom, RoomInfo } from "../../../packages/project-api/effects";
 import type { PadInfo } from "./paintpad";
+import { part, ways, why } from "../ui/chunks";
 import { commands } from "../ui/commands";
 import { reported } from "../ui/errors";
 import { button } from "../ui/button";
@@ -26,6 +27,10 @@ import { input as textBox, searchField } from "../ui/field";
 import { h } from "../ui/dom";
 import { int } from "../ui/table";
 import { trackUnsaved } from "../project/session";
+import type { Actions } from "../toast";
+
+const roomsChunk = part(() => import("./rooms")),
+  viewportChunk = part(() => import("./viewport"));
 
 /** Every room counts its frames at this rate. */
 const ROOM_FPS = 60;
@@ -50,13 +55,6 @@ const roomCommand = (cmd: string, title: string) => {
 
 /** What a room's command takes now: the words on its buttons, or nothing listed for a field (apps/studio/agent/act.ts). */
 export const roomChoices = (cmd: string) => [...(roomRuns.get(cmd)?.keys() ?? [])].map((takes) => ({ takes, is: takes }));
-
-/** Save `data` as a file called `name` (a room's JSON or PNG export). */
-export function download(name: string, data: Blob) {
-  const a = h("a", { download: name, href: URL.createObjectURL(data) });
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-}
 
 /** Put the room's scene in the frame its lab opened on (`pose`), then fix what three.js sorts transparent parts by.
  *  three.js computes a bounding sphere the first time an object is drawn and keeps it: an InstancedMesh's or a
@@ -180,13 +178,13 @@ export interface RoomHost {
   /** The project's rooms and the ones it supplies itself (its effects capability). */
   rooms: readonly RoomInfo[];
   castRoom?(id: string): Promise<CastRoom | undefined>;
-  /** The project declares the reference library ("vfx-library"): every room of it opens, listed or not (rooms.ts). */
+  /** The library is open here: every room of it opens, listed or not (rooms.ts). */
   library?: boolean;
   /** The game's playback rate (without an argument, just read it): 0 while a room is open, back after. */
   rate(r?: number): number;
   /** A short message; `error` for a room that could not open or close cleanly, with **Thử lại** for one that could
-   *  not open (apps/studio/toast.ts). */
-  toast(text: string, o?: { error?: boolean; action?: { label: string; run(): void } }): () => void;
+   *  not open, and **Tải lại trang** beside it when a file of the page did not come (apps/studio/toast.ts). */
+  toast(text: string, o?: { error?: boolean; action?: Actions }): () => void;
   /** Sample the room's frames in the Lab's cost meter (apps/studio/perf.ts watch); returns the undo. */
   watch(scene: T.Scene): () => void;
   /** Studio v3 W6: a room is about to open; the rooms belong to the Thư viện VFX, which shows their panel. */
@@ -224,9 +222,6 @@ let roomMode: StageMode = (() => {
     return "dark";
   }
 })();
-
-/** Why something failed, in words for a toast. */
-const reason = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** What opening a room has done so far: each part is filled in as it is made, so a throw at any step undoes exactly
  *  what was done (U0.4, docs/research/studio-features.md, Rooms L1-L2). */
@@ -274,7 +269,8 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
         return t("Drawing in {rooms} (keep it with Export PNG)", { rooms: drawnIn().map((id) => host.rooms.find((r) => r.id === id)?.title ?? id).join(", ") });
       },
       changed: () => drawnIn().length > 0,
-      into() {}, // the project's document has no place for a picture
+      outside: true, // the project's document has no place for a picture
+      into() {},
       discard() {
         // Thrown away with the page, which goes next: it is not asked about twice.
         untrack?.();
@@ -302,13 +298,13 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
       teardown(job);
       // U1.2: the message offers the same open again (a chunk or a file that did not load may load now). The command
       // that asked for the room rejects with the same error, already shown (apps/studio/ui/errors.ts).
-      host.toast(t("Could not open the room {x}: {e}", { x: job.room ? job.room.title : `"${id}"`, e: reason(e) }), { error: true, action: { label: t("Try again"), run: () => void openQueued(id, state).catch(() => {}) } });
+      host.toast(t("Could not open the room {x}: {e}", { x: job.room ? job.room.title : `"${id}"`, e: why(e) }), { error: true, action: ways(e, () => void openQueued(id, state).catch(() => {})) });
       throw reported(e);
     }
   }
   async function mountRoom(job: Opened, state: unknown) {
     const id = job.id;
-    const [{ room: factory }, { roomViewport }] = await Promise.all([import("./rooms"), import("./viewport")]);
+    const [{ room: factory }, { roomViewport }] = await Promise.all([roomsChunk(), viewportChunk()]);
     const make = await factory(id, host.rooms, host.castRoom, host.library);
     const view = (job.view = roomViewport(host.viewport));
     const room = (job.room = make());
@@ -454,7 +450,7 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
       },
       slider(cmd, label, range, set, title) {
         const out = h("output");
-        const s = slider({ label, look: "native", ...range, attrs: { data: { cmd } }, onInput: (to) => void commands.run(cmd, to) });
+        const s = slider({ label, look: "native", ...range, attrs: { title, data: { cmd } }, onInput: (to) => void commands.run(cmd, to) });
         const paint = () => (out.textContent = String(s.value()));
         roomValues.set(cmd, (to) => {
           if (!Number.isFinite(Number(to))) return;
@@ -630,7 +626,7 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
     player.changed?.(null);
     if (e === null) return;
     console.error(e);
-    host.toast(t("The room {title} did not close cleanly: {e}", { title: o.room.title, e: reason(e) }), { error: true });
+    host.toast(t("The room {title} did not close cleanly: {e}", { title: o.room.title, e: why(e) }), { error: true });
   }
   // One open or close at a time.
   const queued = <A extends unknown[], R>(f: (...a: A) => Promise<R>) => (...a: A) => {

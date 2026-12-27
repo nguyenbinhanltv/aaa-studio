@@ -1,13 +1,10 @@
 // Studio v2 A5: part qa of tests/studio-workshops.mjs (the testing tools, apps/studio/qa.ts and apps/studio/perfhud.ts).
+// On harbour; the hit-stop and the shake of a fight are measured in the tests of Studio Demo.
 //
-// Hit-stop and shake: since 2026-12-21 the fighter is the stand-in (projects/studio-demo/content/practice/stand-in.ts),
-// which has no attack, so __studio.qa.probe() measures none: no stops, the 150 fixed steps run out with hit-stop on or
-// off alike, and the camera's eye does not shake at shake 1 or 0 (under 1e-4 m); the hit-stop and shake switches still
-// reach the probe. The test checks that, until a new fighter brings an attack to measure again.
-// Perf HUD: open, 10 s of a looping move (the Tacet Construct's parry) make at most 40 mutation records under the strip
+// Perf HUD: open, 10 s of a looping move (the crane's, a layer of it off and on each second) make at most 40 mutation records under the strip
 // (at least 5: it is live) and no childList record; the draw calls and triangles it shows are those of the frame it names. GPU memory
-// (estimated): the same item chosen twice gives the same gpuBytes; tacet, hiyuki, tacet are logged. "P" writes one PNG
-// of the drawing buffer's size, not one colour; a run of 60 fixed steps of the parry writes 60 files numbered 1 to 60;
+// (estimated): the same item chosen twice gives the same gpuBytes; crane, keeper, crane are logged. "P" writes one PNG
+// of the drawing buffer's size, not one colour; a run of 60 fixed steps of a move writes 60 files numbered 1 to 60;
 // two pictures of the pure frame sample, held, match (their sha256 is recorded; the GPU is not bit-identical between
 // draws, so the gate is the pixels).
 // The QA bundle written on one page and read on a new one gives back the same state (L7's StudioState), hit-stop and
@@ -45,52 +42,35 @@ export async function qaPart({ open, base, report, outDir }) {
     const page = await open(base + 'studio')
     const ev = (fn, arg) => page.evaluate(fn, arg)
     const wait = (ms) => page.waitForTimeout(ms)
-    await ev(() => window.__studio.choose('tacet'))
-    await page.waitForFunction(() => window.__studio.now().name === 'Idle', null, { timeout: 60000 })
+    await ev(() => window.__studio.choose('crane'))
+    await page.waitForFunction(() => window.__studio.state().item === 'crane', null, { timeout: 60000 })
     await wait(1200)
-
-    // ---- Hit-stop and shake: the stand-in fighter has no attack to measure ----
-    await check('hitstop and shake', async () => {
-      const probe = () => ev(() => window.__studio.qa.probe())
-      const on = await probe()
-      await ev(() => window.__studio.commands.run('arena.hitstop', false))
-      const off = await probe()
-      await ev(() => window.__studio.commands.run('arena.hitstop', true))
-      await ev(() => window.__studio.commands.run('arena.shake', 0))
-      const still = await probe()
-      await ev(() => window.__studio.commands.run('arena.shake', 1))
-      fs.writeFileSync(path.join(outDir, 'studio-workshops-qa-probe.json'), JSON.stringify({ on, off, still }))
-      r.hitstop = { move: on.name, on: on.steps, off: off.steps, stopSteps: on.stopSteps, stops: on.stops, firstHit: on.hitAt }
-      r.shake = Object.fromEntries(['eyeSd', 'shakeSd', 'studioSd', 'samples'].map((k) => [k, { one: on[k], zero: still[k] }]))
-      console.log('qa hitstop', JSON.stringify(r.hitstop), 'shake', JSON.stringify(r.shake))
-      assert.deepEqual([on.stop, off.stop, still.shake, on.shake], [true, false, 0, 1], 'the hit-stop and shake switches do not reach the probe')
-      assert.deepEqual([on.stops, on.stopSteps, off.stops], [[], 0, []], 'the stand-in reports hit-stops: ' + JSON.stringify(r.hitstop))
-      assert.deepEqual([on.steps, off.steps], [150, 150], 'a move ended without an attack: ' + JSON.stringify(r.hitstop))
-      assert(on.shakeSd < 1e-4 && still.shakeSd < 1e-4, 'the camera shook without an attack: ' + JSON.stringify(r.shake))
-    })
 
     // ---- Perf HUD ----
     await check('perf hud', async () => {
     await ev(() => window.__studio.commands.run('perf.hud', true))
-    await ev(() => window.__studio.commands.run('fx.loop', 'parry'))
+    await ev(() => window.__studio.commands.run('fx.loop', 'raise'))
     await wait(600)
     const hud = await ev(async () => {
       const root = document.querySelector('#studio [data-hook="perf-hud-row"]')
       let records = 0, childList = 0
       const o = new MutationObserver((l) => { records += l.length; childList += l.filter((m) => m.type === 'childList').length })
       o.observe(root, { subtree: true, childList: true, attributes: true, characterData: true })
-      await new Promise((r) => setTimeout(r, 10000))
+      // The lamp's cone goes and comes back each second: another count of draw calls for the strip to tell.
+      for (let i = 0; i < 10; i++) {
+        window.__studio.skill.setLayer('lamp', i % 2 === 1)
+        await new Promise((r) => setTimeout(r, 1000))
+      }
       o.disconnect()
       const s = window.__studio.perf.hud()
       return { records, childList, text: s.text, shown: s.shown, open: s.open, visible: root.querySelector('[data-hook="perf-hud"]').checkVisibility() }
     })
-    await ev(() => window.__studio.commands.run('fx.loop', 'parry'))
+    await ev(() => window.__studio.commands.run('fx.loop', 'raise'))
     const nums = hud.text.replace(/\u202f/g, '').match(/(\d+) FPS · (\d+) lệnh vẽ · (\d+) tam giác · (\d+) shader · GPU ~([\d.]+) MB ước lượng/)
     r.hud = { records: hud.records, childList: hud.childList, text: hud.text, frame: hud.shown?.frame }
     console.log('qa hud', JSON.stringify(r.hud))
     assert(hud.open && hud.visible, 'the HUD is not shown')
-    // At most four writes a second (rule R2). The strip writes only a changed string: the construct's parry changes its
-    // draw calls less than Qingxiao's chain did, so the floor only says the strip is live.
+    // At most four writes a second (rule R2); at least one for every other change of the picture, or the strip is not live.
     assert(hud.records <= 40 && hud.records >= 5, 'HUD mutation records in 10 s: ' + hud.records)
     assert.equal(hud.childList, 0, 'HUD childList records')
     assert(nums, 'HUD text: ' + hud.text)
@@ -105,8 +85,8 @@ export async function qaPart({ open, base, report, outDir }) {
       await wait(1500)
       return ev(() => window.__studio.perf.memory())
     }
-    const a = await mem('tacet'), b = await mem('tacet')
-    const walk = [await mem('tacet'), await mem('hiyuki'), await mem('tacet')]
+    const a = await mem('crane'), b = await mem('crane')
+    const walk = [await mem('crane'), await mem('keeper'), await mem('crane')]
     r.memory = { twice: [a.gpuBytes, b.gpuBytes], walk: walk.map((m) => ({ gpuBytes: m.gpuBytes, geometries: m.geometries, textures: m.textures, programs: m.programs })), parts: a.parts }
     console.log('qa memory', JSON.stringify(r.memory))
     assert.equal(a.gpuBytes, b.gpuBytes, 'the same item twice gives two gpuBytes')
@@ -131,14 +111,14 @@ export async function qaPart({ open, base, report, outDir }) {
     }, png.toString('base64'))
     r.shot = { file: p.shot.file, size: pngSize(png), buffer: p.size, colours, sha256: p.shot.sha256 }
     console.log('qa shot', JSON.stringify(r.shot))
-    assert(p.shot.file.includes('/') && /^tacet-[a-z0-9_]+-f\d+\.png$/.test(path.basename(p.shot.file)), 'shot name ' + p.shot.file)
+    assert(p.shot.file.includes('/') && /^crane-[a-z0-9_]+-f\d+\.png$/.test(path.basename(p.shot.file)), 'shot name ' + p.shot.file)
     assert.deepEqual(r.shot.size, { w: p.size.w, h: p.size.h }, 'the PNG is not the drawing buffer\'s size')
     assert(colours > 1, 'the PNG is one colour')
     })
 
     // ---- 60 fixed steps ----
     await check('sequence', async () => {
-    await ev(() => window.__studio.fx('parry'))
+    await ev(() => window.__studio.fx('raise'))
     await wait(2500)
     const run = await ev(() => window.__studio.qa.sequence(60))
     const frames = run.map((s) => s.frame)
@@ -154,7 +134,7 @@ export async function qaPart({ open, base, report, outDir }) {
 
     // ---- A pure source, twice ----
     await check('pure', async () => {
-    await ev(() => window.__studio.choose('tacet'))
+    await ev(() => window.__studio.choose('crane'))
     await wait(800)
     const src = await ev(async () => {
       const v = window.__studio.vfx
@@ -206,13 +186,13 @@ export async function qaPart({ open, base, report, outDir }) {
     await check('bundle', async () => {
     await ev(async () => {
       const s = window.__studio
-      s.choose('hiyuki')
+      s.choose('keeper')
       const until = performance.now() + 60000
       while (s.now().name !== 'idle' && performance.now() < until) await new Promise((r) => setTimeout(r, 100))
       await new Promise((r) => setTimeout(r, 1200))
       s.arena('neutral-grid:dark') // outside the Phong tap only the shared stage comes back from a state (N1); Toi differs from the default Sang
       s.shot('portrait') // N1's shots: full, portrait, back (close is gone)
-      s.tl.pick('HYK_A2')
+      s.tl.pick('HBR_H2')
       s.tl.seek(0.5)
       await s.commands.run('arena.hitstop', false)
       await s.commands.run('arena.shake', 0.5)
@@ -223,8 +203,8 @@ export async function qaPart({ open, base, report, outDir }) {
     assert.equal(bundle.schema, 'vesper-studio-qa')
     assert.equal(bundle.version, 1)
     // The state is L7's StudioState (apps/studio/state.ts, __studio.snapshot()).
-    assert(bundle.state.v === 2 && bundle.state.item === 'hiyuki' && bundle.state.arena === 'neutral-grid:dark' && bundle.state.shot === 'portrait', 'the state in the bundle: ' + JSON.stringify(bundle.state))
-    assert(bundle.state.clip === 'HYK_A2' && Math.abs(bundle.state.t - 0.5) < 1e-3, 'the clip and time in the bundle: ' + JSON.stringify(bundle.state))
+    assert(bundle.state.v === 2 && bundle.state.item === 'keeper' && bundle.state.arena === 'neutral-grid:dark' && bundle.state.shot === 'portrait', 'the state in the bundle: ' + JSON.stringify(bundle.state))
+    assert(bundle.state.clip === 'HBR_H2' && Math.abs(bundle.state.t - 0.5) < 1e-3, 'the clip and time in the bundle: ' + JSON.stringify(bundle.state))
     assert(bundle.shots.every((s) => /^[0-9a-f]{64}$/.test(s.sha256)), 'bundle shots')
     await page.close()
     const fresh = await open(base + 'studio')
@@ -238,7 +218,7 @@ export async function qaPart({ open, base, report, outDir }) {
     const back = await fresh.evaluate(async (b) => {
       const res = await window.__studio.qa.load(b)
       await new Promise((r) => setTimeout(r, 800))
-      // HIYUKI's clips are in once her model is (she is the first item, still loading on a new page).
+      // The keeper's clips are in once the model is (the first item, still loading on a new page).
       const until = performance.now() + 60000
       while (window.__studio.qa.state().clip !== b.state.clip && performance.now() < until) await new Promise((r) => setTimeout(r, 200))
       return { res, state: window.__studio.qa.state(), tuning: window.__studio.qa.tuning() }
