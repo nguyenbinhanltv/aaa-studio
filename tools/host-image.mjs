@@ -1,19 +1,22 @@
 // The folder a server runs the Studio from (docs/planning/deploy.md): the two builds, apps/host/server.ts in one file, and
 // only the files it reads or imports while it runs. The Dockerfile copies it into the image; tests/hosted.mjs runs it too.
 //   node tools/host-image.mjs <new folder>
+//   node tools/host-image.mjs --check <folder>   only the last look, at a folder that is there
 // Private models never go in, also when this machine has them: a file the catalogues call optional is taken out of the
-// build, and the script stops if a VRM or one of those files is left anywhere.
+// build, and the script stops if a VRM or one of those files is left anywhere. So it does for a motion file that
+// packages/animation/PROVENANCE.json has no record of: whoever adds one says first where it comes from.
 import { build } from 'esbuild'
 import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 
 const root = resolve(import.meta.dirname, '..')
+const only = process.argv[2] === '--check', given = process.argv[only ? 3 : 2], out = given && resolve(given)
 process.chdir(root)
-const out = process.argv[2] && resolve(process.argv[2])
-if (!out || existsSync(out)) {
-  console.error(out ? out + ' is already there' : 'usage: node tools/host-image.mjs <new folder>')
+if (!out || existsSync(out) !== only) {
+  console.error(!out ? 'usage: node tools/host-image.mjs [--check] <folder>' : out + (only ? ' is not there' : ' is already there'))
   process.exit(2)
 }
 const copy = (from, to = from) => {
@@ -21,6 +24,10 @@ const copy = (from, to = from) => {
   cpSync(from, join(out, to), { recursive: true, dereference: true })
 }
 const json = (path) => JSON.parse(readFileSync(path, 'utf8'))
+if (only) {
+  look()
+  process.exit()
+}
 
 // The three builds: the Studio, the front page, and the docs beside it (apps/docs, a package with packages of its own).
 if (!existsSync('apps/docs/node_modules')) {
@@ -59,16 +66,12 @@ copy('apps/package.json')
 copy('apps/api/library.json') // the effects of the library, which registry.ts reads
 
 // The installed projects as the registry reads them: the manifest, the files it asks for, the catalogue. No content.
-const optional = new Set()
-for (const id of existsSync('projects') ? readdirSync('projects') : []) {
-  const at = 'projects/' + id + '/'
-  if (!existsSync(at + 'project.json')) continue
+for (const at of projects()) {
   const manifest = json(at + 'project.json')
   for (const f of ['project.json', 'index.html', 'studio/index.ts', manifest.catalog, 'catalog/assets.json', 'catalog/contents.json', 'catalog/sources.json', 'catalog/budgets.json'])
     if (f && existsSync(at + f)) copy(at + f)
-  if (existsSync(at + 'catalog/sources.json')) for (const f of json(at + 'catalog/sources.json').optional ?? []) optional.add(f)
 }
-for (const f of optional) rmSync(join(out, 'dist/studio', f.replace(/^public\//, '')), { force: true })
+for (const f of optional()) rmSync(join(out, 'dist/studio', f.replace(/^public\//, '')), { force: true })
 
 // The documents, which an agent reads at /mcp (apps/mcp/pages.ts).
 for (const f of readdirSync('docs', { recursive: true, encoding: 'utf8' })) if (f.endsWith('.md')) copy(join('docs', f))
@@ -76,12 +79,29 @@ for (const f of readdirSync('docs', { recursive: true, encoding: 'utf8' })) if (
 // The reference effects and their cards; the material samples stay out (vendor/README.md).
 for (const f of ['vendor/00gamedevs', 'vendor/eteru', 'vendor/thumbs', 'vendor/README.md', 'LICENSES']) copy(f)
 
-const files = readdirSync(out, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name))
-const names = new Set([...optional].map((f) => basename(f)))
-const wrong = files.filter((f) => /\.(vrm|blend|fbx|env|pem|key)$/i.test(f) || names.has(basename(f)))
-if (wrong.length) {
-  console.error('host-image: these may not be in an image:\n  ' + wrong.join('\n  '))
-  process.exit(1)
-}
+const files = look()
 const mb = files.reduce((n, f) => n + statSync(f).size, 0) / 2 ** 20
 console.log(`host-image: ${files.length} files, ${mb.toFixed(1)} MB, from npm: ${[...npm].join(', ')}`)
+
+/** The folders of the installed projects. */
+function projects() {
+  return existsSync('projects') ? readdirSync('projects').map((id) => 'projects/' + id + '/').filter((at) => existsSync(at + 'project.json')) : []
+}
+/** The files that a project calls optional: a private model. */
+function optional() {
+  return projects().map((at) => at + 'catalog/sources.json').filter((f) => existsSync(f)).flatMap((f) => json(f).optional ?? [])
+}
+/** The files of the folder. Stops at one that may not be in an image. */
+function look() {
+  const files = readdirSync(out, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name))
+  const names = new Set(optional().map((f) => basename(f)))
+  // A motion is known by its bytes: a build gives it another name. A record says who made it, where it is from and under what
+  // licence. The kit's walk is the only one that may leave open where it is from.
+  const known = new Set(json('packages/animation/PROVENANCE.json').files.filter((r) => r.author && r.licence && (r.source || r.file === 'packages/avatar/assets/elyth-base-walk.vrma')).map((r) => r.sha256))
+  const wrong = files.filter((f) => /\.(vrm|blend|fbx|env|pem|key)$/i.test(f) || names.has(basename(f)))
+  const unknown = files.filter((f) => /\.(vrma|bvh)$/i.test(f) && !known.has(createHash('sha256').update(readFileSync(f)).digest('hex')))
+  if (wrong.length) console.error('host-image: these may not be in an image:\n  ' + wrong.join('\n  '))
+  if (unknown.length) console.error('host-image: packages/animation/PROVENANCE.json has no full record of these motions:\n  ' + unknown.join('\n  '))
+  if (wrong.length + unknown.length) process.exit(1)
+  return files
+}

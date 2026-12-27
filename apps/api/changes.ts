@@ -76,15 +76,16 @@ export const agentCommand = z.discriminatedUnion('action', [
 export type Work = z.infer<typeof agentCommand> | ({ action: 'change' } & z.infer<typeof changesInput>)
 
 /** What no tool changes, but a project that comes again does (delivery.ts): the name of an asset, whether an asset is in the
- *  project ("removed": it was taken out), the part of a tool as one value, and a place of the motion check marked as meant. */
-const MORE = ['asset-name', 'asset', 'part', 'meant'] as const
+ *  project ("removed": it was taken out), the part of a tool as one value, a place of the motion check marked as meant, and a
+ *  motion that a character was given. */
+const MORE = ['asset-name', 'asset', 'part', 'meant', 'given'] as const
 /** One change as it is told and written down: what, of which thing, and from what to what where that is one value. */
 export const Told = z
   .strictObject({
     change: z.enum([...(Object.keys(CHANGES) as (keyof typeof CHANGES)[]), ...MORE]),
-    id: z.string().describe('The sound\'s level, the model, the name of the preset, the id of the placed effect or sound, of the mark, or the effect; the asset; the part of a tool; "note" for the project\'s note.'),
+    id: z.string().describe('The sound\'s level, the model, the name of the preset, the id of the placed effect or sound, of the mark, or the effect; a motion given, as "<item> <motion>", or the item alone for how far its arms hang from the body; the asset; the part of a tool; "note" for the project\'s note.'),
     name: z.string().optional(),
-    where: z.strictObject({ effect: z.string().optional(), sound: z.string().optional(), item: z.string(), itemName: z.string().optional(), clip: z.string().optional(), frame: z.number().int().optional() }).optional().describe('Of a placed effect or sound: its id in the library, the item it is on, its clip, and the frame it begins at. Of a mark: the item, the clip and the worst frame.'),
+    where: z.strictObject({ effect: z.string().optional(), sound: z.string().optional(), item: z.string(), itemName: z.string().optional(), clip: z.string().optional(), frame: z.number().int().optional() }).optional().describe('Of a placed effect or sound: its id in the library, the item it is on, its clip, and the frame it begins at. Of a mark: the item, the clip and the worst frame. Of a motion given: the item.'),
     how: z.enum(['added', 'changed', 'removed']),
     from: z.union([z.string(), z.number()]).optional().describe('What it was: a level, a name, a version, or the words of the note.'),
     to: z.union([z.string(), z.number()]).optional(),
@@ -103,7 +104,7 @@ type Kind = Told['change']
 export type Key = { change: Kind; id: string }
 /** A document, whatever tells the versions of its models apart. */
 type Any = Joinable<any>
-const PART = { level: 'cue-levels', 'skill-preset': 'vfx.presets', 'shader-preset': 'shader.presets', 'placed-effect': 'vfx.placed', effect: 'vfx.effects', 'placed-sound': 'sfx.placed', meant: 'motion.meant' } as const
+const PART = { level: 'cue-levels', 'skill-preset': 'vfx.presets', 'shader-preset': 'shader.presets', 'placed-effect': 'vfx.placed', effect: 'vfx.effects', 'placed-sound': 'sfx.placed', meant: 'motion.meant', given: 'motion.given' } as const
 const KIND = new Map(Object.entries(PART).map(([kind, part]) => [part as string, kind as keyof typeof PART]))
 const inPart = (kind: Kind): kind is keyof typeof PART => kind in PART
 /** What stands in a map of the document by its name. */
@@ -248,12 +249,18 @@ function placedAs(value: unknown) {
   const { effect, sound, item, clip, frame } = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>, text = (v: unknown) => (typeof v === 'string' ? clean(v) : undefined)
   return { effect: text(effect), sound: text(sound), item: text(item), clip: text(clip), frame: Number.isSafeInteger(frame) ? (frame as number) : undefined }
 }
+/** What the characters of the workshop are called, by their ids. */
+export type Names = ReadonlyMap<string, { label: string }>
 /** What it says can always be written down (Told), whatever stands in the document: else a revision could not be undone. */
-function told(p: string, key: Key, was: any, now: any, models: Any['models'] = []): Told {
+function told(p: string, key: Key, was: any, now: any, models: Any['models'] = [], characters?: Names): Told {
   const how = was === undefined ? 'added' : now === undefined ? 'removed' : 'changed'
   const words = (v: unknown) => (typeof v === 'string' ? clean(v) : v)
   const say = (name: string | undefined, from: unknown, to: unknown) =>
     ({ ...key, ...(name !== undefined && { name: words(name) }), how, ...(from !== undefined && { from: words(from) }), ...(to !== undefined && { to: words(to) }) }) as Told
+  const on = (item: string) => {
+    const name = items(p).find((i) => i.id === item)?.name ?? models.find((m) => 'model:' + m.id === item)?.label ?? characters?.get(item.replace(/^avatar:/, ''))?.label
+    return { item, ...(name && { itemName: clean(name) }) }
+  }
   switch (key.change) {
     case 'note':
       return say(undefined, ...(differing(was, now).map((t) => t || undefined) as [unknown, unknown]))
@@ -273,8 +280,12 @@ function told(p: string, key: Key, was: any, now: any, models: Any['models'] = [
     case 'placed-sound': {
       const { item, clip, frame, ...of } = placedAs(now ?? was), kind = key.change === 'placed-effect' ? 'effect' : key.change === 'placed-sound' ? 'sound' : undefined, id = kind && of[kind]
       if ((kind && !id) || !item) return say(undefined, undefined, undefined)
-      const name = items(p).find((i) => i.id === item)?.name ?? models.find((m) => 'model:' + m.id === item)?.label
-      return { ...say((kind === 'effect' ? effects(p) : sounds(p)).find((x) => x.id === id)?.name ?? id, undefined, undefined), where: { ...(kind && { [kind]: id }), item, ...(name && { itemName: clean(name) }), ...(clip && { clip, ...(frame !== undefined && { frame }) }) } }
+      return { ...say((kind === 'effect' ? effects(p) : sounds(p)).find((x) => x.id === id)?.name ?? id, undefined, undefined), where: { ...(kind && { [kind]: id }), ...on(item), ...(clip && { clip, ...(frame !== undefined && { frame }) }) } }
+    }
+    case 'given': {
+      // Its key says whose it is and which, whatever stands under it; the item alone is how far the arms hang (motions.ts).
+      const [item, motion] = key.id.split(/ (.*)/s), { name } = (now ?? was ?? {}) as { name?: unknown }
+      return { ...say(motion && ((typeof name === 'string' && name) || motion), undefined, undefined), where: on(item) }
     }
     case 'effect':
       return say(effects(p).find((e) => e.id === key.id)?.name, undefined, undefined)
@@ -284,7 +295,7 @@ function told(p: string, key: Key, was: any, now: any, models: Any['models'] = [
 }
 
 /** Each of these things in words: from what it was to what it is. */
-export const tell = (p: string, keys: Key[], a: Any, b: Any) => keys.map((key) => told(p, key, read(a, key), read(b, key), b.models))
+export const tell = (p: string, keys: Key[], a: Any, b: Any, characters?: Names) => keys.map((key) => told(p, key, read(a, key), read(b, key), b.models, characters))
 
 // ---- The inbox ------------------------------------------------------------------------------------------------------
 /** Where files for a project are put, for add_model to take one by its name: no tool takes a path. */

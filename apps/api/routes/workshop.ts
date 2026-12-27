@@ -2,6 +2,8 @@
 // the local API and on the Studio's server alike; the handlers are the engine's own (avatar/server-*.mjs).
 import { z } from 'zod'
 import { digest } from '../db.ts'
+import { MOTION_ID, MotionChange, NewMotion, WhichMotions } from '../motions.ts'
+import { rights } from '../rights.ts'
 import { AT, VRM, route, time, whole, type Route } from './route.ts'
 
 const A = '/studio-api/v1/projects/{project}/avatars'
@@ -151,6 +153,17 @@ const Settings = z.strictObject({
   onboardedVersion: z.string().nullable(),
 })
 const settings = Settings.extend({ dataDir: z.string() }).strict()
+const Motion = z
+  .strictObject({
+    id: z.string(),
+    name: z.string(),
+    url: z.string(),
+    createdAt: z.string(),
+    sha256: digest.optional().describe('Of the file; missing when the file itself is.'),
+    rights,
+    takenOut: z.string().optional().describe('When it was taken out; missing for one that is not.'),
+  })
+  .meta({ id: 'MotionFile', description: 'A motion file of the project, with what it may be used for and who made it.' })
 const ok = z.strictObject({ ok: z.literal(true) })
 const text = (what: string) => z.string().describe(what)
 
@@ -175,6 +188,16 @@ const early = {
   proportion: { bodyScale: 1, bodyOff: zero, headScale: 1, headOff: zero },
 }
 const asked = { id: R, characterId: C, kind: 'models', from: 'images', to: 'candidates', stage: 'copied', steps: ['Send the 8 images to Tripo', 'Generate the head mesh', 'Generate the body mesh', 'Receive and register the models'], index: -1, line: '', progress: 0, error: null, input: {}, createdAt: DAY, updatedAt: DAY }
+const MOTION = { motion: z.string().regex(MOTION_ID).describe('The id of the motion.') }
+const wave = {
+  id: M,
+  name: 'Wave',
+  url: `/studio-api/v1/projects/my-game/avatars/motions/${M}.vrma`,
+  createdAt: DAY,
+  sha256: '7c1b9e52a4f0836d7c1b9e52a4f0836d7c1b9e52a4f0836d7c1b9e52a4f0836d',
+  rights: { scope: 'private', author: '', source: '', licence: '' },
+}
+const made = { scope: 'redistributable', author: 'Maker', source: 'https://example.com/wave', licence: 'CC0' }
 const versions = { id: C, name: 'Knight', status: 'active', current: 1, versions: [{ version: 1, hash: VRM, bytes: 904812, created: AT, url: URL + '/versions/1.vrm' }] }
 const BROKEN = ['broken', 'broken_file', 'missing_file'] as const
 const CHANGES = [...BROKEN, 'busy', 'conflict', 'locked'] as const
@@ -587,22 +610,52 @@ export const WORKSHOP = {
   'motions.list': route({
     ...REST, ...READ, ...at('/motions'), method: 'GET', agent: 'look', remote: true,
     does: 'The motions of the project to try a character with.',
-    answer: z.array(z.strictObject({ id: z.string(), name: z.string(), url: z.string(), createdAt: z.string() })),
-    example: { answer: [{ id: M, name: 'Wave', url: `/studio-api/v1/projects/my-game/avatars/motions/${M}.vrma`, createdAt: DAY }] },
+    query: WhichMotions.shape,
+    answer: z.array(Motion),
+    errors: ['bad_request', 'broken_motions'],
+    example: { answer: [wave] },
   }),
   'motions.add': route({
     ...REST, ...WRITE, ...at('/motions'), agent: 'never',
     does: 'Adds a motion.',
-    query: { name: z.string().optional() },
+    more: 'Say who made it, under which licence, and what it may be used for, as far as it is known. A file of which nothing is said is "private": only for this project.',
+    query: NewMotion.shape,
     body: { type: 'application/octet-stream', is: 'the VRMA file' },
     status: 201,
-    answer: z.strictObject({ id: z.string(), name: z.string(), url: z.string() }),
-    example: { query: { name: 'Wave' }, file: 'wave.vrma', answer: { id: M, name: 'Wave', url: `/studio-api/v1/projects/my-game/avatars/motions/${M}.vrma` } },
+    answer: Motion,
+    errors: ['RIGHTS_INCOMPLETE', 'broken_motions'],
+    example: { query: { name: 'Wave' }, file: 'wave.vrma', answer: wave },
+  }),
+  'motions.change': route({
+    ...REST, ...WRITE, ...at('/motions/{motion}'), method: 'PATCH', agent: 'never',
+    does: 'Changes the name of a motion, or what is known of its maker and what it may be used for. Send only what changes; the rights go together.',
+    params: MOTION,
+    body: MotionChange,
+    answer: Motion,
+    errors: ['invalid_name', 'RIGHTS_INCOMPLETE', 'broken_motions'],
+    example: { params: { motion: M }, body: { name: 'Wave', rights: made }, answer: { ...wave, rights: made } },
+  }),
+  'motions.delete': route({
+    ...REST, ...WRITE, ...at('/motions/{motion}'), method: 'DELETE', agent: 'never',
+    does: 'Takes a motion out of the project; restore puts it back, with the same id and the same file.',
+    more: 'A hosted Studio keeps it as long as a deleted character, which the plan of the account says, and then takes it away for good. Until then its file counts to the storage.',
+    params: MOTION,
+    answer: ok.extend({ id: z.string() }).strict(),
+    errors: ['broken_motions'],
+    example: { params: { motion: M }, answer: { ok: true, id: M } },
+  }),
+  'motions.restore': route({
+    ...REST, ...WRITE, ...at('/motions/{motion}/restore'), agent: 'never',
+    does: 'Puts back a motion that was taken out.',
+    params: MOTION,
+    answer: Motion,
+    errors: ['broken_motions'],
+    example: { params: { motion: M }, answer: { ...wave, rights: made } },
   }),
   'motions.file': route({
     ...REST, ...READ, ...at('/motions/{motion}.vrma'), method: 'GET', agent: 'never',
     does: 'The file of a motion.',
-    params: { motion: z.string().regex(/^m_[0-9a-f]{10}$/) },
+    params: MOTION,
     answer: { type: 'model/gltf-binary', is: 'the VRMA' },
     example: { params: { motion: M } },
   }),

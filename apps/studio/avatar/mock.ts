@@ -409,7 +409,7 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
     },
     listMotions: async () => motions.map((m) => ({ ...m })),
     async addMotion(file, name) {
-      const m = { id: "m_" + token(8), name: (name ?? "").replace(/\.vrma$/i, "").trim().slice(0, 80) || "Chuyển động " + (motions.length + 1), url: URL.createObjectURL(file), createdAt: now() };
+      const m = { id: "m_" + token(8), name: (name ?? "").replace(/\.vrma$/i, "").trim().slice(0, 80) || "Chuyển động " + (motions.length + 1), url: URL.createObjectURL(file), createdAt: now(), rights: { scope: "private" as const, author: "", source: "", licence: "" } };
       motions.push(m);
       return { ...m };
     },

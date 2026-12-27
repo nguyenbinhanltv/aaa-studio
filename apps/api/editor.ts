@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
-import type { Joinable } from '../../packages/project-api/join.ts'
+import { entriesFit, type Joinable } from '../../packages/project-api/join.ts'
 import { digest, ensure, ensureRoom, Fault, fingerprint, hash, id, nameOf, objectOf, type Store, type Tx } from './db.ts'
 import { home, peek, withStore } from './local.ts'
 import { addRevision, inspect, keeping, register, sealed, type Keep } from './catalog.ts'
@@ -26,7 +26,8 @@ const model = z.object({ id, label: short, rev: positive }).strict()
 // The working document (docs/architecture/local.md#working-document). The shared part is the note, labels, removed
 // catalog items, the view and uploaded models; the revision, backups and permissions are the store's. Each tool's data
 // is a part, extensions[id] = { version, data } (apps/studio/project/extensions.ts). The server checks a part's id,
-// version and size, never its data, and keeps every part it is sent or already holds, so a new tool needs no change here.
+// version and size, of a long one also the size of each entry, never its data, and keeps every part it is sent or already
+// holds, so a new tool needs no change here.
 const PART_LIMIT = 500000 // a string's length, other data's JSON length
 const PARTS = 64
 /** The most saved models of a project. */
@@ -47,7 +48,7 @@ function parts(input: unknown): Parts {
       Number.isInteger(version) && (version as number) >= 1 && (version as number) <= 1e6 && data !== undefined && !Object.keys(rest).length,
       'BAD_EXTENSION',
     )
-    ensure(measure(data) <= PART_LIMIT, 'EXTENSION_LIMIT')
+    ensure(measure(data) <= PART_LIMIT && entriesFit(key, { version: version as number, data }), 'EXTENSION_LIMIT')
     out[key] = { version: version as number, data }
   }
   return out
