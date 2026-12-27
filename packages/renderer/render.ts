@@ -80,7 +80,8 @@ export function renderer(o: { canvas?: HTMLCanvasElement; screen?: ScreenPass } 
       field: { value: null },
       refractOn: { value: 0 },
       aspect: { value: 1 },
-      wave: { value: [new T.Vector4(), new T.Vector4()] },
+      // None: a Vector4 of its own accord has the strength 1, which bent the lower left corner of every picture.
+      wave: { value: [new T.Vector4(0, 0, 0, 0), new T.Vector4(0, 0, 0, 0)] },
       ...screen?.uniforms,
     },
     vertexShader:
