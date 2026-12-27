@@ -157,6 +157,8 @@ export interface InspectHost {
   shown: Read<boolean>;
   /** The project's book of characters (its characters capability), whose public GLBs are clip sources. */
   book: readonly CharacterEntry[];
+  /** What the clip on the bar is to its character (apps/studio/mount/motions.ts), under the clip's name. */
+  card: HTMLElement;
 }
 
 export function studioInspect(pane: HTMLElement, host: InspectHost) {
@@ -548,7 +550,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
       ),
     ),
     attachPart = h("section", { class: SECTION }, heading(t("Attach another clip")), sourceSelect.root, file, clipSelect.root, h("div", { class: "flex gap-2 [&>button]:w-auto" }, attachButton, detachButton), said);
-  pane.append(h("section", { class: "flex flex-col gap-1", data: { ui: "clip-facts" } }, clipName, clipFacts), noBones, bonePart, feetPart, attachPart);
+  pane.append(h("section", { class: "flex flex-col gap-1", data: { ui: "clip-facts" } }, clipName, clipFacts, host.card), noBones, bonePart, feetPart, attachPart);
   file.addEventListener("change", () => {
     const f = file.files?.[0];
     file.value = "";

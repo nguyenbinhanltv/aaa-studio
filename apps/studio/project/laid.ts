@@ -1,12 +1,16 @@
-// What is laid on the clips of the project's characters, an entry each: effects (apps/studio/vfx/placed.ts) and sounds
-// (apps/studio/sfx/placed.ts). Kept in this browser as the user goes and saved with the project (parts.ts); on the timeline
-// they are rows (apps/studio/ui/bars.ts).
+// What belongs to the project's characters, an entry each: what is laid on their clips, which are effects
+// (apps/studio/vfx/placed.ts) and sounds (apps/studio/sfx/placed.ts), rows on the timeline (apps/studio/ui/bars.ts), and the
+// motions they were given (apps/studio/motions/given.ts). Kept in this browser as the user goes and saved with the project
+// (parts.ts).
+import { SaidError, t } from "../lang";
 import { onKept, projectKey, tellKept } from "./storage";
 
-/** One that begins on a frame of a clip. */
-export interface Laid {
+export interface OnItem {
   /** The item on the stage, "hiyuki" or "model:<id>". */
   item: string;
+}
+/** One that begins on a frame of a clip. */
+export interface Laid extends OnItem {
   /** The frame of the clip it begins at, at the clip's own rate. */
   frame: number;
   /** On a clip of a saved model: the frame is counted at the rate of its file. One that was placed before the Studio read
@@ -23,10 +27,13 @@ export const text = (v: unknown, most: number) => (typeof v === "string" && v &&
 export const within = (v: unknown, min: number, max: number): v is number => typeof v === "number" && v >= min && v <= max;
 export const frameIn = (v: unknown) => (within(v, 0, 1e6) ? Math.round(v) : 0);
 
-export type LaidStore<T extends Laid> = ReturnType<typeof laid<T>>;
+/** The browser takes no more. Nothing was written then. */
+const isFull = (e: unknown) => e instanceof DOMException && (e.name === "QuotaExceededError" || e.name === "NS_ERROR_DOM_QUOTA_REACHED");
+
+export type LaidStore<T extends OnItem> = ReturnType<typeof laid<T>>;
 /** The entries under one name. `clean`: only what this build knows, inside its range, or null: the project's document may
  *  come from another build. */
-export function laid<T extends Laid>(name: Parameters<typeof projectKey>[0], clean: (v: Record<string, unknown>) => T | null) {
+export function laid<T extends OnItem>(name: Parameters<typeof projectKey>[0], clean: (v: Record<string, unknown>) => T | null) {
   const KEY = () => projectKey(name);
   /** Those on a model that is only on this page, opened from a file: they go with it. */
   const passing = new Map<string, T>();
@@ -50,18 +57,26 @@ export function laid<T extends Laid>(name: Parameters<typeof projectKey>[0], cle
   return {
     /** Every one in the project, by id, in the order they were placed. */
     all: (): ReadonlyMap<string, T> => (passing.size ? new Map([...kept().all, ...passing]) : kept().all),
-    /** Keep `next` under the id, or take it out (null). Whoever shows them hears of it. */
-    keep(id: string, next: T | null) {
-      const mine = next && read1(next);
-      passing.delete(id);
-      if (mine?.item.startsWith("local:")) passing.set(id, mine);
-      else {
-        const raw = { ...kept().raw };
-        if (mine) raw[id] = mine;
+    /** Keep each `next` under its id, or take it out (null): all of them or, when the browser's store is full, none, and it
+     *  throws. Whoever shows them hears of it. */
+    keep(changes: Iterable<readonly [id: string, next: T | null]>) {
+      const raw = { ...kept().raw },
+        on = new Map(passing);
+      for (const [id, next] of changes) {
+        const mine = next && read1(next);
+        on.delete(id);
+        if (mine?.item.startsWith("local:")) on.set(id, mine);
+        else if (mine) raw[id] = mine;
         else delete raw[id];
+      }
+      try {
         if (Object.keys(raw).length) localStorage.setItem(KEY(), JSON.stringify(raw));
         else localStorage.removeItem(KEY());
+      } catch (e) {
+        throw isFull(e) ? new SaidError(t("The browser's storage is full, so nothing was changed. Clear some site data, then try again.")) : e;
       }
+      passing.clear();
+      for (const [id, p] of on) passing.set(id, p);
       tellKept(name);
     },
     /** Called after each change of them, here or by a project that was opened or saved elsewhere. */

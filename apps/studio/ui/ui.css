@@ -65,7 +65,8 @@
 }
 .ui-numfield > .ui-label {
   @apply block min-w-0 truncate text-xs font-normal;
-  flex: 0 0 38%;
+  /* It gives way in the narrowest panel, where a unit and a reset stand in the row too. */
+  flex: 0 1 38%;
 }
 .ui-numfield > input[type="range"] {
   @apply min-w-12 flex-1;

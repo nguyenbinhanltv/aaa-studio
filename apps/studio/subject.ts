@@ -28,6 +28,8 @@ export interface SubjectKind {
   /** Whether the root can travel (a clip with root motion moves it): the floor follows such a root (U2.8). */
   readonly travels: boolean;
   clips(): Clip[];
+  /** One that plays there and that its list leaves out. */
+  hidden?(name: string): Clip | undefined;
   now(): Now;
   play(name: string): void;
   seek(t: number): void;
@@ -144,7 +146,8 @@ export function subjects(o: { kinds: readonly SubjectKind[]; clocks: readonly ((
         const x = c()?.clip(name);
         if (x) return x;
       }
-      return current()?.clips().find((c) => c.name === name);
+      const k = current();
+      return k?.clips().find((c) => c.name === name) ?? k?.hidden?.(name);
     },
     now(): Now {
       for (const c of clocks) {

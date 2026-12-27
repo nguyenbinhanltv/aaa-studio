@@ -5,8 +5,8 @@
 import type { What } from "../../packages/animation/arms";
 import type { Fault } from "./faults";
 import { beginsAt, frameIn, laid, newId, text, within, type Laid } from "./project/laid";
+import { laidSteps } from "./project/laidstep";
 import { projectKey } from "./project/storage";
-import { history } from "./ui/history";
 
 type Where = Pick<Fault, "clip" | "what" | "side" | "from" | "to">;
 /** The same arm, wrong in the same way at the same time. */
@@ -37,10 +37,7 @@ export function mean(item: string, { clip, what, side, from, to, worst, much, al
     // One that no longer holds goes as the new one comes; and of two that overlap, both.
     next: [string, Meant | null][] = marks.map(([id]) => [id, null]);
   if (on) next.push([newId(), { item, clip, what, side, ...beginsAt(item, worst), from, to, much }]);
-  const go = (list: typeof next) => () => list.forEach(([id, m]) => store.keep(id, m)),
-    was = next.map(([id]): (typeof next)[0] => [id, store.all().get(id) ?? null]);
-  go(next)();
-  return history.push({ label: label(on), by: "workspace", undo: go(was), redo: go(next) });
+  return laidSteps(store)(next, { label: label(on), by: "workspace" });
 }
 /** Called after each change of the marks, here or by a project that was opened or saved elsewhere. */
 export const onMeant = store.on;
