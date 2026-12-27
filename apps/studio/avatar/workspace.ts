@@ -185,7 +185,7 @@ export function avatarWorkshop(o: {
   /** The ended jobs of the rows read so far: each is said once. */
   const said = new Set<string>();
   /** The request of the character this page deletes: no row says how that one ended. */
-  let gone: { id: string; end: Ended["end"] } | null = null;
+  let gone: Pick<Ended, "id" | "end" | "discarded"> | null = null;
   /** Say how each job ended since the last read (`list` still holds it), the oldest first: several can end while the page
    *  does not read, its tab hidden. */
   function sayEnds(last: Request | null, now: Request | null, items: Character[]) {
@@ -425,7 +425,7 @@ export function avatarWorkshop(o: {
   async function trash(c: Character) {
     // The server deletes no character an agent works on: its request was not begun, or it had failed.
     const r = request.peek();
-    if (r?.characterId === c.id) gone = { id: r.id, end: r.stage === "failed" ? "failed" : "withdrawn" };
+    if (r?.characterId === c.id) gone = { id: r.id, end: r.stage === "failed" ? "failed" : "withdrawn", discarded: !!r.input.wizard };
     const done = await attempt(t("Could not delete it"), () => api.deleteCharacter(c.id));
     if (!done) return false;
     note(t("Deleted {name}", { name: c.name }));

@@ -60,7 +60,12 @@ const fresh=()=>({version:1,current:null,ended:[],back:{}});
 
 /** How a request ended: taken back before the agent began it, stopped while it worked, failed and closed, closed past its time limit, or finished. */
 const endOf=(r,reason)=>reason==='completed'?'finished':reason==='expired'?'expired':r.stage==='failed'?'failed':RUNNING.includes(r.stage)?'stopped':'withdrawn';
-const endedAs=(r,reason,same=[])=>({id:r.id,characterId:r.characterId,kind:r.kind,end:endOf(r,reason),reason,at:now(),...(same.length?{same}:{})});
+const endedAs=(r,reason,same=[])=>{
+ const end=endOf(r,reason);
+ // An old job must still say what happened after the owner changes modes.
+ const discarded=r.wizard&&(end==='failed'||end==='expired');
+ return {id:r.id,characterId:r.characterId,kind:r.kind,end,reason,at:now(),...(discarded?{discarded:true}:{}),...(same.length?{same}:{})};
+};
 /** The names of what a kind had to make that are there and as they were. */
 const sameIn=(before,after)=>Object.keys(after).filter(k=>after[k]&&after[k]===before[k]);
 
@@ -278,8 +283,8 @@ export class RequestStore{
   });
  }
 
- // A7: close a request past its time limit. What the agent saved stays, as after a failure, and
- // can be taken back; the request ends as `expired` and a later report is told to stop.
+ // A7: close a request past its time limit. The original steps keep partial saves.
+ // Wizard jobs discard them. In both cases a later report is told to stop.
  close(id){
   return this.serial(async()=>{
    const r=this.state.current,lang=await this.language();

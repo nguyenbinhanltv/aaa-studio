@@ -83,6 +83,8 @@ export interface Ended {
   kind: KindId;
   end: End;
   at: string;
+  /** This Wizard job ended before any changes were published. */
+  discarded?: boolean;
   /** What the job had to make again and that is as it was before: pictures by their key, head or body, expressions, model. */
   same?: string[];
 }
@@ -217,7 +219,7 @@ export interface AvatarApi {
   currentRequest(o?: Ask): Promise<Request | null>;
   cancelJob(requestId: string): Promise<null>;
   dismissFailure(requestId: string): Promise<null>;
-  /** Round A7: end a request past its time limit, keeping what the agent saved. */
+  /** End an overdue request. Unpublished Wizard work is discarded. */
   closeRequest(requestId: string): Promise<null>;
   lookBack(id: string, o?: Ask): Promise<Before>;
   takeBack(id: string, job: string, to: Side): Promise<Character>;

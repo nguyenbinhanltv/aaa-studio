@@ -6,6 +6,8 @@ The tests open a build in headless Chrome, muted (`--mute-audio`). They neither 
 
 `node tests/avatar-wizard-proof.mjs` checks the four decisions on the two production meshes and the isolation of an agent’s working folder, using temporary files only. The Wizard case in `apps/api/tests/workshop.test.ts` runs the owner routes, races two decisions, restores a deleted character and checks that private feedback stays outside copies and `.charakit` files.
 
+`node tests/avatar-requests.mjs` runs the agent commands and the image registration script on a Wizard ticket. It checks that the agent gets the working folder and the right reference, that the character ID alone cannot start a job and that only a successful retry publishes the images. The browser test checks the confirmation and the log when a Wizard job fails or expires.
+
 The other Wizard cases in `apps/api/tests/workshop.test.ts` check the one project ticket, stopping, expiry, resuming, changed pixels and the result hash. The scripted build test assembles the model, goes back to the candidates, replaces only the head and checks the body’s placement and appearance after reassembly. The FBX proof changes object numbers, links, vertices, UVs, materials and texture data separately. The complete screen path uses the synthetic samples and temporary home of `tests/studio-avatar-wizard.mjs`. It checks side selection, captures, both destinations of the finished version and declining or accepting a change of version. It sends no pictures or work to an external provider.
 
 ## The full gate

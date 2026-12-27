@@ -215,7 +215,7 @@ try {
         assert.equal(await page.evaluate(() => window.__studio.avatar.state().request), null)
         await run('avatar.meshSource', 'agent')
         await until(() => window.__studio.avatar.early.state().meshSource === 'agent')
-        const job = async (kind, edit, node) => {
+        const begin = async (kind, node) => {
           if (kind === 'regenerate') await cmd('wizard.rebuild').click()
           else await run('avatar.ask', kind)
           const request = page.locator('[data-dialog="request"]')
@@ -229,6 +229,32 @@ try {
           const begun = await post(root + '/begin')
           assert.ok(begun.character.folder.includes('/wizard/'))
           await page.evaluate(() => window.__studio.avatar.refresh())
+          return { root, begun }
+        }
+        // Closing the private workspace throws away the candidate. Even the
+        // tooltip and the job history must agree with the confirmation.
+        const failed = await begin('models', 'hair')
+        await post(failed.root + '/fail', { reason: 'Local sample' })
+        await page.evaluate(() => window.__studio.avatar.refresh())
+        await run('avatar.stop')
+        await until(() => window.__studio.avatar.state().log.some(line => line.includes('trong Wizard gặp lỗi. Nhân vật vẫn như cũ.')))
+        const overdue = await begin('models', 'hair')
+        const ticket = path.join(process.env.AAA_HOME, 'projects', 'harbour', 'avatars', 'request.json')
+        const pending = JSON.parse(fs.readFileSync(ticket, 'utf8'))
+        pending.current.seenAt = new Date(Date.now() - 31 * 60000).toISOString()
+        fs.writeFileSync(ticket, JSON.stringify(pending))
+        await page.evaluate(() => window.__studio.avatar.refresh())
+        const close = cmd('avatar.closeRequest')
+        assert.match(await close.getAttribute('title'), /bỏ phần làm dở/)
+        await close.click()
+        assert.match(await page.getByRole('alertdialog').innerText(), /bỏ phần việc làm dở/)
+        await yes()
+        await until(() => window.__studio.avatar.state().log.some(line => line.includes('Đã đóng việc quá hạn') && line.includes('Nhân vật vẫn như cũ.')))
+        assert.ok(!fs.existsSync(overdue.begun.character.folder))
+        await waitStatus('hair', 'queued')
+
+        const job = async (kind, edit, node) => {
+          const { root, begun } = await begin(kind, node)
           await post(root + '/progress', { step: 1, line: 'Local sample' })
           await updateCharacter(begun.character.folder, edit)
           await post(root + '/complete')

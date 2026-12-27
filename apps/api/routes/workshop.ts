@@ -40,7 +40,8 @@ const Ended = z
   .strictObject({
     id: request,
     kind: z.enum(KIND),
-    end: z.enum(['finished', 'stopped', 'withdrawn', 'failed', 'expired']).describe('finished; stopped by the user while the agent worked, or withdrawn before it began (the character is as it was); failed, and the user closed it; expired: closed after 30 minutes without a report. After the last two the character keeps what the agent saved.'),
+    end: z.enum(['finished', 'stopped', 'withdrawn', 'failed', 'expired']).describe('finished; stopped by the user while the agent worked, or withdrawn before it began (the character is as it was); failed, and the user closed it; expired: closed after 30 minutes without a report. The original steps keep partial saves after failure or expiry.'),
+    discarded: z.boolean().optional().describe('A failed or overdue Wizard job was discarded. The character is unchanged.'),
     at: z.string(),
     same,
   })

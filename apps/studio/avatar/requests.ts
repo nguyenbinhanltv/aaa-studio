@@ -266,7 +266,7 @@ export function requestFlow(c: RequestContext) {
     await c.refresh();
     return true;
   }
-  /** A request past its time limit: end it and keep what the agent saved (asked first while the agent held it). */
+  /** Ask first while the agent holds the request. Only the original steps keep partial saves. */
   async function closeStale(sure = false) {
     const r = c.request.peek();
     if (!r?.stale) return false;
@@ -300,7 +300,7 @@ export function requestFlow(c: RequestContext) {
     const fault = h("p", { data: { hook: "request-fault" }, class: "av-error", role: "alert", hidden: true });
     const stopB = button({ variant: "outline", size: "sm", cmd: "avatar.stop", attrs: { data: { act: "stop" } } }, t("Stop the agent's job"));
     const recopyB = button({ variant: "outline", size: "sm", cmd: "avatar.recopy", attrs: { data: { act: "recopy" }, title: t("Copy the request to the clipboard again") } }, t("Copy again"));
-    const closeB = button({ variant: "outline", size: "sm", cmd: "avatar.closeRequest", attrs: { data: { act: "close" }, title: t("End the overdue job and keep what the agent has saved") } }, t("Close the job"));
+    const closeB = button({ variant: "outline", size: "sm", cmd: "avatar.closeRequest", attrs: { data: { act: "close" } } }, t("Close the job"));
     const text = textarea({ rows: 4, readOnly: true, data: { field: "request-copied" } });
     const textField = field({ label: t("Copied request"), control: text });
     // UX8: how far the agent is, beside the step's button (Tiến trình has the whole list of its steps).
@@ -339,6 +339,7 @@ export function requestFlow(c: RequestContext) {
       put(fault, state === "failed" ? t("The agent reports an error: {error}", { error: r.error?.message ?? "" }) : "");
       recopyB.hidden = r.stage !== "copied";
       closeB.hidden = state !== "stale";
+      if (!closeB.hidden) closeB.title = r.input.wizard ? t("Close the overdue job and discard the unfinished work") : t("End the overdue job and keep what the agent has saved");
       put(stopB, state === "failed" ? t("Close the error") : state === "working" ? t("Stop the agent's job") : t("Withdraw"));
       const tip = state === "failed" ? t("Close the error (Shift+X)") : state === "working" ? t("Stop the agent's job and put the character back (Shift+X)") : t("Withdraw: the character goes back to how it was before you asked (Shift+X)");
       if (stopB.title !== tip) stopB.title = tip;
@@ -399,7 +400,7 @@ export function requestFlow(c: RequestContext) {
     },
     {
       id: "avatar.closeRequest",
-      title: t("Close the overdue job and keep what the agent has saved"),
+      title: t("Close the overdue job"),
       group: GROUP,
       enabled: () => inWs() && !!c.request()?.stale,
       why: () => (!inWs() ? t("only in the Character workshop") : t("only when the agent is overdue")),
