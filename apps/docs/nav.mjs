@@ -23,7 +23,7 @@ export const ABOUT = {
   'reference/agents/look-up': 'Find characters, clips, frames, effects and sounds, and give the user a link.',
   'reference/agents/pictures': 'Take a picture of an item at a frame, and ask the page what no tool answers.',
   'reference/agents/sides': 'Which picture shows a fault, up to four sides in one, and the same spot again after a repair.',
-  'reference/agents/looks': 'A picture in clay or as triangles, and with parts of the model put away.',
+  'reference/agents/looks': 'A picture in clay or as triangles, with parts of the model put away, or without perspective.',
   'reference/agents/motion': 'Find a hand bent back or an arm inside the body in every clip, and check a clip you changed.',
   'reference/agents/film': 'Make an MP4 of a clip, with its effects and its sound.',
   'reference/agents/sounds': 'Put a sound of the library on a frame of a clip, move it and take it out.',

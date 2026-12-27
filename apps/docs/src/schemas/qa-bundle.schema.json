@@ -53,6 +53,7 @@
         "mode": { "enum": ["base", "wire", "clay", "weight", "segment"], "description": "The material mode of the Rig tab, when it is not Original (`base`)." },
         "bone": { "type": "string", "description": "The bone whose weights show, in the mode `weight`." },
         "hide": { "type": "array", "items": { "type": "string" }, "description": "The parts of the model that are hidden, by the ids of their materials." },
+        "row": { "type": "string", "pattern": "^(shader|rig):", "description": "The setting a link or a note is about, in the Shader or the Rig tab: `shader:<material>|<uniform>`, `rig:<mesh>|<blendshape>`." },
         "held": { "type": "object", "additionalProperties": { "type": ["number", "array", "string"], "items": { "type": "number" } }, "description": "Values held in the Shader tab, by `<material>|<uniform>`." }
       }
     },

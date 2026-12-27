@@ -315,6 +315,7 @@ try {
   // A Studio started before it knew the grounds: the picture would not be the one asked for.
   assert.match((await w.call('take_picture', { item: 'keeper', ground: 'dark' })).refused, /older one and did not take "ground"/)
   assert.match((await w.call('window_open', { ground: 'dark' })).refused, /older one/)
+  assert.match((await w.call('take_picture', { item: 'keeper', flat: true })).refused, /older one and does not know "flat"/)
   // Asked for by name it is not even taken; found on the stage it is dropped.
   const count = heard.length
   for (const item of [secret, 'harbourmaster', 'local:1']) assert.match((await w.call('take_picture', { item })).refused, /keeps this model to themself/)

@@ -59,8 +59,9 @@ export const CAST = {
   workshop: { workshop: true },
 }
 
-/** The stage with one of CAST on it, in a picture of `size`; `practice`: its project has a Training room (`enter`, `leave`). */
-export function rig(name = 'fighter', size = [1200, 675], { practice = false } = {}) {
+/** The stage with one of CAST on it, in a picture of `size`; `practice`: its project has a Training room (`enter`, `leave`);
+ *  `bent`: why it cannot be seen without perspective. */
+export function rig(name = 'fighter', size = [1200, 675], { practice = false, bent } = {}) {
   // Each stage keeps its own commands: the table takes a name once.
   const own = new Map()
   commands.add = (...list) => list.forEach((c) => own.set(c.id, c))
@@ -82,6 +83,7 @@ export function rig(name = 'fighter', size = [1200, 675], { practice = false } =
     environment: undefined,
     workshop: { on: () => !!who.workshop, spot: { ...spot, lift() {}, ground() {} } },
     room: () => !!who.room || !!room?.on(),
+    bent,
   })
   if (who.dummy) stage.dummy.set(true)
   if (who.weapon) stage.clean()
@@ -121,15 +123,15 @@ export function rig(name = 'fighter', size = [1200, 675], { practice = false } =
       cam.again()
     }
   }
-  const eye = new T.Vector3(), target = new T.Vector3()
+  const eye = new T.Vector3(), target = new T.Vector3(), lens = { fov: 35 }
   // Where the mouse is.
   let x = 600, y = 300
   const hears = { ...heard }, event = (type, more) => hears[type]({ target: canvas, pointerId: 1, stopPropagation() {}, preventDefault() {}, ...more })
   return {
-    ...stage, eye, target, moved, commands: own, holder, fixFrame,
+    ...stage, eye, target, lens, moved, commands: own, holder, fixFrame,
     /** `n` pictures, 1/60 s apart. */
     draw(n = 1) {
-      for (let i = 0; i < n; i++) cam.frame(1 / 60, eye, target, {})
+      for (let i = 0; i < n; i++) cam.frame(1 / 60, eye, target, lens)
       return [...eye.toArray(), ...target.toArray()]
     },
     /** The mouse pressed, moved by [dx, dy], and let go; `drag` all of it, by each [dx, dy] in turn with `n` pictures after it. */
