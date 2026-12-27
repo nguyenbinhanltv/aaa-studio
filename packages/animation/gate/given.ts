@@ -91,6 +91,8 @@ export interface Shape {
   turned?: true;
   /** Keys a second. */
   fps?: number;
+  /** The last key of a loop is left out: it is the first one again. */
+  open?: true;
   /** Metres that the body slides to the side and back while its feet stand. */
   slides?: number;
   /** three.js drops these from names. */
@@ -163,7 +165,7 @@ export function foreign(motion: Motion, body: Body, shape: Shape): { root: T.Obj
         aside = (slides / 2) * (1 - Math.cos((2 * Math.PI * j * 2) / count));
       for (const at of frame.at.values()) at.x += aside;
       return local(frame, shape.lies === "always");
-    }),
+    }).slice(0, shape.open && -1),
     times = keys.map((_, j) => j / fps);
   const tracks = nodes.flatMap((node, i) => [
     new T.QuaternionKeyframeTrack(`${node.uuid}.quaternion`, times, keys.flatMap((key) => key[i].turn.toArray())),

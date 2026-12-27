@@ -42,18 +42,20 @@ const KEPT = 4e5,
 export function recordedOf(source: Source, clip: T.AnimationClip, said?: Said): Recorded | Refused {
   if (!turnsAny(source, clip)) return { refused: "clip", missing: [] };
   if (!(clip.duration <= LONGEST) || tooMuch(source, clip)) return { refused: "long", missing: [] };
-  const { body } = source,
-    seen = sample(source, clip, !!said);
+  const { body } = source;
+  let seen = sample(source, clip, !!said);
   if (seen.some(({ turn, at }) => [...at.values()].some(({ x, y, z }) => !Number.isFinite(x + y + z)) || [...turn.values()].some(({ x, y, z, w }) => !Number.isFinite(x + y + z + w)))) return { refused: "clip", missing: [] };
-  const offset = offsetOf(body, seen);
+  const offset = offsetOf(body, seen),
+    step = spacing(clip);
   if (said) {
     if (said.loop) seen[seen.length - 1] = seen[0];
     lower(seen, 0, 1 / body.k);
     return { frames: seen, offset, ...said };
   }
+  seen = withLastKey(seen, body, Math.round((clip.duration + step) * FPS) - seen.length + 1);
   const loop = closes(seen, body);
   if (loop) close(seen);
-  const { floor, belt, stands } = stoodOf(body, seen, loop !== null, ((loop?.z ?? 0) / (seen.length - 1)) * FPS, Math.max(1, spacing(clip) * FPS));
+  const { floor, belt, stands } = stoodOf(body, seen, loop !== null, ((loop?.z ?? 0) / (seen.length - 1)) * FPS, Math.max(1, step * FPS));
   lower(seen, floor, 1);
   const touched = contactsOf(body, seen),
     own = toldOf(body, seen, { stands, speed: belt, loop: loop !== null }, 0);
@@ -110,6 +112,9 @@ function turnsAny({ root, nodes }: Source, clip: T.AnimationClip) {
 // ---- Loops --------------------------------------------------------------------------------------------------------------
 /** What the last frame may be beside the first one, degrees and metres on a leg of the texts. */
 const SEAM = { turn: 4, place: 0.02 };
+/** A clip that has gone less, metres on such a leg, is no way of going. */
+const TRAVELS = 0.15;
+const FINGER = /Thumb|Index|Middle|Ring|Little/;
 /** A clip is a loop when its last frame is its first one again, but for a way straight on that it has gone. That way, or null for
  *  a clip that ends elsewhere. */
 function closes(frames: readonly Frame[], { k }: Body): T.Vector3 | null {
@@ -117,9 +122,34 @@ function closes(frames: readonly Frame[], { k }: Body): T.Vector3 | null {
     b = frames[frames.length - 1],
     way = b.at.get("hips")!.clone().sub(a.at.get("hips")!);
   if (Math.abs(way.y) > SEAM.place * k || Math.abs(way.x) > SEAM.place * k + 0.05 * Math.abs(way.z)) return null;
-  for (const [bone, turn] of a.turn) if (!/Thumb|Index|Middle|Ring|Little/.test(bone) && turn.angleTo(b.turn.get(bone)!) > SEAM.turn * T.MathUtils.DEG2RAD) return null;
-  // A clip that stands still is no way of going, and one that has gone a hand's breadth is no walk.
-  return Math.abs(way.z) > 0.15 * k ? way.setX(0).setY(0) : new T.Vector3();
+  for (const [bone, turn] of a.turn) if (!FINGER.test(bone) && turn.angleTo(b.turn.get(bone)!) > SEAM.turn * T.MathUtils.DEG2RAD) return null;
+  return Math.abs(way.z) > TRAVELS * k ? way.setX(0).setY(0) : new T.Vector3();
+}
+/** Many programs leave the last key of a loop out, because it is the first one again. Then the way from the last pose to the first
+ *  is as long as from one key to the next, and here it is gone too. `step`: the frames of a key. */
+function withLastKey(frames: Frame[], { k }: Body, step: number): Frame[] {
+  const n = frames.length - 1,
+    [a, second, before, b] = [0, step, n - step, n].map((i) => frames[Math.max(0, Math.min(n, i))]);
+  let gap = 0,
+    goes = 0;
+  for (const [bone, turn] of a.turn) {
+    if (FINGER.test(bone)) continue;
+    const far = turn.angleTo(b.turn.get(bone)!),
+      moves = (turn.angleTo(second.turn.get(bone)!) + b.turn.get(bone)!.angleTo(before.turn.get(bone)!)) / 2;
+    if (far > SEAM.turn * T.MathUtils.DEG2RAD + 1.5 * moves) return frames;
+    gap += far;
+    goes += moves;
+  }
+  const way = b.at.get("hips")!.clone().sub(a.at.get("hips")!);
+  if (gap < goes / 2 || gap > 1.7 * goes || Math.hypot(way.x, way.y) > 2 * SEAM.place * k) return frames;
+  way.set(0, 0, Math.abs(way.z) > TRAVELS * k ? (way.z * (n + step)) / n : 0);
+  return [
+    ...frames,
+    ...Array.from({ length: step }, (_, u): Frame => {
+      const x = (u + 1) / step;
+      return { turn: new Map([...b.turn].map(([bone, turn]) => [bone, turn.clone().slerp(a.turn.get(bone)!, x)])), at: new Map([...b.at].map(([bone, at]) => [bone, at.clone().lerp(a.at.get(bone)!.clone().add(way), x)])) };
+    }),
+  ];
 }
 /** Takes the way out, and lets what is left between the ends go over all of the clip. */
 function close(frames: Frame[]) {

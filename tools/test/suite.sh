@@ -206,6 +206,7 @@ q node tests/studio-vfx-hosts.mjs "$HARBOUR" # U4.3: the VFX player's two hosts,
 run node tests/project-extensions.mjs # a tool's part of a project's document, kept with and without the tool
 q node tests/project-storage.mjs "$HARBOUR" # P6: browser data keyed by project, old data adopted once by the package that claims it
 run node tests/motion-gate.mjs # ML1a: every motion of the library on five bodies made in code, a broken example of each rule, and the numbers kept beside the shelf
+run node tests/motion-transfer.mjs # ML4, ML5: recorded motion of ten kinds of skeletons on five bodies, a motion as a file there and back, broken files refused
 run node tests/project-rebase.mjs # U4.5: two windows' edits of one project joined field by field, and what counts as another view
 q node tests/studio-agent.mjs "$HARBOUR" # AX6: a window the user opened to agents: the switch, Esc, silence, the marks of every command
 q node tests/studio-agent-camera.mjs "$HARBOUR" # HU6: an agent's pictures from four sides, from the spot of an earlier one and at a note's place; hands and feet on four kinds of skeleton; the user's camera is given back

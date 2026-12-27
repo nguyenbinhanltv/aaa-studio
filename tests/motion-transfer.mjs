@@ -2,13 +2,14 @@
 // model file. The package is bundled in memory by esbuild.
 //   node tests/motion-transfer.mjs            the check, about 40 s
 //   node tests/motion-transfer.mjs --table    shows every number
-// Proves: a motion of the library that lies in a file as another program makes it comes back within 2 degrees, whatever the
-// skeleton is called, however it rests, in metres or centimetres, under a scaled armature, lying, turned round, with two to five
-// bones in its back, without fingers and toes, and with 24 or 30 keys a second; feet that slide in a file stand here; a motion
-// solved on one body and given to another passes the rules there and is close to its text solved on that body; what only turns
-// the bones fails, and so does a fault put into a good one; a file goes there and back, three-vrm reads the same turns in it, and
-// what its record says is kept only where it makes sense; a broken file, a skeleton that is no person's and a clip that turns
-// nothing are refused with a code, and nothing in a file can stop the reader.
+// Proves: a motion of the library that lies in a file as another program makes it is read within 2 degrees at its keys and comes
+// back within 2 degrees, a walk within 3 to 4.5 where the file has 24 or 30 keys a second or no toes; whatever the skeleton is
+// called, however it rests, in metres or centimetres, under a scaled armature, lying, turned round, with two to five bones in its
+// back, without fingers, and without the last key of its loop; hands are found on hip and thigh without a skin; feet that slide in
+// a file stand here; a motion solved on one body and given to another passes the rules there and is close to its text solved on
+// that body; what only turns the bones fails, and so does a fault put into a good one; a file goes there and back, three-vrm reads
+// the same turns in it, and what its record says is kept only where it makes sense; a broken file, a skeleton that is no person's
+// and a clip that turns nothing are refused with a code, and nothing in a file can stop the reader or take its memory.
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 
@@ -32,13 +33,16 @@ const SHAPES = {
   'VRoid, arms at 45°': { names: 'vroid', arms: 45 },
   'Mixamo in centimetres': { names: 'mixamo', units: 100, axes: [90, 0, 0] },
   'Mixamo under a scaled armature, 30 a second': { names: 'mixamo', armature: 0.01, axes: [0, 0, 90], fps: 30, late: 3 },
+  'Mixamo, 30 a second, the last key left out': { names: 'mixamo', fps: 30, open: true, late: 3, only: 'walk-1' },
   "Unreal's mannequin, a back of five": { names: 'unreal', units: 100, back: 5, axes: [0, 90, 90], arms: 45 },
   'Blender, lying at rest, a back of two': { names: 'blender', back: 2, lies: 'rest', axes: [0, 0, 90] },
   'Blender without its dots, lying in the clip too, 24 a second': { names: 'blender', dots: 'dropped', lies: 'always', fps: 24, late: 4 },
   'no fingers, no toes, a back of four': { names: 'mixamo', fingers: false, toes: false, back: 4, late: 4.5 },
 }
 for (const id of ['walk-1', 'wave-1'])
-  for (const [what, { late = 2, ...shape }] of Object.entries(SHAPES)) {
+  for (const [what, { late = 2, only = id, ...shape }] of Object.entries(SHAPES)) {
+    // A wave ends as still as it began: there nobody sees that a key is missing.
+    if (only !== id) continue
     const motion = gate.motionOf(entry(id).is, figure)
     const { root, clip } = gate.foreign(motion, figure, shape)
     const source = gate.sourceOf(root), recorded = source.refused ? source : gate.recordedOf(source, clip)
@@ -64,6 +68,14 @@ for (const id of ['walk-1', 'wave-1'])
   show('sliding feet:', recorded.own.slides.toFixed(1), 'mm in the file,', now.slides.toFixed(3), 'mm here')
   check(recorded.own.slides > 25 && recorded.own.slides < 35, `feet that slide 3 cm are told as ${recorded.own.slides} mm`)
   check(now.slides < 1, `feet that slid still slide ${now.slides} mm`)
+}
+// A bare skeleton has no skin that could say where a hand lies.
+for (const [id, on] of [['ease-1', { left: 'trunk' }], ['seated-1', { left: 'leg', right: 'leg' }], ['bow-1', { left: 'leg', right: 'leg' }]]) {
+  const motion = gate.motionOf(entry(id).is, figure), { root, clip } = gate.foreign(motion, figure, { names: 'mixamo', units: 100 })
+  const recorded = gate.recordedOf(gate.sourceOf(root), clip), { motion: here, verdicts } = gate.given(recorded, figure), back = gate.turnsApart(here.frames, motion.frames)
+  assert.deepEqual(Object.fromEntries(Object.entries(recorded.rests).filter(([, list]) => list.length).map(([side, list]) => [side, list.map((rest) => rest.on).join()])), on, `${id}: hands of a bare skeleton lie on something else`)
+  check(back.much < 2, `${id} of a bare skeleton comes back ${back.much.toFixed(2)}° beside, ${back.bone} at frame ${back.at}`)
+  for (const v of verdicts) check(v.ok, `${id} of a bare skeleton: ${told(v)}`)
 }
 
 // ---- from body to body
