@@ -286,7 +286,16 @@ try {
           assert.equal(await side(view).getAttribute('aria-pressed'), 'true')
           assert.equal(await side(view).evaluate(el => document.activeElement === el), true)
           assert.equal(await angle.inputValue(), view === 'back' ? 'behind' : view)
-          await cmd('wizard.capture').click()
+          if (key === 'head') {
+            // A second command in the same turn must not turn the model while
+            // the picture of its right side is being rendered.
+            await page.evaluate(async () => {
+              const saving = window.__studio.commands.run('wizard.capture')
+              await window.__studio.commands.run('wizard.angle', 'back')
+              await saving
+            })
+            assert.equal(await side(view).getAttribute('aria-pressed'), 'true')
+          } else await cmd('wizard.capture').click()
           await waitStatus(key, 'review')
           const { eye, target } = await page.evaluate(() => window.__studio.view())
           const distance = Math.hypot(...eye.map((n, i) => n - target[i]))

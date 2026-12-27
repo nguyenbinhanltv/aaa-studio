@@ -133,7 +133,9 @@ export function reviews(o: Actions) {
   }
   async function capture() {
     const w = o.current(), r = o.selected(), view = angle.peek();
-    const showing = () => o.editing() && o.selected()?.id === r.id && o.displaying(w.character, w.updatedAt, r.id === "result");
+    // Flushing edits and rendering the frame both yield. The selected
+    // reference must still be the one that was in view when capture began.
+    const showing = () => o.editing() && o.selected()?.id === r.id && angle.peek() === view && o.displaying(w.character, w.updatedAt, r.id === "result");
     const wait = t("Open the current model and wait for it to finish loading and saving before taking a picture.");
     taking.set(true);
     try {
@@ -142,6 +144,7 @@ export function reviews(o: Actions) {
       const snapshot = await png(await o.picture());
       if (!showing()) return o.toast(wait);
       const picture = await upload(w, snapshot);
+      if (!showing()) return o.toast(wait);
       return o.change(w, { action: "submit", node: r.id, picture, view });
     } catch (e) { o.fail(e); }
     finally { taking.set(false); }
@@ -178,7 +181,7 @@ export function reviews(o: Actions) {
     command("removeReference", t("Remove a reference"), () => o.editing() && at("ideation") && !!o.current().references.length, removeReference),
     command("image", t("Choose a picture for a view"), ready, k => slots.includes(k as Slot) && images(k as Slot)),
     command("import", t("Import named pictures"), ready, () => images()),
-    command("angle", t("Choose a comparison view"), () => o.feedback() && isPart(o.selected().id) && o.current().assembled, chooseView),
+    command("angle", t("Choose a comparison view"), () => !taking.peek() && o.feedback() && isPart(o.selected().id) && o.current().assembled, chooseView),
     command("capture", t("Capture for review"), canCapture, capture),
     command("submit", t("Submit for review"), canSubmit, submit),
     command("approve", t("Approve"), () => o.editing() && o.selected().approve, approve),
@@ -199,7 +202,7 @@ export function reviews(o: Actions) {
       const refs = w.nodes.preview.comparison?.pictures ?? {};
       const key = part + "-" + angle();
       const choices = h("div", { class: "wz-angles", role: "group", "aria-label": t("Choose a comparison view") },
-        views.map(v => button({ cmd: "wizard.angle", args: v, variant: "bare", disabled: w.paused, label: t("Compare from {view}", { view: VIEW_NAMES[v] }),
+        views.map(v => button({ cmd: "wizard.angle", args: v, variant: "bare", disabled: w.paused || taking(), label: t("Compare from {view}", { view: VIEW_NAMES[v] }),
           attrs: { class: "wz-angle", "aria-pressed": String(v === angle()), data: { wizardAngle: v } } }, VIEW_NAMES[v])));
       tools.append(h("p", { class: "text-xs text-dim" }, part === "head"
         ? t("Head and hair share one mesh. Rebuilding it can reopen both reviews.")
