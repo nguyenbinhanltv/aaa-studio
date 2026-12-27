@@ -1,0 +1,127 @@
+// How a motion of the library is written: words and numbers, solved on the body it plays on (docs/planning/motion-library.md,
+// "Two kinds of motion"). Metres are those of a leg of 0.767 m from hip to ankle and grow with the leg; angles are degrees.
+// +x is the character's left, +y up, +z its front. A turn is [pitch, yaw, roll]: + pitch bows forward, + yaw turns to the
+// left, + roll leans to the right (the left side goes up).
+import type { Side } from "./human";
+
+export type V3 = readonly [x: number, y: number, z: number];
+
+/** How a hand is held against its forearm, so that no phase of a loop can fold or wring it: `roll` about the forearm (+ turns
+ *  the palm back), `bend` of the wrist: [up, to the front]. */
+export interface Wrist {
+  roll: number;
+  bend: readonly [up: number, front: number];
+}
+export interface Arm {
+  /** Where the wrist is, from `from`: a joint, whose own turn counts for the trunk and the head, or the floor under the body.
+   *  From the `shoulder` a hand hangs or swings free. Its place is then in lengths of the arm, seen as the chest is turned, so
+   *  that every body bends its elbow alike, and it goes further out where the clothes are wide. */
+  at: V3;
+  from?: "floor" | "hips" | "chest" | "shoulder" | "head" | "leftKnee" | "rightKnee" | "otherHand";
+  /** Which way the elbow points. */
+  elbow?: V3;
+  /** Which way the fingers point and which way the palm looks, or in their place how the wrist is held. */
+  fingers?: V3;
+  palm?: V3;
+  wrist?: Wrist;
+  /** How far the fingers are closed: 0 flat, 1 a fist. */
+  curl?: number;
+  /** The hand belongs behind the back here. */
+  behind?: true;
+}
+export interface Leg {
+  /** Where the toe joint stands on the floor, or where the ankle is, with its height over the floor. */
+  toe?: readonly [x: number, z: number];
+  ankle?: V3;
+  /** Which way the foot points, + to the left, and how far its heel is up. */
+  yaw?: number;
+  pitch?: number;
+  /** The pitch of the toes; without it they do what the shoe does on the floor. */
+  toes?: number;
+  /** Which way the knee points. */
+  knee?: V3;
+}
+export interface Pose {
+  /** How far the hips are from where they stand at rest. */
+  hips: V3;
+  pelvis?: V3;
+  chest?: V3;
+  head?: V3;
+  L: Arm;
+  R: Arm;
+  l: Leg;
+  r: Leg;
+}
+
+/** A way of going: one cycle of two steps by some twenty numbers. */
+export interface Gait {
+  /** Frames of a cycle, 60 a second, an even number. The same on every body, so that an effect on frame 20 meets the same moment; a longer leg
+   *  makes longer steps. */
+  frames: number;
+  /** Metres a second. */
+  speed: number;
+  /** The part of the cycle a foot stands on the floor. */
+  stance: number;
+  /** How far before the hips a foot lands, and how far beside the middle it stands. */
+  front: number;
+  wide: number;
+  /** The pitch of the foot as it lands (- toes up) and as it leaves the floor. */
+  strike: number;
+  off: number;
+  /** How high the shoe is carried over the floor at most. */
+  lift: number;
+  /** The hips: up and down, how much lower than at rest, when they are lowest, to the side. */
+  bob: number;
+  low: number;
+  mid: number;
+  sway: number;
+  /** The turns of the hips, degrees: about the upright, to the side, and the lean forward. */
+  yaw: number;
+  list: number;
+  lean: number;
+  /** The chest: its lean and its turn against the hips. */
+  chest: number;
+  twist: number;
+  /** How far the arms swing: 1 is a walk's. */
+  swing: number;
+  /** Both feet leave the floor; the arms are bent. */
+  run?: true;
+  /** The head's pitch, + down. */
+  nod?: number;
+  /** Backwards. */
+  back?: true;
+  /** The arms hang before a bowed trunk. */
+  hang?: true;
+}
+
+/** A pose held as a loop that breathes. `sway`: how much the weight goes over from one leg to the other, 1 as in standing. */
+export interface Held {
+  pose: Pose;
+  sway?: number;
+}
+export type Text = Held | { gait: Gait };
+
+/** Who made it and under which licence, by the names the record of a saved model has (apps/api/rights.ts): `source` is the
+ *  page. `seen` names the picture or film a text was written after, and keeps it out of the library. */
+export interface Source {
+  author: string;
+  source: string;
+  licence: string;
+  seen?: string;
+}
+/** What a character uses a motion for. */
+export type Use = "stand" | "walk" | "run" | "jump";
+/** One motion on the library's shelf. The id is for ever: effects, sounds and notes hang on it. */
+export interface Entry {
+  id: string;
+  name: { en: string; vi: string };
+  order: number;
+  is: Text;
+  from: Source;
+  /** The entry this one is a better version of. */
+  follows?: string;
+  /** What every character uses it for until the user chooses another. */
+  as?: Use;
+}
+
+export const other = (side: Side): Side => (side === "left" ? "right" : "left");
