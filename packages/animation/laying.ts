@@ -13,6 +13,7 @@ import { standsAt, type Recorded } from "./recorded";
 import type { Standing } from "./solve";
 import { other, type Part } from "./text";
 import { feels, held, layOn } from "./touch";
+import { LOOSE } from "./turns";
 
 /** So well a hand should lie, and so well it has to, metres on a leg of the texts. Where it does not lie well it is laid down at
  *  one more moment, at most at so many and not nearer to each other than so many frames. */
@@ -24,6 +25,25 @@ const GOOD = 0.005,
 const COMES = [10, 26] as const;
 
 type Contact = Recorded["rests"][Side][number];
+/** Where a hand goes, and how it is turned and closed. */
+type Way = (i: number) => { ends: T.Vector3; turn?: T.Quaternion; fingers?: Map<Human, T.Quaternion> };
+/** What brings a hand onto the skin at some moments: a way, a turn, and how far the fingers close. */
+type Numbers = ReadonlyMap<number, number[]>;
+/** A hand laid down all the way through, and how badly it lies at each look. */
+interface Laid {
+  numbers: Numbers;
+  closes: boolean;
+  way: Way;
+  felt: number[];
+  worst: number;
+}
+const worstOf = (looks: readonly number[], felt: readonly number[]) => looks.map((i, s) => ({ i, felt: felt[s] })).sort((a, b) => b.felt - a.felt);
+/** A curve through one more place is another one only between the second place before it and the second after. */
+function besides(moments: number[], i: number): Span {
+  const all = [...new Set(moments)].sort((a, b) => a - b),
+    at = all.indexOf(i);
+  return [all[at - 2] ?? -Infinity, all[at + 2] ?? Infinity];
+}
 
 /** Lays every hand down that lay on something. The skin is asked many times: after each hand there is a rest. */
 export function* layHands(recorded: Recorded, body: Body, own: readonly Frame[], on: readonly Standing[]): Generator<undefined, void> {
@@ -76,7 +96,7 @@ class Laying {
     return { ends: was.at.get(hand)!.clone().sub(was.at.get(bone)!).multiplyScalar(body.k).applyQuaternion(by).add(is.at.get(bone)!), turn: by.multiply(was.turn.get(hand)!), carries };
   }
   /** Brings a hand somewhere, and lets it come from its own way and go back to it. */
-  private put(side: Side, [from, to]: Span, where: (i: number) => { ends: T.Vector3; turn?: T.Quaternion; fingers?: Map<Human, T.Quaternion> }) {
+  private put(side: Side, [from, to]: Span, where: Way) {
     const { on, body } = this,
       n = on.length,
       hand: Human = `${side}Hand`,
@@ -137,52 +157,59 @@ class Laying {
   /** One hand on one part. */
   lay(side: Side, { span, on: part }: Contact) {
     const [from, to] = span,
+      { k } = this.body,
       middle = Math.round((from + to) / 2),
       { bone } = nearOf(this.own[this.at(middle)], side, part, 1),
-      count = Math.max(2, Math.min(30, Math.ceil((to - from) / APART) + 1)),
-      looks = Array.from({ length: count }, (_, s) => Math.round(from + ((to - from) * s) / (count - 1))),
-      found = new Map<number, number[]>(),
-      way = (moments: readonly number[], closes: boolean) => {
-        for (const i of moments) if (!found.has(i)) found.set(i, this.fall(i, side, part, bone));
-        return this.over(moments, moments.map((i) => found.get(i)!), side, bone, closes);
-      },
+      // As close to each other as the gate looks (gate/rules.ts).
+      step = Math.max(3, Math.ceil((to - from) / 40)),
+      looks = [...Array.from({ length: Math.ceil((to - from) / step) }, (_, s) => from + s * step), to],
       kept = looks.map((i) => this.arm(this.at(i), side)),
+      lies = new Map<number, number[]>(),
+      fall = (i: number) => lies.get(i) ?? (lies.set(i, this.fall(i, side, part, bone)), lies.get(i)!),
       /** How badly it lies there. */
-      feel = (i: number, where: ReturnType<typeof way>) => {
+      feel = (i: number, where: Way) => {
         const { ends, turn, fingers } = where(i);
         this.set(this.at(i), side, ends, turn, fingers);
         const felt = feels(this.body, carry(this.body, whole(this.on[this.at(i)])), side, part);
         this.back(this.at(i), kept[looks.indexOf(i)]);
         return felt ? Math.max(felt.over, felt.deep) : 1;
+      },
+      as = (numbers: Numbers, closes: boolean, was?: number[], [low, high]: Span = span): Laid => {
+        const way = this.over(numbers, side, bone, closes),
+          felt = looks.map((i, s) => (was && (i < low || i > high) ? was[s] : feel(i, way)));
+        return { numbers, closes, way, felt, worst: Math.max(...felt) };
       };
     // On a body like the one it was made for it may lie there already.
-    if (Math.max(...looks.map((i) => feel(i, way([], false)))) < CLOSE * this.body.k) return this.put(side, span, way([], false));
-    let best = { worst: Infinity, moments: [middle], closes: false };
+    const there = as(new Map(), false);
+    if (there.worst < CLOSE * k) return this.put(side, span, there.way);
+    let best = { ...there, worst: Infinity };
     // First with the fingers as they were recorded, then closed as far as the part asks for.
     for (const closes of [false, true]) {
-      let moments = [middle],
-        least = Infinity,
-        tries = 0,
-        felt = looks.map((i) => feel(i, way(moments, closes)));
-      for (;;) {
-        const worst = Math.max(...felt);
-        if (worst < best.worst - 5e-4 * this.body.k) best = { worst, moments, closes };
-        tries = worst < least - 5e-4 * this.body.k ? 0 : tries + 1;
-        least = Math.min(least, worst);
-        if (worst < GOOD * this.body.k || moments.length >= MOMENTS || tries > 4) break;
-        // Beside the look where it lies worst, as far as one more moment has room there.
-        const more = moments.length === 1 ? [from, to].filter((i) => Math.abs(i - middle) >= APART) : looks.filter((i) => moments.every((m) => Math.abs(m - i) >= APART)).sort((a, b) => felt[looks.indexOf(b)] - felt[looks.indexOf(a)]).slice(0, 1);
-        if (!more.length || (moments.length > 1 && felt[looks.indexOf(more[0])] < GOOD * this.body.k)) break;
-        const now = [...moments, ...more].sort((a, b) => a - b),
-          where = way(now, closes),
-          // A curve through more places is another one only near the new place.
-          [low, high] = moments.length < 5 ? [from, to] : [now[Math.max(0, now.indexOf(more[0]) - 2)], now[Math.min(now.length - 1, now.indexOf(more[0]) + 2)]];
-        felt = felt.map((was, s) => (looks[s] >= low && looks[s] <= high ? feel(looks[s], where) : was));
-        moments = now;
+      let now = as(new Map([[middle, fall(middle)]]), closes),
+        least = Infinity;
+      for (let tries = 0; ; ) {
+        if (now.worst < best.worst - 5e-4 * k) best = now;
+        tries = now.worst < least - 5e-4 * k ? 0 : tries + 1;
+        least = Math.min(least, now.worst);
+        const moments = [...now.numbers.keys()];
+        if (now.worst < GOOD * k || moments.length >= MOMENTS || tries > 4) break;
+        // Where it lies worst, as far as one more moment has room there.
+        const more = moments.length === 1 ? [from, to].filter((i) => Math.abs(i - middle) >= APART) : worstOf(looks, now.felt).filter(({ i, felt }) => felt >= GOOD * k && moments.every((m) => Math.abs(m - i) >= APART)).slice(0, 1).map(({ i }) => i);
+        if (!more.length) break;
+        now = as(new Map([...now.numbers, ...more.map((i) => [i, fall(i)] as const)]), closes, now.felt, moments.length < 5 ? span : besides([...moments, ...more], more[0]));
       }
-      if (best.worst < GOOD * this.body.k) break;
+      if (best.worst < GOOD * k) break;
     }
-    this.put(side, span, way(best.moments, best.closes));
+    // Over an edge of the clothes no way lies well on both sides. One half way between does well enough.
+    for (let tries = 0; tries < 8 && best.worst > 0.8 * CLOSE * k; tries++) {
+      const [{ i }] = worstOf(looks, best.felt),
+        is = this.numbersOf(best.numbers)(i),
+        numbers = new Map([...best.numbers].filter(([m]) => Math.abs(m - i) >= APART / 2 || m === i)).set(i, fall(i).map((x, c) => (x + is[c]) / 2)),
+        now = as(numbers, best.closes, best.felt, besides([...best.numbers.keys(), i], i));
+      if (now.worst >= best.worst) break;
+      best = now;
+    }
+    this.put(side, span, best.way);
   }
   /** What brings the hand at one moment from beside the bone onto the skin: a way, a turn, and how far the fingers close. */
   private fall(i: number, side: Side, part: Part, bone: Human | null) {
@@ -190,7 +217,7 @@ class Laying {
       hand: Human = `${side}Hand`,
       frame = whole(this.on[j]),
       goal = this.goal(i, side, bone),
-      curl = curlOf(this.own[j], side) ?? 0.15,
+      curl = curlOf(this.own[j], side) ?? LOOSE,
       before = this.arm(j, side);
     let grip = layOn(this.body, frame, side, part, goal.ends, goal.turn, curl),
       at = held(frame, grip);
@@ -211,11 +238,18 @@ class Laying {
     return [...move.toArray(), ...axis.toArray(), grip.curl];
   }
   /** The same all the way through, smooth from moment to moment. */
-  private over(moments: readonly number[], found: readonly number[][], side: Side, bone: Human | null, closes: boolean) {
-    const curves = [0, 1, 2, 3, 4, 5, 6].map((c) => (moments.length > 1 ? smoothly(moments, found.map((numbers) => numbers[c])) : () => found[0]?.[c] ?? 0));
-    return (i: number) => {
+  private numbersOf(numbers: Numbers): (i: number) => number[] {
+    const moments = [...numbers.keys()].sort((a, b) => a - b),
+      found = moments.map((i) => numbers.get(i)!);
+    if (moments.length < 2) return () => found[0] ?? [0, 0, 0, 0, 0, 0, 0];
+    const curves = found[0].map((_, c) => smoothly(moments, found.map((list) => list[c])));
+    return (i) => curves.map((curve) => curve(i));
+  }
+  private over(numbers: Numbers, side: Side, bone: Human | null, closes: boolean): Way {
+    const at = this.numbersOf(numbers);
+    return (i) => {
       const { ends, turn, carries } = this.goal(i, side, bone),
-        [x, y, z, a, b, c, curl] = curves.map((curve) => curve(i)),
+        [x, y, z, a, b, c, curl] = at(i),
         axis = new T.Vector3(a, b, c),
         much = axis.length();
       return {

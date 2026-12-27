@@ -108,12 +108,12 @@ class Steps {
     return Array.from({ length: Math.min(to - from, this.n - 1) + 1 }, (_, u) => this.at(from + u));
   }
   /** How much a foot stands: 1 on the floor, less and less in the frames before and after. */
-  private standing() {
+  private standing(soft = SOFT) {
     const much = new Array<number>(this.n).fill(0);
     for (const [from, to] of this.stands)
-      for (let i = from - SOFT; i <= to + SOFT; i++) {
+      for (let i = from - soft; i <= to + soft; i++) {
         const j = this.at(i);
-        if (j in much) much[j] = Math.max(much[j], 1 - ease(Math.max(from - i, i - to, 0) / SOFT));
+        if (j in much) much[j] = Math.max(much[j], 1 - ease(Math.max(from - i, i - to, 0) / soft));
       }
     return much;
   }
@@ -144,7 +144,7 @@ class Steps {
       toes: Human = `${side}Toes`,
       shoe = shoesOf(body).shoes[side],
       steep = 88 - shoe.heeled,
-      seen = on.map(({ turn }) => new T.Euler().setFromQuaternion(turn.get(foot)!, "YXZ")),
+      seen = on.map(({ turn }) => leaning(turn.get(foot)!)),
       stands = this.standing(),
       // In many files a foot that stands flat is a little askew.
       askew = new Array<{ x: number; z: number } | null>(this.n).fill(null);
@@ -163,10 +163,12 @@ class Steps {
         flat = (x - by.x * level) / RAD,
         // On a high heel the foot stands steeply already. In the air nothing holds it.
         pitch = flat + (softEnd(flat, steep) - flat) * stands[i],
-        roll = z - by.z * level;
+        roll = z - by.z * level,
+        // A foot that points straight down leans to no side that anybody could say.
+        leans = z * (1 - T.MathUtils.smoothstep(x / RAD, 60, 80));
       const own = this.recorded.offset.has(toes) ? frame.turn.get(toes) : undefined,
         was = frame.turn.get(foot)!.clone();
-      frame.set(foot, new T.Quaternion().setFromEuler(new T.Euler(pitch * RAD, y, roll, "YXZ")));
+      frame.set(foot, was.clone().multiply(about("z", -leans)).multiply(about("x", pitch * RAD - x)).multiply(about("z", leans + roll - z)));
       if (!body.at.has(toes)) return NONE;
       // Their joint was where the foot had it before.
       frame.at.delete(toes);
@@ -262,6 +264,13 @@ class Steps {
     return Math.min(DEEP * body.k, Math.max(0, far)) * (this.near ??= this.standing())[i];
   }
   private near?: number[];
+}
+const about = (axis: "x" | "z", by: number) => new T.Quaternion().setFromAxisAngle(new T.Vector3(+(axis === "x"), 0, +(axis === "z")), by);
+/** A foot turned by `y`, then its heel up by `x`, also past straight up, and then to its side by `z`. */
+function leaning(turn: T.Quaternion) {
+  const [side, up, front] = [new T.Vector3(1, 0, 0), UP.clone(), new T.Vector3(0, 0, 1)].map((way) => way.applyQuaternion(turn)),
+    over = up.y < 0 ? -1 : 1;
+  return { x: Math.atan2(-front.y, over * Math.hypot(up.y, side.y)), y: Math.atan2(over * front.x, over * front.z), z: Math.atan2(over * side.y, over * up.y) };
 }
 /** How flat a foot stands that is turned so far: 1 within 4 degrees, 0 from 12 on. */
 const flatness = (x: number, z: number) => 1 - T.MathUtils.smoothstep(Math.max(Math.abs(x), Math.abs(z)) / RAD, 4, 12);

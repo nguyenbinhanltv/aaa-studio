@@ -2,6 +2,7 @@
 // bones shares out the same way between them.
 import * as T from "three";
 import type { Body, Frame } from "./body";
+import { fingersOf } from "./fingers";
 import { FINGERS, HUMANS, JOINTS, SIDES, THUMB, type Human } from "./human";
 import type { Recorded } from "./recorded";
 
@@ -9,6 +10,8 @@ import type { Recorded } from "./recorded";
 const BACK = [["spine", 0.3], ["chest", 0.35], ["upperChest", 0.35]] as const,
   NECK = [["neck", 0.4], ["head", 0.6]] as const;
 const NONE = new T.Quaternion();
+/** How far the fingers of a hand are closed about which the source says nothing. */
+export const LOOSE = 0.28;
 
 /** Reads a frame: the turn of a bone away from the T-pose, for one that hangs where it hangs on this body. */
 export type Turns = (frame: Frame) => (bone: Human) => T.Quaternion;
@@ -17,12 +20,14 @@ export function turnsFor({ offset }: Pick<Recorded, "offset">, body: Body): Turn
     has = (bone: Human) => body.at.has(bone),
     shares = [...shared(BACK, "hips", had, has), ...shared(NECK, last(BACK, had) ?? "hips", had, has)],
     along = new Map(shares.map((share) => [share.bone, share])),
-    straight = new Map([...fingersOf(offset, body)]),
+    straight = new Map([...pointing(offset, body), ...SIDES.flatMap((side) => fingersOf(side, LOOSE)).filter(([bone]) => !had(bone.replace(/(Proximal|Intermediate|Distal)$/, "Proximal") as Human))]),
     // What the source does not have goes with the bone it hangs on.
     stands = (bone: Human): Human => {
       if (had(bone)) return bone;
-      const up = /Shoulder$/.test(bone) ? (last(BACK, had) ?? "hips") : bone.endsWith("Toes") ? (bone.replace("Toes", "Foot") as Human) : (bone.replace(/(Thumb|Index|Middle|Ring|Little).*/, "Hand") as Human);
-      return had(up) ? up : "hips";
+      if (bone.endsWith("Shoulder")) return last(BACK, had) ?? "hips";
+      if (bone.endsWith("Toes")) return bone.replace("Toes", "Foot") as Human;
+      const joint = [...JOINTS].reverse().find((j) => !bone.endsWith(j) && had(bone.replace(/(Proximal|Intermediate|Distal)$/, j) as Human));
+      return bone.replace(joint ? /(Proximal|Intermediate|Distal)$/ : /(Thumb|Index|Middle|Ring|Little).*/, joint ?? "Hand") as Human;
     },
     from = new Map(HUMANS.filter(has).map((bone) => [bone, along.has(bone) ? null : stands(bone)]));
   return ({ turn }) =>
@@ -54,7 +59,7 @@ function shared(row: Row, first: Human, had: (bone: Human) => boolean, has: (bon
 
 /** One hand rests with its fingers a little closed, another with a thumb that stands off further. So a finger is read by where it
  *  points: by this turn first, one that points as the source's did. */
-function* fingersOf(offset: ReadonlyMap<Human, T.Vector3>, body: Body): Generator<[Human, T.Quaternion]> {
+function* pointing(offset: ReadonlyMap<Human, T.Vector3>, body: Body): Generator<[Human, T.Quaternion]> {
   for (const side of SIDES)
     for (const [finger, joints] of [["Thumb", THUMB], ...FINGERS.map((f) => [f, JOINTS] as const)] as const) {
       let before = NONE;
