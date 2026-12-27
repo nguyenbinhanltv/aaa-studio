@@ -320,6 +320,9 @@ try {
         report.commands.ran.push({ id: key, ws, ms: r.ms, error: r.error })
         await page.waitForTimeout(150)
         await oldGame(page, current)
+        // A command may open a page of its own (the guide). Behind it Chrome draws one frame a second here.
+        for (const other of page.context().pages()) if (other !== page) await other.close()
+        await page.bringToFront()
         // Put back what a command may leave in front: the palette, a dialog; then back to this workspace.
         await page.evaluate((ws) => {
           if (window.__studio.palette.shown) window.__studio.palette.close()
