@@ -260,6 +260,9 @@ An example is a request as it is sent. `<read.key>` stands for what is in that f
 |---|---|---|
 | motions.list | look, hosted | The motions of the project to try a character with. |
 | motions.add | never | Adds a motion. |
+| motions.change | never | Changes the name of a motion, or what is known of its maker and what it may be used for. Send only what changes; the rights go together. |
+| motions.delete | never | Takes a motion out of the project; restore puts it back, with the same id and the same file. |
+| motions.restore | never | Puts back a motion that was taken out. |
 | motions.file | never | The file of a motion. |
 | settings.read | never | The workshop's settings in this project, and the folder its characters are in. |
 | settings.save | never | Changes some of the settings. |
