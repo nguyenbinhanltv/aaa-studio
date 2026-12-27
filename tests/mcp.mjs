@@ -287,7 +287,7 @@ try {
     const at = { project: P, workspace: 'animation', item: { id: shown, name: 'X' }, effects: [], running: [], seen: true, open: 'http://x/', later: 'a field of a newer window', ...at1 }
     if (call.does !== 'picture') delete at.spot, delete at.sides
     const answer = { run: { ran: call.args.command, window: at }, cost: { frame: { calls: 15, triangles: 1010, programs: 1, geometries: 1, textures: 1 }, gpuMegabytes: 3, speed: null, window: at } }[call.does] ?? at
-    send(200, { window: 'w1', answer: { ...answer, ...more1[call.does] }, ...(call.does === 'picture' && { picture: jpeg.toString('base64') }) })
+    send(200, { window: 'w1', answer: { ...answer, ...more1[call.does] }, ...(/^(picture|faults)$/.test(call.does) && { picture: jpeg.toString('base64') }) })
   }).listen(0, '127.0.0.1')
   await new Promise((ok) => standIn.once('listening', ok))
   const w = await connect({ mode: 'auto', name: 'claude-code', more: { STUDIO: `http://127.0.0.1:${standIn.address().port}/` } })
@@ -395,7 +395,7 @@ try {
   // In the window: its id, its name and what is the window's own. Whatever else the page says of it stops here, in every answer
   // and every refusal: the clip, the bone whose weights show, the job that names a clip, the clips near a wrong name.
   open1 = [{ window: 'w1', project: P, busy: false }]
-  const TOLD = /SECRET|leftHand|1010|"frame"|"clip"|"sides"|"spot"/
+  const TOLD = /SECRET|leftHand|\b1010\b|"frame"|"clip"|"sides"|"spot"/
   const STAGE = {
     clip: { name: 'SECRET_ultimate', frame: 15, frames: 96, fps: 60, playing: false }, move: { id: 'SECRET_move', step: 3 }, source: 'spec:SECRET', camera: 'left_arm', view: 'from behind, close to one part', ground: 'dark',
     drawn: 'in the weights of the bone leftHand', reference: { open: true, name: 'SECRET.mp4' }, surroundings: 'SECRET', effects: [{ placed: 'a1', effect: 'fireball', name: 'SECRET', shows: true, meshes: 2 }],
@@ -526,7 +526,7 @@ if (/tools.studio.look\\.mjs$/.test(process.argv[1] ?? '')) {
 }`)
   const h = await connect({ mode: 'auto', more: { STUDIO: `http://127.0.0.1:${standIn.address().port}/`, NODE_OPTIONS: `--import ${pathToFileURL(stand)}`, TMPDIR: home, TEMP: home } })
   const films = () => readdirSync(home, { recursive: true }).filter((f) => /aaa-studio-pictures/.test(f) && /\.(mp4|jpg)$/.test(f))
-  more1 = { faults: { checked: 1, places: [{ clip: 'SECRET_ultimate', what: 'wrist', side: 'left', from: 1, to: 9, worst: 3, degrees: 150 }] }, film: { film: { from: 0, to: 59, seconds: 1, frames: 60, width: 1280, height: 720, megabytes: 1 }, moments: [{ second: 0, frame: 0 }] } }
+  more1 = { faults: { checked: 1, places: [{ clip: 'SECRET_ultimate', what: 'wrist', side: 'left', from: 1, to: 9, worst: 3, degrees: 150 }], pictured: 1 }, film: { film: { from: 0, to: 59, seconds: 1, frames: 60, width: 1280, height: 720, megabytes: 1 }, moments: [{ second: 0, frame: 0 }] } }
   const APART = [
     ['take_picture', { item: secret, camera: 'back' }, /^No picture: the user keeps this model to themself/],
     ['take_video', { item: secret, clip: 'S' }, /^No film: the user keeps model:.* to themself/],
@@ -539,6 +539,8 @@ if (/tools.studio.look\\.mjs$/.test(process.argv[1] ?? '')) {
     turn1 = {}
     const given = await h.call(tool, args), had = films().length
     assert.match(given.refused ?? JSON.stringify(given.data), /SECRET|1010|\.mp4/, `${tool}: ${given.refused}`)
+    // HU15: the places come with one picture, as a file too, and neither is there once the model is private.
+    if (tool === 'check_motion') assert.deepEqual([given.data.pictured, given.pictures.map((p) => p.data), readFileSync(given.data.file).equals(jpeg)], [1, [jpeg.toString('base64')], true])
     turn1 = { [DOES[tool]]: () => may('private') }
     assert.match(nothing(await h.call(tool, args), tool).refused, words)
     // The clips a refusal names are of the file as it is by then.
@@ -551,7 +553,7 @@ if (/tools.studio.look\\.mjs$/.test(process.argv[1] ?? '')) {
     no1 = undefined
     assert.equal(films().length, had, tool + ' left a file')
   }
-  assert.equal(films().length, 3, 'the picture and the film that were given')
+  assert.equal(films().length, 4, 'the two pictures and the film that were given')
   // A note's place: whatever private model it names.
   const beside = await post('studio-notes', { item: 'keeper', text: 'Beside the crate' })
   await store.change((all) => (all.find((n) => n.id === beside.id).state = { item: 'keeper', src: secret }))

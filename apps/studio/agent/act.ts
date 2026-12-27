@@ -1,8 +1,8 @@
 // What an agent can do in a window of the Studio (docs/planning/agent-access.md, AX6): see where it is, open a place in it,
 // run a command of the table (marks.ts), take a picture of the stage, measure what a frame costs. line.ts calls it for a
 // window the user opened to agents; a hidden browser of the agent's own calls it as __studio.agent(), for a picture when no
-// window is open, to look for faults in a character's clips and to make a film of one (tools/studio/look.mjs). Every answer
-// and every refusal is read by a model, so they are in English.
+// window is open, to look for faults in a character's clips, with a picture of the worst, and to make a film of one
+// (tools/studio/look.mjs). Every answer and every refusal is read by a model, so they are in English.
 import type { Clip } from "../../../packages/project-api/scene";
 import { withPicture } from "../../../packages/renderer/covered";
 import { bare, clipNamed, notOne } from "../../api/clip-name";
@@ -46,6 +46,8 @@ export interface AgentHost {
   /** `late`: it was stopped, or the user went elsewhere while the item loaded; the rest was not done. */
   restore(s: Partial<StudioState>, stop?: AbortSignal): Promise<{ applied: string[]; skipped: string[]; late: boolean }>;
   link(s?: StudioState): string;
+  /** No clip on the bar, as an item stands when it comes on the stage: what restore() has no word for. */
+  rest(): void;
   /** The item on the stage, and the name of the item of an id, where there is one. */
   item(): { id: string; name: string };
   nameOf(id: string): string | undefined;
@@ -455,6 +457,7 @@ async function lent<R>(o: AgentHost, was: string, stop: AbortSignal | undefined,
 const beside = (a: number[], b: number[]) => Math.hypot(...a.map((x, i) => x - b[i]));
 /** The most moments of a clip in one picture. */
 const MOMENTS = 8;
+type Cell = Parameters<typeof sheet>[0][number];
 /** The video kept with this clip, once the user lets agents see it. */
 async function shared(place: Place | undefined): Promise<Reference> {
   if (!(await known())) throw No.plain("The project's store did not answer, so it is not known whether you may see the reference video. Try again.");
@@ -462,6 +465,17 @@ async function shared(place: Place | undefined): Promise<Reference> {
   if (!ref) throw new No(`${place ? `No reference video is kept with the clip "${place.clip}"` : "There is no clip on the stage"}. The user keeps one with a clip in the Studio: workspace Animation, panel Reference, "Keep with this clip".`);
   if (!ref.agents) throw new No('The user keeps a reference video with this clip and does not let agents see it. They allow it in the Studio: workspace Animation, panel Reference, "Agents may see it".');
   return ref;
+}
+/** A clip held at one of its frames, for `take` as in lent(). `at.was` is what stood there last, and stands there now: where the
+ *  user has gone since is theirs, and the clip is not put back over it. */
+async function heldAt<R>(o: AgentHost, at: { was: string }, clip: Clip, frame: number, stop: AbortSignal | undefined, here: boolean, take: Parameters<typeof lent<R>>[4]): Promise<R> {
+  stop?.throwIfAborted();
+  same(o, at.was);
+  const { applied } = await o.restore({ clip: clip.name, t: frame / (clip.fps ?? 30) }, stop);
+  if (applied.includes("clip")) at.was = standing(o);
+  stop?.throwIfAborted();
+  if (!applied.includes("clip")) throw No.plain(CHANGED);
+  return lent(o, at.was, stop, here, take);
 }
 /** Some moments of the clip on the stage in one picture, each with the frame of its reference video beside it where it was
  *  asked for; and which they are. */
@@ -476,19 +490,13 @@ async function moments(o: AgentHost, a: Call["args"], was: string, sure: boolean
   const ref = a.reference === true ? await shared(s.clip ? { item: o.item().id, clip: s.clip } : undefined) : undefined,
     film = ref && (await references.film(ref).catch(() => null));
   if (film === null) throw new No("The reference video of this clip could not be opened; its file may be missing on this computer.");
-  const cells: Parameters<typeof sheet>[0][number][] = [],
-    told: { frame: number; video?: number | null; spot?: number[] }[] = [];
+  const cells: Cell[] = [],
+    told: { frame: number; video?: number | null; spot?: number[] }[] = [],
+    at = { was };
   let now: ReturnType<typeof named> | undefined;
   try {
     for (const frame of list as number[]) {
-      stop?.throwIfAborted();
-      // Where the user has gone since the last one is theirs: the clip is not put back over it.
-      same(o, was);
-      const { applied } = await o.restore({ clip: clip.name, t: frame / fps }, stop);
-      stop?.throwIfAborted();
-      if (!applied.includes("clip")) throw No.plain(CHANGED);
-      was = standing(o);
-      const stage = await lent(o, was, stop, true, async (shot) => {
+      const stage = await heldAt(o, at, clip, frame, stop, true, async (shot) => {
         // A hand or an arm is out of the picture some frames later. At the feet the camera stands, or a foot that slides stands too.
         if (isPart(text(a.camera)) && a.camera !== "feet") o.camera.part(a.camera as Part);
         const taken = await shot();
@@ -517,7 +525,7 @@ async function sides(o: AgentHost, a: Call["args"], was: string, sure: boolean, 
     about = a.camera === "portrait" || isPart(text(a.camera)) ? (a.camera as Part | "portrait") : undefined;
   if (text(a.camera) && !about && a.camera !== "full") throw new No(`There is nothing to go round called "${a.camera}". Take ${["full", "portrait", ...o.parts()].map((c) => `"${c}"`).join(", ")}.`);
   if (s.room) throw No.plain("An effect room is open in this window, with a camera of its own. Name the item to go round.");
-  const cells: Parameters<typeof sheet>[0][number][] = [],
+  const cells: Cell[] = [],
     told: { degrees: number; from: string; spot: number[] }[] = [],
     // The user's own, which the camera has again afterwards.
     view = viewWords(o, s);
@@ -671,7 +679,22 @@ async function cost(o: AgentHost, placed: string | undefined, stop?: AbortSignal
   };
 }
 
+/** So long a call waits for the one before it (ms). One that is not done by then waits for something that does not come, a file
+ *  say: it is stopped, and the stage is the next one's. Only a check or a film that goes on is left alone. */
+const TURN = 20_000;
+
 // ---- What is wrong in a clip ------------------------------------------------------------------------------------------
+interface Wrong {
+  clip: string;
+  what: "wrist" | "inside";
+  side: "left" | "right";
+  from: number;
+  to: number;
+  worst: number;
+  degrees?: number;
+  cm?: number;
+  also?: string[];
+}
 async function faults(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
   await open(o, { item: a.item, workspace: "animation" }, stop);
   const off = offBecause(commands.all().find((c) => c.id === "motion.faults")!, o.item().id);
@@ -687,8 +710,55 @@ async function faults(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
   return {
     checked: got.clips,
     ...(meant && { meant }),
-    places: places.map(({ what, side, much, also, since: _, ...p }) => ({ ...p, side: side ? "right" : "left", what, ...(what === "wrist" ? { degrees: Math.round(much) } : { cm: much }), ...(also.length && { also }) })),
+    places: places.map(({ what, side, much, also, since: _, ...p }): Wrong => ({ ...p, side: side ? "right" : "left", what, ...(what === "wrist" ? { degrees: Math.round(much) } : { cm: much }), ...(also.length && { also }) })),
   };
+}
+/** So long the picture of the places may take where whoever waits did not say how long they do (ms): less than a call that
+ *  waits for this one gives it. */
+const LOOKING = TURN - 2000;
+/** The rows of the check, seen: the arm of each of the first ones close at its worst frame, all in one picture, with its number
+ *  in the list and what is wrong over it. `within`: whoever waits does so many seconds from when this page was opened. The rows
+ *  are there whatever becomes of this: it gives the places it came to, and `unpictured` why not the others. The clip of the user
+ *  is on its frame again afterwards, also when it is stopped, unless they went elsewhere meanwhile. */
+async function placesSeen(o: AgentHost, places: Wrong[], within: number | undefined, stop?: AbortSignal): Promise<{ picture?: string; pictured?: number; drawn?: string; unpictured?: string }> {
+  const few = places.slice(0, MOMENTS);
+  if (!few.length) return {};
+  const late = AbortSignal.timeout(Math.max(0, within === undefined ? LOOKING : within * 1000 - performance.now())),
+    ends = stop ? AbortSignal.any([stop, late]) : late,
+    over = new Promise<never>((_, no) => ends.addEventListener("abort", () => no(ends.reason), { once: true }));
+  const { clip, t: time, run, fx, step, src, room, outcome, cancelAt, layers } = o.snapshot(),
+    before = standing(o),
+    at = { was: before };
+  const back = () => {
+    if (at.was === before || standing(o) !== at.was) return;
+    if (!clip && !fx && !src && !room) return o.rest();
+    return o.restore({ clip, t: time, run, fx, step, src, room, outcome, cancelAt, layers });
+  };
+  const cells: Cell[] = [];
+  let drawn: string | undefined, unpictured: string | undefined;
+  const look = async () => {
+    for (const [i, { clip: name, worst, side, degrees, cm }] of few.entries()) {
+      const c = o.clips().find((x) => x.name === name)!;
+      const picture = await heldAt(o, at, c, worst, ends, false, async (shot) => {
+        if (!o.camera.part(`${side}_arm`)) throw without(o, `${side}_arm`);
+        const taken = await shot();
+        drawn = joined(lookWords(lookOf(o)), secondWords(o));
+        return taken;
+      });
+      cells.push({ picture, words: `${i + 1} · ${name.length > 32 ? name.slice(0, 31) + "…" : name} · frame ${worst} · ${side} ${degrees === undefined ? `arm ${cm} cm in the body` : `hand ${degrees}°`}` });
+    }
+  };
+  try {
+    o.stage();
+    // What it waits for may never come.
+    await Promise.race([orBack(() => void back(), ends, () => drawnIn(o, undefined, undefined, ends, look)), over]);
+    await back();
+  } catch (e) {
+    stop?.throwIfAborted();
+    unpictured = late.aborted ? "the time was over" : e instanceof No ? e.message : "the browser could not take it";
+    if (!(e instanceof No) && !late.aborted) console.warn("the picture of the places:", e);
+  }
+  return { ...(cells.length && { picture: jpeg(sheet(cells)) }), pictured: cells.length, ...(drawn && { drawn }), ...(unpictured && { unpictured }) };
 }
 
 // ---- A film -------------------------------------------------------------------------------------------------------------
@@ -704,7 +774,7 @@ async function sheetOf(src: string, film: Film) {
     shown = shownIn(film),
     many = Math.min(MOMENTS, n),
     at = await videoAt(src),
-    cells: Parameters<typeof sheet>[0][number][] = [],
+    cells: Cell[] = [],
     told: { second: number; frame: number }[] = [];
   try {
     for (let i = 0; i < many; i++) {
@@ -800,9 +870,6 @@ async function film(o: AgentHost, a: Call["args"], stop?: AbortSignal): Promise<
   };
 }
 
-/** So long a call waits for the one before it (ms). One that is not done by then waits for something that does not come, a file
- *  say: it is stopped, and the stage is the next one's. Only a check or a film that goes on is left alone. */
-const TURN = 20_000;
 /** The call on the stage, and those behind it, one after the other: the camera is given back before the next moves it. */
 let on: { done: Promise<unknown>; goes(): boolean; out(why: Error): void } | undefined;
 let line: Promise<unknown> = Promise.resolve();
@@ -885,8 +952,11 @@ async function once(o: AgentHost, { does, args }: Call, own: Own, stop?: AbortSi
     case "cost":
       if (placeNamed(args)) await open(o, args, stop);
       return { answer: await cost(o, text(args.placed), stop) };
-    case "faults":
-      return { answer: await own(() => faults(o, args, stop)) };
+    case "faults": {
+      const found = await own(() => faults(o, args, stop)),
+        { picture, ...seen } = await placesSeen(o, found.places, count(args.within), stop);
+      return { picture, answer: { ...found, ...seen } };
+    }
     case "film":
       return own(() => film(o, args, stop));
     default:

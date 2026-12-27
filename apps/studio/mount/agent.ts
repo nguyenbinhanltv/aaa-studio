@@ -24,11 +24,11 @@ export function agentWindow(o: {
   project: string;
   sh: Pick<Shell, "lead" | "stage" | "ws">;
   /** The clips on its list; what plays, to stand still for a picture. */
-  tl: Pick<Timeline, "list" | "at" | "hold" | "stopped">;
+  tl: Pick<Timeline, "list" | "at" | "hold" | "stopped" | "reset">;
   cast: Pick<Cast, "item" | "find">;
   cam: Pick<Camera, "seen" | "part" | "keep" | "lend" | "lent" | "closeTo" | "around" | "stand" | "degrees" | "spot" | "spin">;
-  /** The arms and the feet of the item, by the names of its bones. */
-  figure: Parameters<typeof partView>[1];
+  /** The arms and the feet of the item, by the names of its bones; and it stands as it does without a clip. */
+  figure: Parameters<typeof partView>[1] & { settle(): void };
   versions: Pick<Versions, "shown">;
   look: AgentHost["look"];
   giveBack(): void;
@@ -107,6 +107,7 @@ export function agentWindow(o: {
     frame: o.frame,
     film: o.film,
     dark: o.dark,
+    rest: () => (o.figure.settle(), o.tl.reset()),
     item: () => ({ id: o.cast.item.id, name: o.cast.item.name }),
     nameOf: (id) => o.cast.find(id)?.name,
     workshop: () => o.workshop() || o.sh.ws.peek() === "charakuru",

@@ -5,9 +5,10 @@ Whether an arm goes wrong anywhere in a character's clips. Use it when the user 
 ## With the tools
 
 1. `check_motion` with the item, and `clips` for only some of them. It poses every clip frame by frame in a hidden browser, takes some seconds, and changes nothing.
-2. Look at each place: `take_picture` with its clip, `worst` as the frame, and `"left_arm"` or `"right_arm"` as `camera`, as `side` says. Keep the `spot` of the answer.
-3. Repair what is wrong **where the clip is made**, never in the Studio, and check again. Take the same frame with that `spot`: the arm's camera goes by the pose, so after a repair it stands elsewhere, and two such pictures say nothing about each other. Tell the user the count before and after, and give them both pictures.
-4. **After three tries at one fault without gain, stop** and say what is left.
+2. Look at its picture first: the first 8 places of the list, each arm close at its worst frame. Over each stand its number in the list, clip, frame, side, and the degrees or cm. `pictured` says how many are in it, and `said` why, when they are fewer; the list is whole either way.
+3. Ask for a picture of the others only, and of a place you are going to repair: `take_picture` with its clip, `worst` as the frame, and `"left_arm"` or `"right_arm"` as `camera`, as `side` says. Keep the `spot` of the answer.
+4. Repair what is wrong **where the clip is made**, never in the Studio, and check again. Take the same frame with that `spot`: the arm's camera goes by the pose, so after a repair it stands elsewhere, and two such pictures say nothing about each other. Tell the user the count before and after, and give them both pictures.
+5. **After three tries at one fault without gain, stop** and say what is left.
 
 | `what` | What it means | Listed from |
 |---|---|---|
@@ -28,4 +29,4 @@ Whether an arm goes wrong anywhere in a character's clips. Use it when the user 
 node tools/studio/look.mjs '?project=harbour&item=keeper' --run 'return (await studio.agent({ does: "faults", args: { item: "keeper", clips: ["HBR_H1"] } })).answer'
 ```
 
-Leave out `clips` for all of them.
+Leave out `clips` for all of them. The picture of the first 8 is beside `answer`, as `picture`: a JPEG in base64.
