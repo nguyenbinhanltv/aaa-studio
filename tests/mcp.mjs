@@ -253,7 +253,10 @@ try {
     await post('studio-notes', { item: 'keeper', text: 'Done with this one' }),
   ]
   const shots = new Map(await Promise.all(written.map(async (n) => [n.id, await store.keepPicture(n.id, jpeg)])))
-  await store.change((all) => all.forEach((n) => (n.shot = shots.get(n.id))))
+  // What the page writes with a note: what lies under its rings, and the values tried meanwhile.
+  const ringed = [[{ material: 'Coat', mesh: 'Body', bone: 'Chest' }, { material: 'Skin', mesh: 'Body' }], []]
+  const tested = [{ material: 'Coat', setting: 'baseColorFactor', value: '#a03020', linear: [0.352, 0.0296, 0.0144], reached: true }, { material: 'Coat', setting: 'roughnessFactor', value: 0.4, reached: true }]
+  await store.change((all) => all.forEach((n) => Object.assign(n, { shot: shots.get(n.id) }, n.id !== written[2].id && { rings: ringed, tried: tested })))
   await post(`studio-notes/${written[2].id}/entries`, { status: 'fixed', text: 'Mended in the clip' })
   const waiting = await a.get('list_notes', { status: 'waiting' })
   assert.deepEqual(waiting.notes.map((n) => n.id).sort(), [written[0].id, written[1].id].sort())
@@ -262,6 +265,9 @@ try {
   assert.deepEqual(seen.pictures.map((p) => [p.mimeType, p.data]), [['image/jpeg', jpeg.toString('base64')]])
   assert.equal(hidden.pictures.length, 0, 'a picture with a private model was sent')
   assert.match(hidden.data.shown, /keeps a model in it to themself/)
+  assert.deepEqual([seen.data.rings, seen.data.tried], [ringed, tested], 'what lies under the rings of a note, and what was tried')
+  assert.deepEqual(['rings', 'tried'].filter((k) => k in hidden.data), [], 'the names of the parts of a private model were told')
+  assert.doesNotMatch(JSON.stringify(hidden), /Coat|Chest|a03020/)
   assert.deepEqual((await a.get('read_note', { note: written[2].id })).history.map((h) => [h.status, h.text]), [['new', undefined], ['fixed', 'Mended in the clip']])
   await a.get('workshop_status')
   say('private model and notes: ok')
@@ -565,9 +571,9 @@ if (/tools.studio.look\\.mjs$/.test(process.argv[1] ?? '')) {
   // The picture of a note is judged once it is here.
   {
     const { within } = await at2('apps/mcp/reach.ts'), models = [{ id: 'crate', name: 'Crate', scope: 'local-test' }]
-    const answers = { contents: () => ({ project: P, models }), 'notes.list': () => [{ ...written[1], item: 'model:crate', shot: 'x' }], 'notes.picture': () => (delete models[0].scope, jpeg) }
+    const answers = { contents: () => ({ project: P, models }), 'notes.list': () => [{ ...written[1], item: 'model:crate', shot: 'x', rings: ringed, tried: tested }], 'notes.picture': () => (delete models[0].scope, jpeg) }
     const r = await within({ ask: async (name) => answers[name](), here: async () => ({ projects: [] }), studio: 'http://x/', project: P }, () => TOOLS.find((t) => t.name === 'read_note').run({ note: written[1].id }, 'test'))
-    assert.deepEqual([r.picture, /keeps a model in it to themself/.test(r.data.shown)], [undefined, true])
+    assert.deepEqual([r.picture, /keeps a model in it to themself/.test(r.data.shown), r.data.rings, r.data.tried], [undefined, true, undefined, undefined])
   }
   await h.client.close()
   // A command that has run is told as one that has, also when the local API does not answer afterwards: told of a failure, an

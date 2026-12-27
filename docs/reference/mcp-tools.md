@@ -151,7 +151,7 @@ One note: every answer on it with who wrote it, and the picture of the moment it
 
 For example `{"note":"n20261224-093000-k3f"}`.
 
-Answers: `project`, `note`, `history`, `shown`, and the picture.
+Answers: `project`, `note`, `history`, `shown`, `rings`, `tried`, and the picture.
 
 - `note.status`: "fixed" is an agent's word, "done" only the user's.
 - `note.text`: What the user wrote.
@@ -160,6 +160,8 @@ Answers: `project`, `note`, `history`, `shown`, and the picture.
 - `note.open`: The link that opens the place it is about; on the user's own computer once the Studio runs (npm run dev), on a hosted Studio where they are signed in. "t" is in seconds.
 - `history.by`: "user" for the user.
 - `shown`: Whether the picture is here, and why not.
+- `rings`: What lies under each ring the user drew, front to back, by the names in the model's file.
+- `tried`: Values the user tried on materials, as the file would hold them (docs/studio/agents/models.md).
 
 ### project_history
 
