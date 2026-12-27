@@ -28,6 +28,8 @@ import { KEEP, versions, type Version } from "./store";
 export interface VersionsHost extends PosedHost {
   scene: T.Scene;
   skins(): T.SkinnedMesh[];
+  /** What a mesh is drawn with now: its own material, or a material mode's. */
+  paint(m: T.Mesh): T.Mesh["material"];
   /** The bones that swing by themselves, by name: a VRM's hair and cloth. */
   loose(): string[];
   /** The clip on the bar, and that it is not one of the item's own. */
@@ -60,7 +62,7 @@ const muchOf = (p: Part) => (p.kind === "turn" ? `${Math.round(p.much)}°` : p.k
 const SAID = 12;
 
 export function studioVersions(pane: HTMLElement, host: VersionsHost) {
-  const ghost = studioGhost(host.scene);
+  const ghost = studioGhost(host.scene, host.paint);
   let view: View = "over",
     effectsHidden = true,
     rows: Row[] = [],
@@ -107,7 +109,7 @@ export function studioVersions(pane: HTMLElement, host: VersionsHost) {
       into = motionOf(readingOf(model()!), fpsOf(c), framesOf(c));
     let task: Task | undefined;
     try {
-      if (!(await eachPose(host, [c], () => (task ??= startTask(t("Read the clip"), 1)), (_, f) => into.take(f)))) return null;
+      if (!(await eachPose(host, [c], () => (task ??= startTask(t("Read the clip"), 1, "exclusive", false)), (_, f) => into.take(f)))) return null;
     } finally {
       task?.end();
     }
@@ -450,9 +452,9 @@ export function studioVersions(pane: HTMLElement, host: VersionsHost) {
     of: (note: string) => noted.get(note),
     /** What was kept before this page is read. */
     ready,
-    /** For tests. */
+    /** What is on the stage beside the clip; `bare`: the effects are hidden meanwhile. The rest is for tests. */
     get shown() {
-      return { view, chosen: chosen && { id: chosen.id, parts: chosen.parts }, rows: rows.map((r) => r.id), ghost: ghost.shown };
+      return { view, bare: effectsHidden, chosen: chosen && { id: chosen.id, parts: chosen.parts }, rows: rows.map((r) => r.id), ghost: ghost.shown };
     },
   };
 }

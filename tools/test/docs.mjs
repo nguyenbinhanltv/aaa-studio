@@ -7,15 +7,16 @@
 //   - every relative link points at a file;
 //   - every ?switch in backticks is read somewhere in Studio;
 //   - every `npm run x` is a script in package.json;
-//   - the clip and triangle counts in the table of docs/production/assets.md match the files;
+//   - the clip and triangle counts in a table of models match the files, in whichever document it stands;
 //   - in the numbered steps of the docs site (<Steps>), every name in bold is a text of the Studio in that page's language:
 //     a reader looks for it on the screen, word for word.
 // Paths into folders outside git (work/, assets/, dist/, exports/) are checked only where that folder
 // is there, so a fresh clone passes. work/ also holds what the gate writes (logs, builds, test output),
-// so it counts as there only with the pipeline data in it: work/hiyuki-katana, which docs/production/assets.md keeps.
+// so it counts as there only with the pipeline data in it: work/hiyuki-katana.
 // A physical copy of the Studio without projects/ or public/ (tests/projects-matrix.mjs) skips the facts
 // only an absent package can prove: its paths and links, file names and ?switches nothing left in the tree reads.
-// Outside a git checkout the tracked .md files are the ones on disk. In the git checkout nothing is skipped.
+// Outside a git checkout the tracked .md files are the ones on disk. In the git checkout nothing is skipped: a package that
+// is installed in projects/ is outside this repository (.gitignore), and so are its documents.
 //   node tools/test/docs.mjs
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
@@ -60,7 +61,7 @@ const source = [...walk('apps/studio'), ...walk('packages'), ...walk('projects')
 const scripts = JSON.parse(read('package.json')).scripts
 const UNTRACKED = { work: 'work/hiyuki-katana', assets: 'assets', dist: 'dist', exports: 'exports' }
 // Written by a command the document gives, so absent until someone runs it.
-const OUTPUTS = /^(work\/(logs|dist-mine|qx-out|mocap|\.perf-lock|sanctuary\.glb|g7-base)|tools\/blender\/out|projects\/studio-demo\/pipelines\/blender\/out)/
+const OUTPUTS = /^(work\/(logs|dist-mine|qx-out|mocap|\.perf-lock|sanctuary\.glb|g7-base)|tools\/blender\/out)/
 
 const names = new Set(['apps/studio', 'apps/api', 'apps/mcp', 'apps/worker', 'packages', 'pipelines', 'projects', 'tests', 'tools', 'public', '.agents'].flatMap(walk).map((f) => f.split('/').pop()))
 
@@ -113,6 +114,7 @@ for (const doc of docs) {
         if (!fenced && /^[\w-]+\.(ts|mjs|py|css|sh|glb|json|html)$/.test(path) && !exists(doc, path) && partial && !names.has(path)) { skipped++; continue }
         if (!fenced && /^[\w-]+\.(ts|mjs|py|css|sh|glb|json|html)$/.test(path) && !exists(doc, path)) expect(names.has(path) || doc === 'docs/overview/current-state.md', doc, line, `no file named ${path}`)
         if (!/^(apps|packages|pipelines|projects|src|tools|tests|work|public|assets|scripts|exports|docs|dist|\.agents)\/[\w./-]+$/.test(path)) continue
+        if (path === 'public/assets') continue // how a catalogue names a package's own public folder; what stands under it is checked
         if (word.includes('<') || OUTPUTS.test(path) || /^(projects|public\/assets)\/harbour\//.test(path)) continue // harbour: the package the docs site makes up as its example
         if (uninstalled(path)) { skipped++; continue }
         const outside = Object.keys(UNTRACKED).find((d) => path.startsWith(d + '/'))
@@ -132,7 +134,7 @@ for (const doc of docs) {
       if (uninstalled(resolve(dirname(at(doc)), link[1]).slice(root.length + 1).replaceAll('\\', '/'))) { skipped++; continue }
       expect(existsSync(resolve(dirname(at(doc)), link[1])), doc, line, `broken link ${link[1]}`)
     }
-    const row = doc === 'docs/production/assets.md' && text.match(/^\| `(public\/assets\/[^`]+\.glb)` \| (\d+) \| ([\d,]+) \|/)
+    const row = text.match(/^\| `(public\/assets\/[^`]+\.glb)` \| (\d+) \| ([\d,]+) \|/)
     if (row && existsSync(at(row[1]))) {
       const real = glb(row[1])
       expect(real.clips === +row[2], doc, line, `${row[1]} has ${real.clips} clips, not ${row[2]}`)

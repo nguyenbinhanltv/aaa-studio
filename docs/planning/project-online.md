@@ -54,9 +54,9 @@ For the agent that is four or five calls. A long upload does not hold a call: af
 | Notes with their pictures and answers | When asked for | By their own ids, so a second time adds only what is new |
 | Where the camera stood | No | It belongs to the window |
 | History, deleted models, packages, jobs | No | The project begins online with one revision that says where it came from. The history stays here |
-| What came with the Studio (HIYUKI and the rest of Studio Demo) | Never | The server has its own. An account without HIYUKI's file is told that its effects do not show there |
+| The files of a package that both Studios have (HIYUKI and the rest of Studio Demo) | Never | The server has its own. An account without HIYUKI's file is told that its effects do not show there |
 
-**Studio Demo comes with both Studios** under the same id, so it cannot arrive as a second one. It goes *into* the one that is there, by the rules of sending again. A project the user made becomes a new project online and keeps the ids of its models.
+**A package that both Studios have**, such as Studio Demo, has the same id in each, so it cannot arrive as a second one. It goes *into* the one that is there, by the rules of sending again. A project the user made becomes a new project online and keeps the ids of its models.
 
 ## Sending again
 

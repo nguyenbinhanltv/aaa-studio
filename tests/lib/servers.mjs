@@ -24,13 +24,17 @@ export function copyOf(container, from) {
   return Object.assign(at, { pathname: '/' + name }).href
 }
 
-/** Start both; `stop` takes them and all they hold away. */
+/** Start both; `stop` takes them and all they hold away, and so does the end of the program. */
 export async function servers() {
   const run = randomBytes(4).toString('hex'), word = () => randomBytes(18).toString('hex')
   const dir = mkdtempSync(join(tmpdir(), 'aaa-servers-'))
   const names = { pg: 'aaa-test-pg-' + run, s3: 'aaa-test-s3-' + run }
   const password = word(), key = { accessKey: 'test' + run, secretKey: word() }, admin = { accessKey: 'admin' + run, secretKey: word() }
+  let gone = false
   const stop = () => {
+    if (gone) return
+    gone = true
+    process.off('exit', stop)
     for (const name of Object.values(names)) try { docker('rm', '-f', '-v', name) } catch {} // it never started
     rmSync(dir, { recursive: true, force: true })
   }
@@ -41,6 +45,8 @@ export async function servers() {
   }
   try {
     writeFileSync(join(dir, 's3.json'), JSON.stringify({ identities: [{ name: 'admin', credentials: [admin], actions: ['Admin'] }, { name: 'studio', credentials: [key], actions: ['Read', 'Write', 'List'].map((may) => `${may}:${BUCKET}`) }] }))
+    // From before the first one runs: a test whose image fails beside this ends before it is ever handed `stop`.
+    process.once('exit', stop)
     docker('run', '-d', '--name', names.pg, '-p', '127.0.0.1::5432', '-e', 'POSTGRES_PASSWORD=' + password, '--tmpfs', '/var/lib/postgresql', POSTGRES, '-c', 'fsync=off')
     docker('run', '-d', '--name', names.s3, '-p', '127.0.0.1::8333', '-v', join(dir, 's3.json') + ':/etc/s3.json:ro', '--tmpfs', '/data', SEAWEEDFS, 'server', '-dir=/data', '-s3', '-s3.config=/etc/s3.json', '-volume.max=20', '-master.volumeSizeLimitMB=64')
     const at = (name, port) => docker('port', name, String(port)).split('\n')[0]

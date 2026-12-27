@@ -13,7 +13,8 @@ import { library, presets, validate, type Preset } from "../../../../packages/vf
 import { signature, type Signature } from "../../../../packages/vfx/library/trinity-stage.mjs";
 import { stageSource } from "../../../../packages/project-api/stage-source";
 import { paintPad, type PaintPad } from "../paintpad";
-import { download, settle, type LabHost } from "../labhost";
+import { saveFile } from "../../ui/download";
+import { settle, type LabHost } from "../labhost";
 import { h } from "../../ui/dom";
 import type { EffectSource } from "../source";
 import { libName } from "./names";
@@ -239,7 +240,7 @@ export function trinityRoom(): LabHost {
       ctx.command(
         "room.presetSave",
         t("Download JSON"),
-        () => download(preset().style + ".json", new Blob([JSON.stringify(preset(), null, 2)], { type: "application/json" })),
+        () => saveFile(preset().style + ".json", new Blob([JSON.stringify(preset(), null, 2)], { type: "application/json" })),
         t("Save the settings of the move on show as a JSON file"),
       );
       ctx.file(
@@ -379,7 +380,7 @@ export function trinityRoom(): LabHost {
           if (!result) review();
           const r = result!,
             style = (r.preset as Preset).style;
-          download(style + ("times" in r ? "-timing.json" : "-review.json"), new Blob([JSON.stringify(r, null, 2)], { type: "application/json" }));
+          saveFile(style + ("times" in r ? "-timing.json" : "-review.json"), new Blob([JSON.stringify(r, null, 2)], { type: "application/json" }));
         },
         t("Save the last measurement as a JSON file"),
       );

@@ -26,23 +26,23 @@ What an agent can change in the project, as it is now, whether the user lets age
 - Refused with `NEWER_PART`, `BAD_EXTENSION`
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/settings
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/settings
 Authorization: Bearer <read.key>
 ```
 
 ```json
 {
-  "project": "studio-demo",
+  "project": "harbour",
   "revision": 11,
   "agents": "edit",
   "note": "Second pass on the sword",
-  "levels": {"sfx_parry_clang":0.8},
+  "levels": {"clang":0.8},
   "skillPresets": {},
   "shaderPresets": {},
-  "placedEffects": {"5f0c2a71":{"effect":"fireball","item":"hiyuki","clip":"HYK_H1","frame":20,"offset":[0,0,0],"scale":0.5}},
-  "placedSounds": {"91b3e0d4":{"sound":"slot:sfx_parry_clang","item":"hiyuki","clip":"HYK_H1","frame":24,"level":1}},
+  "placedEffects": {"5f0c2a71":{"effect":"fireball","item":"keeper","clip":"HBR_H1","frame":20,"offset":[0,0,0],"scale":0.5}},
+  "placedSounds": {"91b3e0d4":{"sound":"slot:clang","item":"keeper","clip":"HBR_H1","frame":24,"level":1}},
   "effects": {"eteru-heavy-slash":{"rate":0.5}},
-  "inbox": {"folder":"<AAA_HOME>/projects/studio-demo/inbox","files":[{"name":"crate.glb","bytes":48213}]}
+  "inbox": {"folder":"<AAA_HOME>/projects/harbour/inbox","files":[{"name":"crate.glb","bytes":48213}]}
 }
 ```
 
@@ -61,21 +61,21 @@ Changes single things of the project, as one new revision of the working documen
 - Refused with `AGENTS_LOOK_ONLY`, `KEY_CONFLICT`, `NEWER_PART`, `NO_SUCH_PASSAGE`, `BAD_EXTENSION`, `EXTERNAL_URI`, `INVALID_GLB`, `NO_SUCH_FRAME`, `NOT_IN_INBOX`, `NOT_PLACED`, `TOO_MANY_PLACED`, `UNKNOWN_EFFECT`, `UNKNOWN_ITEM`, `UNKNOWN_MODEL`, `UNKNOWN_PRESET`, `UNKNOWN_SOUND`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/changes
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/changes
 Authorization: Bearer <agent.key>
 Idempotency-Key: changes-make-1
 X-Studio-By: my-program
 Content-Type: application/json
 
-{"changes":[{"change":"level","sound":"slot:sfx_parry_clang","level":0.6}]}
+{"changes":[{"change":"level","sound":"slot:clang","level":0.6}]}
 ```
 
 ```json
 {
-  "project": "studio-demo",
+  "project": "harbour",
   "revision": 12,
   "saved": true,
-  "changes": [{"change":"level","id":"sfx_parry_clang","name":"Parry (clang)","how":"changed","from":0.8,"to":0.6}]
+  "changes": [{"change":"level","id":"clang","name":"Hook strikes (clang)","how":"changed","from":0.8,"to":0.6}]
 }
 ```
 
@@ -94,7 +94,7 @@ Undoes what an agent changed with one revision, as a new revision. Only what is 
 - Refused with `AGENTS_LOOK_ONLY`, `ALREADY_UNDONE`, `CHANGED_SINCE`, `KEY_CONFLICT`, `NOT_A_CHANGE`, `UNKNOWN_MODEL`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/changes/undo
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/changes/undo
 Authorization: Bearer <agent.key>
 Idempotency-Key: changes-undo-1
 X-Studio-By: my-program
@@ -105,10 +105,10 @@ Content-Type: application/json
 
 ```json
 {
-  "project": "studio-demo",
+  "project": "harbour",
   "revision": 13,
   "saved": true,
-  "changes": [{"change":"level","id":"sfx_parry_clang","name":"Parry (clang)","how":"changed","from":0.6,"to":0.8}],
+  "changes": [{"change":"level","id":"clang","name":"Hook strikes (clang)","how":"changed","from":0.6,"to":0.8}],
   "left": []
 }
 ```
@@ -126,7 +126,7 @@ Makes a new, empty project beside this one. It starts closed to agents, as every
 - Refused with `AGENTS_LOOK_ONLY`, `KEY_CONFLICT`, `NAME_TAKEN`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/projects
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/projects
 Authorization: Bearer <agent.key>
 Idempotency-Key: projects-add-1
 X-Studio-By: my-program
@@ -156,7 +156,7 @@ Whether agents may change this project, and their last ten sets of changes. With
 - Refused with `NEWER_PART`, `BAD_EXTENSION`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/editor
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/editor
 Authorization: Bearer <owner.key>
 Content-Type: application/json
 
@@ -172,7 +172,7 @@ Content-Type: application/json
       "revision": 12,
       "at": 1798000000000,
       "by": "my-program",
-      "changes": [{"change":"level","id":"sfx_parry_clang","name":"Parry (clang)","how":"changed","from":0.8,"to":0.6}],
+      "changes": [{"change":"level","id":"clang","name":"Hook strikes (clang)","how":"changed","from":0.8,"to":0.6}],
       "undo": true,
       "undone": false
     }
@@ -195,7 +195,7 @@ The user undoes what an agent changed with one revision, or what undoing one put
 - Refused with `ALREADY_UNDONE`, `CHANGED_SINCE`, `NOT_A_CHANGE`, `UNKNOWN_MODEL`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/editor
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/editor
 Authorization: Bearer <owner.key>
 Content-Type: application/json
 
@@ -204,10 +204,10 @@ Content-Type: application/json
 
 ```json
 {
-  "project": "studio-demo",
+  "project": "harbour",
   "revision": 13,
   "saved": true,
-  "changes": [{"change":"level","id":"sfx_parry_clang","name":"Parry (clang)","how":"changed","from":0.6,"to":0.8}],
+  "changes": [{"change":"level","id":"clang","name":"Hook strikes (clang)","how":"changed","from":0.6,"to":0.8}],
   "left": []
 }
 ```
@@ -218,10 +218,12 @@ Content-Type: application/json
   - `id`: The sound's level, the model, the name of the preset, the id of the placed effect or sound, of the mark, or the effect; the asset; the part of a tool; "note" for the project's note.
   - `where`: Of a placed effect or sound: its id in the library, the item it is on, its clip, and the frame it begins at. Of a mark: the item, the clip and the worst frame.
   - `from`: What it was: a level, a name, a version, or the words of the note.
-- **Changed**: What single changes did to the working document. `{ project: string, revision: integer, saved: boolean, changes: Change[], left?: Change[] }`
+- **Changed**: What single changes did to the working document. `{ project: string, revision: integer, saved: boolean, changes: Change[], left?: Change[], unread?: { model: string, says: string }[] }`
   - `revision`: The revision the document has now.
   - `saved`: false for a try, and when everything was so already.
   - `left`: Of an undoing: what was not put back, because it was changed again since.
+  - `unread`: What the Studio cannot read in a model that came with this call. It is saved all the same, and this is said only here.
+  - `unread[].model`: Its name.
 - **EffectSettings**: The colours and numbers an effect has in this project, where they differ from how it was made. `{ colors?: string[], scale?: number, density?: number, turbulence?: number, rate?: number, seed?: integer }`
   - `colors`: Its three colours.
 - **PlacedEffect**: An effect of the library on an item of the project. `{ effect: string, item: string, clip?: string, frame: integer, rated?: true, anchor?: "clip" | "pos" | "tip" | "hilt" | "socket", bone?: string, offset: number[], scale: number }`

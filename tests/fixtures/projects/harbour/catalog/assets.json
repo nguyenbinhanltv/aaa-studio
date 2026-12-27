@@ -1,0 +1,20 @@
+{
+  "project": "harbour",
+  "scope": "private",
+  "assets": [
+    {
+      "id": "harbour-harbourmaster-glb",
+      "category": "models",
+      "source": "public/assets/harbour/harbourmaster.glb",
+      "bytes": 67488,
+      "sha256": "cc34372e6db52f6120ae07cc6f6257819cb51e89bbd46ff68b34646a1914863a"
+    },
+    {
+      "id": "harbour-keeper-glb",
+      "category": "models",
+      "source": "public/assets/harbour/keeper.glb",
+      "bytes": 67488,
+      "sha256": "06b9eaa5b3f8c89562ba895d5087dbb9c5928692ea2a1c9082ab44dd0d6a973f"
+    }
+  ]
+}

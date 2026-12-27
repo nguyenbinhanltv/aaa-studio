@@ -222,8 +222,12 @@ export function poll(
     if (live) return (again ??= live.then(() => ((again = null), now())));
     return start();
   }
+  // A computed() wakes this also when it comes out as before, and what `run` reads can be what `on` hangs on: only a change
+  // starts or stops, or each run would start the next one at once.
+  let was: boolean | null = null;
   effect(() => {
-    if (on()) {
+    if (was === (was = on())) return;
+    if (was) {
       wait = ms;
       void now();
     } else {

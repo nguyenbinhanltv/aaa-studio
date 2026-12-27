@@ -18,6 +18,11 @@ const check = (ok, what) => {
 }
 const ask = (path, options) => fetch(site + path, { redirect: 'manual', signal: AbortSignal.timeout(20000), ...options })
 
+// While the domain's "JavaScript detections" are on, Cloudflare writes a script of its own into every page, with other words
+// in each answer. Only that script is left out where two answers are compared, and the end says that it is there.
+const CLOUDFLARE = /<script\b[^>]*>(?:(?!<\/script>)[\s\S])*?\/cdn-cgi\/challenge-platform\/scripts\/jsd\/(?:(?!<\/script>)[\s\S])*<\/script>/g
+const ours = (text) => text.replace(CLOUDFLARE, '')
+
 const [page, vi] = await Promise.all([['/', 'en'], ['/vi', 'vi']].map(async ([path, lang]) => {
   const front = await ask(path)
   const text = await front.text()
@@ -26,7 +31,7 @@ const [page, vi] = await Promise.all([['/', 'en'], ['/vi', 'vi']].map(async ([pa
   return text
 }))
 // Words another site adds to a link must not lead to the login.
-for (const path of ['/?fbclid=x', '/?utm_source=x']) check((await (await ask(path)).text()) === page, `${path} is not the front page`)
+for (const path of ['/?fbclid=x', '/?utm_source=x']) check(ours(await (await ask(path)).text()) === ours(page), `${path} is not the front page`)
 const [robots, map] = await Promise.all(['/robots.txt', '/sitemap.xml'].map(async (path) => (await ask(path)).text()))
 check(robots.includes(`Sitemap: ${site}/sitemap.xml`), 'robots.txt does not name the sitemap')
 check(map.includes(`<loc>${site}/</loc>`) && map.includes(`<loc>${site}/vi</loc>`), 'the sitemap does not name both pages')
@@ -48,13 +53,15 @@ check((await ask('/docs/nothing')).status === 404, '/docs/nothing is not "not fo
 check((await ask('/docs/pagefind/pagefind.js')).status === 200, 'the search of the docs is not there')
 check(robots.includes('Allow: /docs/') && robots.includes(`Sitemap: ${site}/docs/sitemap-index.xml`) && (await (await ask('/docs/sitemap-0.xml')).text()).includes(`<loc>${site}/docs/start/quickstart</loc>`), 'robots.txt or the sitemap does not name the docs')
 const files = [...new Set([...(page + vi).matchAll(/(?:src|href|poster)="(\/landing\/[^"?]+)"/g)].map((m) => m[1]))]
-check(files.length > 40, `the front page names ${files.length} files of its own`)
-await Promise.all(files.map(async (f) => {
+// The scene's files are named by the scripts, so each file read adds the ones it names.
+for (const f of files) {
   const r = await ask(f)
   check(r.status === 200 && !/text\/html/.test(r.headers.get('content-type') ?? ''), `${f} answers ${r.status}`)
-}))
+  if (r.status === 200 && /\.(js|css)$/.test(f)) for (const [, name] of (await r.text()).matchAll(/["'(](?:\.\/|\/?landing\/)([\w.-]+\.(?:js|css|woff2))["')]/g)) if (!files.includes('/landing/' + name)) files.push('/landing/' + name)
+}
+check(files.some((f) => /\/webgl-/.test(f)), `the scene is not among the ${files.length} files of the front page`)
 const link = await ask('/?project=x&t=1')
-check(link.status === 302 && link.headers.get('location')?.endsWith('/studio?project=x&t=1'), 'a picture does not lead to /studio')
+check(link.status === 302 && link.headers.get('location')?.endsWith('/studio?project=x&t=1'), 'an address that names a project does not lead to /studio')
 const plain = await ask('/', {}).then(() => fetch(site.replace('https:', 'http:') + '/', { redirect: 'manual' }))
 check(!site.startsWith('https:') || (plain.status >= 300 && plain.status < 400), `http answers ${plain.status}, not a redirect to https`)
 
@@ -62,9 +69,11 @@ check(!site.startsWith('https:') || (plain.status >= 300 && plain.status < 400),
 // the private ones among them.
 const api = ['/__studio/registry', '/__studio/projects']
 const pages = ['/studio', '/studio/', '/editor.html', '/index.html', '/vfx-vendor/thumbs/00gamedevs.webp', '/nothing.jpg']
-for (const e of readdirSync(new URL('projects/', root), { withFileTypes: true })) {
+let packages = 0
+for (const e of existsSync(new URL('projects/', root)) ? readdirSync(new URL('projects/', root), { withFileTypes: true }) : []) {
   const at = `projects/${e.name}/`
   if (!e.isDirectory() || !existsSync(new URL(at + 'project.json', root))) continue
+  packages++
   api.push(`/__studio/projects/${e.name}/editor`, `/__studio/projects/${e.name}/notes`, `/studio-api/v1/projects/${e.name}/avatars`)
   pages.push('/studio?project=' + e.name, '/' + at + 'index.html')
   if (!existsSync(new URL(at + 'catalog/sources.json', root))) continue
@@ -128,5 +137,6 @@ for (const [kind, paths] of kinds) {
   const list = [...paths].filter(Boolean)
   console.error('  ' + (list.length > 4 ? `${list.length} addresses (${list.slice(0, 3).join(', ')}, …)` : list.join(', ')) + (list.length ? ': ' : '') + kind)
 }
-console.log(`${site}: front page and ${files.length} files open; ${api.length + pages.length} private addresses asked twice, with and without forged headers; ${wrong.length} wrong`)
+if (ours(page) !== page) console.log('  Cloudflare adds its bot script to the pages (Security > Settings > Bot traffic, "JS detections"): no fault of the site')
+console.log(`${site}: front page and ${files.length} files open; ${api.length + pages.length} private addresses asked twice, with and without forged headers${packages ? '' : '; NOT asked: the pages and models of the packages that are online, as none is installed here (projects/)'}; ${wrong.length} wrong`)
 process.exit(wrong.length ? 1 : 0)

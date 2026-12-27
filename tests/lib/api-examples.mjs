@@ -193,7 +193,7 @@ export async function examples(t) {
     fs.writeFileSync(file, script)
     const run = async () => (await promisify(execFile)(process.execPath, [file], { cwd: t.tmp, env: process.env })).stdout
     const closed = await run()
-    if (!/^hiyuki HIYUKI \d+ clips$/m.test(closed) || !/Only the user lets agents change/.test(closed)) wrong.push('the script of the first page, in a closed project, says ' + closed.slice(-300))
+    if (!/^keeper Harbour keeper \d+ clips$/m.test(closed) || !/Only the user lets agents change/.test(closed)) wrong.push('the script of the first page, in a closed project, says ' + closed.slice(-300))
     await opened(w)
     const open = await run()
     if (!/change: 'note'/.test(open)) wrong.push('the script of the first page, in an open project, says ' + open.slice(-300))
@@ -256,7 +256,7 @@ const SCENES = {
   },
   async document(w) {
     await demo(w, 7)
-    await w.all('document.read', 'document.events', 'document.save', 'document.reset', 'document.restore')
+    await w.all('document.read', 'document.events', 'document.saved', 'document.save', 'document.reset', 'document.restore', 'document.saves')
   },
   async changes(w) {
     await saved(w, 1)
@@ -328,6 +328,10 @@ const SCENES = {
   making: [
     async (w) => {
       await knight(w, 'source')
+      await w.all('wizard.read', 'wizard.change', 'wizard.upload', 'wizard.picture')
+    },
+    async (w) => {
+      await knight(w, 'source')
       await w.all('steps.source', 'steps.save', 'steps.read', 'steps.overlay', 'steps.info', 'steps.gaze')
     },
     async (w) => {
@@ -343,6 +347,17 @@ const SCENES = {
       await w.finish(path.join(w.folder, 'avatars'), id)
       await w.go('owner', 'PATCH', `avatars/${id}/info`, { body: JSON.parse(JSON.stringify(w.page['steps.info'].answer.info)) })
       await w.all('steps.review', 'steps.finish')
+    },
+    async (w) => {
+      const id = await knight(w, 'images')
+      await w.go('owner', 'PUT', `avatars/${id}/early/source`, { raw: w.files['front.png'], type: 'image/png' })
+      await w.go('owner', 'PATCH', `avatars/${id}/early`, { body: { features: 'Long hair' } })
+      const { request } = await w.go('owner', 'POST', 'avatars/requests', { body: { characterId: id, kind: 'models' } })
+      w.names.bind(w.page['steps.before'].answer.job.id, request.id)
+      await w.go('agent', 'POST', `avatars/requests/${request.id}/begin`, { body: {} })
+      await w.change(path.join(w.folder, 'avatars'), id, w.sample.models)
+      await w.go('agent', 'POST', `avatars/requests/${request.id}/complete`, { body: {} })
+      await w.all('steps.before', 'steps.back')
     },
   ],
   requests: [

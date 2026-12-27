@@ -1,4 +1,5 @@
-// Studio v2 V6: the VFX job endpoint of tools/vite-studio-vfx.ts on a preview server (port 14243). No browser.
+// Studio v2 V6: the VFX job endpoint of tools/vite-studio-vfx.ts on a preview server (port 14243), on harbour
+// (tests/lib/harbour.mjs). No browser.
 //   bash tools/test/locked.sh node tests/vfx-job.mjs
 // Run it inside the lock: it then checks that measure (which takes the lock as capture does) answers 409 with locked.sh's own
 // lock content, within 1 s, and starts nothing. Also: unknown tools (rm, __proto__) 400; a character missing from
@@ -8,6 +9,7 @@
 // --out resolved under work/vfx-ref; a POST another site could send (text/plain) 403. With STUDIO_VFX_LOCK pointed at a
 // file of its own: measure takes the lock with locked.sh's format and removes it after, and leaves it alone when someone
 // else's content replaced it during the job. Writes only under work/vfx-ref/_v6-test (removed at the end) and a temp folder.
+import './lib/harbour.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -62,13 +64,13 @@ try {
 
   await check('capture: the character must be in capture.json; its flags are checked', async () => {
     assert.equal((await post('capture', ['--character', 'nobody', '--move', 'E', '--out', 'x'])).status, 400)
-    assert.equal((await post('capture', ['--character', 'hiyuki', '--move', 'E', '--out', 'x'])).status, 400, 'capture.json has no character')
+    assert.equal((await post('capture', ['--character', 'keeper', '--move', 'E', '--out', 'x'])).status, 400, 'capture.json has no character')
     assert.equal((await post('capture', ['--character', 'toString', '--move', 'E', '--out', 'x'])).status, 400)
     // The flags are read in order, so each bad one comes before --character.
-    assert.equal((await post('capture', ['--config', 'other.json', '--character', 'hiyuki', '--move', 'E', '--out', 'x'])).status, 400, '--config')
-    assert.equal((await post('capture', ['--move', 'E', '--move', 'K', '--character', 'hiyuki', '--out', 'x'])).status, 400, 'twice')
-    assert.equal((await post('capture', ['--distance', 'far', '--character', 'hiyuki', '--move', 'E', '--out', 'x'])).status, 400, 'number')
-    assert.equal((await post('capture', ['--port', '80', '--character', 'hiyuki', '--move', 'E', '--out', 'x'])).status, 400, '--port')
+    assert.equal((await post('capture', ['--config', 'other.json', '--character', 'keeper', '--move', 'E', '--out', 'x'])).status, 400, '--config')
+    assert.equal((await post('capture', ['--move', 'E', '--move', 'K', '--character', 'keeper', '--out', 'x'])).status, 400, 'twice')
+    assert.equal((await post('capture', ['--distance', 'far', '--character', 'keeper', '--move', 'E', '--out', 'x'])).status, 400, 'number')
+    assert.equal((await post('capture', ['--port', '80', '--character', 'keeper', '--move', 'E', '--out', 'x'])).status, 400, '--port')
   })
 
   await check('--out outside work/vfx-ref is refused', async () => {

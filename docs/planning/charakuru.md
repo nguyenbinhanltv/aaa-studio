@@ -17,7 +17,7 @@
   - *tools/vite-vrm.ts* loads the kit's server modules from drive D at run time and takes the whole `/api` path of Vite;
   - keeps its data in `%APPDATA%\Charakuru`, with no link to SQLite, the catalog or the Studio project;
   - uses a second `WebGLRenderer`, its own `setInterval` and its own key listener, and does not follow the `studio-ui` skill (`check-ui.mjs` skips the `vrm/` folder);
-  - has no way to bring a character into the Studio: HIYUKI was exported with an outside Blender pipeline and copied by hand into `public/assets`.
+  - has no way to bring a character into the Studio: HIYUKI was exported with an outside Blender pipeline and copied by hand into *public/assets*.
 - **The interface comparison** of 2026-12-21 (`work/vrm-c9/parity.md`, outside Git): 63 rows the same, 110 different, 7 missing. By the user's decision only the three bugs that block use are fixed. Matching the kit's interface is not pursued further, because this plan rebuilds the interface.
 
 ## 2. The workflow to keep exactly
@@ -28,10 +28,10 @@ The order of the steps is fixed. Only two things change the current step: the ag
 |---|---|---|---|---|
 | 1 | Nguồn | Uploads the source picture (PNG, JPEG, WebP ≤ 20 MB), writes the features to keep (≤ 2,000 characters) | `images`: draws 8 images (head and body, four views each) and 3 three-view images | all 8 images |
 | 2 | Ảnh | Marks what to fix (pen, circle, arrow, pin, whole image) with a note | `image-fix`: redraws the marked images · `models`: builds grey head and body meshes with Tripo | one head mesh and one body mesh |
-| 3 | Kiểm mesh | Turns the meshes to check them, chooses to remake the head or the body | `regenerate {part}` · `materials`: splits into parts, UV, 4K textures, assembles with MToon | the assembly exists |
+| 3 | Kiểm mesh | Turns the meshes to check them, chooses to remake the head or the body and may say what to change | `regenerate {part, note, picture}` · `materials`: splits into parts, UV, 4K textures, assembles with MToon | the assembly exists |
 | 4 | Tỉ lệ | Sets the proportions and positions of head and body with the gizmo, places the three views | `rig`: VRM rig with Tripo, weights transferred from the donor rig, hair bones and springs | weights transferred, springs set, review VRM exists |
 | 5 | Rig | Tries the joints, shakes the model to see the springs | `expressions`: builds 26 expressions in Blender and puts them on the VRM | expressions on the body, review VRM exists |
-| 6 | Biểu cảm | Looks at the expressions, sets the gaze range (0.5–2.5), writes a note if a redo is needed | `expressions-redo {note}`. The user moves to step 7 alone | — |
+| 6 | Biểu cảm | Looks at the expressions, sets the gaze range (0.5–2.5), writes a note if a redo is needed | `expressions-redo {note, picture}`. The user moves to step 7 alone | — |
 | 7 | Chạy thử | Plays the walk, the idle pose and their own VRMA; fills in the VRM information; presses Hoàn tất | — | review VRM exists |
 | — | Đã xong | Previews; exports the VRM or a `.charakit` | `free {skill, text, screenshot}`: changes colour, shape, sway, face or anything else | review VRM exists |
 
@@ -39,7 +39,7 @@ The order of the steps is fixed. Only two things change the current step: the ag
 - draft (`preview`) → copied (`copied`) → locked (`lock`) → running (`run`);
 - it ends in one of three ways: completed, cancelled or dismissed; on an error the request stays failed (`failed`) until the user closes it.
 
-While a request is locked or running, every write to that character is refused. Pressing stop puts the character back to the save from before the agent started.
+While a request is locked or running, every write to that character is refused. The passed steps may be opened to look at (user, 2026-12-26, [HU8](humanoit.md#hu8--the-workshop-says-what-really-happened)). Pressing stop puts the character back to the save from before the agent started.
 
 **Remake from step N.** Undoes the requests that come after step N, latest first; a copy can be made first. The previous state is kept in `project.prev.json`.
 
@@ -77,7 +77,7 @@ The workshop uses the Studio's shared layout and does not cover the whole window
 | Area | Contents |
 |---|---|
 | Browser cell | The project's characters: thumbnail, step, request state; create, duplicate, rename, delete, import `.charakit` |
-| Step bar (top of the viewport) | The seven steps and Đã xong; a past step can be clicked to look back; locked while the agent works |
+| Step bar (top of the viewport) | The seven steps and Đã xong; a past step can be clicked to look back, also while the agent works; then nothing in it can be changed (HU8) |
 | Viewport | The main renderer on the shared stage (the second renderer goes). By step: source picture, grid of 8 images, turning mesh, proportion gizmo with three frames, VRM with bones, expressions and motions |
 | Properties | The panel of the current step: values, note box, the **Nhờ agent** (ask the agent) button, remake; tabs Thông tin VRM, Ghi chú |
 | Dock | **Tiến trình** (Progress): the running request, the steps the agent reports, the log; **Hiệu năng** (Performance) |

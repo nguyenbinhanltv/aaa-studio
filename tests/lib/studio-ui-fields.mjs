@@ -31,7 +31,7 @@
 //             is no longer checked: since 2026-12-21 no item left has feet the motion lab finds, so its table stays empty)
 //             (Hiệu năng's "Xóa" is reported, not asserted: its table lives in perf.ts, which another round holds)
 //   baseline  "Lưu ảnh mốc" on a move with a baseline opens a dialog with the old one's date; Hủy leaves it byte for byte
-//   tree      exactly one treeitem with tabindex=0; ↑ ↓ move, ← → fold and open, Home and End, "tac" finds the construct
+//   tree      exactly one treeitem with tabindex=0; ↑ ↓ move, ← → fold and open, Home and End, "can" finds Cần cẩu bến
 // Writes <buildDir>/studio-ui-fields.json.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -51,9 +51,9 @@ export async function fields({ open, outDir, errors }) {
   const rows = () => ev(() => window.__studio.history.rows())
   await page.addScriptTag({ path: path.resolve('node_modules/axe-core/axe.min.js') })
 
-  // The item with blendshapes for the rig rows (HIYUKI's face; else the first that has any).
+  // The item with blendshapes for the rig rows (the keeper's face).
   let morphItem = null, morph = null
-  for (const id of ['hiyuki', 'ta-hoi-yen']) {
+  for (const id of ['keeper']) {
     await choose(id)
     // The model may still be arriving on a busy computer.
     await page.waitForFunction(() => window.__studio.rig.info().meshes.some((m) => m.morphs.length), null, { timeout: 20000 }).catch(() => {})
@@ -76,7 +76,7 @@ export async function fields({ open, outDir, errors }) {
 
   // ---- axe and aria-pressed --------------------------------------------------------------------------------------
   const axe = new Map(), noPressed = new Set()
-  for (const item of new Set(['w:xuyen-vu', morphItem])) {
+  for (const item of new Set(['w:boathook', morphItem])) {
     await choose(item)
     for (const id of await ev(() => window.__studio.ui.list())) {
       await ev((id) => window.__studio.ui.show(id), id)
@@ -99,8 +99,8 @@ export async function fields({ open, outDir, errors }) {
   await ev(() => document.querySelectorAll('#studio [data-hook="pop"]').forEach((e) => e.checkVisibility() && window.__studio.ui.toggle(e.dataset.ui)))
 
   // ---- 0.4321 in a uniform's number box ----------------------------------------------------------------------------
-  await choose('tacet')
-  await ev(() => window.__studio.fx('parry'))
+  await choose('crane')
+  await ev(() => window.__studio.fx('drop'))
   await wait(1000)
   const list = await ev(() => window.__studio.shader.scan())
   const prog = list.find((m) => m.uniforms.some((u) => u.name === 'uProgress')) ?? list.find((m) => m.uniforms.some((u) => u.kind === 'number'))
@@ -109,6 +109,7 @@ export async function fields({ open, outDir, errors }) {
   const pickMaterial = (key) => ev((key) => { const s = document.querySelector('#studio [data-pane="shader"] select'); const sel = [...document.querySelectorAll('#studio select')].find((x) => [...x.options].some((o) => o.value === key) && x.closest('[role="tabpanel"]')?.checkVisibility()) ?? s; sel.value = key; sel.dispatchEvent(new Event('change', { bubbles: true })) }, key)
   await pickMaterial(prog.key)
   const box = page.locator(`#studio [data-uniform="${uname}"] input[type="number"]`)
+  await box.evaluate((b) => { for (let d = b.closest('details'); d; d = d.parentElement.closest('details')) d.open = true })
   await box.fill('0.4321')
   await box.press('Enter')
   await wait(300)
@@ -186,8 +187,10 @@ export async function fields({ open, outDir, errors }) {
   report.box = {}
   const type = async (at, text) => { await at.focus(); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.type(text) }
   const within = async (name, at, value, by, steps) => {
-    // What the box says, what its slider says (the box again without one), and what is set.
-    const now = async () => [+(await at.inputValue()), +(await at.evaluate((b) => (b.parentElement.querySelector('input[type="range"]') ?? b).value)), +(await value())]
+    // What the box says, what its slider says (the box again without one), and what is set. A slider stands on its nearest
+    // step: how far apart they are goes by the number the effect had when it was first held, so by the moment.
+    const slid = (b) => { const r = b.parentElement.querySelector('input[type="range"]'); return !r || Math.abs(r.value - b.value) <= r.step / 2 + 1e-9 ? b.value : r.value }
+    const now = async () => [+(await at.inputValue()), +(await at.evaluate(slid)), +(await value())]
     const depth = async () => (await rows()).undo.length
     const start = await now(), from = await depth()
     await type(at, by)
@@ -338,7 +341,8 @@ export async function fields({ open, outDir, errors }) {
   const undoneHere = await read()
   for (const k of NV) assert(near(undoneHere[k], first[k]), `Ctrl+Z x5 in Nhân vật: ${k} is ${undoneHere[k]}, was ${first[k]}`)
   for (const k of VFX) assert(near(undoneHere[k], edited[k]), `Ctrl+Z x5 in Nhân vật undid ${k} of Kỹ năng VFX: ${undoneHere[k]}`)
-  await ev(() => window.__studio.ui.show('tab:shader'))
+  // Nhân vật has the Shader tab too (HU13), and its own steps.
+  await ev(async () => (await window.__studio.ui.show('ws:vfx'), window.__studio.ui.show('tab:shader')))
   await ev(() => document.activeElement?.blur())
   await keys('Control+z', 2)
   const undone = await read()
@@ -378,7 +382,8 @@ export async function fields({ open, outDir, errors }) {
   const WHY = 'Chưa chỉnh: không có gì để trả lại'
   report.back = {}
   await ev(() => { window.__studio.ui.show('ws:vfx'); window.__studio.ui.show('tab:shader') })
-  await pickMaterial(prog.key)
+  // One of the item on the stage now: the tab lists no material of an item that has gone.
+  await pickMaterial(await ev(() => window.__studio.shader.scan().find((m) => m.visible && m.uniforms.some((u) => u.kind === 'number')).key)); await wait(200)
   report.back.uniforms = await backs('shader.release')
   await choose(morphItem)
   await ev(() => { window.__studio.ui.show('ws:character'); window.__studio.ui.show('tab:rig') })
@@ -422,7 +427,7 @@ export async function fields({ open, outDir, errors }) {
   await ev((a) => window.__studio.commands.run('rig.release', a), { mesh: morph.mesh, name: morph.shape }); await wait(200)
   report.back.free = await value()
   await ev(([m, s]) => window.__studio.rig.hold(m, s, 0.9), [morph.mesh, morph.shape])
-  await choose('tacet'); await choose(morphItem); await wait(600)
+  await choose('crane'); await choose(morphItem); await wait(600)
   report.back.away = [await value(), (await backs('rig.release')).on]
   await ev(() => { window.__studio.ui.show('ws:vfx'); window.__studio.ui.show('tab:shader') }); await wait(400)
   report.answers.push(await answers('shader.scan', /^Đã quét: \d+ vật liệu shader đang hiện, \d+ đang ẩn\.$/))
@@ -467,7 +472,7 @@ export async function fields({ open, outDir, errors }) {
   report.toasts.stale = { offered, back: await ev(() => window.__studio.shader.presets().includes('l6-test')), left: await undoToast('Đã xóa preset').count() }
   await ev(() => window.__studio.shader.remove('l6-test'))
   assert.deepEqual(report.toasts.stale, { offered: 1, back: true, left: 0 }, 'Xóa preset, Ctrl+Z: ' + JSON.stringify(report.toasts.stale))
-  await choose('tacet')
+  await choose('crane')
   // Hiệu năng's Xóa: the rows come back in their order, from the message and with Ctrl+Z; Ctrl+Shift+Z clears them again.
   await ev(() => window.__studio.ui.show('dock:performance'))
   const costs = () => ev(() => window.__studio.perf.costs().map((c) => c.label + ' ' + c.frames).join('|'))
@@ -489,21 +494,21 @@ export async function fields({ open, outDir, errors }) {
 
   // ---- "Lưu ảnh mốc" over a baseline -------------------------------------------------------------------------------
   const base = () => ev(async () => {
-    const db = await new Promise((ok, no) => { const r = indexedDB.open('studio-demo:studio-baselines', 1); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error) })
+    const db = await new Promise((ok, no) => { const r = indexedDB.open('harbour:studio-baselines', 1); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error) })
     const all = await new Promise((ok) => { const r = db.transaction('frames').objectStore('frames').getAll(); r.onsuccess = () => ok(r.result) })
     db.close()
-    const b = all.find((x) => x.key.startsWith('tacet|parry|') && !x.key.includes('|trước'))
+    const b = all.find((x) => x.key.startsWith('crane|raise|'))
     if (!b) return null
     const bytes = new Uint8Array(b.frames.reduce((n, f) => n + f.data.byteLength, 0))
     let at = 0
     for (const f of b.frames) { bytes.set(new Uint8Array(f.data), at); at += f.data.byteLength }
     const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((x) => x.toString(16).padStart(2, '0')).join('')
-    return { key: b.key, at: b.at, date: new Date(b.at).toLocaleString('vi-VN'), steps: b.steps.join(), hash, kept: all.some((x) => x.key.includes('|trước')) }
+    return { key: b.key, at: b.at, date: new Date(b.at).toLocaleString('vi-VN'), steps: b.steps.join(), hash, kept: all.length }
   })
-  await ev(() => window.__studio.compare.save('parry'))
+  await ev(() => window.__studio.compare.save('raise'))
   const old = await base()
   await ev(() => window.__studio.ui.show('dock:compare'))
-  await ev(() => { const s = [...document.querySelectorAll('#studio select')].find((x) => x.closest('[role="tabpanel"]')?.checkVisibility() && [...x.options].some((o) => o.value === 'parry')); s.value = 'parry'; s.dispatchEvent(new Event('change', { bubbles: true })) })
+  await ev(() => { const s = [...document.querySelectorAll('#studio select')].find((x) => x.closest('[role="tabpanel"]')?.checkVisibility() && [...x.options].some((o) => o.value === 'raise')); s.value = 'raise'; s.dispatchEvent(new Event('change', { bubbles: true })) })
   await page.click('#studio [data-cmd="compare.save"]')
   const dlg = page.locator('[data-dialog="baseline-overwrite"][role="alertdialog"]')
   await dlg.waitFor({ timeout: 5000 })
@@ -515,11 +520,21 @@ export async function fields({ open, outDir, errors }) {
   say('baseline', JSON.stringify({ date: old?.date, same: old?.hash === after?.hash }))
   assert(old && text.includes(old.date), 'the dialog does not give the old date: ' + text)
   assert.deepEqual(after, old, 'Hủy changed the baseline')
+  await page.click('#studio [data-cmd="compare.save"]')
+  await dlg.getByRole('button', { name: 'Ghi đè' }).click()
+  await page.waitForFunction((at) => window.__studio.compare.info('raise').then((b) => b && b.at !== at), old.at, { timeout: 60000 })
+  assert.equal((await base()).kept, old.kept, 'Ghi đè keeps the old baseline, which nothing opens')
+  // The picture is kept before the job is over, and it has the stage until then.
+  await page.waitForFunction(() => !window.__studio.tasks.list().length, null, { timeout: 60000 })
 
   // ---- The wheel over a box with the focus -------------------------------------------------------------------------
   await ev((id) => window.__studio.choose(id), morphItem)
   await ev(() => (window.__studio.ui.show('ws:character'), window.__studio.ui.show('tab:rig')))
-  await ev(() => document.querySelectorAll('#studio [data-pane="rig"] details').forEach((d) => (d.open = true)))
+  // The folds are those of this item once its rows are there.
+  await page.waitForFunction(() => {
+    document.querySelectorAll('#studio [data-pane="rig"] details').forEach((d) => (d.open = true))
+    return [...document.querySelectorAll('#studio [data-pane="rig"] input[type="number"]')].filter((e) => e.checkVisibility()).length > 4
+  }, null, { timeout: 15000 })
   const wheelBox = page.locator('#studio [data-pane="rig"] input[type="number"]').filter({ visible: true }).nth(4)
   await wheelBox.click()
   const wheelNow = () => wheelBox.evaluate((n) => {
@@ -544,7 +559,8 @@ export async function fields({ open, outDir, errors }) {
   assert.equal(report.wheel.esc.says, says, 'Esc after the wheel lost the number before')
 
   // ---- A decimal comma ---------------------------------------------------------------------------------------------
-  // This Chrome is in English, where a number box drops the comma: 0,4 was 04.
+  // A Chrome in English drops the comma in a number box: 0,4 was 04. One in Vietnamese drops the dot, so there 1,234.5 is
+  // what the browser makes of it on any page.
   const comma = async (how) => { await wheelBox.focus(); await page.keyboard.press('ControlOrMeta+a'); await how(); const said = (await wheelNow()).says; await page.keyboard.press('Escape'); return said }
   const copied = async (text) => {
     await ev((text) => { const x = Object.assign(document.createElement('textarea'), { id: 'to-copy', value: text }); document.body.append(x); x.select() }, text)
@@ -558,7 +574,7 @@ export async function fields({ open, outDir, errors }) {
   report.comma.thousands = await comma(() => page.keyboard.press('ControlOrMeta+v'))
   report.comma.after = (await wheelNow()).says
   say('a decimal comma', JSON.stringify(report.comma))
-  assert.deepEqual(report.comma, { typed: '0.4', pasted: '0.25', thousands: '1234.5', after: says }, 'a decimal comma in a number box')
+  assert.deepEqual(report.comma, { typed: '0.4', pasted: '0.25', thousands: (await ev(() => (0.5).toLocaleString())) === '0,5' ? '1.2345' : '1234.5', after: says }, 'a decimal comma in a number box')
 
   // ---- A label over its box ----------------------------------------------------------------------------------------
   // One distance everywhere, ui/field.ts: two selects of Soi clip had their names 1 px over them.
@@ -612,7 +628,7 @@ export async function fields({ open, outDir, errors }) {
   await page.keyboard.press('ArrowLeft'); const parent = await tree()
   await page.keyboard.press('End'); const end = await tree()
   await page.keyboard.press('Home')
-  await page.keyboard.type('tac', { delay: 60 }); const qi = await tree()
+  await page.keyboard.type('can', { delay: 60 }); const qi = await tree()
   report.tree = { t0, t1, down, up, home, shut, opened, into, parent, end, qi }
   say('tree', JSON.stringify(report.tree))
   assert(t0.stops === 1 && t0.groups >= 2, 'one Tab stop in the tree: ' + JSON.stringify(t0))
@@ -620,7 +636,7 @@ export async function fields({ open, outDir, errors }) {
   assert(String(home.focus).startsWith('group:') && home.expanded === 'true' && shut.expanded === 'false' && opened.expanded === 'true', '← → fold: ' + JSON.stringify([home, shut, opened]))
   assert(!String(into.focus).startsWith('group:') && parent.focus === home.focus, '→ into a group, ← up to it: ' + JSON.stringify([into, parent]))
   assert(end.focus !== home.focus, 'End: ' + JSON.stringify(end))
-  assert.equal(qi.focus, 'tacet', '"tac" goes to Tacet Construct')
+  assert.equal(qi.focus, 'crane', '"can" goes to Cần cẩu bến')
   assert((await tree()).stops === 1, 'still one Tab stop')
   await ev(() => document.activeElement?.blur())
 

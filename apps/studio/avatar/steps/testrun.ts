@@ -28,6 +28,8 @@ async function isVrma(file: Blob) {
 
 export function motionTools(s: LateState, c: LateContext) {
   const on = when(s, c, ["review", "finished"]);
+  /** Looking back while the agent works on the character: nothing here sends anything. */
+  const lookOnly = () => c.locked() && c.reviewing();
   async function list() {
     try {
       s.motions.set(await c.api.listMotions());
@@ -79,7 +81,7 @@ export function motionTools(s: LateState, c: LateContext) {
       },
     },
     { id: "avatar.motionPlay", title: t("Play or pause the motion"), group: GROUP, keys: ["Shift+U"], ...when(s, c, ["review", "finished"], () => (s.motion.peek() === "pose" ? t("the character is standing still") : undefined)), run: () => (s.playing.set(!s.playing.peek()), s.playing.peek()) },
-    { id: "avatar.motionAdd", title: t("Add a VRMA motion"), group: GROUP, keys: ["Shift+M"], ...on, run: (f) => add(f instanceof Blob ? f : undefined) },
+    { id: "avatar.motionAdd", title: t("Add a VRMA motion"), group: GROUP, keys: ["Shift+M"], ...when(s, c, ["review", "finished"], () => (lookOnly() ? t("the agent is working on this character") : undefined)), run: (f) => add(f instanceof Blob ? f : undefined) },
   );
   offer("avatar.motion", () => [...MOTIONS.map(([id, words]) => ({ label: words, args: id })), ...s.motions.peek().map((m) => ({ label: m.name, args: m.id }))]);
 
@@ -97,6 +99,7 @@ export function motionTools(s: LateState, c: LateContext) {
     play.disabled = s.motion() === "pose";
   });
   const addButton = button({ variant: "outline", size: "sm", cmd: "avatar.motionAdd", attrs: { title: t("Choose a VRMA file; an added motion works for every character (Shift+M)") } }, t("Add a motion"));
+  effect(() => void (addButton.disabled = lookOnly()));
   return h("fieldset", { class: "avl-group", data: { late: "motion" } }, section("motion-list", t("Motion"), rows, h("div", { class: "avl-row" }, play, addButton), picker));
 }
 

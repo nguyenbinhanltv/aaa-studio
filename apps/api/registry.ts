@@ -7,8 +7,7 @@
 // Words used throughout:
 //   installed      a trusted source package: projects/<id>/project.json with integration "studio/index.ts". Only
 //                  checked-in code under the repository; AAA_HOME supplies data, never modules.
-//   local          a data-only project made in this editor (local-<uuid>, a row of editor_projects in AAA_HOME). It has the
-//                  library of effects when an installed package brings it.
+//   local          a data-only project made in this editor (local-<uuid>, a row of editor_projects in AAA_HOME).
 //   listed         an id the machine's owner names in AAA_PROJECTS that is neither of the above: data only (catalog,
 //                  connector profile, characters), never a Studio workspace.
 //   available      one of the three above, or an id the policy refuses (see authorized).
@@ -17,11 +16,13 @@
 //                  the data-only ids it names, plus local projects (the owner made them through the create capability).
 //                  Nothing is ever authorized because a folder appeared somewhere.
 //   unsupported    projects/<id>/project.json without integration: a manifest alone opens nothing (unless listed).
-//   invalid        a manifest that claims an integration but breaks a rule; a build stops on it.
+//   invalid        a manifest that claims an integration but breaks a rule, or a catalogue that is no JSON. The others open
+//                  all the same; a build and the hosted server stop on it (assertValid).
 //   missing        no such project.
 //   capability     what a package declares in project.json "capabilities" (default none). Optional Studio services
-//                  (the VFX library and its SHA-256/licence checks, the VFX jobs, the asset budgets) start only for a
-//                  project that declares them; nothing is assumed from how many packages are installed.
+//                  (the VFX jobs, the asset budgets) start only for a project that declares them; nothing is assumed
+//                  from how many packages are installed. One is the Studio's own and no project declares it: the
+//                  library of effects, which every project has that opens in the Studio.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -32,21 +33,24 @@ import { refusalOf, type Code } from './faults.ts'
 export const ID = /^[a-z0-9][a-z0-9_-]{0,63}$/
 const DEVICE = /^(con|prn|aux|nul|com\d|lpt\d)$/i
 const RESERVED = new Set(['home', 'editor', '__proto__', 'prototype', 'constructor'])
-const LOCAL = /^local-[a-f0-9-]{36}$/
+/** The id of a project made in the Studio. */
+export const LOCAL = /^local-[a-f0-9-]{36}$/
 
 /** What a package may declare. Unknown names are refused, so a typo is an error, not a silently missing service. */
 export const CAPABILITIES = {
-  'vfx-library': 'the reference effects of 00GameDevs and Eteru and the material samples (vendor/, SHA-256 and licence checked) and their thumbnails',
   'vfx-jobs': 'the VFX skill scripts as jobs and dossiers (/__studio/vfx)',
   'asset-budgets': 'the asset manifest and budgets (/__studio/assets; catalog/sources.json and catalog/budgets.json)',
   practice: 'a Phòng tập (?practice): capture, probe and trace drive it',
   avatar: 'uses characters from Xưởng nhân vật in its game',
   audio: 'its own audio banks and mixer',
 } as const
-export type Capability = keyof typeof CAPABILITIES
+/** The Studio's own library, which stands in every answer about a project that opens in the Studio: the reference effects of 00GameDevs and Eteru and the material samples (vendor/, SHA-256 and
+ *  licence checked) and their thumbnails. */
+export const LIBRARY = 'vfx-library'
+export type Capability = keyof typeof CAPABILITIES | typeof LIBRARY
 
 // $schema is the editor's: it names the JSON Schema that completes and checks the file as it is written.
-const KEYS = new Set(['$schema', 'id', 'name', 'entry', 'front', 'integration', 'legacy', 'lightItem', 'storage', 'catalog', 'capabilities', 'qa'])
+const KEYS = new Set(['$schema', 'id', 'name', 'entry', 'integration', 'legacy', 'lightItem', 'storage', 'catalog', 'capabilities', 'qa'])
 
 export interface Package {
   id: string
@@ -56,7 +60,6 @@ export interface Package {
   /** The package ships that page itself; otherwise the Studio supplies it (tools/project-packages.ts). */
   ownPage: boolean
   /** The URL of the page this package brings for `/`, before the Studio (docs/planning/landing.md). */
-  front?: string
   legacy: boolean
   lightItem?: string
   capabilities: Capability[]
@@ -64,9 +67,15 @@ export interface Package {
   qa: { golden: string[] }
 }
 export interface Problem {
+  /** The folder's name. */
   id: string
+  /** The project's own name; the folder's where project.json gives none that counts. */
+  name: string
   status: 'unsupported' | 'invalid'
+  /** One line. It can hold text of the file, so a page escapes it. */
   reason: string
+  /** What to repair, as a path of the repository. */
+  file: string
 }
 export interface Scan {
   root: string
@@ -101,23 +110,34 @@ export interface Context {
 export const validId = (id: unknown): id is string =>
   typeof id === 'string' && ID.test(id) && !DEVICE.test(id) && !RESERVED.has(id)
 
+/** One line without control signs, for a terminal: a folder's name and what a file says can hold anything. */
+export const oneLine = (text: string) => text.replace(/[\p{C}\p{Z}]+/gu, ' ').trim()
+/** What is wrong with the package in `folder`. `file`: what to repair, inside the package; the folder itself is ''. */
+function wrongWith(folder: string, reason: string, file = 'project.json', name = folder): Problem {
+  // One line of a length that is read.
+  const line = oneLine(reason)
+  return { id: folder, name, status: 'invalid', reason: line.length > 300 ? line.slice(0, 299) + '…' : line, file: oneLine(`projects/${folder}${file && '/' + file}`) }
+}
+
 /** Check one project.json against the rules; `has(rel)` says whether a file of the package exists. */
 export function parseManifest(
   folder: string,
   data: unknown,
   has: (rel: string) => boolean,
 ): { package: Package } | { problem: Problem } {
-  const bad = (reason: string) => ({ problem: { id: folder, status: 'invalid' as const, reason } })
-  if (!data || typeof data !== 'object' || Array.isArray(data)) return bad('project.json is not an object')
-  const m = data as Record<string, unknown>
+  const m = (data && typeof data === 'object' && !Array.isArray(data) ? data : {}) as Record<string, unknown>
+  const name = typeof m.name === 'string' && m.name.trim() && m.name.length <= 80 ? m.name : undefined
+  const bad = (reason: string, file?: string) => ({ problem: wrongWith(folder, reason, file, name) })
+  if (m !== data) return bad('project.json is not an object')
   if (m.id !== folder) return bad(`"id" must be "${folder}", the folder's name`)
-  if (typeof m.name !== 'string' || !m.name.trim() || m.name.length > 80) return bad('"name" must be a text of 1 to 80 characters')
+  if (!name) return bad('"name" must be a text of 1 to 80 characters')
   const extra = Object.keys(m).filter((k) => !KEYS.has(k))
   if (extra.length) return bad('unknown field ' + extra.map((k) => `"${k}"`).join(', '))
   if (m.$schema !== undefined && typeof m.$schema !== 'string') return bad('"$schema" must be the address of a JSON Schema')
   const caps = m.capabilities ?? []
-  if (!Array.isArray(caps) || caps.some((c) => typeof c !== 'string' || !Object.hasOwn(CAPABILITIES, c)))
-    return bad('"capabilities" must list only ' + Object.keys(CAPABILITIES).join(', '))
+  const odd = Array.isArray(caps) ? caps.filter((c) => typeof c !== 'string' || !Object.hasOwn(CAPABILITIES, c)) : [caps]
+  if (!Array.isArray(caps) || odd.length)
+    return bad(`"capabilities" must list only ${Object.keys(CAPABILITIES).join(', ')}, not ${odd.map((c) => JSON.stringify(c)).join(', ')}`)
   if (new Set(caps).size !== caps.length) return bad('"capabilities" repeats a name')
   const qa = m.qa ?? {}
   if (typeof qa !== 'object' || Array.isArray(qa) || Object.keys(qa as object).some((k) => k !== 'golden'))
@@ -130,25 +150,22 @@ export function parseManifest(
   if (m.catalog !== undefined && (typeof m.catalog !== 'string' || !/^[a-z0-9_-]+(\/[a-z0-9_.-]+)*\.json$/i.test(m.catalog) || m.catalog.includes('..') || !has(m.catalog)))
     return bad('"catalog" must name a JSON file inside the package')
   if (m.integration === undefined)
-    return { problem: { id: folder, status: 'unsupported', reason: 'project.json declares no integration (studio/index.ts)' } }
+    return { problem: { ...bad('project.json declares no integration (studio/index.ts)').problem, status: 'unsupported' } }
   if (!validId(folder) || folder.startsWith('local-')) return bad(`"${folder}" is a reserved name`)
   if (m.integration !== 'studio/index.ts') return bad('"integration" must be "studio/index.ts"')
-  if (!has('studio/index.ts')) return bad('studio/index.ts is missing')
+  if (!has('studio/index.ts')) return bad('studio/index.ts is missing', 'studio/index.ts')
   // A page of its own is optional: without "entry" the Studio supplies the page at the same URL.
   const entry = `/projects/${folder}/index.html`
   if (m.entry !== undefined && m.entry !== entry) return bad(`"entry" must be "${entry}", or left out for the Studio's page`)
-  if (m.entry !== undefined && !has('index.html')) return bad('index.html is missing')
-  if (m.front !== undefined && (typeof m.front !== 'string' || !/^[a-z0-9_-]+(\/[a-z0-9_-]+)*\.html$/.test(m.front) || m.front === 'index.html' || !has(m.front)))
-    return bad('"front" must name an HTML page of the package other than index.html')
+  if (m.entry !== undefined && !has('index.html')) return bad('index.html is missing', 'index.html')
   if (caps.includes('asset-budgets') && !(has('catalog/sources.json') && has('catalog/budgets.json')))
     return bad('"asset-budgets" needs catalog/sources.json and catalog/budgets.json')
   return {
     package: {
       id: folder,
-      name: m.name,
+      name,
       entry,
       ownPage: m.entry !== undefined,
-      ...(typeof m.front === 'string' && { front: `/projects/${folder}/${m.front}` }),
       legacy: m.legacy === true,
       ...(typeof m.lightItem === 'string' && { lightItem: m.lightItem }),
       capabilities: caps as Capability[],
@@ -157,8 +174,10 @@ export function parseManifest(
   }
 }
 
-/** Every folder of `root` with a project.json: the packages that pass, and what is wrong with the others. */
-export function scanPackages(root: string): Scan {
+/** Every folder of `root` with a project.json: the packages that pass, and what is wrong with the others. `catalogues`: a
+ *  package whose catalog/assets.json is no JSON does not pass, since its page cannot open; the tools that write that file ask
+ *  without it. */
+export function scanPackages(root: string, catalogues = true): Scan {
   const packages: Package[] = []
   const problems: Problem[] = []
   if (existsSync(root))
@@ -166,39 +185,40 @@ export function scanPackages(root: string): Scan {
       const base = join(root, dir.name)
       if (!dir.isDirectory() || !existsSync(join(base, 'project.json'))) continue
       if (!ID.test(dir.name)) {
-        problems.push({ id: dir.name, status: 'invalid', reason: 'the folder name is not a project id' })
+        problems.push(wrongWith(dir.name, 'the folder name is not a project id', ''))
         continue
       }
-      let data: unknown
+      let file = 'project.json', name: string | undefined
+      const read = () => JSON.parse(readFileSync(join(base, file), 'utf8'))
       try {
-        data = JSON.parse(readFileSync(join(base, 'project.json'), 'utf8'))
+        const r = parseManifest(dir.name, read(), (rel) => existsSync(join(base, rel)))
+        if ('problem' in r) {
+          problems.push(r.problem)
+          continue
+        }
+        name = r.package.name
+        file = 'catalog/assets.json'
+        if (catalogues && existsSync(join(base, file))) read()
+        packages.push(r.package)
       } catch (e) {
-        problems.push({ id: dir.name, status: 'invalid', reason: 'project.json does not parse: ' + (e as Error).message })
-        continue
+        // The system's own sentence names the whole path on this computer, and a page shows the reason: its code is enough.
+        const why = e instanceof SyntaxError ? 'as JSON: ' + e.message : `(${(e as NodeJS.ErrnoException).code})`
+        problems.push(wrongWith(dir.name, `${file} cannot be read ${why}`, file, name))
       }
-      const r = parseManifest(dir.name, data, (rel) => existsSync(join(base, rel)))
-      if ('package' in r) packages.push(r.package)
-      else problems.push(r.problem)
     }
   const legacy = packages.filter((p) => p.legacy)
   if (legacy.length > 1)
     for (const p of legacy) {
       packages.splice(packages.indexOf(p), 1)
-      problems.push({ id: p.id, status: 'invalid', reason: 'more than one package says "legacy": true' })
-    }
-  const fronts = packages.filter((p) => p.front)
-  if (fronts.length > 1)
-    for (const p of fronts) {
-      packages.splice(packages.indexOf(p), 1)
-      problems.push({ id: p.id, status: 'invalid', reason: 'more than one package brings a "front" page' })
+      problems.push(wrongWith(p.id, 'more than one package says "legacy": true', undefined, p.name))
     }
   return { root, packages, problems }
 }
 
-/** For a build: stop on any invalid package rather than ship a half-registered one. */
-export function assertValid(scan: Scan) {
+/** For a build and the hosted server: stop on any invalid package rather than ship a half-registered one. */
+export function assertValid<T extends Pick<Scan, 'problems'>>(scan: T) {
   const invalid = scan.problems.filter((p) => p.status === 'invalid')
-  if (invalid.length) throw Error('Invalid project package: ' + invalid.map((p) => `projects/${p.id}: ${p.reason}`).join('; '))
+  if (invalid.length) throw Error('Invalid project package: ' + invalid.map((p) => `projects/${oneLine(p.id)}: ${p.reason}`).join('; '))
   return scan
 }
 
@@ -220,9 +240,6 @@ const REFUSED: Record<Exclude<Status, 'available'>, Code> = {
   'not-authorized': 'PROJECT_NOT_AUTHORIZED',
 }
 
-/** The installed package that brings the library of effects, if one does: with it every project made in the Studio has the library. */
-const libraryOf = (scan: Scan) => scan.packages.find((p) => p.capabilities.includes('vfx-library'))
-
 /** Decide one id. Every endpoint that takes a project asks this, so they agree. */
 export function resolveProject(id: unknown, ctx: Context): Resolution {
   const answer = (status: Status, extra: Partial<Resolution> = {}): Resolution => {
@@ -234,14 +251,14 @@ export function resolveProject(id: unknown, ctx: Context): Resolution {
   const allow = allowList(ctx.env)
   const pack = ctx.scan.packages.find((p) => p.id === id)
   if (pack) {
-    const meta = { kind: 'package' as const, name: pack.name, capabilities: pack.capabilities }
+    const meta = { kind: 'package' as const, name: pack.name, capabilities: [LIBRARY, ...pack.capabilities] as Capability[] }
     return allow && !allow.includes(id) ? answer('not-authorized', meta) : answer('available', { ...meta, editable: true })
   }
   const problem = ctx.scan.problems.find((p) => p.id === id)
-  if (problem?.status === 'invalid') return answer('invalid', { message: refusalOf('PROJECT_INVALID').message + ' ' + problem.reason })
+  if (problem?.status === 'invalid') return answer('invalid', { name: problem.name, message: refusalOf('PROJECT_INVALID').message + ' ' + problem.reason })
   if (LOCAL.test(id)) {
     const row = (ctx.locals?.() ?? []).find((r) => r.id === id)
-    return row ? answer('available', { kind: 'local', name: row.name, editable: true, capabilities: libraryOf(ctx.scan) ? ['vfx-library'] : [] }) : answer('missing')
+    return row ? answer('available', { kind: 'local', name: row.name, editable: true, capabilities: [LIBRARY] }) : answer('missing')
   }
   if (id.startsWith('local-')) return answer('missing')
   if (ctx.listed !== false && allow?.includes(id)) return answer('available', { kind: 'listed', name: id })
@@ -291,21 +308,26 @@ export function localProjectsAt(file: string): { id: string; name: string }[] {
 // environment variable or data folder can move the trusted root.
 let repoRoot = fileURLToPath(new URL('../../projects/', import.meta.url))
 let repoScan: Scan | undefined
-export function repoPackages(): Scan {
-  return (repoScan ??= scanPackages(repoRoot))
+export function repoPackages(catalogues = true): Scan {
+  return catalogues ? (repoScan ??= scanPackages(repoRoot)) : scanPackages(repoRoot, false)
 }
 /** What a package contains (projects/<id>/catalog/contents.json, which tools/studio/contents.mjs writes from an open page):
- *  its items with their clips, its effects, sounds and arenas. Undefined for a project made in the Studio. */
+ *  its items with their clips, its rooms, sounds and arenas. Undefined for a project made in the Studio. */
 export function packageContents(id: string) {
   const { root, packages } = repoPackages()
   const file = join(root, id, 'catalog', 'contents.json')
   return packages.some((p) => p.id === id) && existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined
 }
-/** What stands in a project before anything is saved there: what its package contains; of one made in the Studio the library
- *  of effects, which is the same in all of them. */
+/** What stands in a project before anything is saved there: what its package contains, and the library of effects, which is
+ *  the same in all of them (library.json, which tools/studio/contents.mjs writes too). */
 export function shippedContents(id: string) {
-  const library = LOCAL.test(id) && libraryOf(repoPackages())
-  return library ? { effects: packageContents(library.id)?.effects ?? [] } : packageContents(id)
+  const contents = packageContents(id)
+  return contents || LOCAL.test(id) ? { ...contents, ...JSON.parse(readFileSync(new URL('library.json', import.meta.url), 'utf8')) } : undefined
+}
+/** Where a file of a package's catalogue is on the disk. One the package serves, "public/assets/…", is in its own folder
+ *  `public`. Any other is a path of the repository. `root`: the packages' folder. */
+export function sourceFile(id: string, source: string, root = repoRoot) {
+  return source.startsWith('public/') ? join(root, id, source) : join(root, '..', source)
 }
 export function useProjectsRootForTests(root: string) {
   repoRoot = root

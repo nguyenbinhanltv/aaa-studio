@@ -13,6 +13,8 @@
 //   guard    a write from another origin, a cross-site fetch, one without X-Studio and one with a foreign Host are refused
 //   engine   the files of the engine in the repo are as they were before the test
 //   node tests/studio-avatar-dev.mjs
+// On harbour (tests/lib/harbour.mjs).
+import './lib/harbour.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import './lib/vietnamese.mjs'
 import { chromium } from 'playwright-core'
@@ -25,7 +27,7 @@ import { updateCharacter } from '../pipelines/avatar/early-store.mjs'
 import { materials, models } from './lib/avatar-sample.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
-const AV = 'studio-api/v1/projects/studio-demo/avatars'
+const AV = 'studio-api/v1/projects/harbour/avatars'
 const say = (...a) => console.log('[studio-avatar-dev]', ...a)
 
 const before = await checkKit(ROOT)
@@ -138,7 +140,7 @@ try {
     p.placements.body = { position: [0, 0, 0.725], rotation: [0, 0, 0], scale: 1 }
     p.placements.head = { position: [0, 0, 1.6], rotation: [0, 0, 0], scale: 1 }
     materials(p, f, part)
-  }, { root: path.join(process.env.AAA_HOME, 'projects', 'studio-demo', 'avatars') })
+  }, { root: path.join(process.env.AAA_HOME, 'projects', 'harbour', 'avatars') })
   await v(() => window.__studio.avatar.refresh())
   assert.equal(await v((id) => window.__studio.commands.run('avatar.pick', id), built.id), true)
   await page.waitForFunction(() => window.__studio.avatar.proportion?.state?.().status === 'ready', null, { timeout: 20000 })

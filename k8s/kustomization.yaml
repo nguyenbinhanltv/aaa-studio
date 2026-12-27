@@ -1,4 +1,5 @@
-# The Deploy workflow puts the commit in place of RELEASE and writes the result to the branch `deploy`, which Argo CD follows.
+# A release puts the version in place of RELEASE and writes the result to the branch `deploy` of the private repository, which
+# Argo CD follows (docs/operations/hosted.md).
 namespace: aaa-studio
 resources:
   - namespace.yaml

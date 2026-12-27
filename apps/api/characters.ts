@@ -290,6 +290,8 @@ async function putInFolders(s: Store, t: Tx, project: string, comes: Taken[], go
         await move(next.folder, had.folder)
         continue
       }
+      // What an agent's last job made here is not in the one that comes. Its papers go first: a stop after it says nothing untrue.
+      if (!done) await requestStore(on).letGo(it.id, { sweeping: false })
       await held(had, async () => {
         if (!done) await asSeen(had, it.id)
         if (other) await move(other.from.folder, on.character(other.to).folder)
@@ -328,6 +330,7 @@ export async function put(s: Store, t: Tx, project: string, comes: Taken[], goes
       await c.unpackAll([...filesIn(projects.parseProject(json)).map((d) => file(d.path, d.sha256)), ...it.thumbs.map((f) => file('thumb/' + f.name, f.hash))])
       for (const f of (await c.list('thumb')) as { name: string }[]) if (!it.thumbs.some((mine) => 'thumb/' + mine.name === f.name)) await c.remove(f.name)
       if (was) await c.keepState(PREVIOUS_FILE, was)
+      await requestStore(on).letGo(it.id, { sweeping: false })
       await c.keepState(PROJECT_FILE, json)
       await projects.sweep(c)
     }

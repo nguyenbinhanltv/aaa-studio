@@ -3,7 +3,7 @@
 import { z } from 'zod'
 import { digest, id } from '../db.ts'
 import { ref, revision } from '../catalog.ts'
-import { documentCommand } from '../editor.ts'
+import { documentCommand, savesCommand } from '../editor.ts'
 import { LISTS } from '../contents.ts'
 import { Told, agentCommand, changesInput, undoInput } from '../changes.ts'
 import { attemptInput } from '../jobs.ts'
@@ -14,7 +14,7 @@ import { projectInput } from '../projects.ts'
 import { decision } from '../release.ts'
 import { EffectSettings, Placed, PlacedSound } from '../placing.ts'
 import { ShaderPreset, SkillPreset } from '../presets.ts'
-import { CAPABILITIES } from '../registry.ts'
+import { CAPABILITIES, LIBRARY } from '../registry.ts'
 import { rights } from '../rights.ts'
 import { NOTES, SignedNote, note } from './studio.ts'
 import { AT, GAME, EDITOR, GROUPS, HASH, LOCAL, P, VRM, route, time, whole, type GroupId } from './route.ts'
@@ -115,8 +115,18 @@ const Document = z
     modelRights: z.record(id, known),
     backups: z.array(z.number().int()).describe('The revisions a reset kept.'),
     backupTimes: z.array(time),
+    savedAt: time.optional().describe('When this revision was saved; left out before the first save.'),
   })
   .meta({ id: 'Document', description: 'The working document of a project: everything the Studio saves.' })
+const ModelFact = z
+  .discriminatedUnion('is', [
+    z.strictObject({ is: z.literal('packed'), with: z.array(z.string()) }),
+    z.strictObject({ is: z.literal('vrm') }),
+    z.strictObject({ is: z.literal('bones'), bones: z.array(z.string()) }),
+    z.strictObject({ is: z.literal('unknown'), extensions: z.array(z.string()), more: z.number().int().optional() }),
+    z.strictObject({ is: z.literal('weights') }),
+  ])
+  .meta({ id: 'ModelFact', description: 'Something in a model that the Studio cannot read: packed with a method it has no decoder for, a VRM whose own part is damaged or of another version, a VRM without a needed bone, needed extensions it does not know (five by name, `more` counts the others), or room for more than four bones a point.' })
 const version = z.strictObject({
   rev: z.number().int(),
   created: time,
@@ -126,6 +136,7 @@ const version = z.strictObject({
   triangles: z.number().int().optional(),
   bones: z.number().int().optional(),
   clips: z.number().int().optional(),
+  unread: z.array(ModelFact).optional().describe('What the Studio cannot read in the file; left out when there is nothing.'),
   forbids: z.boolean(),
 })
 // Both languages where they differ: a person may call a thing by either.
@@ -155,7 +166,8 @@ const owned = z.strictObject({
   bones: count.optional(),
   clips: count.optional(),
 })
-/** What a project contains (contents.ts). The lists up to the effects are projects/<id>/catalog/contents.json. */
+/** What a project contains (contents.ts). The lists up to the effects are projects/<id>/catalog/contents.json; the effects,
+ *  the same in every project, are apps/api/library.json. */
 export const Contents = z
   .strictObject({
     project: z.string(),
@@ -192,6 +204,7 @@ const Changed = z
     saved: z.boolean().describe('false for a try, and when everything was so already.'),
     changes: z.array(Told),
     left: z.array(Told).optional().describe('Of an undoing: what was not put back, because it was changed again since.'),
+    unread: z.array(z.strictObject({ model: z.string().describe('Its name.'), says: z.string() })).optional().describe('What the Studio cannot read in a model that came with this call. It is saved all the same, and this is said only here.'),
   })
   .meta({ id: 'Changed', description: 'What single changes did to the working document.' })
 const Sending = z
@@ -253,6 +266,20 @@ const Fetching = z
   .meta({ id: 'Fetching', description: 'How it stands with a project that comes from the user\'s account online.' })
 export type Fetches = z.output<typeof Fetching>
 
+const History = z.strictObject({
+  project: z.string(),
+  revisions: z.array(
+    z.strictObject({
+      revision: z.number().int(),
+      at: time,
+      by: z.string().nullable().describe('"Studio" for its own page, else the name the program gave; null when it gave none.'),
+      action: z.enum(['save', 'reset', 'restore', 'change', 'undo', 'deliver']).nullable().describe('"deliver": the project came whole from another Studio.'),
+      changes: z.array(Told).optional().describe('What an agent changed with this one, or what undoing one changed back.'),
+      undoes: z.number().int().optional().describe('The revision this one undid.'),
+    }),
+  ),
+  next: z.number().int().nullable(),
+})
 // ---- Examples -------------------------------------------------------------------------------------------------------
 // What each of these is, so that one never stands for two things.
 const CONTRACT = 'cc8321d6375c494d043fdd0260f21bc0ec51dacc9f6abb7f909cdcd3041b78bf'
@@ -303,7 +330,7 @@ const state = {
   models: [{ id: MODEL, label: 'Sword', rev: 1 }],
   extensions: { 'cue-levels': { version: 1, data: { clang: 0.8 } } },
 }
-const document = { project: GAME, revision: 8, state, modelHashes: { [MODEL]: MODEL_HASH }, modelRights: { [MODEL]: { scope: 'private', author: '', source: '', licence: '', forbids: false } }, backups: [], backupTimes: [] }
+const document = { project: GAME, revision: 8, state, modelHashes: { [MODEL]: MODEL_HASH }, modelRights: { [MODEL]: { scope: 'private', author: '', source: '', licence: '', forbids: false } }, backups: [], backupTimes: [], savedAt: AT }
 const { cues, presets, shaders, prism, ...sent } = state
 /** Of the project that comes with the Studio: it is online too, and nothing is on its way. */
 const looked = { project: GAME, state: 'look', name: 'My game', revision: 8, saved: '2026-12-24T09:00:00.000Z', bytes: 192, models: [], characters: [], notes: { count: 0, go: false }, online: { project: GAME, link: 'https://studio3d.alandev.io.vn/studio?project=' + GAME } }
@@ -490,7 +517,7 @@ export const STORE = {
       access: z.enum(['owner', 'read', 'agent']),
       kind: z.enum(['package', 'local', 'listed']),
       editable: z.boolean().describe('It has a working document.'),
-      features: z.array(z.enum(Object.keys(CAPABILITIES) as (keyof typeof CAPABILITIES)[])),
+      features: z.array(z.enum([LIBRARY, ...(Object.keys(CAPABILITIES) as (keyof typeof CAPABILITIES)[])])),
     }),
     example: { answer: { project: GAME, contract: CONTRACT, version: 1, runners: ['verify'], storage: 'sqlite', access: 'read', kind: 'package', editable: true, features: ['vfx-library', 'avatar'] } },
   }),
@@ -508,10 +535,13 @@ export const STORE = {
     answer: Contents,
     errors: ['MISSING_ARTIFACT', 'CHECKSUM_FAILED', 'BAD_MODEL'],
     example: {
-      query: { item: 'ogre' },
+      query: { only: 'items' },
       answer: {
         project: GAME,
-        items: [{ id: 'ogre', name: 'Ogre', kind: 'boss', clips: [{ name: 'Ogre_Strike', fps: 30, frames: 38, seconds: 1.25, hits: [34] }], moves: [{ id: 'parry', name: 'Attack to parry', nameVi: 'Đòn đỡ được', fps: 60, frames: 96 }] }], // words: both
+        items: [
+          { id: 'hero', name: 'Hero', kind: 'character', clips: [{ name: 'hero_slash', label: 'Slash down', fps: 60, frames: 90, seconds: 1.5, hits: [36] }], moves: [] },
+          { id: 'ogre', name: 'Ogre', kind: 'character', clips: [], moves: [{ id: 'strike', name: 'Strike', nameVi: 'Đòn đánh', fps: 60, frames: 96 }] }, // words: both
+        ],
       },
     },
   }),
@@ -524,20 +554,7 @@ export const STORE = {
     remote: true,
     does: 'When the working document was saved and who said they saved it, newest first, 50 at a time.',
     query: { before: whole.optional().describe('"next" of the page before.') },
-    answer: z.strictObject({
-      project: z.string(),
-      revisions: z.array(
-        z.strictObject({
-          revision: z.number().int(),
-          at: time,
-          by: z.string().nullable().describe('"Studio" for its own page, else the name the program gave; null when it gave none.'),
-          action: z.enum(['save', 'reset', 'restore', 'change', 'undo', 'deliver']).nullable().describe('"deliver": the project came whole from another Studio.'),
-          changes: z.array(Told).optional().describe('What an agent changed with this one, or what undoing one changed back.'),
-          undoes: z.number().int().optional().describe('The revision this one undid.'),
-        }),
-      ),
-      next: z.number().int().nullable(),
-    }),
+    answer: History,
     example: { query: { before: 9 }, answer: { project: GAME, revisions: [{ revision: 8, at: AT, by: 'Studio', action: 'save' }], next: null } },
   }),
   'sending.read': route({
@@ -647,12 +664,32 @@ export const STORE = {
   'document.restore': route({
     ...editing,
     agent: 'never',
-    does: 'Brings back the copy a reset kept, as a new revision.',
+    does: 'Brings back a save that is still kept, as a new revision. None is taken away.',
+    more: 'A model that was deleted for good since is left out; "saved" names it before.',
     headers: BY,
     body: command(documentCommand, 'restore'),
     answer: Document,
     errors: ['STALE_BASE', 'NO_BACKUP', 'DISK_FULL', 'WRITER_BUSY'],
     example: { body: { action: 'restore', base: 9, revision: 8 }, answer: { ...document, revision: 10, backups: [8], backupTimes: [AT] } },
+  }),
+
+  'document.saves': route({
+    ...editing,
+    agent: 'never',
+    does: 'When the working document was saved and who said they saved it, newest first, 50 at a time: each save that can be brought back.',
+    more: 'An account online keeps as many as its plan says; everywhere else all of them stay.',
+    body: command(savesCommand, 'saves'),
+    answer: History,
+    example: { body: { action: 'saves', before: 9 }, answer: { project: GAME, revisions: [{ revision: 8, at: AT, by: null, action: 'save' }], next: null } },
+  }),
+  'document.saved': route({
+    ...editing,
+    agent: 'never',
+    does: 'The working document as one save left it, to hold it against the present one before it is brought back.',
+    body: command(savesCommand, 'saved'),
+    answer: Document.extend({ gone: z.array(z.strictObject({ id, label: z.string() })).describe('Models of that save that were deleted for good since. They are left out here, and would be when it is brought back.') }).meta({ id: 'SavedDocument', description: 'The working document as an earlier save left it.' }),
+    errors: ['NO_BACKUP', 'BAD_MODEL', 'MISSING_ARTIFACT'],
+    example: { body: { action: 'saved', revision: 7 }, answer: { ...document, revision: 7, gone: [] } },
   }),
 
   // ---- What agents change ----

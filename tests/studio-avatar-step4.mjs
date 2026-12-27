@@ -19,6 +19,8 @@
 //   webgl     one WebGL context; entering and leaving the step three times leaves geometries and textures where they were
 // Writes <buildDir>/studio-avatar-step4.json and studio-avatar-step4.png.
 //   node tests/studio-avatar-step4.mjs <buildDir>
+// On harbour (tests/lib/harbour.mjs).
+import './lib/harbour.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'

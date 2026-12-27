@@ -18,6 +18,8 @@ export class StoreError extends Error{constructor(code,message,detail){super(mes
 // What a character folder holds beside its files (project-folder.mjs). While the agent works, the project.json from before
 // the request is kept too, so that stopping the work can put it back (requests/store.mjs).
 export const PROJECT_FILE='project.json',PREVIOUS_FILE='project.prev.json',REQUEST_BASE_FILE='project.request.json';
+/** The state from before a job while it changes places with project.json (folders.mjs, exchange); there for longer only when that was stopped. */
+export const ASIDE_FILE='project.aside.json';
 /** The folders whose files project.json lists; a file in them that no generation lists goes. */
 export const MANAGED=['assets','images','documents'];
 

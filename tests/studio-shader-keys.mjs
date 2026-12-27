@@ -1,11 +1,15 @@
-// The Shader tab's material keys (Studio upgrade U2.4, apps/studio/shaderkeys.ts), in Node with three: no build or
-// browser.
+// The Shader tab's material keys (Studio upgrade U2.4, apps/studio/shaderkeys.ts), in Node with three: no build of the
+// Studio and no browser.
 //   node tests/studio-shader-keys.mjs
 // Proves: a key is the scene path and the material's name (or type and first uniform), numbered in scene order only
 // where two read the same; hiding and showing objects changes no key (the old keys did change); the same scene built
 // again (a reload) gives the same keys, so a key saved before finds the same material; an old key, a uuid and a stable
-// key each find their material, an unknown key finds none, and a stable key never falls back to an old one.
+// key each find their material, an unknown key finds none, and a stable key never falls back to an old one. Of the item on
+// stage (HU13): not what the Studio draws on it, nor a model that is put away in the same place; a plain material offers its
+// reflections only where it has a picture for them. What a note tells of a value tried (apps/studio/shaderwords.ts): the
+// file's white is reached, as the stage shows it too; an outline measured on the screen has its width in percent.
 import assert from 'node:assert/strict'
+import { build as bundle } from 'esbuild'
 import * as T from 'three'
 
 const { scanMaterials, findEntry, titleOf, placeOf } = await import('../apps/studio/shaderkeys.ts')
@@ -100,4 +104,36 @@ assert.equal(findEntry(now, '/pool/Spark#9'), undefined)
 assert.equal(findEntry(now, 'Nothing'), undefined)
 // A stable key that finds nothing does not fall back to an old key of the same text.
 assert.equal(findEntry(now, '/Spark'), undefined)
+
+// ---- The item on stage
+const holder = new T.Group(), model = (name, extra = {}) => {
+  const root = new T.Group(), mesh = new T.Mesh(new T.BoxGeometry(), new T.MeshStandardMaterial({ name, ...extra }))
+  mesh.name = 'Body'
+  holder.add(root.add(mesh))
+  return { root, mesh }
+}
+holder.name = 'studio_local'
+const one = model('Coat'), two = model('Coat', { envMap: new T.Texture() }), clay = new T.Mesh(one.mesh.geometry, new T.MeshStandardMaterial({ name: 'studio_clay' }))
+clay.userData.studio = true
+one.mesh.add(clay)
+const stage = new T.Scene().add(holder), ofItem = () => scanMaterials(stage, true, [holder]).filter((e) => e.ofItem)
+for (const [on, off] of [[one, two], [two, one]]) {
+  on.root.visible = true
+  off.root.visible = false
+  assert.deepEqual(ofItem().map((e) => [e.key, e.material === on.mesh.material]), [['/studio_local/Body/Coat', true]], 'only the model that stands there, by the same key')
+  assert.equal('envMapIntensity' in ofItem()[0].slots, on === two, 'reflections')
+}
+// ---- What a note tells: with no page there are no Vietnamese words, so the names are English
+const { outputFiles } = await bundle({ entryPoints: ['apps/studio/shaderwords.ts'], bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error' })
+const { inFile, wordsOf } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const vrm = Object.assign(new T.ShaderMaterial(), { name: 'Skin', isMToonMaterial: true })
+const said = (value, share = 0.55) => (({ value, reached }) => [value, reached])(inFile(vrm, 'litFactor', value, share))
+const shown = (hex, share = 0.55) => '#' + new T.Color(hex).multiplyScalar(share).getHexString()
+for (const hex of ['#ffffff', '#ffd1d1', '#80ff20', '#000000', '#7f3311']) {
+  const [value, reached] = said(shown(hex)), parts = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
+  assert.ok(reached && parts(value).every((x, i) => Math.abs(x - parts(hex)[i]) <= 2), `${hex} on the stage is ${shown(hex)}, told as ${value}, reached ${reached}`)
+}
+assert.deepEqual([said('#c6c6c6'), said('#ffffff'), said('#ffffff', 1), said([1, 1, 1], 1), said([1.1, 1, 1], 1)[1]], [['#ffffff', false], ['#ffffff', false], ['#ffffff', true], ['#ffffff', true], false], 'brighter than the file can hold')
+const width = (mode) => (({ unit, times, max }) => [unit, times, max])(wordsOf(Object.assign(vrm, { outlineWidthMode: mode }), 'outlineWidthFactor').words)
+assert.deepEqual([width('worldCoordinates'), width('screenCoordinates')], [['mm', 1000, 5], ['%', 100, 1]], 'the width of an outline')
 console.log('studio-shader-keys: ok')

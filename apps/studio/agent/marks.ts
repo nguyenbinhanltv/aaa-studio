@@ -28,14 +28,16 @@ const LOOK: Record<string, string> = {
   "item.choose": "the id of an item",
   "ws.show": "character, animation, vfx, sfx, library, arena or charakuru",
   "ws.character": "", "ws.charakuru": "", "ws.animation": "", "ws.vfx": "", "ws.sfx": "", "ws.library": "", "ws.arena": "",
-  "ui.show": "the id of a panel or a tab", "ui.toggle": "the id of a panel or a tab",
+  "ui.show": "the id of a panel or a tab; or one setting, row:shader:<material>|<uniform> or row:rig:<mesh>|<blend shape>", "ui.toggle": "the id of a panel or a tab",
   "panel.toggle": "browser, inspector or dock", "panels.toggle": "",
   "perf.hud": ON,
   "char.assets": "",
   "notes.filter": "a state of the notes", "notes.go": "the id of a note",
   // The camera and the stage
   "camera.shot": "the id of a camera angle", "camera.spin": "",
+  "camera.from.front": "", "camera.from.right": "", "camera.from.left": "", "camera.from.behind": "", "camera.from.above": "", "camera.all": "", "camera.flat": "",
   "camera.left": "", "camera.right": "", "camera.up": "", "camera.down": "", "camera.closer": "", "camera.away": "",
+  "camera.move.left": "", "camera.move.right": "", "camera.move.up": "", "camera.move.down": "", "camera.closeTo": "left_arm, right_arm, left_hand, right_hand or feet",
   "arena.neutral": "", "arena.ink": "", "arena.legacy": "", "arena.ground": "light or dark; without it, the other one", "scene.backdrop": "studio or arena",
   "scene.bloom": ON, "scene.quality": "the word of a sharpness; without it, the next one",
   "arena.hitstop": ON, "arena.shake": "a number from 0 to 1; without it, on or off",
@@ -57,9 +59,11 @@ const LOOK: Record<string, string> = {
   // A part of the Studio that did not open, once more
   "lib.load": "", "sfx.load": "", "dossier.load": "",
   // Looking closer
-  "rig.skeleton": "", "rig.sockets": "", "rig.gaze": "", "rig.mode": "the id of a mode", "rig.weights": "", "rig.reread": "", "rig.wire": "", "rig.face": "",
+  "rig.skeleton": "", "rig.sockets": "", "rig.gaze": "", "rig.mode": "the id of a mode", "rig.weights": "", "rig.reread": "", "rig.wire": "", "rig.clay": "", "rig.face": "",
+  "parts.toggle": "the id of a part", "parts.only": "the id of a part; once more brings all of them back", "parts.all": "",
   "measure.ruler": "", "measure.live": "", "measure.dark": "", "measure.run": "",
   "motion.record": "", "motion.scanAll": "", "motion.trail": "", "shader.scan": "",
+  "shader.find": "words of a setting's name", "shader.heldOnly": ON, "shader.all": "", "rig.find": "words of a blend shape's name", "rig.heldOnly": ON, "rig.all": "",
   "motion.faults": "", "motion.fault": "the number of a row of the last check, from 0, the worst first", "motion.showMeant": ON,
   "anim.markers.bones": ON, "anim.markers.feet": ON, "anim.markers.add": "the name of a bone", "anim.markers.remove": "the name of a bone", "anim.markers.bake": "",
   "anim.attach": "the id of a clip in the list of the Clip tab", "anim.detach": "",
@@ -67,9 +71,10 @@ const LOOK: Record<string, string> = {
   "ref.mode": "side, over or off", "ref.diff": "", "ref.follow": "", "ref.step": "1 or -1",
   // The Character workshop, looked at only
   "avatar.pick": "the id of a character", "avatar.step": "the id of a step", "avatar.stepPrev": "", "avatar.stepNext": "",
-  "avatar.sourceZoom": "fit, + or -", "avatar.image": "the key of an image", "avatar.imageBack": "", "avatar.imagePrev": "", "avatar.imageNext": "", "avatar.compare": "",
+  "avatar.sourceZoom": "fit, + or -", "avatar.image": "the key of an image", "avatar.imageBack": "", "avatar.imagePrev": "", "avatar.imageNext": "", "avatar.compare": "", "avatar.over": "", "avatar.overMix": "a number from 0 (the picture) to 1 (the model)",
+  "avatar.before": "other (before the last job, or after it once it was taken back) or now",
   "avatar.meshPart": "head or body", "avatar.meshSpin": "", "avatar.meshFront": "", "avatar.meshWire": "", "avatar.part": "head or body", "avatar.guides": "", "avatar.guideView": "front or side",
-  "avatar.rigBones": "", "avatar.rigSprings": "", "avatar.rigJoint": "the id of a joint", "avatar.rigReset": "", "avatar.rigShake": "",
+  "avatar.rigBones": "", "avatar.rigSprings": "", "avatar.rigJoint": "the id of a joint", "avatar.rigStance": "the id of a pose: down, up, forward, elbows, squat, leg, turned, or fist (only with finger bones in the VRM)", "avatar.rigReset": "", "avatar.rigShake": "",
   "avatar.face": "the name of an expression", "avatar.faceStrength": "a number from 0 to 1", "avatar.faceSay": "", "avatar.faceBlink": ON, "avatar.gaze": "the id of a direction", "avatar.gazeRange": NUMBER,
   "avatar.motion": "the id of a motion", "avatar.motionPlay": "",
   // An open effect room
@@ -84,13 +89,13 @@ const EDIT: Record<string, string> = {
   "lib.place": '{"again": true} for a second one of the same effect; without it, the chosen effect',
   "sfx.place": "", "sfx.variant": "which take, from 0; the chosen sound on the clip has it from then on", "sfx.start": "the number of a frame", "sfx.loud": "a number of per cent, from 0 to 200", "sfx.unplace": "the id of a placed sound; without it, the chosen one",
   "lib.start": '{"clip": "<clip>", "frame": 20}; the clip null for every clip',
-  "ref.match": "", "ref.nudge": "1 or -1",
+  "ref.match": "", "ref.nudge": "1 or -1", "ref.fill": "",
   "lib.unplace": "the id of a placed effect; without it, the chosen one",
   "lib.anchor": '{"kind": "pos | socket | tip | hilt | clip", "bone": "<bone>", "offset": [0, 0, 0], "scale": 1}',
   "lib.tweak": '{"key": "<setting>", "value": 1, "at": 0}', "lib.tweak.reset": "",
   "skill.layer": '{"id": "<layer>", "on": true}', "skill.gain": NUMBER, "skill.hold": "a number from 0 to 1; null gives it back", "skill.seed": "a whole number",
   "skill.ramp": "the points of the speed curve", "skill.rampReset": "", "skill.preset": "the name of a skill preset",
-  "shader.preset": "the name of a shader preset", "shader.release": '{"key": "<material>", "name": "<uniform>"}', "shader.releaseAll": "",
+  "shader.preset": "the name of a shader preset", "shader.release": '{"key": "<material>", "name": "<uniform>"}', "shader.releaseAll": "", "shader.before": "true, then false",
   "rig.release": '{"mesh": "<mesh>", "name": "<blend shape>"}',
   "room.element": ROOM, "room.cut": ROOM, "room.fov": ROOM, "room.source": ROOM, "room.blend": ROOM, "room.second": ROOM, "room.curve": ROOM, "room.hue": ROOM, "room.power": ROOM, "room.preset": ROOM,
   "room.tint": ROOM, "room.accent": ROOM, "room.strike": ROOM, "room.spread": ROOM, "room.edge": ROOM, "room.history": ROOM, "room.flow": ROOM, "room.force": ROOM, "room.variantReset": ROOM,
@@ -105,7 +110,7 @@ const NEVER: [why: string, commands: string][] = [
   [
     "It is for the hand at the keyboard and the mouse.",
     "guide.close guide.here guide.all guide.toggle docs.open palette.open find.open list.next list.prev region.next region.prev ui.escape tree.fold tree.clearFind clip.clearFind vfx.clearFind sfx.clearFind table.sort " +
-      "measure.line measure.setTall pad.erase pad.undo pad.reset pad.size pad.shade pad.channel",
+      "measure.line measure.setTall ref.fit pad.erase pad.undo pad.reset pad.size pad.shade pad.channel",
   ],
   ["It would take back what the user did. undo_changes takes back what your own tools changed.", "history.undo history.redo"],
   ["Which videos stay with the project, and whether an agent may see them, is the user's to say.", "ref.keep ref.agents"],
@@ -113,10 +118,12 @@ const NEVER: [why: string, commands: string][] = [
   ["The fight in the Training room is the user's to play.", "practice.* practice.enter practice.leave practice.swap practice.opponent practice.hud practice.standIn fight.reset"],
   ["Only the user opens this window to an agent, and the agent leaves it alone.", "agent.window agent.stop"],
   ["With it the user asks an agent for something; you are asked already.", "agent.ask agent.connect"],
-  ["Saving is the user's. Your own tools save what they change: see read_settings.", "project.edit"],
+  ["Saving is the user's. Your own tools save what they change: see read_settings.", "project.edit project.save project.saves"],
+  ["It closes the window to you, and what the user has not saved may go with it. Ask the user to reload.", "page.reload"],
   ["Use the tools add_note and answer_note.", "notes.open notes.save notes.unmark notes.close"],
   ["The user decides on an answered note.", "notes.accept notes.reopen notes.dismiss"],
   ["Which place of the motion check is meant is the user's to say.", "motion.meant"],
+  ["It opens a menu on the user's picture. ui.show goes to a material's settings or a blend shape itself.", "pick.menu"],
   ["Use the tool save_preset, kind skill.", "skill.savePreset skill.removePreset"],
   ["Use the tool save_preset, kind shader.", "shader.savePreset shader.removePreset"],
   ["Use the tool take_picture.", "qa.shot qa.sequence room.capture"],
@@ -127,13 +134,13 @@ const NEVER: [why: string, commands: string][] = [
   ["It takes the user's clipboard. The answers of these tools have the link and the values.", "link.copy notes.link lib.copy lib.tweak.copy"],
   [
     "It reads or writes a file of the user's.",
-    "char.open ref.open version.file shader.download skill.download skill.open perf.save notes.export qa.export qa.import pad.export pad.import room.vat room.track room.graphSave room.graphLoad room.presetSave room.presetLoad room.report " +
+    "char.open ref.open version.file model.download shader.download skill.download skill.open perf.save notes.export qa.export qa.import pad.export pad.import room.vat room.track room.graphSave room.graphLoad room.presetSave room.presetLoad room.report " +
       "room.variantSave room.variantLoad room.field room.name room.save room.export room.import",
   ],
   ["A dossier is written by the scripts of the skill $aaa-combat-vfx.", "dossier.job dossier.perf dossier.core dossier.create dossier.saveBrief dossier.saveSpec dossier.layerAdd dossier.layerDel dossier.measure dossier.stills"],
   [
     "In the Character workshop the user changes a character, or hands a step to an agent (workshop_status).",
-    "avatar.stop avatar.recopy avatar.closeRequest avatar.freeSkill avatar.freeAttach avatar.create avatar.duplicate avatar.rename avatar.delete avatar.import avatar.ask avatar.remake avatar.review avatar.finish avatar.exportVrm " +
+    "wizard.* avatar.stop avatar.recopy avatar.closeRequest avatar.freeSkill avatar.freeAttach avatar.redoAttach avatar.create avatar.duplicate avatar.rename avatar.delete avatar.import avatar.ask avatar.remake avatar.review avatar.finish avatar.takeBack avatar.exportVrm " +
       "avatar.exportKit avatar.sourcePick avatar.meshSource avatar.meshFile avatar.meshTurn avatar.toMeshes avatar.markTool avatar.markColor avatar.whole avatar.markDelete avatar.marksClear avatar.propSet avatar.propReset " +
       "avatar.guideSet avatar.guideReset avatar.motionAdd",
   ],

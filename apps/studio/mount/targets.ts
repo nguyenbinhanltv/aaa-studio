@@ -1,21 +1,40 @@
 // What the Studio can open by id, taken out of apps/studio/studio.ts (U4.2): workspaces, tabs, panels and floating layers.
 // What __studio.ui and the commands ui.show and ui.toggle open (plan section 6): "ws:<id>", "tab:<inspector tab>",
 // "dock:<dock tab>", "panel:<browser | inspector | dock | scene | audio | layout>". A bare name finds any; a tab's id is in
-// apps/studio/tabnames.ts, and the Vietnamese name it had as its id still opens it. The old drawers'
+// apps/studio/tabnames.ts, and the Vietnamese name it had as its id still opens it. HU21: "row:shader:<material key>|<uniform>"
+// and "row:rig:<mesh>|<blendshape>" are finer than a tab: one setting in it, which comes into view with the focus on it. The old drawers'
 // ids ("tab:Hoạt ảnh", "tab:VFX", "tab:Cảnh", "tab:Âm thanh", "tab:Lab", "dock:Rig", "dock:Shader") went in Studio v3
 // F2 (v2 L8); a bare "VFX" or "Hoạt ảnh" is still its workspace.
 import { t } from "../lang";
 import { WORKSPACES, workspaceOf, type WorkspaceId } from "../workspaces";
 import { tabId, tabName } from "../tabnames";
 import { keyText } from "../ui/keymap";
+import { reveal } from "../ui/reveal";
 import type { PanelId } from "../ui/shell";
 import { toast } from "../toast";
 import type { Shell } from "./parts";
 
-export type Target = { kind: "ws"; id: WorkspaceId } | { kind: "tab"; panel: "inspector" | "dock"; id: string } | { kind: "panel"; id: PanelId } | { kind: "pop"; id: string };
+/** The tabs of the inspector whose settings have places of their own, and what gives the row of one (HU21). */
+export type Rows = Record<"shader" | "rig", { row(id: string): HTMLElement | null }>;
 
-export function targets({ sh, setWorkspace }: { sh: Pick<Shell, "ws" | "tabs" | "pop" | "seen" | "open">; setWorkspace(id: WorkspaceId): void }) {
+export type Target = { kind: "row"; tab: keyof Rows; id: string } | { kind: "ws"; id: WorkspaceId } | { kind: "tab"; panel: "inspector" | "dock"; id: string } | { kind: "panel"; id: PanelId } | { kind: "pop"; id: string };
+
+/** Of a tab that several workspaces have, the one it opens in when none of them shows; else the first that has it. Shader is
+ *  first of all for the effects of the moves, where the project has some. */
+const HOME: Record<string, WorkspaceId> = { shader: "vfx" };
+
+export function targets({ sh, setWorkspace, has, rows, onPress }: {
+  sh: Pick<Shell, "ws" | "tabs" | "pop" | "seen" | "open">;
+  setWorkspace(id: WorkspaceId): void;
+  /** The project has the workspace. */
+  has(id: WorkspaceId): boolean;
+  rows: Rows;
+  /** A press on the picture is about something else than a setting. */
+  onPress(fn: () => void): void;
+}) {
   function panelOf(id: string): Target | null {
+    const row = /^row:(shader|rig):(.+)$/s.exec(id);
+    if (row) return { kind: "row", tab: row[1] as keyof Rows, id: row[2] };
     const m = /^(ws|tab|dock|panel):(.+)$/.exec(id);
     if (!m) {
       for (const kind of ["tab", "dock", "panel", "ws"]) {
@@ -45,22 +64,29 @@ export function targets({ sh, setWorkspace }: { sh: Pick<Shell, "ws" | "tabs" | 
   const isShown = (at: Target) =>
     at.kind === "ws"
       ? sh.ws.peek() === at.id
-      : at.kind === "tab"
-        ? sh.seen(at.panel).peek() && sh.tabs[at.panel].value() === at.id
-        : at.kind === "panel"
-          ? sh.seen(at.id).peek()
-          : sh.pop(at.id)!.shown;
+      : at.kind === "row"
+        ? rowNow() === `${at.tab}:${at.id}`
+        : at.kind === "tab"
+          ? sh.seen(at.panel).peek() && sh.tabs[at.panel].value() === at.id
+          : at.kind === "panel"
+            ? sh.seen(at.id).peek()
+            : sh.pop(at.id)!.shown;
   /** Open a docked panel; in a window too small for it (ui/shell.ts, the viewport's least size) say so. */
   function openPanel(p: PanelId) {
     sh.open(p, true);
     if (!sh.seen(p).peek()) toast(keyText(t("This window is too small for the panel. Make it larger, or zoom the page out (Ctrl+−).")));
   }
-  function showTarget(at: Target) {
+  /** False, later, for a setting that is not there. */
+  function showTarget(at: Target): void | Promise<boolean> {
     if (at.kind === "ws") setWorkspace(at.id);
-    else if (at.kind === "tab") {
+    else if (at.kind === "row") {
+      showTarget({ kind: "tab", panel: "inspector", id: at.tab });
+      return reveal(() => rows[at.tab].row(at.id));
+    } else if (at.kind === "tab") {
       // A tab another workspace has: go to the first one that shows it.
-      const where = sh.tabs[at.panel].where(at.id);
-      if (where.length && !where.includes(sh.ws.peek())) setWorkspace(where[0]);
+      const where = sh.tabs[at.panel].where(at.id),
+        home = HOME[at.id];
+      if (where.length && !where.includes(sh.ws.peek())) setWorkspace(home && has(home) ? home : where[0]);
       sh.tabs[at.panel].select(at.id);
       openPanel(at.panel);
     } else if (at.kind === "panel") openPanel(at.id);
@@ -68,10 +94,28 @@ export function targets({ sh, setWorkspace }: { sh: Pick<Shell, "ws" | "tabs" | 
   }
   function hideTarget(at: Target) {
     if (at.kind === "ws") return;
+    else if (at.kind === "row") sh.open("inspector", false);
     else if (at.kind === "tab") sh.open(at.panel, false);
     else if (at.kind === "panel") sh.open(at.id, false);
     else sh.pop(at.id)!.set(false);
   }
+  // The setting the user is at: the last one that had the focus, until another thing of its panel has it, or the picture is
+  // pressed. The way to the button that copies a link, to Ctrl+K and to a note leaves it.
+  let last = "";
+  document.addEventListener("focusin", (e) => {
+    const to = e.target as HTMLElement,
+      row = to.closest<HTMLElement>("[data-row]");
+    if (row) last = row.dataset.row!;
+    else if (to.closest('[data-ui="inspector"]')) last = "";
+  });
+  onPress(() => void (last = ""));
+  /** "shader:<material key>|<uniform>" or "rig:<mesh>|<blendshape>" of that setting while it shows. */
+  const rowNow = () => (last && document.querySelector<HTMLElement>(`[data-row="${CSS.escape(last)}"]`)?.checkVisibility() ? last : undefined);
+  /** A setting a state names (false: it is not there). */
+  const row = (id: string) => {
+    const at = panelOf("row:" + id);
+    return at?.kind === "row" ? showTarget(at)! : false;
+  };
   /** A tab a state names (false: this Studio has none of that name). */
   const panelTab = (where: "inspector" | "dock", name: string | undefined) => {
     const id = name && tabId(name);
@@ -93,5 +137,5 @@ export function targets({ sh, setWorkspace }: { sh: Pick<Shell, "ws" | "tabs" | 
     ...sh.tabs.dock.ids().map((n) => "dock:" + n),
     ...["browser", "inspector", "dock", "scene", "audio"].map((n) => "panel:" + n),
   ];
-  return { panelOf, need, isShown, openPanel, showTarget, hideTarget, panelTab, uiChoices, list };
+  return { panelOf, need, isShown, openPanel, showTarget, hideTarget, panelTab, row, rowNow, uiChoices, list };
 }

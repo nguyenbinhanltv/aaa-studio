@@ -119,7 +119,7 @@ Screenshots used: `work/deepdive/shots/animation-1366x768.png`, `character-1920x
 
 ### Feature: Startup and loading screen
 
-**Purpose and user flow.** `?project=studio-demo` paints a static Studio frame from `projects/studio-demo/index.html` (top bar, empty rail, five steps: "Khởi tạo đồ họa", "Tải nhân vật", "Dựng sân", "Làm nóng shader", "Mở Studio"), then the shell replaces it. On failure the card becomes "Không mở được Studio" with **Tải lại**, **Chép chi tiết**, a link to the light item and "Quay về danh sách dự án".
+**Purpose and user flow.** `?project=studio-demo` paints a static Studio frame from *projects/studio-demo/index.html* (top bar, empty rail, five steps: "Khởi tạo đồ họa", "Tải nhân vật", "Dựng sân", "Làm nóng shader", "Mở Studio"), then the shell replaces it. On failure the card becomes "Không mở được Studio" with **Tải lại**, **Chép chi tiết**, a link to the light item and "Quay về danh sách dự án".
 
 **How it works.** `boot.ts:9-26` resolves the integration and calls `project.start({boot, commands, button, pinnedModel, mount})`. `bootScreen()` wraps `window.fetch` to count bytes per step (`boot-screen.ts:74-92`), catches `error`/`unhandledrejection` until hand-over (`:94-97`), and hands over through a `MutationObserver` that waits for the shell's `#studio` (`:172-181`). Frame opacity is 0.996 on purpose (`:14-17`). Hooks: `.st-boot[data-boot]`, `[data-boot-state="error"]`, rows `li[data-step][data-state]`, `[data-bytes]`.
 
@@ -466,7 +466,7 @@ Screenshots used: `work/deepdive/shots/character-{1366x768,1920x1080}.png` and `
 
 - **Purpose and user flow.** The user finds an item (characters, bosses, weapons, local models, `avatar:` characters) and clicks it to put it on stage. Groups fold. **Tìm mục…** searches without diacritics: Enter picks the first match, Esc clears. A red count shows open notes.
 - **How it works.** `apps/studio/tree.ts` (217 lines) builds a WAI-ARIA tree with roving tabindex (`:91-100`) and type-ahead (`:124-134`). `only(kinds)` filters rows by workspace (`studio.ts:304`, `workspaces.ts:35`). Folded groups are saved in `projectKey("tree")` (`tree.ts:21,83`). Commands: `item.choose` (palette offer at `studio.ts:1910`) and `tree.fold`. Hooks: `[data-item]`, `[data-kind]`. Rows are added and removed at runtime for local and project items (`tree.ts:175-192`).
-- **Coverage.** `tests/studio-ui.mjs keyboard` and `workspaces` (the tree contract, Alt keys); `tests/studio-character.mjs` (opens `dummy.glb`, which adds a row). Not reached: rename of a project item, which calls `tree.remove` then `tree.add` (`studio.ts:115-119`), and removal of a project item.
+- **Coverage.** `tests/studio-ui.mjs keyboard` and `workspaces` (the tree contract, Alt keys); `tests/studio-character.mjs` (opens *dummy.glb*, which adds a row). Not reached: rename of a project item, which calls `tree.remove` then `tree.add` (`studio.ts:115-119`), and removal of a project item.
 - **Logic findings.**
   1. *Med.* `removed(id)` in `studio.ts:128` runs `ITEMS.splice(ITEMS.findIndex(...), 1)` with no `-1` guard. In `characters/project.ts:72-77`, `keep()` puts a character into `list` *before* it checks that the version in use has a URL, and it only calls `added()` when that URL exists. A character whose `current` matches none of its versions is therefore in `list` but never in `ITEMS`. If such a character is later removed, the splice removes the **last** item of `ITEMS`. The same character also shows as a dead chip in Sổ nhân vật, because `item.choose` refuses ids that are not tree rows (`tree.ts:69`). Unconfirmed whether the server can ever send `current: null` with versions.
   2. *Low.* `none` ("Không có mục nào khớp.", `tree.ts:30,159`) also shows when the workspace filter alone hides everything, for example an empty project with no search. The text then blames the search.
@@ -500,7 +500,7 @@ Screenshots used: `work/deepdive/shots/character-{1366x768,1920x1080}.png` and `
   6. *Low.* `vertices` counts `position.count` per mesh, so geometries shared by several meshes are counted twice (`model.ts:138`).
 - **UI/UX findings.**
   1. **"Trong sổ" repeats the item tree.** The chips duplicate the Danh mục rows next to them (both visible in `character-1366x768.png`) and take about 120 px of a 304 px column at 1366x768.
-  2. Developer text shows to the user: raw paths ("public/assets/hiyuki/HIYUKI.glb · …", `panel.ts:167`), notes naming `projects/studio-demo/studio/avatar.ts` and `docs/production/assets.md`, "chạy npm run studio:assets" in a build (`panel.ts:203-204`), and the "Chưa có model trên sân" hint pointing to a doc (`:180`).
+  2. Developer text shows to the user: raw paths ("public/assets/hiyuki/HIYUKI.glb · …", `panel.ts:167`), notes naming *projects/studio-demo/studio/avatar.ts* and `docs/production/assets.md`, "chạy npm run studio:assets" in a build (`panel.ts:203-204`), and the "Chưa có model trên sân" hint pointing to a doc (`:180`).
   3. The Spine note is a 3-row read-only `textarea` (`panel.ts:84`). In the 1920 shot its text is cut mid-sentence and needs scrolling. It is reference-only text that takes space on every item.
   4. **Phiên bản** buttons say only "Bản 2", "Bản 1". The date is only in a tooltip, and nothing says what changed or the file size. "Phiên bản" also means the VRM version *string* in Thông tin VRM (`avatar/workspace.ts:65`): one word, two meanings.
   5. A file over 40 MB gets an error-styled toast (`panel.ts:273`, `{error:true}`) but the load goes on. That is a warning shown as an error.
@@ -607,7 +607,7 @@ Screenshots used: `work/deepdive/shots/character-{1366x768,1920x1080}.png` and `
   - `apps/studio/project/panel.ts` (367 lines) builds a native `<dialog>` with `innerHTML` (`:59-85`) and plain buttons with `onclick` (`:40-46`).
   - The upload is sent as base64 inside the JSON body (`:47-54,343-347`). A retry keeps its request id (`:309-358`).
   - **Xem 3D** calls `session.showModel()` (`session.ts:106-119`).
-- **Coverage.** `tests/project-server.mjs` (routes, revisions, 412), `tests/studio-character.mjs` (Tạ Hồi Yến import with `AAA_HOI_YEN_VRM`). The sweep does not open file pickers (audit "Not yet swept"). No browser test drives **Thay tệp**, **Xóa** or Gỡ/Đưa lại through the panel. Unconfirmed: none was found by grep.
+- **Coverage.** `tests/project-server.mjs` (routes, revisions, 412), *projects/studio-demo/tests/browser/items.mjs* (Tạ Hồi Yến import with `AAA_HOI_YEN_VRM`). The sweep does not open file pickers (audit "Not yet swept"). No browser test drives **Thay tệp**, **Xóa** or Gỡ/Đưa lại through the panel. Unconfirmed: none was found by grep.
 - **Logic findings.**
   1. *High (UX-visible).* In the packaged Studio (Studio Demo), saved project models never become tree items. `studio.ts` never reads `state.models`; grep finds only `editor.ts:213` and `session.ts`. **Xem 3D** then falls to `api.characters.open(new File(..., ".glb"))` (`session.ts:117-119`), because `__studio.characters` has no `show` member (`studio.ts:2040`, while `editor.ts:381-385` has one). The saved model therefore appears as a *transient* "Model từ máy · Trên máy này" item, which Sổ says is "mất khi tải lại trang". A saved VRM is renamed `.glb` and loaded without the VRM plugin. Only models pinned by SHA-256 (Tạ Hồi Yến) open properly (`session.ts:111-115`).
   2. *Med.* The panel holds one pending upload. Choosing a second file before saving silently replaces the first (`:271-284`). **Thay tệp** and an import share the same `<input>`.
@@ -763,7 +763,7 @@ Lightly reviewed: `steps13.ts`, `source.ts`, `images.ts` and `marks.ts` were onl
 
 - **Logic findings.**
   1. *Low.* Dead path: `RATE_SOURCE` is empty since 2026-12-21 (`inspect.ts:93`), so `ratesOf()` (`:165-175`) never loads anything.
-  2. *Low.* Attach sources are only `CHARACTERS`' `public/*.glb` files (`inspect.ts:81-90`). For HIYUKI that includes `katana.glb` and `saya.glb`, which are weapon files listed as clip sources. VRMA motions, `avatar:` characters and Tài nguyên models are not offered. Area C owns the tab's UI.
+  2. *Low.* Attach sources are only `CHARACTERS`' `public/*.glb` files (`inspect.ts:81-90`). For HIYUKI that includes *katana.glb* and *saya.glb*, which are weapon files listed as clip sources. VRMA motions, `avatar:` characters and Tài nguyên models are not offered. Area C owns the tab's UI.
 - **Score.** Logic 3/5, UI/UX 3/5. Fixes:
   - Remove `RATE_SOURCE` (S).
   - Build sources from the book, project items and VRMA (M).
@@ -771,7 +771,7 @@ Lightly reviewed: `steps13.ts`, `source.ts`, `images.ts` and `marks.ts` were onl
 ### Cross-cutting findings for this area
 
 1. **Three ways a character gets onto the Nhân vật stage, with three persistence rules.**
-   - Catalog or pinned items: hard-coded, `projects/studio-demo/studio/characters.ts`.
+   - Catalog or pinned items: hard-coded, *projects/studio-demo/studio/characters.ts*.
    - Workshop versions: `avatar:<id>`, from SQLite.
    - Local models: `local:<n>`, transient.
    - Tài nguyên imports have no first-class home in the packaged Studio (Tài nguyên finding 1). One "project model" item kind, loaded by one VRM-aware loader, would unify this.
@@ -844,7 +844,7 @@ Screens judged: `work/deepdive/shots/animation-1366x768.png` and `animation-1920
 
 **Coverage**
 - `tests/studio.mjs:199-215` reads `.st-clip` and `.st-clipgroup`, the hit ticks and the keys.
-- `tests/hiyuki-combat.mjs:43` uses the search box.
+- *projects/studio-demo/tests/browser/hiyuki-combat.mjs:43* uses the search box.
 - Not reached: matching with or without diacritics, group ordering, the empty states, a local model in Hoạt ảnh.
 
 **Logic findings**
@@ -1189,7 +1189,7 @@ Top fixes:
 1. **The grid and shadow do not follow travel** (med). The floor is re-centred only in `clean()`, when an item is chosen or the stage changes (`studio.ts:1053`, `stagekit/index.ts:148-151`). The camera follows the stand's `at` (`vrm-stand.ts:199-200,245-246`), but the grid fades out between 3.85 and 7 m from the start spot (`floor.ts:34,40`), and the shadow catcher ends at 14 m. With **Tại chỗ** off, Đi bộ travels 14.92 m, so the character walks off the grid, where foot sliding can no longer be judged against the floor (by code; not seen on screen).
 2. **`scene.backdrop` gets around the Phòng tập-only rule** (med; C-X3). It accepts `"arena"` and is offered in the palette as "Đấu trường cũ" (`studio.ts:1632,1925`). It calls `pickArena`, which does not go through `allowedKey()`, so Đấu trường cũ can appear in Hoạt ảnh. The `arena.*` commands, by contrast, are locked outside Phòng tập ("phông thử chỉ chọn trong Phòng tập", `studio.ts:1634`), and the guide says only the shared stage is accepted outside it (`guide.md:155`).
 3. **Bloom and Độ nét state is read from legacy DOM text** (med). The quality level is parsed with `/75/` and `/đầy đủ|Full/` (`studio.ts:1714-1718`). Undoing Độ nét means pressing a three-way cycle twice (`studio.ts:1686`). If the legacy element is missing, every command does nothing with no message.
-4. **Wording and dead code** (low). The guide calls the backdrop "a neutral grey curved backdrop" (`guide.md:205`), but it is a screen-space gradient, not geometry (`backdrop.ts:1-3`). `projects/studio-demo/runtime/effects/theme.ts` (in `packages/renderer/` until 2026-12-22) keeps two unused palettes (Glacio, Spectro).
+4. **Wording and dead code** (low). The guide calls the backdrop "a neutral grey curved backdrop" (`guide.md:205`), but it is a screen-space gradient, not geometry (`backdrop.ts:1-3`). *projects/studio-demo/runtime/effects/theme.ts* (in `packages/renderer/` until 2026-12-22) keeps two unused palettes (Glacio, Spectro).
 
 **UI/UX findings**
 1. **Cảnh is tidy and stage-only** (audit #8 is closed). Sáng and Tối look clear at both sizes.
@@ -1266,7 +1266,7 @@ Screenshots used: `work/deepdive/shots/vfx-{1366x768,1920x1080}.png` and `librar
   - `drawFx()` (`studio.ts:898-918`) rebuilds every row on each call. It is called from `runFx`, from speed changes in `each()` (`studio.ts:233-236`) and elsewhere.
   - Commands: `fx.play`, `fx.slow`, `fx.loop`, `fx.again`, `fx.dummy` (`studio.ts:1552-1610`), with palette offers at `studio.ts:1922-1924`. The source head has `vfx.goto`, `vfx.resume`, `vfx.outcome`, `vfx.layer` and `vfx.pick` (`player.ts:173-179`).
   - Hooks: `data-fx`, `data-slow`, `data-loop`, `data-act="again|dummy"`, `data-src` on takes, and `aria-current` on the take playing (`browser.ts:60-66`).
-- **Coverage.** `tests/studio-vfx.mjs` part `sources` (tacet strikes and clip sources), `tests/studio-lab.mjs`, `tests/studio-vfx-catalog.mjs` (HIYUKI takes, outside the gate) and the sweep's command run. Not covered: the order of the Danh mục parts, the disabled Hình nộm, and a search with no results in `swordBrowser`.
+- **Coverage.** `tests/studio-vfx.mjs` part `sources` (tacet strikes and clip sources), `tests/studio-lab.mjs`, *projects/studio-demo/tests/browser/studio-vfx-catalog.mjs* (HIYUKI takes, outside the gate) and the sweep's command run. Not covered: the order of the Danh mục parts, the disabled Hình nộm, and a search with no results in `swordBrowser`.
 - **Logic findings.**
   1. **Med.** The fighter path is dead with today's content. `fx.dummy` is enabled only when `!isBoss() && !apart()` (`studio.ts:1599`). HIYUKI is `apart` through `own()` (`studio.ts:146-148`), Tạ Hồi Yến is `apart` as a `playable` stand, and Tacet is a boss. So the button is disabled for every item (`studio.ts:917`). `setDummy`, `wanted`, `f.target` and the `!isBoss() && !weaponOf()` settle branch in `runFx` (`studio.ts:817-821`) never run.
   2. **Low.** `drawFx()` rebuilds the whole list with `replaceChildren` (`studio.ts:899`) every time the timeline speed changes. That is a burst of childList mutations from the frame loop path. It stays within budget only because the list is two rows long.
@@ -1319,7 +1319,7 @@ Screenshots used: `work/deepdive/shots/vfx-{1366x768,1920x1080}.png` and `librar
   - Presets live in localStorage under `projectKey("shaderPresets")` (`shaderlab.ts:21`).
   - Held values reach links and state as `held={"<key>|<uniform>": v}` (`studio.ts:1763,1848`).
   - `__studio.shader` is the whole object (`studio.ts:2044`). Rows carry `data-uniform` (`shaderlab.ts:384`).
-- **Coverage.** `tests/studio-lab.mjs` (shader lab), `tests/lib/studio-ui-fields.mjs` (number, colour, undo), `tests/practice.mjs` (visible scan). Note that `tests/studio-ui.mjs:94` still special-cases the removed id `dock:Shader`.
+- **Coverage.** `tests/studio-lab.mjs` (shader lab), `tests/lib/studio-ui-fields.mjs` (number, colour, undo), *projects/studio-demo/tests/browser/practice.mjs* (visible scan). Note that `tests/studio-ui.mjs:94` still special-cases the removed id `dock:Shader`.
 - **Logic findings.**
   1. **Med-high.** Material keys are positional and unstable. A key is `name|owner|type:uniform`, plus `#n` in sort order, and the sort puts visible materials first (`shaderlab.ts:79-86`). The same material gets another `#n` when visibility changes (a pool slot shows or hides, another item is on stage). Presets (`save`, `shaderlab.ts:178-189`), links (`heldValues`, `shaderlab.ts:401-408`) and skill presets (`preset.ts:24`) all store these keys. Applying them later can hold a different material, or none, without a word: `holdValues` returns `false` but `draw()` hides it.
   2. **Med.** `held` and `orig` are maps keyed by material object and are never pruned (`shaderlab.ts:50-51`). When an item's materials are disposed, their entries stay. `apply()` keeps writing into dead materials every frame (`shaderlab.ts:148-150,165`), the memory stays referenced, and `heldValues()` silently drops entries whose material is no longer in `entries`, so the link and the actual hold disagree.
@@ -1421,7 +1421,7 @@ Screenshots used: `work/deepdive/shots/vfx-{1366x768,1920x1080}.png` and `librar
 
 - **Purpose and user flow.** Videos of movesets run on the machine, opened from tree rows `skill:<id>` or the button in the move head. Frame step −1 and +1, speed, loop, Esc.
 - **How it works.** `skillViewer` (`skill-viewer.ts:10-99`) is a native `<dialog>` built with `innerHTML`. It sets the game rate to 0 while open and restores it on close. A rAF loop writes the frame label (`skill-viewer.ts:72-77`).
-- **Coverage.** `tests/studio-skills.mjs` only (needs imported media, outside the gate). The `keys` and `a11y` parts never see it, because it exists only under `npm run dev`.
+- **Coverage.** *projects/studio-demo/tests/browser/studio-skills.mjs* only (needs imported media, outside the gate). The `keys` and `a11y` parts never see it, because it exists only under `npm run dev`.
 - **Logic findings.**
   1. **Low.** The rAF loop runs for as long as the dialog is open, even while paused (`skill-viewer.ts:57,76`).
 - **UI/UX findings.**
@@ -1442,7 +1442,7 @@ Screenshots used: `work/deepdive/shots/vfx-{1366x768,1920x1080}.png` and `librar
   - The game rate is set to 0 while a room is open (`labhost.ts:295-296`). Opens and closes are queued (`labhost.ts:473-477`).
   - Room sources are handed to the player. The stage mode is kept in `vesper_room_stage_v1` (`labhost.ts:174`).
   - 12 rooms in `apps/studio/vfx/rooms/`, plus `castRoom` from the project (`rooms.ts:17-18`).
-- **Coverage.** `tests/studio-vfx.mjs` (each room part, `tour`), `tests/vfx-prism.mjs` (every room in turn, 1024x768), `tests/studio-stagekit.mjs` part 7, `tests/vfx-rooms-frozen.mjs` (outside the gate) and `tests/studio-casts.mjs`. Not covered: a room whose `mount` throws, or opening a room while another is mounting from a different entry point.
+- **Coverage.** `tests/studio-vfx.mjs` (each room part, `tour`), `tests/vfx-prism.mjs` (every room in turn, 1024x768), `tests/studio-stagekit.mjs` part 7, `tests/vfx-rooms-frozen.mjs` (outside the gate) and *projects/studio-demo/tests/browser/studio-casts.mjs*. Not covered: a room whose `mount` throws, or opening a room while another is mounting from a different entry point.
 - **Logic findings.**
   1. **High.** A failed mount leaves the Studio broken. `openRoom` appends the panel, sets `host.rate(0)` and creates the viewport, then awaits `room.mount` (`labhost.ts:291-299`). `open` is assigned only after mount (`labhost.ts:449`). If `mount` throws (a vendor file 404, a shader error, a lost context), `closeRoom` sees `open === null`. The panel, the second canvas, the room commands and **rate 0** (the game frozen) stay. Only the viewport creation has a `try` (`labhost.ts:215-221`).
   2. **Med.** `closeRoom` sets `open = null` first, then calls `room.unmount()` and the dressings' `dispose()` with no `try` (`labhost.ts:456-471`). One throw skips `view.dispose()`, `panel.remove()` and `host.rate(o.rate)`.
@@ -1562,14 +1562,14 @@ Area E covers how the Studio makes and judges sound, and the one place where you
 - **Size.** About 7.1k lines of TS/CSS in the core modules, plus about 2.2k lines of arena scenery (`projects/studio-demo/studio/arena/{sanctuary,grove,ink,sky,world,warm,…}.ts`):
   - SFX UI: `apps/studio/sfx/` 783 lines (`panel.ts` 366, `measure.ts` 226, `sfx.css` 191)
   - DSP: `packages/audio/` 600 lines (`dsp.ts` 538, `foley.ts` 62)
-  - Audio runtime: `projects/studio-demo/studio/audio/` 1,123 lines (`combatAudioEngine.ts` 575, `catalogue.ts` 180, `recordings.ts` 154, `audio-ui.ts` 99, the uses table 39, gone since U4.7)
-  - Sound content: `projects/studio-demo/content/audio/` 829 lines (`sfxSynth.ts` 575, the slot table 253, now `registry.ts`)
+  - Audio runtime: *projects/studio-demo/studio/audio/* 1,123 lines (*combatAudioEngine.ts* 575, *catalogue.ts* 180, *recordings.ts* 154, *audio-ui.ts* 99, the uses table 39, gone since U4.7)
+  - Sound content: *projects/studio-demo/content/audio/* 829 lines (*sfxSynth.ts* 575, the slot table 253, now `registry.ts`)
   - Practice shell: `apps/studio/arenas/` 576 lines
-  - Practice content: `projects/studio-demo/content/practice/` 886 lines
-  - Fight runtime: `projects/studio-demo/studio/arena/fight/` 1,103 lines (`frame.ts` 393, `studio-host.ts` 239, `runtime.ts` 167, `input.ts` 136)
+  - Practice content: *projects/studio-demo/content/practice/* 886 lines
+  - Fight runtime: *projects/studio-demo/studio/arena/fight/* 1,103 lines (`frame.ts` 393, *studio-host.ts* 239, *runtime.ts* 167, *input.ts* 136)
   - HUD: `arena/hud/` 626 lines
   - QA tools: `apps/studio/qa.ts` 416 lines
-- **The brief's path is stale.** There is no legacy-game-arena folder under apps/studio/arenas. The fight lives in `projects/studio-demo/studio/arena/fight/`, but `fightstate.ts:1` and the glossary (`.agents/skills/studio-ui/references/terms.md:62`) still name the old folder.
+- **The brief's path is stale.** There is no legacy-game-arena folder under apps/studio/arenas. The fight lives in *projects/studio-demo/studio/arena/fight/*, but `fightstate.ts:1` and the glossary (`.agents/skills/studio-ui/references/terms.md:62`) still name the old folder.
 - **How it hooks into `apps/studio/studio.ts`:**
   - `411-419`: lazy-loads `sfx/panel.ts` on the first visit to `ws=sfx`.
   - `452-490`: builds the Phòng tập panel and moves the game's `#audioMix` `<details>` into the "Âm thanh" layer.
@@ -1636,7 +1636,7 @@ The sweep only opens the workspace. Nothing checks that the uses table (gone sin
 **How it works.**
 - `panel.ts:115-193` builds the inspector. `sfx.play` (`:321-344`) renders the take on the main thread with `renderSound()`, caches an `AudioBuffer` per id and variant (`:330-338`), and plays it through `combatAudio.playBuffer(b, 1, gain, 2, "sfx-library")` (`:341`).
 - While muted it returns `false` and shows the mute note (`:133`, `:329`).
-- `foleyOf()` finds the Foley regions with a Proxy that records which samples `mixFoley` reads (`catalogue.ts:152-180`). This is clever, and stays in step with `recordings.ts`.
+- `foleyOf()` finds the Foley regions with a Proxy that records which samples `mixFoley` reads (`catalogue.ts:152-180`). This is clever, and stays in step with *recordings.ts*.
 - Commands: `sfx.pick`, `sfx.variant`, `sfx.play`, `sfx.stop`, `sfx.measure` (`:291-365`).
 
 **Coverage.** `studio-sfx.mjs` `mute` (Nghe returns false and the note shows) and `measure` (the inspector lists the uses and regions of `sfx_hit_heavy`).
@@ -1722,8 +1722,8 @@ Nothing checks accuracy against a reference (for example a 1 kHz sine at −20 d
 
 **Coverage.**
 - `tests/no-game.mjs`: `#mute` is in the top bar and clicking it changes the saved state.
-- `tests/practice.mjs`: M flips `vesper_audio_mix_v1.muted`.
-- The sweep opens `panel:audio` (`tests/studio-sweep.mjs:114`).
+- *projects/studio-demo/tests/browser/practice.mjs*: M flips `vesper_audio_mix_v1.muted`.
+- The sweep opens `panel:audio` (`tests/lib/studio-sweep.mjs`).
 - No test moves a slider or checks the engine gain.
 
 **Logic findings**
@@ -1762,7 +1762,7 @@ Nothing checks accuracy against a reference (for example a 1 kHz sine at −20 d
 1. **The levels reach only one playback path (med).** Only `play(slot)` applies them. `playExtra` (footsteps, `:398`), `playBuffer` (HIYUKI combat and katana cues, the SFX library, `:410`) and `playDialogue` (`:416`) ignore them. Most of what HIYUKI plays cannot be levelled per project.
 2. **A level is only heard after Save (med).** The slider edits local `state` (`project/panel.ts:176-178`); the level applies only after save through `accept()`. There is no audition, so you cannot hear a level before committing a revision.
 3. **The picker offers slots nothing plays (low).** It lists all 15 slots, including the five unused ones (Logic 3 under the sound list), keyed by raw slot id (`projects/studio-demo/studio/index.ts:12`).
-4. **Adding a sound means editing five places in code (med).** A new fighter's sound needs edits in the slot table (type, spec, `SLOT_NAMES`), `sfxSynth.ts` (recipe and loudness table), `combatAudioEngine.ts:74-90` (`REVERB`, a `Record<SfxSlot,…>` so the compiler forces it), `recordings.ts` `mixFoley` (an id switch) and the uses table (gone since U4.7). There is no data file per sound or per move.
+4. **Adding a sound means editing five places in code (med).** A new fighter's sound needs edits in the slot table (type, spec, `SLOT_NAMES`), *sfxSynth.ts* (recipe and loudness table), `combatAudioEngine.ts:74-90` (`REVERB`, a `Record<SfxSlot,…>` so the compiler forces it), *recordings.ts* `mixFoley` (an id switch) and the uses table (gone since U4.7). There is no data file per sound or per move.
 5. **The levels are not shown where sounds are judged (med).** Thư viện SFX neither shows nor applies the project's level (Logic 1 under Âm đang chọn), so the library and the project dialog disagree about how loud a slot is.
 6. **`dilate()` is never called (low).** The master muffle for slow-motion (`combatAudioEngine.ts:543-558`, `sound.ts:60-62`) is dead since the perfect dodge went.
 
@@ -1795,7 +1795,7 @@ Taking control folds the panels. Esc gives back the exact item, clip, time, spee
 - State: `against` is an in-memory signal (`studio.ts:460`). `hudShown` is saved per project under `projectKey("practice")` (`:462-469`, `:1663-1673`).
 - Hooks: `data-act="practice"`, `data-act="leave"`, `data-opponent`, `data-act="hud"`, `data-cmd="practice.hoiYen"`, `data-arena`.
 
-**Coverage.** `tests/practice.mjs` (493 lines):
+**Coverage.** *projects/studio-demo/tests/browser/practice.mjs* (493 lines):
 - keys work only while captured
 - Esc returns the clip time to within 1 frame and the tip to within 0.06 m
 - 0 model bytes and 0 shaders on entry
@@ -1808,7 +1808,7 @@ With `AAA_HOI_YEN_VRM` set it also covers her three hits, dash, misses and hand-
 **Logic findings**
 1. **Two controls own one boss-attack flag (med).** "Cho boss đánh" (`fight.test` → `#test`, key T) and the **Tacet đánh trả** chip both drive `S.test`. The chip sets it (`studio-host.ts:77`); T and the button toggle it (`frame.ts:163-170`). Pressing T while **Hình nộm** is pressed makes the boss attack while the chip still says Hình nộm. Choosing Hình nộm after T turns the attacks off again. The two states drift.
 2. **The opponent choice is lost on reload (low).** It is not saved, linked or put in a QA bundle (`studio.ts:460`), while the HUD switch is saved. The guide's "the choice is kept" (`docs/studio/guide.md:301`) holds only within one page load.
-3. **"Tacet đánh trả" asks for a parry nobody can do (med).** The tooltip promises "báo trước vàng thì đỡ, đỏ thì né" (`characters.ts:84`), and the construct alternates PARRY and DODGE warnings (`runtime.ts:121-124`). Neither fighter can parry: the parry went with Qingxiao (`skills.ts` header), Tạ Hồi Yến can only dash, and the stand-in cannot avoid anything. Every warning against the stand-in lands, 1,320 damage every 3.14 s, until "Recovered".
+3. **"Tacet đánh trả" asks for a parry nobody can do (med).** The tooltip promises "báo trước vàng thì đỡ, đỏ thì né" (`characters.ts:84`), and the construct alternates PARRY and DODGE warnings (`runtime.ts:121-124`). Neither fighter can parry: the parry went with Qingxiao (*skills.ts* header), Tạ Hồi Yến can only dash, and the stand-in cannot avoid anything. Every warning against the stand-in lands, 1,320 damage every 3.14 s, until "Recovered".
 4. **`enter()` only re-checks the item after its await (low).** If the user switches workspace during `prepareFighter()` (`practice.ts:165-166`), control is still taken and the workspace snaps back to `arena` (`studio.ts:1413`). A `prepareFighter` rejection is not caught there either: it rejects the command run with no toast. Unconfirmed in a live run.
 5. **Coupling.** About 140 lines of `studio.ts` (`452-490`, `1367-1440`, `1649-1678`) hold practice logic: the opponent signal, the HUD key, `prepareFighter`, workspace hand-off. `practice-panel.ts` takes DOM made elsewhere (`fight: HTMLElement[]`, `backdrop`) and moves it in.
 
@@ -1833,7 +1833,7 @@ With `AAA_HOI_YEN_VRM` set it also covers her three hits, dash, misses and hand-
 
 **Purpose and user flow.** Inside direct control:
 - **The stand-in**: WASD walks it at 1.6 m/s and Shift runs it at 4.5 m/s. Q summons the Echo; every other key shows "Chưa có đấu thủ: đấu thủ tạm không có chiêu" (`stand-in.ts:17, 87-90`).
-- **Tạ Hồi Yến**: runs, dashes, and makes a 1–3-cut combo with measured blade contact (`ta-hoi-yen.ts`).
+- **Tạ Hồi Yến**: runs, dashes, and makes a 1–3-cut combo with measured blade contact (*ta-hoi-yen.ts*).
 - **Tacet Construct**: a dummy, or a boss that telegraphs and hits (`combat.ts:130-174`).
 
 **How it works.**
@@ -1850,11 +1850,11 @@ With `AAA_HOI_YEN_VRM` set it also covers her three hits, dash, misses and hand-
   - a 24 % random crit (`combat.ts:67`)
 - Sound for a `PracticeFighter` is a three-word union `'dash'|'swing'|'heavy'` (`scene.ts:128`). The stage frame maps it, not the fighter: both swing and dash play `sfx_dodge_whoosh` at different pitch (`frame.ts:302-305`).
 
-**Coverage.** `tests/practice.mjs` checks the stand-in's walk, run, Echo and refusals and the construct's DODGE/PARRY text. Tạ Hồi Yến's checks run only with the private VRM (`AAA_HOI_YEN_VRM`), so the default gate does not exercise the only real fighter.
+**Coverage.** *projects/studio-demo/tests/browser/practice.mjs* checks the stand-in's walk, run, Echo and refusals and the construct's DODGE/PARRY text. Tạ Hồi Yến's checks run only with the private VRM (`AAA_HOI_YEN_VRM`), so the default gate does not exercise the only real fighter.
 
 **What a real fighter needs from this layer (stand-in judged as a placeholder)**
 - A single typed fighter contract. `PracticeFighter` should replace `party`, and the stand-in should implement it too.
-- An action map from data instead of `Action` and `input.ts` key codes (skills, ultimate, guard, jump).
+- An action map from data instead of `Action` and *input.ts* key codes (skills, ultimate, guard, jump).
 - A move table from data: power, shred, hit-stop, cancel windows, i-frames, cooldowns, cues. This is what the Kiểm thử tab could show and tune.
 - A per-move sound cue table: the HIYUKI katana `CUES` already has the shape (`sfx-cues.ts:8`). Thư viện SFX would list it and project levels would reach it.
 - Gauges the HUD reads from the contract, not from hard-coded maxima.
@@ -1868,7 +1868,7 @@ With `AAA_HOI_YEN_VRM` set it also covers her three hits, dash, misses and hand-
 5. **Stray global listener (low).** `window.addEventListener("pointerdown", unlock, true)` is added once and never removed (`frame.ts:198`). It unlocks audio on every click in the Studio, even outside Phòng tập.
 
 **UI/UX findings**
-1. **The fight speaks English.** "Dodge the red flash" / "Free training" / "Reset" (`frame.ts:169,177`); "Vibration break", "Target defeated", "Recovered" (`combat.ts:80,125,168`). `tests/practice.mjs:24` even asserts "Reset", which locks the English in.
+1. **The fight speaks English.** "Dodge the red flash" / "Free training" / "Reset" (`frame.ts:169,177`); "Vibration break", "Target defeated", "Recovered" (`combat.ts:80,125,168`). *projects/studio-demo/tests/browser/practice.mjs:24* even asserts "Reset", which locks the English in.
 2. **The stand-in's refusal is honest and clear** ("Chưa có đấu thủ: …"), but it fires on every key, including E, F, R and Space. A help overlay of which keys do something would read better.
 
 **Score.** Logic 2/5 (for a real fighter; it works for what is there), UI/UX 2/5. Top fixes:
@@ -1888,7 +1888,7 @@ With `AAA_HOI_YEN_VRM` set it also covers her three hits, dash, misses and hand-
 - Placement uses `--vp-*` (`apps/studio/styles/shell.css:553-559`).
 - CSS hides the target, lock and player bars whenever the stage is not the old arena, unless Tạ Hồi Yến fights (`hud.css:413-418` keyed on `html.studio-backdrop` from `apps/studio/stage.ts:21`).
 
-**Coverage.** `practice.mjs` checks that `#hud` enters and leaves the page with the switch, that the caption names "Đấu thủ tạm", and that `#target` text says DODGE or PARRY. These are text checks, not visibility checks.
+**Coverage.** *practice.mjs* checks that `#hud` enters and leaves the page with the switch, that the caption names "Đấu thủ tạm", and that `#target` text says DODGE or PARRY. These are text checks, not visibility checks.
 
 **Logic findings**
 1. **The HUD switch shows almost nothing for the stand-in (med).** On the default backdrop (Sân chung) and on Sân thủy mặc, the CSS rule hides `#target`, `#lock` and `#player` when the fighter is the stand-in. **HUD trận đấu** then shows only notices and numbers, so the switch looks broken (`hud.css:413-418`). The test reads `textContent` and passes anyway. The runtime visibility is unconfirmed: no captured-control screenshot.
@@ -1924,7 +1924,7 @@ Only in Phòng tập, and only before taking control. Leaving Phòng tập retur
 - The stage key is remembered per workspace (`studio.ts:1078-1112`). Commands `arena.*` with keys 1/2/3 are enabled only in `ws=arena` (`:1634`).
 - `draws()` counts draw calls by patching `renderBufferDirect` (`index.ts:159-178`).
 
-**Coverage.** `practice.mjs` (the arena row picks the ink stage; 1 2 3 do nothing while captured); `tests/studio-stagekit.mjs` for the shared stage.
+**Coverage.** *practice.mjs* (the arena row picks the ink stage; 1 2 3 do nothing while captured); `tests/studio-stagekit.mjs` for the shared stage.
 
 **Logic findings**
 1. **`draws()` can leave the renderer patched (low).** It patches `renderBufferDirect` and awaits the next frame. If no frame comes (hidden tab, paused loop), the promise never resolves and the patch stays (`index.ts:164-177`).
@@ -1949,7 +1949,7 @@ Only in Phòng tập, and only before taking control. Leaving Phòng tập retur
 - `projects/studio-demo/studio/arena/qa.ts:39-64`: `__qa` with 12 frozen keys. `frame()` reads the stand-in only (`:53-61`).
 - `frame.ts:336-340` writes `canvas.dataset.team` every frame under `?teamQA`.
 
-**Coverage.** `tests/studio-workshops.mjs qa`; `practice.mjs` uses `?teamQA` when the VRM is present.
+**Coverage.** `tests/studio-workshops.mjs qa`; *practice.mjs* uses `?teamQA` when the VRM is present.
 
 **Logic findings**
 1. **The hit-stop check measures nothing today (med).** The "attack" path is a no-op with the stand-in, by its own comment (`apps/studio/qa.ts:57-59`). It could run with Tạ Hồi Yến when she is loaded, but does not pick her.
@@ -1974,14 +1974,14 @@ Only in Phòng tập, and only before taking control. Leaving Phòng tập retur
 2. **Sound data is spread across code.** A sound is defined in about five places (slot type and spec, names, synth recipe and loudness, reverb send, Foley map), and who plays it in a sixth (the uses table (gone since U4.7)). Nothing ties the project levels, the library and the engine paths together. That makes per-project mixing partial (levels reach only `play()`) and leaves "Ai dùng" unchecked.
 3. **The fight's contract is not designed for a next fighter.** The stand-in keeps Qingxiao's interface alive (`party`). Tạ Hồi Yến uses a cleaner side door (`PracticeFighter`). The HUD, the hit-stop probe and `__qa` read the stand-in. Data such as attacks, cooldowns, keys and boss stats is constants in code, repeated across files.
 4. **Practice logic sits in `studio.ts`.** Opponent, HUD key, `prepareFighter`, workspace hand-off and fight-button wiring add about 140 lines there. `practice-panel.ts` is a view that receives foreign DOM.
-5. **Tests check text, not what is shown.** `practice.mjs` asserts `#target` text and the English "Reset"; `studio-sfx.mjs` asserts determinism, not accuracy. The volume layer has no functional test.
+5. **Tests check text, not what is shown.** *practice.mjs* asserts `#target` text and the English "Reset"; `studio-sfx.mjs` asserts determinism, not accuracy. The volume layer has no functional test.
 6. **The docs drift.** "146 sounds" against 134 on screen. The `legacy-game-arena` path appears in `fightstate.ts:1`, `audio-ui.ts:5` and the glossary. The guide promises a parry ("vàng thì đỡ") that no fighter has.
 
 ### Upgrade ideas, ranked by value/effort
 
 | # | Idea | Value | Effort | Fixes |
 |---|---|---|---|---|
-| 1 | **Translate and kit-ify the leftover game strings.** Glossary text for BREAK/PARRY/DODGE, the fight notices, "Lv.", the HUD numbers and `audioMeta`; a Vietnamese `aria-label` plus `aria-pressed` on `#mute`; fix the `practice.mjs` "Reset" assertion. | High: visible on every Phòng tập visit, and an accessibility fix | S | Volume UI 1–2, HUD UI 1, Fighters UI 1, Cross 1 |
+| 1 | **Translate and kit-ify the leftover game strings.** Glossary text for BREAK/PARRY/DODGE, the fight notices, "Lv.", the HUD numbers and `audioMeta`; a Vietnamese `aria-label` plus `aria-pressed` on `#mute`; fix the *practice.mjs* "Reset" assertion. | High: visible on every Phòng tập visit, and an accessibility fix | S | Volume UI 1–2, HUD UI 1, Fighters UI 1, Cross 1 |
 | 2 | **Make the opponent the only switch for boss attacks.** Drop the separate "Cho boss đánh" toggle or make T switch the chip; save the opponent per project and in `snapshot()`; make the Tacet tooltip match the fighters' verbs. | High: removes a state bug | S | Practice Logic 1–3 |
 | 3 | **Rebuild Bảng âm lượng with the kit.** One name; `slider` with a number field; never unmute on drag; Lời thoại and Nhạc buses. | High: fits the silent-testing rule | M | Volume Logic 1–4, UI 3–5 |
 | 4 | **Turn Âm đang chọn into a real audition and mix panel.** "Nghe mẫu" (dry) and "Nghe như trong trận" (through `play()` with reverb send, spread and project level); a key for Nghe/Dừng and auto-play on pick; the project's **Mức phát** slider in place, with live audition and save through the project session; typed gain and frame fields. | High: one place to judge and set a sound | M | Âm đang chọn Logic 1–2, UI 1; Per-project Logic 1–2, 5, UI 1 |

@@ -15,7 +15,7 @@ patches:
             initContainers:
               # The tables of the new version, before it starts; nothing to do most of the time. Only this one signs in as their owner.
               - name: tables
-                image: ghcr.io/nguyenbinhanltv/aaa-studio:RELEASE
+                image: ghcr.io/nguyenbinhanltv/aaa-studio-online:RELEASE
                 command: [node, apps/api/postgres.ts, migrate]
                 env: [{ name: AAA_DATABASE_URL, valueFrom: { secretKeyRef: { name: studio-db-app, key: uri } } }]
                 resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }

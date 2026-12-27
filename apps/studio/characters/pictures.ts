@@ -1,6 +1,7 @@
 // UX7: the small pictures of Nhân vật's grid (apps/studio/tree.ts). Each is the stage itself, cut to a 3:4 card once the
 // item has stood there unchanged for a second in the whole-body shot; it is kept in this browser (projectKey) and taken
 // again the first time a page shows the item, so a rebuilt model gets its new look. An item never shown has its icon.
+import { needPicture } from "../../../packages/renderer/covered";
 import { h } from "../ui/dom";
 import { every, type Read } from "../ui/store";
 import { projectKey } from "../project/storage";
@@ -31,7 +32,9 @@ export function itemPictures(o: {
 
   function take(n: { id: string; key: string }) {
     // Inside a frame callback the game has drawn this frame and the browser has not cleared it (as apps/studio/notes.ts).
+    const seen = needPicture();
     requestAnimationFrame(() => {
+      seen();
       if (o.now()?.key !== n.key) return;
       const { width, height } = o.canvas,
         w = Math.min(width, (height * W) / H),

@@ -144,7 +144,7 @@ export const ADD = tool({
     if (Object.values(said).some((v) => v !== clean(v))) throw new Refused('add_model did nothing. One of the words holds a NUL or half a character, which is not kept: write it without.')
     return {
       ...(await receiving.one(await chosen(project), { ...said, replace: replace && idOf(replace) })),
-      next: 'Ask the user to open "page" and say yes there. Nobody can do it for them. When they have, run "send": it adds the model at once, and its answer has the link "open", which shows it. Before their yes it is refused (DELIVERY_WAITS); a line that broke can be tried again with the same command. Only then call add_model for the next file. undo_changes takes the model back when the user asks, with "revision" of that answer.',
+      next: 'Ask the user to open "page" and say yes there. Nobody can do it for them. When they have, run "send": it adds the model at once, and its answer has the link "open", which shows it, and "unread" when the Studio cannot read something in the file: tell the user. Before their yes it is refused (DELIVERY_WAITS); a line that broke can be tried again with the same command. Only then call add_model for the next file. undo_changes takes the model back when the user asks, with "revision" of that answer.',
     }
   },
 })

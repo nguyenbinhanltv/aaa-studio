@@ -1,0 +1,13 @@
+{
+  "$schema": "../../apps/docs/src/schemas/project.schema.json",
+  "id": "harbour",
+  "name": "Harbour",
+  "storage": "local",
+  "catalog": "catalog/assets.json",
+  "entry": "/projects/harbour/index.html",
+  "legacy": true,
+  "integration": "studio/index.ts",
+  "lightItem": "keeper",
+  "capabilities": ["vfx-jobs", "asset-budgets", "avatar", "audio"],
+  "qa": { "golden": ["crane"] }
+}

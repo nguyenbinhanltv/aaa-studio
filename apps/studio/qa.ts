@@ -1,5 +1,6 @@
 import { t } from "./lang"
 import {projectTool} from "./project/storage"
+import { needPicture } from "../../packages/renderer/covered";
 import { renderHooks } from "./renderhooks";
 // Studio v2 A5: the testing tools (docs/studio/guide.md). Hit-stop on or off and the camera shake's gain for
 // the fight (studioCtl.stop and studioCtl.shake, through host.tuning); "P", a PNG of the drawing buffer read right
@@ -13,6 +14,7 @@ import type { studioReplay } from "./replay";
 import type { StudioState } from "./state";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
+import { saveFile } from "./ui/download";
 import { button } from "./ui/button";
 import { numberField, pressed } from "./ui/field";
 import { history } from "./ui/history";
@@ -63,6 +65,8 @@ export interface QaCtx {
   attack(): void;
   /** The studio camera's eye this frame, before the fight's shake (camera.ts `seen`). */
   eye(): number[];
+  /** The view and the look are the user's again, if an agent has them for a picture. */
+  giveBack(): void;
   /** Hit-stop of each hit of a clip of the item (the clip's own `stops`), [seconds into the clip, seconds]. */
   stops(clip: string): [number, number][];
   /** The inspector pane of the Phòng tập, and the VFX list's head where the target dummy's button is. */
@@ -120,9 +124,12 @@ export function studioQa(c: QaCtx) {
   /** A copy of the next drawn frame, at the drawing buffer's size; armed at once, so a fixed step started right after
    *  the call is the frame read. A room's canvas keeps its buffer: if the main scene draws nothing for half a second,
    *  the canvas is read as it is. The main canvas is empty then: with `drawn` only a drawn frame of it will do, however
-   *  late it comes on a busy computer; nobody waits for it longer than 50 s (tools/vite-studio-window.ts). */
+   *  late it comes on a busy computer; nobody waits for it longer than 50 s (tools/vite-studio-window.ts). Where a page
+   *  covers the stage it is drawn for this alone, and at full sharpness everywhere. */
   function nextFrame(drawn = false): Promise<HTMLCanvasElement> {
-    return new Promise((resolve) => {
+    return new Promise((done) => {
+      const seen = needPicture(true),
+        resolve = (copy: HTMLCanvasElement) => (seen(), done(copy));
       want.push(resolve);
       armed = true;
       let checks = 100;
@@ -131,7 +138,7 @@ export function studioQa(c: QaCtx) {
         if (at < 0) return;
         if (!drawn || c.canvas() !== host.canvas) flush();
         else if (--checks) setTimeout(late, 500);
-        else want.splice(at, 1);
+        else want.splice(at, 1), seen();
       };
       setTimeout(late, 500);
     });
@@ -143,11 +150,6 @@ export function studioQa(c: QaCtx) {
     (server ??= fetch(projectTool("qa"), { headers: { "X-Studio": "1" } })
       .then(async (r) => r.ok && (await r.json()).ok === true)
       .catch(() => false));
-  function download(name: string, blob: Blob) {
-    const a = h("a", { href: URL.createObjectURL(blob), download: name.split("/").pop()! });
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  }
   /** To work/studio-demo/qa/<name> through the local server, else a download; the path or file name it went to. */
   async function put(name: string, blob: Blob, type: string) {
     if (await local()) {
@@ -155,7 +157,7 @@ export function studioQa(c: QaCtx) {
       if (r.ok) return ((await r.json()) as { file: string }).file;
       toast(t("Could not write {name}: {status}", { name, status: r.status }), { error: true });
     }
-    download(name, blob);
+    saveFile(name.split("/").pop()!, blob);
     return name.split("/").pop()!;
   }
   /** The next drawn frame as a PNG; `clip` is asked once the frame is drawn (a run names itself after what it started). */
@@ -171,6 +173,7 @@ export function studioQa(c: QaCtx) {
   }
   /** "P": the picture on screen now, named after the item, the clip and its frame. */
   async function shot() {
+    c.giveBack();
     const n = c.now(),
       fps = c.fps(),
       frame = n.t !== undefined ? Math.round(n.t * fps) : 0;

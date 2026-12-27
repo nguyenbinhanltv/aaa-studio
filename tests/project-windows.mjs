@@ -1,7 +1,7 @@
 // U4.5, project lifecycle v2: what closing would lose is asked or kept, a second window is told at once, and a save
 // joins what two windows changed (apps/studio/project/session.ts, rebase.ts, windows.ts, conflicts.ts, errors.ts).
-//   node tests/project-windows.mjs <buildDir> [close|windows|outside|agents|placed|errors|files|editor]
-// Port 14277, a temporary AAA_HOME, headless Chrome with --mute-audio, every request off the machine refused. The two
+//   node tests/project-windows.mjs <buildDir> [close|windows|outside|agents|placed|errors|files|editor|saves]
+// On harbour (tests/lib/harbour.mjs). Port 14277, a temporary AAA_HOME, headless Chrome with --mute-audio, every request off the machine refused. The two
 // windows are two pages of one browser context, so they share localStorage and the BroadcastChannel as two real windows
 // do; "another browser" is a save sent straight to the store.
 //   close    opening and closing asks nothing; with a changed view Đóng dự án names it and keeps the page; Hủy, Lưu and
@@ -28,6 +28,11 @@
 //            and stays there after the save; the last model deleted, it says so again
 //   editor   a project made in the Studio (data only, in the same shell since U4.8): the same notice, the same question
 //            on closing
+//   saves    HU14: every save stands under Sao lưu và khôi phục with when it was, whose and what it was, asked for only when that
+//            is opened and 50 at a time; one says what differs from now, and which of its models is gone for good; brought back
+//            it makes a new save, and all the others are still there; one that was cleared away says so; by the keys alone from
+//            Ctrl+K; axe-core finds nothing in either theme
+import './lib/harbour.mjs'
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, readFileSync } from 'node:fs'
@@ -38,7 +43,7 @@ import { clipGlb } from './lib/clip-glb.mjs'
 import { launch, buildDir, still } from './lib/studio-page.mjs'
 
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
-const outDir = buildDir('node tests/project-windows.mjs <buildDir> [close|windows|outside|agents|placed|errors|files|editor]', true)
+const outDir = buildDir('node tests/project-windows.mjs <buildDir> [close|windows|outside|agents|placed|errors|files|editor|saves]', true)
 const parts = process.argv.slice(3)
 const wants = (part) => !parts.length || parts.includes(part)
 using tmp = mkdtempDisposableSync(join(tmpdir(), 'studio-windows-'))
@@ -47,10 +52,10 @@ process.env.STUDIO_NOTES_DIR = join(tmp.path, 'notes')
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14277, strictPort: true } })
 const base = server.resolvedUrls.local[0]
-const home = base + '?project=studio-demo'
+const home = base + '?project=harbour'
 const say = (...a) => console.log('[project-windows]', ...a)
 const headers = { 'X-Studio': '1', 'Content-Type': 'application/json' }
-const editor = base + '__studio/projects/studio-demo/editor'
+const editor = base + '__studio/projects/harbour/editor'
 /** The store as another browser or a tool on this machine sees it. */
 const stored = async () => (await fetch(editor, { headers })).json()
 async function saveElsewhere(change, by) {
@@ -153,13 +158,13 @@ try {
 
     // A changed view: named, and the page stays until it is answered.
     await open(p)
-    const other = first === 'tacet' ? 'hiyuki' : 'tacet'
+    const other = first === 'crane' ? 'keeper' : 'crane'
     await choose(p, other)
     await panel(p)
     await check(p, 'Chưa lưu: Góc nhìn')
     await el(p, 'home').click()
     await check(p, 'Bạn có thay đổi chưa lưu: Góc nhìn.')
-    assert.equal(new URL(p.url()).searchParams.get('project'), 'studio-demo', 'the page waits for the answer')
+    assert.equal(new URL(p.url()).searchParams.get('project'), 'harbour', 'the page waits for the answer')
     await el(p, 'cancel').click()
     assert.ok(await el(p, 'note').isVisible())
     // Closing the panel alone loses nothing of the Studio's, so it does not ask.
@@ -204,13 +209,13 @@ try {
     say('a tab closed with a changed view offers it back')
 
     // A preset made and never saved, on a project with a saved document: a reload does not take it away.
-    const presets = () => p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('studio-demo:studio_skill_presets_v1') || '{}')))
-    await choose(p, 'tacet')
+    const presets = () => p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('harbour:studio_skill_presets_v1') || '{}')))
+    await choose(p, 'crane')
     await p.evaluate(async () => {
       const api = window.__studio
       await api.ui.show('ws:vfx')
       await api.ui.show('tab:skill')
-      await api.fx('parry')
+      await api.fx('raise')
     })
     await p.waitForFunction(() => !!window.__studio.skill?.current())
     await p.evaluate(() => window.__studio.skill.save('chua-luu'))
@@ -364,7 +369,7 @@ try {
     // Both windows moved to a view of their own: the saved view is a field like the others.
     await el(a, 'done').click()
     await el(b, 'done').click()
-    const [one, two] = ['tacet', 'hiyuki']
+    const [one, two] = ['crane', 'keeper']
     await choose(a, one)
     await a.evaluate(() => window.__studio.commands.run('camera.shot', 'back'))
     await choose(b, two)
@@ -437,7 +442,7 @@ try {
     await one()
 
     // One window has a view of its own and an edit in its panel; neither is touched.
-    await choose(b, 'tacet')
+    await choose(b, 'crane')
     await b.evaluate(() => window.__studio.commands.run('camera.shot', 'back'))
     await panel(b)
     await b.locator('[data-asset]').first().click()
@@ -449,7 +454,7 @@ try {
     const late = Date.now() - began
     assert.ok(late < 2000, `told after ${late} ms`)
     await check(b, 'Thay đổi của bạn vẫn còn')
-    assert.deepEqual([await el(b, 'name').inputValue(), await item(b)], ['Tên chưa lưu', 'tacet'])
+    assert.deepEqual([await el(b, 'name').inputValue(), await item(b)], ['Tên chưa lưu', 'crane'])
     await save(b)
     let doc = await stored()
     assert.deepEqual([doc.state.note, doc.state.labels[asset]], ['Từ trợ lý', 'Tên chưa lưu'])
@@ -467,13 +472,13 @@ try {
     await one()
     // The same with the local API running: the save goes through it, and the history knows the name.
     const { LocalStore } = await import('../apps/api/local.ts'), { start } = await import('../apps/api/server.ts'), { keyPath } = await import('../apps/api/client.ts')
-    const store = await LocalStore.open(), api = await start(store, ['studio-demo'], 0)
+    const store = await LocalStore.open(), api = await start(store, ['harbour'], 0)
     process.env.AAA_PORT = String(api.address().port)
     try {
       await saveElsewhere((s) => (s.note = 'Qua API'), 'Máy phụ')
       await told(other, 'Máy phụ vừa lưu dự án: Ghi chú dự án')
-      const key = readFileSync(keyPath('read', 'studio-demo', process.env.AAA_HOME), 'utf8')
-      const { revisions } = await (await fetch(`http://127.0.0.1:${api.address().port}/studio-api/v1/projects/studio-demo/history`, { headers: { Authorization: 'Bearer ' + key } })).json()
+      const key = readFileSync(keyPath('read', 'harbour', process.env.AAA_HOME), 'utf8')
+      const { revisions } = await (await fetch(`http://127.0.0.1:${api.address().port}/studio-api/v1/projects/harbour/history`, { headers: { Authorization: 'Bearer ' + key } })).json()
       assert.deepEqual(revisions.slice(0, 4).map((r) => r.by), ['Máy phụ', null, 'Studio', 'Trợ lý <b>'])
     } finally {
       delete process.env.AAA_PORT
@@ -488,12 +493,12 @@ try {
 
   if (wants('agents')) {
     const { LocalStore } = await import('../apps/api/local.ts'), { start } = await import('../apps/api/server.ts'), { keyPath } = await import('../apps/api/client.ts')
-    const store = await LocalStore.open(), api = await start(store, ['studio-demo'], 0)
+    const store = await LocalStore.open(), api = await start(store, ['harbour'], 0)
     process.env.AAA_PORT = String(api.address().port)
     const ask = async (role, at, body) => {
-      const r = await fetch(`http://127.0.0.1:${api.address().port}/studio-api/v1/projects/studio-demo/${at}`, {
+      const r = await fetch(`http://127.0.0.1:${api.address().port}/studio-api/v1/projects/harbour/${at}`, {
         method: body ? 'POST' : 'GET',
-        headers: { Authorization: 'Bearer ' + readFileSync(keyPath(role, 'studio-demo', process.env.AAA_HOME), 'utf8'), 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID(), 'X-Studio-By': 'Codex' },
+        headers: { Authorization: 'Bearer ' + readFileSync(keyPath(role, 'harbour', process.env.AAA_HOME), 'utf8'), 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID(), 'X-Studio-By': 'Codex' },
         body: body && JSON.stringify(body),
       })
       return { status: r.status, doc: await r.json() }
@@ -560,26 +565,28 @@ try {
       say('the changes of one call stand one a line, for one Undo')
 
       // An effect an agent places stands on the character in the open window at once, and goes with the Undo.
-      const onHer = async (many) => {
+      const onKeeper = async (many) => {
         await b.waitForFunction(async (many) => (await window.__studio.vfx.settled()).length === many, many, { timeout: 15000 })
         return b.evaluate(() => window.__studio.vfx.placed().map(({ effect, clip, frame }) => [effect, clip, frame]))
       }
-      await b.evaluate(() => window.__studio.choose('hiyuki'))
-      const put = await ask('agent', 'changes', { changes: [{ change: 'placed-effect', effect: 'fireball', item: 'hiyuki', clip: 'HYK_H1', frame: 20 }] })
+      await b.evaluate(() => window.__studio.choose('keeper'))
+      const put = await ask('agent', 'changes', { changes: [{ change: 'placed-effect', effect: 'fireball', item: 'keeper', clip: 'HBR_H1', frame: 20 }] })
       assert.equal(put.status, 200, JSON.stringify(put.doc))
-      const putTold = await told(b, /Codex vừa đổi dự án: đặt hiệu ứng Cầu lửa lên HIYUKI: HYK_H1, từ frame 20/)
-      assert.deepEqual(await onHer(1), [['fireball', 'HYK_H1', 20]])
+      // The message has the keeper's English name in Vietnamese too (apps/studio/project/agents.ts takes the store's one name).
+      const KEEPER = '(Người gác cảng|Harbour keeper)'
+      const putTold = await told(b, new RegExp(`Codex vừa đổi dự án: đặt hiệu ứng Cầu lửa lên ${KEEPER}: HBR_H1, từ frame 20`))
+      assert.deepEqual(await onKeeper(1), [['fireball', 'HBR_H1', 20]])
       await putTold.getByRole('button', { name: 'Hoàn tác' }).click()
-      await told(b, 'Đã hoàn tác: gỡ hiệu ứng Cầu lửa khỏi HIYUKI')
-      assert.deepEqual(await onHer(0), [])
+      await told(b, new RegExp('Đã hoàn tác: gỡ hiệu ứng Cầu lửa khỏi ' + KEEPER))
+      assert.deepEqual(await onKeeper(0), [])
       // So does a sound: on the clip in the open window, by its name there, and gone with the Undo.
       const rings = () => b.evaluate(async () => (await window.__studio.sounds.settled()).map(({ sound, clip, frame, level }) => [sound, clip, frame, level]))
-      const rung = await ask('agent', 'changes', { changes: [{ change: 'placed-sound', sound: 'slot:sfx_dodge_whoosh', item: 'hiyuki', clip: 'HYK_H1', frame: 24, level: 0.5 }] })
+      const rung = await ask('agent', 'changes', { changes: [{ change: 'placed-sound', sound: 'slot:rope', item: 'keeper', clip: 'HBR_H1', frame: 24, level: 0.5 }] })
       assert.equal(rung.status, 200, JSON.stringify(rung.doc))
-      const rungTold = await told(b, /Codex vừa đổi dự án: đặt âm thanh .+ lên HIYUKI: HYK_H1, frame 24/)
-      assert.deepEqual(await rings(), [['slot:sfx_dodge_whoosh', 'HYK_H1', 24, 0.5]])
+      const rungTold = await told(b, new RegExp(`Codex vừa đổi dự án: đặt âm thanh .+ lên ${KEEPER}: HBR_H1, frame 24`))
+      assert.deepEqual(await rings(), [['slot:rope', 'HBR_H1', 24, 0.5]])
       await rungTold.getByRole('button', { name: 'Hoàn tác' }).click()
-      await told(b, /Đã hoàn tác: gỡ âm thanh .+ khỏi HIYUKI/)
+      await told(b, new RegExp(`Đã hoàn tác: gỡ âm thanh .+ khỏi ${KEEPER}`))
       assert.deepEqual(await rings(), [])
       await ask('agent', 'changes', { changes: [{ change: 'effect', effect: 'eteru-haste-amber', settings: { rate: 2 } }] })
       await told(b, /Codex vừa đổi dự án: màu và thông số của hiệu ứng /)
@@ -623,8 +630,8 @@ try {
   }
 
   if (wants('placed')) {
-    const CLIP = 'HYK_H1', FRAME = 20, FX = 'fireball'
-    const at = home + '&item=hiyuki'
+    const CLIP = 'HBR_H1', FRAME = 20, FX = 'fireball'
+    const at = home + '&item=keeper'
     const v = (p, fn, arg) => p.evaluate(fn, arg)
     const settled = (p) => v(p, () => window.__studio.vfx.settled())
     /** What shows, with the clip held on a frame. */
@@ -681,7 +688,7 @@ try {
     await el(a, 'done').click()
     assert.match(await a.locator('#studio [data-fact="scene-cost"]').innerText(), /^[1-9]\d* lệnh vẽ/, 'what it costs in the scene')
     const [id] = Object.keys(await held())
-    assert.deepEqual(await held(), { [id]: { effect: FX, item: 'hiyuki', clip: CLIP, frame: FRAME, anchor: 'socket', bone: 'katana_gripR', offset: [0, 0, 0], scale: 1 } })
+    assert.deepEqual(await held(), { [id]: { effect: FX, item: 'keeper', clip: CLIP, frame: FRAME, anchor: 'socket', bone: 'RightHand', offset: [0, 0, 0], scale: 1 } })
     say('an effect placed at frame', FRAME, 'of', CLIP, 'is undone, redone and saved')
 
     // Another browser: nothing of this one's is kept there.
@@ -714,11 +721,7 @@ try {
     await told(a, 'Hiệu ứng đặt trên nhân vật')
     const there = await heldAt(a, 3, 'jog')
     assert.deepEqual([there.map((x) => x.effect), there[0].draws], [['eteru-haste-amber'], true], 'the first browser shows what the second saved')
-    assert.deepEqual(await v(a, () => JSON.parse(localStorage.getItem('studio-demo:vesper_studio_effect_tweaks_v1'))), { 'eteru-haste-amber': { scale: 1.5 } })
-    // The practice arena is the game's own.
-    await v(a, () => window.__studio.ui.show('ws:arena'))
-    await a.waitForTimeout(300)
-    assert.deepEqual(await v(a, () => window.__studio.vfx.placed().map((x) => x.shows)), [false], 'not in the practice arena')
+    assert.deepEqual(await v(a, () => JSON.parse(localStorage.getItem('harbour:vesper_studio_effect_tweaks_v1'))), { 'eteru-haste-amber': { scale: 1.5 } })
     say('what the second browser saves, the first one shows')
     await one.close()
     await two.close()
@@ -851,6 +854,176 @@ try {
     await el(b, 'discard').click()
     await b.waitForURL(base + 'studio')
     say('a project made in the Studio tells and asks the same')
+    await ctx.close()
+  }
+  if (wants('saves')) {
+    const send = async (at, body, by = 'Studio') => {
+      const r = await fetch(base + '__studio/projects' + at, { method: 'POST', headers: { ...headers, 'X-Studio-By': encodeURIComponent(by) }, body: JSON.stringify(body) })
+      assert.equal(r.status, 200, await r.clone().text())
+      return r.json()
+    }
+    const { id } = await send('', { name: 'Nhiều bản lưu' }), to = '/' + id + '/editor'
+    let doc = await (await fetch(base + '__studio/projects' + to, { headers })).json()
+    const put = async (more, rest = {}, by) => {
+      const { cues, presets, shaders, prism, ...state } = doc.state
+      doc = await send(to, { action: 'save', base: doc.revision, state: { ...state, ...more }, ...rest }, by)
+    }
+    const kept = async () => (await send(to, { action: 'saves' })).revisions
+    await put({ note: 'một' })
+    await put({}, { upload: { label: 'Thùng', base64: Buffer.from(clipGlb()).toString('base64') } })
+    await put({ note: 'ba' })
+    const third = doc.state, crate = third.models[0].id
+    await put({ models: [] })
+    await put({ note: 'của agent' }, {}, 'Claude Code')
+    for (let i = 6; i <= 10; i++) await put({ note: 'lần ' + i })
+    const ten = await kept()
+
+    const ctx = await context(), p = await ctx.newPage(), asked = []
+    p.on('pageerror', (e) => errors.push(e.message))
+    p.on('request', (r) => r.postData()?.startsWith('{"action":"save') && !r.postData().startsWith('{"action":"save"') && asked.push(JSON.parse(r.postData()).action))
+    const url = base + 'editor.html?project=' + id
+    await open(p, url)
+    const list = p.locator('[data-saves] > li'), at = (n) => p.locator(`[data-save="${n}"]`), fold = el(p, 'backups').locator('summary')
+    await panel(p)
+    assert.deepEqual(asked, [], 'nothing is asked before the list is opened')
+    await fold.click()
+    await list.nth(9).waitFor({ timeout: 8000 }).catch(async () => { throw Error('ten rows expected: ' + (await el(p, 'backups').innerText()) + JSON.stringify([asked, errors])) })
+    assert.deepEqual([await list.count(), asked], [10, ['saves']])
+    assert.match(await at(10).innerText(), /\d{1,2}:\d{2}[^]*Bản lưu 10 · Đã lưu[^]*Đang dùng/)
+    assert.equal(await at(10).locator('button').count(), 0, 'the one in use is not brought back')
+    assert.match(await at(5).innerText(), /Bản lưu 5 · Đã lưu · Claude Code/)
+
+    // One says what differs, and is brought back after a question.
+    await at(3).locator('button').first().click()
+    await at(3).getByText('Khác với bây giờ: Ghi chú dự án, Model.').waitFor()
+    // Everybody with a link sees a model that is there and not private: none sees one that is not there.
+    assert.equal(await at(3).getByText('Có thể được chia sẻ rộng hơn').count(), 0, 'a private one goes to nobody')
+    const seen = () => at(3).locator('button').last().evaluate((b) => { const r = b.getBoundingClientRect(), s = b.closest('.overflow-auto').getBoundingClientRect(); return r.top >= s.top - 1 && r.bottom <= s.bottom + 1 })
+    assert.ok(await seen(), 'what a pressed row says is brought into view')
+    await el(p, 'save-restore').click()
+    await check(p, 'Thay trạng thái hiện tại bằng bản lưu ')
+    await el(p, 'stay').click()
+    assert.equal((await kept()).length, 10)
+    await el(p, 'save-restore').click()
+    await Promise.all([p.waitForEvent('load'), el(p, 'proceed').click()])
+    await p.waitForFunction(() => !!window.__studio?.ready, null, { timeout: 120000 })
+    await p.evaluate(() => window.__studio.ready)
+    const eleven = await kept()
+    doc = await (await fetch(base + '__studio/projects' + to, { headers })).json()
+    assert.deepEqual([doc.revision, doc.state, eleven.slice(1), eleven[0].action], [11, third, ten, 'restore'])
+    say('ten saves, the third brought back as the eleventh, and all ten are still there')
+
+    // A model that is gone for good is named and stays out; the list goes on by itself when a program saves.
+    await put({ models: [] })
+    await send(to, { action: 'purge', id: crate })
+    asked.length = 0
+    await p.evaluate(() => void window.__studio.commands.run('project.saves'))
+    await list.nth(11).waitFor()
+    assert.equal(await p.evaluate(() => document.activeElement?.tagName + ' ' + document.activeElement?.textContent), 'SUMMARY Sao lưu và khôi phục')
+    await at(3).locator('button').first().click()
+    await at(3).getByText('Không còn được giữ nên không khôi phục được: Thùng.').waitFor()
+    await put({ note: 'mới' }, {}, 'Codex')
+    await at(13).getByText('Codex').waitFor()
+    assert.match(await list.first().innerText(), /Bản lưu 13 [^]*Đang dùng/)
+    say('a model deleted for good is named, and a save of a program comes into the open list')
+
+    // Deleted for good while its row stands open: the question names it, and so does the row, when it was deleted here.
+    await put({ models: doc.state.models }, { upload: { label: 'Xuồng', base64: Buffer.from(clipGlb({ boxes: 2 })).toString('base64') } })
+    const fourteen = doc.state
+    await put({ models: [] })
+    await at(14).locator('button').first().click()
+    await at(14).getByText('Khác với bây giờ: Model.').waitFor()
+    await send(to, { action: 'purge', id: fourteen.models[0].id })
+    await el(p, 'save-restore').click()
+    await check(p, 'bằng bản lưu 14, lúc ')
+    assert.match(await status(p), /Không còn được giữ nên không khôi phục được: Xuồng\./)
+    await el(p, 'stay').click()
+
+    // What a link would show again is said: of a model that was made private since, and of one that is not there at all now.
+    const raft = { scope: 'redistributable', author: 'Thợ mộc', source: 'tự làm', licence: 'CC0' }
+    await put({}, { upload: { label: 'Bè', base64: Buffer.from(clipGlb({ boxes: 3 })).toString('base64') } })
+    const its = doc.state.models[0].id, may = (r) => ({ rights: [{ id: its, hash: doc.modelHashes[its], ...r }] })
+    await put({}, may(raft))
+    const wide = doc.revision
+    await put({}, may({ ...raft, scope: 'private' }))
+    const wider = at(wide).getByText('Có thể được chia sẻ rộng hơn bây giờ, theo quyền sử dụng của bản này: Bè.')
+    await at(doc.revision).waitFor()
+    await at(wide).locator('button').first().click()
+    await wider.waitFor()
+    await put({ models: [] })
+    await at(doc.revision).waitFor()
+    await at(wide).locator('button').first().click()
+    await wider.waitFor()
+    // And what an older save did not have is taken out by going back to it.
+    await put({ models: [{ id: its, label: 'Bè', rev: 3 }] })
+    await at(doc.revision).waitFor()
+    await at(2).locator('button').first().click()
+    await at(2).getByText('Sẽ được gỡ ra và nằm ở mục Đã gỡ: Bè.').waitFor()
+
+    // Two rows pressed one after the other: the answer about the first comes last, and changes nothing.
+    let first
+    const gate = new Promise((go) => (first = go)), late = (r) => r.request().postData()?.includes('"revision":4}')
+    await p.route('**/editor', async (r) => { if (late(r)) await gate; await r.fallback() })
+    await at(4).locator('button').first().click()
+    await at(5).locator('button').first().click()
+    await at(5).getByText('Khác với bây giờ').waitFor()
+    const answered = p.waitForResponse((r) => r.request().postData()?.includes('"revision":4}'))
+    first()
+    await answered
+    await p.waitForTimeout(100)
+    assert.deepEqual([await list.locator('[aria-expanded="true"]').count(), await at(4).getByText('Khác với bây giờ').count()], [1, 0], 'a late answer opens nothing')
+    await p.unroute('**/editor')
+    say('what goes, what does not come back and what would be shared again is named before the question')
+
+    // The keys alone, and the look of an open row in both themes.
+    await fold.focus()
+    for (let i = 0; i < 60 && (await p.evaluate(() => document.activeElement?.closest('[data-save]')?.dataset.save)) !== '12'; i++) await p.keyboard.press('Tab')
+    await p.keyboard.press('Enter')
+    await at(12).getByText('Khác với bây giờ: Ghi chú dự án').waitFor()
+    assert.equal(await p.evaluate(() => document.activeElement?.getAttribute('aria-expanded')), 'true', 'the row keeps the focus')
+    await p.addScriptTag({ path: AXE })
+    for (const theme of ['light', 'dark']) {
+      await p.evaluate((t) => void (document.documentElement.dataset.theme = t), theme)
+      await still(p)
+      const bad = await p.evaluate(async () => (await window.axe.run('[data-backups]', { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })).violations.flatMap((v) => v.nodes.map((n) => v.id + ' ' + n.target)))
+      assert.deepEqual(bad, [], 'the earlier saves in ' + theme)
+      if (process.env.STUDIO_PROJECT_SHOTS) await p.screenshot({ path: `work/project-saves-${theme}.png` })
+    }
+    await p.keyboard.press('Tab')
+    await p.keyboard.press('Enter')
+    await check(p, 'Thay trạng thái hiện tại bằng bản lưu ')
+    await el(p, 'stay').click()
+
+    // Fifty at a time. More than that came while the list was closed: it begins anew, without a hole.
+    await fold.click()
+    while (doc.revision < 120) await put({ note: 'nữa ' + doc.revision })
+    await fold.click()
+    await at(120).waitFor()
+    assert.deepEqual([await list.count(), await list.last().getAttribute('data-save')], [50, '71'], 'no hole in the list')
+    await open(p, url)
+    asked.length = 0
+    await panel(p)
+    assert.deepEqual(asked, [])
+    await fold.click()
+    await list.nth(49).waitFor()
+    assert.equal(await list.count(), 50)
+    const more = el(p, 'saves-more')
+    await more.focus()
+    await p.keyboard.press('Enter')
+    await list.nth(99).waitFor()
+    assert.equal(await p.evaluate(() => document.activeElement?.closest('[data-save]')?.dataset.save), '70', 'the focus goes on with the first of them')
+    await more.click()
+    await list.nth(119).waitFor()
+    assert.deepEqual([await list.count(), await more.isVisible(), asked], [120, false, ['saves', 'saves', 'saves']])
+
+    // One that was cleared away meanwhile (apps/api/tidy.ts).
+    const { LocalStore } = await import('../apps/api/local.ts'), { shorten } = await import('../apps/api/tidy.ts')
+    const store = await LocalStore.open()
+    await shorten(store, id, { last: 5 }, Date.now() + 1000 * 86400_000).finally(() => store.close())
+    await at(20).locator('button').first().click()
+    await at(20).getByText('Bản lưu này không còn được giữ').waitFor()
+    assert.equal((await kept()).length, 5)
+    say('a hundred and twenty saves come fifty at a time, and one that is not kept any more says so')
     await ctx.close()
   }
   assert.deepEqual(leaks, [], 'requests off the machine')

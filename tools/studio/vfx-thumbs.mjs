@@ -1,8 +1,8 @@
 // Studio v2 V4: thumbnails of the reference effects of one source, for the card grid of the "Thư viện VFX" workspace
 // (apps/studio/ui/thumbgrid.ts, apps/studio/vfx/library.ts): 00GameDevs (vendor/00gamedevs) or, with SOURCE=eteru, Eteru.
 //   [SOURCE=eteru] node tools/studio/vfx-thumbs.mjs <buildDir> [--project <id>]   headless, muted, port 14244; run it inside tools/test/locked.sh
-// The Studio is opened for a project that declares "vfx-library" (tools/project-cli.mjs: --project or AAA_PROJECT; with
-// neither, the legacy package, said on stderr), on the first item of its project.json "qa": {"golden": [...]} when it has one.
+// The Studio is opened for an installed project (tools/project-cli.mjs: --project or AAA_PROJECT; with neither, the
+// legacy package, said on stderr), on the first item of its project.json "qa": {"golden": [...]} when it has one.
 // Each effect is opened in the Studio's reference room on a build served by vite preview, moved to the moment the old
 // gallery previewed it (shots.ts), and its room picture is cut to 16:9 and drawn at 256 x 144 into one atlas of ten
 // cells a row. Writes vendor/thumbs/00gamedevs.webp and thumbs.json, or eteru.webp and eteru.json (cell size, columns, the
@@ -21,7 +21,7 @@ import { launch } from '../../tests/lib/studio-page.mjs'
 import { cliProject, orExit } from '../project-cli.mjs'
 
 const ROOMS = process.argv.includes('--rooms')
-const project = orExit(() => cliProject({ tool: 'vfx-thumbs', args: process.argv.slice(2).filter((a) => a !== '--rooms'), needs: ROOMS ? [] : ['vfx-library'], fallback: 'legacy' }))
+const project = orExit(() => cliProject({ tool: 'vfx-thumbs', args: process.argv.slice(2).filter((a) => a !== '--rooms'), fallback: 'legacy' }))
 const outDir = project.args[0]
 if (!outDir || !existsSync(join(outDir, 'index.html'))) {
   console.error('usage: node tools/studio/vfx-thumbs.mjs <buildDir> [--rooms] [--project <id>]  (a vite build holding index.html)')

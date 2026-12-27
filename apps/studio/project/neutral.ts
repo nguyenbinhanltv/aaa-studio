@@ -4,7 +4,7 @@
 // capability: no fighter, boss, arena, mixer or HUD (docs/architecture/overview.md#project-api).
 import * as T from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import type { CameraFrame, ProjectStage } from "../../../packages/project-api";
+import type { CameraFrame, CameraLens, ProjectStage } from "../../../packages/project-api";
 import { renderer } from "../../../packages/renderer/render";
 import { lightRig } from "../../../packages/core/lights";
 
@@ -33,7 +33,8 @@ export function neutralStage(): ProjectStage {
     loop = 0;
   const eye = new T.Vector3(0, 1.6, 4),
     look = new T.Vector3(0, 1, 0),
-    lens = { fov: camera.fov };
+    { fov, near, far } = camera,
+    lens: CameraLens = { fov };
   function tick(now: number) {
     loop = requestAnimationFrame(tick);
     const wall = last ? Math.min(1 / 24, (now - last) / 1000) : 0;
@@ -44,10 +45,8 @@ export function neutralStage(): ProjectStage {
       frame(wall, eye, look, lens);
       camera.position.copy(eye);
       camera.lookAt(look);
-      if (camera.fov !== lens.fov) {
-        camera.fov = lens.fov;
-        camera.updateProjectionMatrix();
-      }
+      const now = { fov: lens.fov, zoom: lens.zoom ?? 1, near: lens.near ?? near, far: lens.far ?? far };
+      if (camera.fov !== now.fov || camera.zoom !== now.zoom || camera.near !== now.near || camera.far !== now.far) Object.assign(camera, now).updateProjectionMatrix();
     }
     r.render(0, 0);
   }
@@ -56,6 +55,7 @@ export function neutralStage(): ProjectStage {
     scene,
     canvas,
     lights,
+    zooms: true,
     view(f, e) {
       frame = f;
       each = e;

@@ -13,7 +13,7 @@
 //   - a frame of a clip, a video or the picture is "frame" in Vietnamese too, as the transport says it (.agents/skills/studio-ui/references/terms.md);
 //   - the Vietnamese texts left outside vi.json, counted per folder, never grow (tools/test/words.json): a new text goes
 //     through t(). A line ending in `words: name` (a name) or `words: both` (both languages stand there)
-//     is not counted, nor is a page's text marked data-l="vi", data-vi or lang="vi" (projects/studio-demo/landing/).
+//     is not counted, nor is a page's text marked data-l="vi", data-vi or lang="vi" (apps/landing/).
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'

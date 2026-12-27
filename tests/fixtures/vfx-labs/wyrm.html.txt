@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="vi">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Vesper · Long Ấn</title
+  ><style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      max-width: 1440px;
+      margin: auto;
+      padding: 2vw;
+      background: #0a1016;
+      color: #f3ede1;
+      font: 14px system-ui;
+      --tea: #83e1c8;
+      --gold: #f2be78;
+    }
+    header,
+    nav,
+    .row {
+      display: flex;
+      gap: 9px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    header {
+      justify-content: space-between;
+      margin-bottom: 15px;
+    }
+    h1 {
+      font-size: 35px;
+      font-weight: 480;
+      margin: 4px 0;
+    }
+    b,
+    small {
+      font: 600 12px monospace;
+      letter-spacing: 1.5px;
+      color: var(--gold);
+    }
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 295px;
+      gap: 14px;
+    }
+    section,
+    aside {
+      background: #121e26;
+      border: 1px solid #2c3b42;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    nav,
+    aside {
+      padding: 14px;
+    }
+    button,
+    select {
+      padding: 9px 11px;
+      background: #1d2b33;
+      border: 1px solid #394a50;
+      border-radius: 6px;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+    button:hover,
+    button[aria-pressed="true"] {
+      border-color: #488a80;
+      background: #173b39;
+      color: var(--tea);
+    }
+    input {
+      accent-color: var(--gold);
+    }
+    #play {
+      background: var(--gold);
+      color: #202023;
+      width: 70px;
+    }
+    #view {
+      width: 100%;
+      height: clamp(274px, 38vw, 536px);
+      display: block;
+    }
+    #seek {
+      min-width: 84px;
+      flex: 1;
+    }
+    #layers {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin: 0 14px;
+    }
+    #layers button {
+      text-align: left;
+      padding: 9px 6px;
+      font-size: 13px;
+    }
+    label,
+    p,
+    output {
+      color: #bdd1d5;
+      line-height: 1.55;
+    }
+    p {
+      margin: 12px 14px;
+    }
+    hr {
+      border: 0;
+      border-top: 1px solid #34444c;
+      margin: 15px 0;
+    }
+    aside .row {
+      margin: 10px 0;
+    }
+    aside button,
+    aside select {
+      font-size: 13px;
+      padding: 7px;
+    }
+    #pad {
+      display: block;
+      touch-action: none;
+      background: #070d15;
+      cursor: crosshair;
+      border-radius: 8px;
+      margin: 10px auto;
+      width: 156px;
+    }
+    #tiles {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 4px;
+    }
+    #tiles button {
+      padding: 3px;
+    }
+    #tiles canvas {
+      width: 100%;
+      display: block;
+    }
+    #hue {
+      width: 42px;
+      cursor: pointer;
+    }
+    #stats {
+      display: block;
+      font: 12px monospace;
+      color: var(--tea);
+      margin-top: 8px;
+    }
+    #hint {
+      min-height: 40px;
+    }
+    @media (max-width: 900px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+      #layers {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      nav {
+        padding: 9px;
+        gap: 5px;
+      }
+      button,
+      select {
+        padding: 7px;
+      }
+      header {
+        gap: 5px;
+      }
+      #pad {
+        width: 210px;
+      }
+    }
+  </style>
+  <header>
+    <div>
+      <small>VESPER　/　VFX STUDIES　　31 — 40</small>
+      <h1>Long Ấn</h1>
+    </div>
+    <div class="row">
+      <label><input id="hit" type="checkbox" checked /> Trúng đòn</label
+      ><label><input id="lock" type="checkbox" /> Khóa máy</label
+      ><label
+        >40　<select id="quality">
+          <option value="low">Thấp</option>
+          <option value="medium" selected>Vừa</option>
+          <option value="high">Cao</option>
+        </select></label
+      >
+    </div>
+  </header>
+  <main>
+    <section>
+      <canvas id="view"></canvas>
+      <nav>
+        <button id="play">Phát</button
+        ><select id="speed" aria-label="Tốc độ">
+          <option value=".25">0.25×</option>
+          <option value=".5" selected>0.5×</option>
+          <option value="1">1×</option></select
+        ><input
+          id="seek"
+          aria-label="Thời gian"
+          type="range"
+          min="0"
+          max="4000"
+          value="2320"
+        /><output id="clock"></output>
+      </nav>
+      <div id="layers"></div>
+      <p id="hint">
+        Chọn một khung bên phải để vẽ tia va chạm. Tắt Trúng đòn để xem đòn
+        trượt. Lớp 36 mặc định tắt.
+      </p>
+    </section>
+    <aside>
+      <b>32　VẼ TỪNG KHUNG</b
+      ><canvas id="pad" width="128" height="128"></canvas>
+      <div id="tiles"></div>
+      <div class="row">
+        <label
+          ><input id="onion" type="checkbox" checked /> Bóng khung trước</label
+        ><button id="erase" aria-pressed="false">Tẩy</button>
+      </div>
+      <div class="row">
+        <button id="reset">Khôi phục</button
+        ><button id="png">Tải 6 khung PNG</button>
+      </div>
+      <hr />
+      <b>39　VẬT LIỆU LÕI</b>
+      <div class="row">
+        <select id="source" aria-label="Nguồn">
+          <option value="veins">Vân lửa</option>
+          <option value="rings">Sóng</option>
+          <option value="storm">Xoáy</option></select
+        ><select id="blend" aria-label="Phép trộn">
+          <option value="solo">Chỉ A</option>
+          <option value="product">A × B</option>
+          <option value="add">A + B</option>
+          <option value="difference">|A − B|</option></select
+        ><select id="second" aria-label="Nguồn B">
+          <option value="rings">Sóng</option>
+          <option value="veins">Vân lửa</option>
+          <option value="storm">Xoáy</option>
+        </select>
+      </div>
+      <div class="row">
+        →
+        <select id="curve" aria-label="Đường cong">
+          <option value="smooth">Mượt</option>
+          <option value="steps">Phân bậc</option>
+          <option value="inverse">Đảo</option>
+        </select>
+        → <input id="hue" aria-label="Màu" type="color" value="#51ffd0" />
+      </div>
+      <label
+        >Cường độ　<input
+          id="power"
+          type="range"
+          min="0"
+          max="4"
+          step=".1"
+          value="1.3"
+      /></label>
+      <div class="row">
+        <button id="save">Tải JSON</button><button id="load">Nạp JSON</button
+        ><input type="file" id="file" hidden accept=".json" />
+      </div>
+      <hr />
+      <b>40　WEBGL</b><output id="stats"></output>
+    </aside>
+  </main>
+  <script>
+    /*BUNDLE*/
+  </script>
+</html>

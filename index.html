@@ -10,7 +10,7 @@
   </head>
   <body class="project-home">
     <header class="flex items-center gap-3 px-6 py-3 max-[480px]:gap-2 max-[480px]:px-4">
-      <!-- The front page, where a package brings one; on a phone the mark alone. -->
+      <!-- On a site this is its front page, on your own computer this list; on a phone the mark alone. -->
       <a href="/" class="inline-flex min-h-8 items-center gap-3 rounded-sm text-fg no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"><i class="brand-mark" aria-hidden="true"></i><strong class="text-md font-semibold whitespace-nowrap max-[480px]:sr-only">AAA Studio</strong></a>
       <button data-page-lang type="button" title="English / Tiếng Việt" class="ml-auto h-8 cursor-pointer rounded-pill border border-transparent bg-inset px-4 font-sans text-sm font-medium whitespace-nowrap text-fg max-[480px]:px-3 hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus"></button> <!-- words: name -->
       <button id="home-theme" data-page-theme type="button" class="h-8 cursor-pointer rounded-pill border border-transparent bg-inset px-4 font-sans text-sm font-medium whitespace-nowrap text-fg max-[480px]:px-3 hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus"></button>
@@ -42,6 +42,15 @@
               <button id="manage-project" type="button" class="h-8 cursor-pointer rounded-pill border border-transparent bg-inset px-4 font-sans text-sm font-medium whitespace-nowrap text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus"><span data-l="en">Assets</span><span data-l="vi">Tài nguyên</span></button>
             </div>
           </div>
+        </article>
+      </template>
+      <!-- A package the server left out: nothing to press, and what to repair. -->
+      <template id="broken-card">
+        <article class="flex min-h-64 min-w-0 flex-col gap-3 rounded-2xl border border-line bg-panel p-5">
+          <h2 class="m-0 truncate text-md font-semibold"></h2>
+          <p class="m-0 font-medium text-danger"><span data-l="en">This project cannot open</span><span data-l="vi">Dự án này không mở được</span></p>
+          <p data-why class="m-0 wrap-anywhere"></p>
+          <p data-repair class="m-0 mt-auto wrap-anywhere text-dim"></p>
         </article>
       </template>
     </main>

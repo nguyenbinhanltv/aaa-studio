@@ -11,9 +11,9 @@ Some content of a package is made by scripts that run Blender without its window
 |---|---|---|
 | A character: anything under `pipelines/avatar` | 5.2 or newer | [VRM Add-on for Blender](https://vrm-addon-for-blender.info) from the rig on; Python with Pillow and NumPy to compare with the pictures |
 | Levels of a character: `pipelines/avatar/lod.mjs` | Only to shrink textures | Nothing with `--no-images` |
-| Effect meshes and the arena: `projects/studio-demo/pipelines/blender` | The scripts name no version; the shipped effect meshes came out of 5.3 | |
+| [Effect meshes](/docs/pipeline/blender-vfx) that you model yourself | Any version with the glTF export; 5.3 is tried | |
 | Motion checks: `tools/audit` | The scripts name no version | |
-| Flipbooks: `projects/studio-demo/pipelines/flipbooks` | None | Python with Pillow and NumPy |
+| [Flipbooks](/docs/pipeline/blender-vfx#flipbooks) | None | FFmpeg and `cwebp` |
 
 Install 5.3 and all of them have what they ask for.
 
@@ -55,7 +55,7 @@ blender -b <file.blend> --python-exit-code 1 --python <script.py> -- <arguments>
 The first lines of each script say what it takes and what it writes. Read them before you run it.
 
 :::caution
-`projects/studio-demo/pipelines/blender/vfx_kit.py` and `projects/studio-demo/pipelines/blender/sanctuary.py` write straight into `public/assets/`. Run `git status` afterwards, and take back with Git what you did not mean to change.
+Let a script of your own write to `work/`, never straight to the files that ship. A run that goes wrong then costs nothing, and Git shows only what you meant to change.
 :::
 
 ## Units and axes
@@ -83,7 +83,7 @@ Code finds meshes, bones and clips by name. A changed name is a missing part.
 
 ## Where output goes
 
-Trials go to `work/<name>/`, which Git ignores. `.blend` files are ignored everywhere, so keep your source somewhere that is backed up. The approved GLB is then copied to `public/assets/` and [checked](/docs/pipeline/verify).
+Trials go to `work/<name>/`, which Git ignores. `.blend` files are ignored everywhere, so keep your source somewhere that is backed up. The approved GLB is then copied to `projects/<id>/public/assets/` and [checked](/docs/pipeline/verify).
 
 ## When it does not work
 

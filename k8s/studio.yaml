@@ -36,7 +36,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: studio
-          image: ghcr.io/nguyenbinhanltv/aaa-studio:RELEASE
+          image: ghcr.io/nguyenbinhanltv/aaa-studio-online:RELEASE
           args: [studio]
           env:
             - { name: AAA_ORIGIN, value: https://studio3d.alandev.io.vn }

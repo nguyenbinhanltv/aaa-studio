@@ -5,7 +5,8 @@
 // and after its main colour, its every animation and its three views; the distortion sample refracts its backdrop; the
 // search finds the two dragons; cast_fireball fires its release event. Outside the gate (about a minute); headless,
 // muted, port 14243 (tests/vfx-job.mjs uses it in the gate: run both under tools/test/locked.sh).
-//   node tests/vfx-materials.mjs <buildDir> [out.json]
+//   node tests/vfx-materials.mjs <harbour's build> [out.json]
+import './lib/harbour.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -58,7 +59,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 500)) })
   page.on('request', (r) => { if (/^https?:/.test(r.url()) && !r.url().startsWith(server.resolvedUrls.local[0])) errors.push('network request ' + r.url()) })
-  await page.goto(demoURL(server.resolvedUrls.local[0] + 'studio?item=hiyuki'))
+  await page.goto(demoURL(server.resolvedUrls.local[0] + 'studio?item=keeper'))
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
   await page.waitForFunction(() => window.__studio?.vfx, null, { timeout: 30000 })
   await show(page, 'VFX')

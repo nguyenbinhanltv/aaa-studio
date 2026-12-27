@@ -11,9 +11,9 @@ Một phần nội dung của gói dự án do script chạy Blender không mở
 |---|---|---|
 | Nhân vật: mọi thứ trong `pipelines/avatar` | 5.2 trở lên | [VRM Add-on for Blender](https://vrm-addon-for-blender.info) từ bước rig; Python có Pillow và NumPy để so với ảnh |
 | Các mức LOD của nhân vật: `pipelines/avatar/lod.mjs` | Chỉ để thu nhỏ texture | Không cần gì nếu có `--no-images` |
-| Mesh hiệu ứng và sân đấu: `projects/studio-demo/pipelines/blender` | Script không ghi phiên bản; bộ mesh hiệu ứng đang dùng được xuất từ 5.3 | |
+| [Mesh hiệu ứng](/docs/vi/pipeline/blender-vfx) bạn tự dựng | Bản nào xuất được glTF cũng được; đã thử với 5.3 | |
 | Kiểm chuyển động: `tools/audit` | Script không ghi phiên bản | |
-| Flipbook: `projects/studio-demo/pipelines/flipbooks` | Không cần | Python có Pillow và NumPy |
+| [Flipbook](/docs/vi/pipeline/blender-vfx#flipbook) | Không cần | FFmpeg và `cwebp` |
 
 Cài bản 5.3 là đáp ứng được tất cả.
 
@@ -55,7 +55,7 @@ blender -b <file.blend> --python-exit-code 1 --python <script.py> -- <tham số>
 Mấy dòng đầu của mỗi script ghi nó nhận gì và ghi ra gì. Hãy đọc trước khi chạy.
 
 :::caution
-`projects/studio-demo/pipelines/blender/vfx_kit.py` và `projects/studio-demo/pipelines/blender/sanctuary.py` ghi thẳng vào `public/assets/`. Chạy xong hãy xem `git status`, và dùng Git trả lại những tệp bạn không định đổi.
+Hãy để script của bạn ghi vào `work/`, đừng ghi thẳng vào những tệp sẽ phát hành. Lần chạy nào hỏng cũng không mất gì, và Git chỉ hiện những thứ bạn thật sự muốn đổi.
 :::
 
 ## Đơn vị và trục
@@ -83,7 +83,7 @@ Mã tìm mesh, xương và clip theo tên. Tên đổi thì coi như mất phầ
 
 ## Kết quả nằm ở đâu
 
-Bản thử nằm trong `work/<tên>/`, nơi Git bỏ qua. Git cũng bỏ qua tệp `.blend` ở mọi chỗ, nên hãy giữ tệp nguồn ở nơi có sao lưu. GLB đã duyệt mới được chép vào `public/assets/` rồi [kiểm](/docs/vi/pipeline/verify).
+Bản thử nằm trong `work/<tên>/`, nơi Git bỏ qua. Git cũng bỏ qua tệp `.blend` ở mọi chỗ, nên hãy giữ tệp nguồn ở nơi có sao lưu. GLB đã duyệt mới được chép vào `projects/<id>/public/assets/` rồi [kiểm](/docs/vi/pipeline/verify).
 
 ## Khi không chạy được
 

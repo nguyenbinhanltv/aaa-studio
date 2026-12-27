@@ -22,6 +22,8 @@ export const ABOUT = {
   'reference/ask-an-agent': 'For the person who asks: connect Claude Code or Codex once, then say what you want.',
   'reference/agents/look-up': 'Find characters, clips, frames, effects and sounds, and give the user a link.',
   'reference/agents/pictures': 'Take a picture of an item at a frame, and ask the page what no tool answers.',
+  'reference/agents/sides': 'Which picture shows a fault, up to four sides in one, and the same spot again after a repair.',
+  'reference/agents/looks': 'A picture in clay or as triangles, with parts of the model put away, or without perspective.',
   'reference/agents/motion': 'Find a hand bent back or an arm inside the body in every clip, and check a clip you changed.',
   'reference/agents/film': 'Make an MP4 of a clip, with its effects and its sound.',
   'reference/agents/sounds': 'Put a sound of the library on a frame of a clip, move it and take it out.',
@@ -36,7 +38,7 @@ export const ABOUT = {
   'reference/agents/server': 'The same tools on a hosted Studio: what differs there.',
   'reference/agents/refusals': 'Refusals that need more than the sentence they give.',
 }
-const agent = ['look-up', 'pictures', 'film', 'motion', 'effects', 'sounds', 'settings', 'notes', 'window', 'models', 'online', 'online-refusals', 'back', 'server', 'refusals']
+const agent = ['look-up', 'pictures', 'sides', 'looks', 'film', 'motion', 'effects', 'sounds', 'settings', 'notes', 'window', 'models', 'online', 'online-refusals', 'back', 'server', 'refusals']
 export const REFERENCE = [
   { label: 'HTTP API', vi: 'HTTP API', pages: [['docs/reference/http-api.md', 'reference/http-api'], ...group.map((g) => [`docs/reference/http-api/${g}.md`, `reference/http-api/${g}`])] },
   { label: 'Agents and MCP', vi: 'Agent và MCP', pages: [['docs/studio/ask-an-agent.md', 'reference/ask-an-agent'], ['docs/studio/agents.md', 'reference/agents'], ['docs/reference/mcp-tools.md', 'reference/mcp-tools'], ...agent.map((a) => [`docs/studio/agents/${a}.md`, `reference/agents/${a}`])] },
@@ -48,7 +50,7 @@ export const GUIDE = {
   vi: 'Từng nút của Studio',
   pages: [
     { slug: 'reference/studio/projects', about: 'Projects, their assets and rights, saving, backups, and what a project lets an agent do.', title: 'Projects and assets', parts: ['Opening a project'] },
-    { slug: 'reference/studio/screen', about: 'The regions of the screen, the seven workspaces and how an item is chosen.', title: 'The screen', parts: ['The screen', 'The seven workspaces', 'Selecting an item'] },
+    { slug: 'reference/studio/screen', about: 'The regions of the screen, the seven workspaces, how an item is chosen and how a value is set.', title: 'The screen', parts: ['The screen', 'The seven workspaces', 'Selecting an item', 'Set a value'] },
     { slug: 'reference/studio/shortcuts', about: 'Every key of the Studio, by workspace.', title: 'Keyboard shortcuts', parts: ['Keyboard shortcuts'] },
     { slug: 'reference/studio/commands-and-links', about: 'The command palette on Ctrl+K, and links that open the Studio at one frame.', title: 'Commands and links', parts: ['Search and commands', 'Deep links'] },
     { slug: 'reference/studio/stage-and-timeline', about: 'The camera, the transport row, the scene and the sound volume.', title: 'Stage and timeline', parts: ['Camera and timeline', 'Scene, volume and stage'] },

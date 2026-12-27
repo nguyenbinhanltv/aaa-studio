@@ -1,6 +1,6 @@
 # Secondary motion · diagnose before tuning
 
-Use inside [workflow](workflow.md) 06, 17, 18 or 20. For outgoing pose offsets on a transition see [inertialization](continuity.md). For model-specific findings see the [HIYUKI study](../../../../docs/planning/animation-research.md).
+Use inside [workflow](workflow.md) 06, 17, 18 or 20. For outgoing pose offsets on a transition see [inertialization](continuity.md). Findings about one model belong to the documents of its project.
 
 ## Find the owner and the frame of reference
 
@@ -36,5 +36,5 @@ For hair or cloth crossing another surface use the [collision review](cloth-coll
 
 - Use the same anchor trajectory at each [fixed substep](https://gafferongames.com/post/fix_your_timestep/). Compare shared timestamps at several display rates. Specify whether a drag parameter is retention or loss per step. Recalibrate if the step changes.
 - Inject a known translation of the coordinate origin in a control replay. Rebase current and previous state together. Compare in the original basis against uninterrupted playback. For a genuine teleport or arbitrary seek restore a valid state or reset and pre-roll. Never treat a real impact as a coordinate jump.
-- [The point-chain control](../../../../projects/studio-demo/pipelines/hiyuki-iai/inertia-control.mjs) tests history and travel handling only. It lacks authored pose attraction, angular limits and colliders. For penetration, inspect swept links and actual fabric against the moving body. [Pafuhana's combined control and physics test](https://x.com/pafuhana1213/status/1300454762542817280) suggests testing constraints separately from damping. Preserve blade timing and foot contact.
+- A point-chain control (Studio Demo's is *inertia-control.mjs*) tests history and travel handling only. It lacks authored pose attraction, angular limits and colliders. For penetration, inspect swept links and actual fabric against the moving body. [Pafuhana's combined control and physics test](https://x.com/pafuhana1213/status/1300454762542817280) suggests testing constraints separately from damping. Preserve blade timing and foot contact.
 - Present the clean clip, the residual overlay, the strongest counterexample and the untested conditions. Keep the approved bake when a simulation has no verified visual or functional benefit. Run [test-secondary-trace.mjs](../scripts/test-secondary-trace.mjs) after changing the analyzer.

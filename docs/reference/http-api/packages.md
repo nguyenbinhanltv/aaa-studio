@@ -15,7 +15,7 @@ Shows the package a version would make, and saves nothing.
 - Refused with `RIGHTS_DENIED`, `CHECKSUM_FAILED`, `MISSING_ARTIFACT`, `STALE_CANDIDATE`, `DUPLICATE_FILE`, `MIXED_CONTRACT`, `MIXED_REVISIONS`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/bundles/validate
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/bundles/validate
 Authorization: Bearer <read.key>
 Content-Type: application/json
 
@@ -26,7 +26,7 @@ Content-Type: application/json
 {
   "bundle": "1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc",
   "summary": {
-    "projectId": "studio-demo",
+    "projectId": "harbour",
     "root": {"asset":"sword","rev":3},
     "gameProfileHash": "7d2f4b6a8c0e1f3a5b7c9d0e2f4a6b8c0d1e3f5a7b9c1d2e4f6a8b0c2d3e5f70",
     "moveContractHash": "cc8321d6375c494d043fdd0260f21bc0ec51dacc9f6abb7f909cdcd3041b78bf",
@@ -67,7 +67,7 @@ Makes the package and opens its two reviews.
 - Refused with `RIGHTS_DENIED`, `CHECKSUM_FAILED`, `KEY_CONFLICT`, `MISSING_ARTIFACT`, `STALE_CANDIDATE`, `DUPLICATE_FILE`, `MIXED_CONTRACT`, `MIXED_REVISIONS`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/bundles/prepare
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/bundles/prepare
 Authorization: Bearer <owner.key>
 Idempotency-Key: bundles-prepare-1
 Content-Type: application/json
@@ -79,7 +79,7 @@ Content-Type: application/json
 {
   "bundle": "1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc",
   "summary": {
-    "projectId": "studio-demo",
+    "projectId": "harbour",
     "root": {"asset":"sword","rev":3},
     "gameProfileHash": "7d2f4b6a8c0e1f3a5b7c9d0e2f4a6b8c0d1e3f5a7b9c1d2e4f6a8b0c2d3e5f70",
     "moveContractHash": "cc8321d6375c494d043fdd0260f21bc0ec51dacc9f6abb7f909cdcd3041b78bf",
@@ -119,7 +119,7 @@ A package with every decision about it.
 - Get `Review`
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/reviews/1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/reviews/1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc
 Authorization: Bearer <read.key>
 ```
 
@@ -127,7 +127,7 @@ Authorization: Bearer <read.key>
 {
   "bundle": "1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc",
   "summary": {
-    "projectId": "studio-demo",
+    "projectId": "harbour",
     "root": {"asset":"sword","rev":3},
     "gameProfileHash": "7d2f4b6a8c0e1f3a5b7c9d0e2f4a6b8c0d1e3f5a7b9c1d2e4f6a8b0c2d3e5f70",
     "moveContractHash": "cc8321d6375c494d043fdd0260f21bc0ec51dacc9f6abb7f909cdcd3041b78bf",
@@ -161,7 +161,7 @@ Authorization: Bearer <read.key>
   "qa": [
     {
       "seq": 1,
-      "project": "studio-demo",
+      "project": "harbour",
       "bundle": "1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc",
       "result": "{\"preview\":\"5975cf1bba432391c94667f5886225f69377c0aa8b9fa21fddfb21c89bcf9092\",\"validation\":\"passed\"}",
       "created": 1798000000000
@@ -182,7 +182,7 @@ The user's decision on a package: first on its content, then on publishing it.
 - Refused with `RIGHTS_DENIED`, `CONTENT_REQUIRED`, `KEY_CONFLICT`, `STALE_CANDIDATE`, `STALE_PREVIEW`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/reviews/1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc/decisions
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/reviews/1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc/decisions
 Authorization: Bearer <owner.key>
 Idempotency-Key: reviews-decide-1
 Content-Type: application/json
@@ -198,7 +198,7 @@ Content-Type: application/json
 {
   "bundle": "1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc",
   "summary": {
-    "projectId": "studio-demo",
+    "projectId": "harbour",
     "root": {"asset":"sword","rev":3},
     "gameProfileHash": "7d2f4b6a8c0e1f3a5b7c9d0e2f4a6b8c0d1e3f5a7b9c1d2e4f6a8b0c2d3e5f70",
     "moveContractHash": "cc8321d6375c494d043fdd0260f21bc0ec51dacc9f6abb7f909cdcd3041b78bf",
@@ -231,7 +231,7 @@ Content-Type: application/json
   "history": [
     {
       "seq": 1,
-      "project": "studio-demo",
+      "project": "harbour",
       "bundle": "1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc",
       "step": "content",
       "preview": "5975cf1bba432391c94667f5886225f69377c0aa8b9fa21fddfb21c89bcf9092",
@@ -243,7 +243,7 @@ Content-Type: application/json
   "qa": [
     {
       "seq": 1,
-      "project": "studio-demo",
+      "project": "harbour",
       "bundle": "1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc",
       "result": "{\"preview\":\"5975cf1bba432391c94667f5886225f69377c0aa8b9fa21fddfb21c89bcf9092\",\"validation\":\"passed\"}",
       "created": 1798000000000
@@ -263,7 +263,7 @@ Publishes an approved package under the next number.
 - Refused with `RIGHTS_DENIED`, `APPROVAL_CHANGED`, `APPROVAL_REQUIRED`, `KEY_CONFLICT`, `STALE_CANDIDATE`, `STALE_PREVIEW`, `VERSION_CONFLICT`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/releases
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/releases
 Authorization: Bearer <owner.key>
 Idempotency-Key: releases-publish-1
 Content-Type: application/json
@@ -275,7 +275,7 @@ Content-Type: application/json
 {
   "hash": "a4d451ec23463726f72c43d64c710968f6b602cd653b4de8adee1b556240a829",
   "manifest": {
-    "projectId": "studio-demo",
+    "projectId": "harbour",
     "root": {"asset":"sword","rev":3},
     "gameProfileHash": "7d2f4b6a8c0e1f3a5b7c9d0e2f4a6b8c0d1e3f5a7b9c1d2e4f6a8b0c2d3e5f70",
     "moveContractHash": "cc8321d6375c494d043fdd0260f21bc0ec51dacc9f6abb7f909cdcd3041b78bf",
@@ -325,7 +325,7 @@ A published package: its hash and its manifest, after every file was checked.
 - Refused with `CHECKSUM_FAILED`, `MANIFEST_MISMATCH`, `MISSING_ARTIFACT`, `BAD_PATH`, `EXTRA_FILE`
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/releases/sword/1?hash=a4d451ec23463726f72c43d64c710968f6b602cd653b4de8adee1b556240a829
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/releases/sword/1?hash=a4d451ec23463726f72c43d64c710968f6b602cd653b4de8adee1b556240a829
 Authorization: Bearer <read.key>
 ```
 
@@ -333,7 +333,7 @@ Authorization: Bearer <read.key>
 {
   "hash": "a4d451ec23463726f72c43d64c710968f6b602cd653b4de8adee1b556240a829",
   "manifest": {
-    "projectId": "studio-demo",
+    "projectId": "harbour",
     "root": {"asset":"sword","rev":3},
     "gameProfileHash": "7d2f4b6a8c0e1f3a5b7c9d0e2f4a6b8c0d1e3f5a7b9c1d2e4f6a8b0c2d3e5f70",
     "moveContractHash": "cc8321d6375c494d043fdd0260f21bc0ec51dacc9f6abb7f909cdcd3041b78bf",
@@ -383,13 +383,13 @@ Only the manifest of a published package.
 - Refused with `CHECKSUM_FAILED`, `MANIFEST_MISMATCH`, `MISSING_ARTIFACT`, `BAD_PATH`, `EXTRA_FILE`
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/releases/sword/1/manifest
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/releases/sword/1/manifest
 Authorization: Bearer <read.key>
 ```
 
 ```json
 {
-  "projectId": "studio-demo",
+  "projectId": "harbour",
   "root": {"asset":"sword","rev":3},
   "gameProfileHash": "7d2f4b6a8c0e1f3a5b7c9d0e2f4a6b8c0d1e3f5a7b9c1d2e4f6a8b0c2d3e5f70",
   "moveContractHash": "cc8321d6375c494d043fdd0260f21bc0ec51dacc9f6abb7f909cdcd3041b78bf",
@@ -438,7 +438,7 @@ Takes a published package back. Its number is not used again.
 - Refused with `KEY_CONFLICT`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/releases/sword/1/revoke
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/releases/sword/1/revoke
 Authorization: Bearer <owner.key>
 Idempotency-Key: releases-revoke-1
 Content-Type: application/json
@@ -461,7 +461,7 @@ Keeps a tester's record of one moment of a package: what was expected and what h
 - Refused with `KEY_CONFLICT`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/qa-runs
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/qa-runs
 Authorization: Bearer <owner.key>
 Idempotency-Key: qa-add-1
 Content-Type: application/json
@@ -470,7 +470,7 @@ Content-Type: application/json
   "bundle": "1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc",
   "replayId": "replay-1",
   "tick": 180,
-  "actorId": "hiyuki",
+  "actorId": "keeper",
   "cameraProfile": "side",
   "outcome": "failed",
   "expected": "The hit lands",

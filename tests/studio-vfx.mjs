@@ -1,10 +1,13 @@
 // The Studio's effect sources (docs/roadmap.md section 8): one contract, one frame clock (V1); rooms with their own
 // renderer, Nhật thực first (V2); six of the reference effects on their shelf (V3); the rooms of group A, one part
 // each (V7), and of group B (V8); the "Hồ sơ" tab and its routes on a sample dossier in a temp folder (V5); the skill's
-// scripts run from the tab and step 20's performance runs, on dossiers of their own in the same folder (V6). Headless and muted.
+// scripts run from the tab and step 20's performance runs, on dossiers of their own in the same folder (V6). On harbour;
+// HIYUKI's clips as sources, her take in step 20, the game's page and the demo's own rooms are in
+// projects/studio-demo/tests/browser/effect-sources.mjs. Headless and muted.
 //   node tests/studio-vfx.mjs <buildDir> [part...]      parts: sources sample room vendor arts brush tempest bloom moon wyrm trinity koi dossier jobs tour load
 //                                                       (default all)
 // Needs a build folder (DIST or argv); exits 2 with this usage otherwise.
+import './lib/harbour.mjs'
 import { temporary } from './lib/tmp.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -53,9 +56,9 @@ async function open(url) {
   await page.waitForFunction(() => window.__studio?.vfx && window.__studio.ready, null, { timeout: 30000 })
   await page.evaluate(() => window.__studio.ready)
   await page.waitForTimeout(1200)
-  // HIYUKI opens on the "studio" arena, and a room puts the stage on the shared one in its dark mode, whose backdrop
-  // the main renderer links a program for the first time it draws it (a page opened on Qingxiao had it already). Visit it
-  // once and come back, so the checks that the main renderer links nothing for a room measure the rooms alone.
+  // The keeper opens on the "studio" arena, and a room puts the stage on the shared one in its dark mode, whose backdrop
+  // the main renderer links a program for the first time it draws it. Visit it once and come back, so the checks that the
+  // main renderer links nothing for a room measure the rooms alone.
   const arena = await page.evaluate(() => window.__studio.arena().key)
   await page.evaluate(() => window.__studio.arena('neutral-grid:dark'))
   await page.waitForTimeout(400)
@@ -66,10 +69,9 @@ async function open(url) {
 const frames = (page, n) => page.evaluate((n) => new Promise((r) => { const go = () => (n-- > 0 ? requestAnimationFrame(go) : r()); go() }), n)
 
 try {
-  // HIYUKI, the item the Studio opens on: her katana clips are the clip sources. The VFX drawer entries are the
-  // construct's (tacet) two strikes since the fighter's went with Qingxiao on 2026-12-21 (projects/studio-demo/studio/effects/moves.ts);
-  // the sources part goes to the construct for them and comes back.
-  const page = await open('studio?item=hiyuki')
+  // The keeper has no effect of her own. The VFX drawer entries are the crane's two moves: the sources part goes to the crane
+  // for them and comes back.
+  const page = await open('studio?item=keeper')
   const v = (fn, arg) => page.evaluate(fn, arg)
   const { leave, stroke } = inRoom(page)
   // The room canvas is drawn by the GPU, and on this machine (ANGLE on D3D11, NVIDIA) the same state drawn again
@@ -129,28 +131,24 @@ try {
   }
 
   if (parts.includes('sources')) {
-    // HIYUKI has no VFX drawer entry, and her clips with effects are pure.
-    assert.equal((await v(() => window.__studio.vfx.sources())).length, 0, 'HIYUKI has game sources')
-    const clips = await v(() => window.__studio.vfx.sources('clip'))
-    say('clip sources', clips.length, clips.slice(0, 4).map((s) => s.id).join(' '))
-    assert(clips.length > 0 && clips.every((s) => s.scrub === 'pure' && s.id.startsWith('clip:hiyuki:')), 'clip sources')
-    // Every VFX drawer entry of the construct is a live source, and nothing else is in the default group.
-    await v(() => window.__studio.choose('tacet'))
+    // The keeper has no VFX drawer entry, and none of her clips has effects.
+    assert.deepEqual(await v(() => [window.__studio.vfx.sources(), window.__studio.vfx.sources('clip')]), [[], []], 'the keeper has sources')
+    // Every VFX drawer entry of the crane is a live source, and nothing else is in the default group.
+    await v(() => window.__studio.choose('crane'))
     await page.waitForTimeout(800)
     const rows = await page.$$eval('#studio [data-cmd="fx.play"]', (n) => n.map((b) => b.dataset.fx))
     const src = await v(() => window.__studio.vfx.sources())
     say('sources', src.length, 'rows', rows.length, rows.join(' '))
     assert.equal(src.length, rows.length, 'one source per VFX entry')
-    assert.deepEqual(src.map((s) => s.id), ['game:tacet:parry', 'game:tacet:dodge'], "the construct's two strikes are not its entries")
+    assert.deepEqual(src.map((s) => s.id), ['game:crane:raise', 'game:crane:drop'], "the crane's two moves are not its entries")
     assert(src.every((s) => s.scrub === 'live' && s.origin === 'game'), 'a game entry is not live')
     // A live source: the scrub bar is struck through and does not move under the mouse.
     await show(page, 'VFX')
-    // On a page opened on HIYUKI the fight loads first (behind the cover), and the strike plays then. The strike is
-    // the source while it plays: it goes through the timeline (mount/moves.ts fxHost), which must not drop it.
-    await v(() => window.__studio.vfx.pick('game:tacet:parry'))
-    await page.waitForFunction(() => window.__studio.vfx.active()?.id === 'game:tacet:parry', null, { timeout: 20000 }).catch(() => {})
+    // The move is the source while it plays: it goes through the timeline (mount/moves.ts fxHost), which must not drop it.
+    await v(() => window.__studio.vfx.pick('game:crane:raise'))
+    await page.waitForFunction(() => window.__studio.vfx.active()?.id === 'game:crane:raise', null, { timeout: 20000 }).catch(() => {})
     await page.waitForTimeout(400)
-    assert.equal(await v(() => window.__studio.vfx.active()?.id), 'game:tacet:parry', 'the strike picked is not the active source')
+    assert.equal(await v(() => window.__studio.vfx.active()?.id), 'game:crane:raise', 'the move picked is not the active source')
     const bar = await page.$('#studio [data-hook="scrub"][data-scrub="live"]')
     assert(bar, 'no [data-hook="scrub"][data-scrub="live"]')
     assert.equal(await bar.evaluate((n) => getComputedStyle(n).pointerEvents), 'none', 'the live bar takes the pointer')
@@ -163,7 +161,7 @@ try {
     assert.equal(await page.textContent('#studio [data-hook="progress"]'), '30/30')
     // U1.7: the transport says so, with its own Tiếp.
     assert.equal(await page.textContent('#studio [data-ui="transport"] [data-ui="hold"]:not([hidden]) [data-hook="hold-text"]'), 'Đang giữ khung 30')
-    // Held, the bar stands still: dragging it does not move it (a playing strike moves it on its own).
+    // Held, the bar stands still: dragging it does not move it (a playing move moves it on its own).
     const box = await bar.boundingBox()
     const before = await bar.evaluate((n) => n.value)
     await page.mouse.move(box.x + 4, box.y + box.height / 2)
@@ -175,14 +173,14 @@ try {
     await frames(page, 2)
     assert.equal(await v(() => window.__studio.replay.fixed()), false, 'still held after "▶ Tiếp"')
     assert.equal(await page.isVisible('#studio [data-ui="hold"]'), false, 'the hold chip stays after "▶ Tiếp"')
-    // The Kỹ năng tab names the strike, and a preset saved now is the strike's.
+    // The Kỹ năng tab names the move, and a preset saved now is the move's.
     const preset = (name) => v((n) => window.__studio.commands.run('skill.savePreset', n), name)
-    assert.equal(await page.textContent('#studio [data-hook="skill-source"] strong'), src[0].name, 'the Kỹ năng tab does not name the strike')
+    assert.equal(await page.textContent('#studio [data-hook="skill-source"] strong'), src[0].name, 'the Kỹ năng tab does not name the move')
     await preset('c')
-    // A clip with effects is pure: the bar scrubs. Back to HIYUKI, where the other parts run.
-    await v(() => window.__studio.choose('hiyuki'))
-    await page.waitForTimeout(800)
-    await v((id) => window.__studio.vfx.pick(id), clips[0].id)
+    // An effect that knows its frames is pure: the bar scrubs.
+    const [first, second] = ['spec:sample', 'game:crane:drop']
+    const go = async (id) => { await v((id) => window.__studio.vfx.pick(id), id); await page.waitForFunction((id) => window.__studio.vfx.active()?.id === id, id, { timeout: 20000 }) }
+    await go(first)
     await page.waitForTimeout(300)
     assert.equal(await page.getAttribute('#studio [data-hook="scrub"]', 'data-scrub'), 'pure')
     // The Kỹ năng tab says whose each preset is before it is pressed: the move on the bar's first, the others under
@@ -193,15 +191,13 @@ try {
     const chosen = curves.filter(([on]) => on === 'true')
     assert(curves.length === 4 && chosen.length === 1 && curves.every(([on, colour]) => on === 'true' || colour !== chosen[0][1]), 'the speed curve that is on looks like the others: ' + JSON.stringify(curves))
     const whose = () => page.$$eval('#studio [data-hook="skill-presets"]', (l) => l.map((g) => [g.querySelector('p').textContent, ...[...g.querySelectorAll('[data-cmd="skill.preset"]')].map((b) => b.textContent)]))
-    const [one, two] = clips.map((c) => c.name.replace(/ \([\d.,]+ s\)$/, ''))
+    const one = await v(() => window.__studio.vfx.active().name), two = src[1].name
     await preset('a')
     assert.equal(await page.$$eval('[data-hook="toast"]', (l) => l.at(-1)?.textContent ?? ''), 'Đã lưu preset "a"', 'a new skill preset is saved without a word')
-    await v((id) => window.__studio.vfx.pick(id), clips[1].id)
-    await page.waitForFunction((id) => window.__studio.vfx.active()?.id === id, clips[1].id, { timeout: 20000 })
+    await go(second)
     await preset('b')
     assert.deepEqual(await whose(), [['Của chiêu này', 'b'], ['Của chiêu ' + src[0].name, 'c'], ['Của chiêu ' + one, 'a']], 'the presets do not say whose they are')
-    await v((id) => window.__studio.vfx.pick(id), clips[0].id)
-    await page.waitForFunction((id) => window.__studio.vfx.active()?.id === id, clips[0].id, { timeout: 20000 })
+    await go(first)
     assert.deepEqual(await whose(), [['Của chiêu này', 'a'], ['Của chiêu ' + src[0].name, 'c'], ['Của chiêu ' + two, 'b']], 'the presets keep the move before')
     // Deleted with the keyboard: told, with Hoàn tác, and the focus goes on to the next preset's button.
     const place = () => v(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent)
@@ -214,7 +210,10 @@ try {
     await told.locator('button').click()
     assert.deepEqual((await whose())[0], ['Của chiêu này', 'a'], 'Hoàn tác does not bring the preset back')
     for (const n of ['a', 'b', 'c']) await v((x) => window.__studio.commands.run('skill.removePreset', x), n)
-    report.sources = { game: src.length, clips: clips.length }
+    // The other parts run on the keeper.
+    await v(() => window.__studio.choose('keeper'))
+    await page.waitForTimeout(800)
+    report.sources = { game: src.length }
   }
 
   if (parts.includes('sample')) {
@@ -283,22 +282,11 @@ try {
     assert(roomChunks.length >= 2, 'the room and library chunks were not found in the build')
     const loaded = (p) => p.js.filter((u) => roomChunks.some((c) => u.endsWith('/' + c)))
     assert.deepEqual(loaded(page), [], 'the Studio loads room code before a room is opened')
-    {
-      const qa = await browser.newPage({ viewport: { width: 1366, height: 768 } })
-      const js = []
-      qa.on('request', (r) => { if (/\.m?js(\?|$)/.test(r.url())) js.push(new URL(r.url()).pathname) })
-      await qa.goto(demoURL(base + '?qa'))
-      await qa.waitForSelector('canvas[data-ready]', { timeout: 90000 })
-      await qa.waitForTimeout(800)
-      assert.deepEqual(loaded({ js }), [], '?qa loads room code')
-      await qa.close()
-    }
     const canvases = () => page.evaluate(() => document.querySelectorAll('canvas').length)
     const before = { canvases: await canvases(), programs: await v(() => window.__studio.vfx.programs()) }
     const rooms = await v(() => window.__studio.vfx.rooms())
     say('rooms', rooms.map((r) => r.id + (r.ready ? '*' : '')).join(' '))
-    assert.equal(rooms.length, 15)
-    assert.ok(['huyet-hoa', 'prism', 'materials'].every(id => rooms.some(r => r.id === id && r.ready)))
+    assert.deepEqual(rooms.map((r) => [r.id, r.ready]), JSON.parse(fs.readFileSync('projects/harbour/catalog/contents.json', 'utf8')).rooms.map((r) => [r.id.replace('room:', ''), true]), 'the rooms of the project')
     await v(() => window.__studio.vfx.open('eclipse'))
     await page.waitForTimeout(500)
     assert.equal(await canvases(), before.canvases + 1, 'opening a room adds one canvas')
@@ -412,16 +400,6 @@ try {
     // The reference shelf (V3): nothing of it before it is opened, one file per effect, the bytes of the manifest.
     const vendorJs = (p) => p.js.filter((u) => /^\/(vfx-)?vendor\//.test(u))
     assert.deepEqual(vendorJs(page), [], 'the Studio asked for vendor files before the shelf was opened')
-    {
-      const qa = await browser.newPage({ viewport: { width: 1366, height: 768 } })
-      const asked = []
-      qa.on('request', (r) => { if (/^\/(vfx-)?vendor\//.test(new URL(r.url()).pathname)) asked.push(r.url()) })
-      await qa.goto(demoURL(base + '?qa'))
-      await qa.waitForSelector('canvas[data-ready]', { timeout: 90000 })
-      await qa.waitForTimeout(800)
-      assert.deepEqual(asked, [], '?qa asks for vendor files')
-      await qa.close()
-    }
     const manifest = JSON.parse(fs.readFileSync(new URL('../vendor/00gamedevs/manifest.json', import.meta.url), 'utf8'))
     const SAMPLES = ['fireball', 'dark-annihilation-beam', 'impact-frame', 'interactive-ground-fog', 'thunderstorm', 'stellar-explosion']
     const catalog = await v(() => window.__studio.vfx.catalog())
@@ -1653,25 +1631,6 @@ try {
     assert.match(perfMd, /Programs linked after warm\(\):\*\* 0/)
     assert.equal(perfMd.split('\n').filter((l) => /^\| (Tắt|Lớp lõi|Đủ)/.test(l)).length, 12)
     await page.waitForSelector(T + ' [data-hook="dossier-job"][data-step="20"] [data-hook="dossier-table"][data-rows="12"]', { state: 'attached', timeout: 20000 })
-    // U2.2: step 20 takes every pure or resim source. A HIYUKI take has no layers of its own: it is measured whole, one
-    // mode ("Đủ lớp"), a cold run and three repeats, and perf.md says so.
-    const take = 'clip:hiyuki:HYK_CHAIN_1'
-    const itemBefore = await v(() => window.__studio.state().item)
-    await v(() => window.__studio.choose('hiyuki'))
-    await page.waitForFunction((id) => window.__studio.vfx.sources('clip').some((s) => s.id === id), take, { timeout: 60000 })
-    await v((id) => window.__studio.vfx.pick(id), take)
-    await page.waitForTimeout(300)
-    const takePerf = await v(() => Promise.race([window.__studio.commands.run('dossier.perf'), new Promise((_, no) => setTimeout(() => no(Error('dossier.perf on the take did not end in 180 s')), 180000))]))
-    say('step 20 on a take', JSON.stringify({ added: takePerf?.added, runs: takePerf?.runs.map((r) => `${r.mode}/${r.run}: ${r.frames} frames, calls ${r.calls}`) }))
-    assert(takePerf, 'step 20 refused the take')
-    assert.deepEqual(takePerf.runs.map((r) => r.mode + '/' + r.run), ['full/cold', 'full/repeat 1', 'full/repeat 2', 'full/repeat 3'])
-    assert(takePerf.runs.every((r) => r.frames > 0 && r.calls > 0), 'a run of the take drew nothing')
-    const takeMd = fs.readFileSync(path.join(jobsDir, 'perf.md'), 'utf8')
-    assert.match(takeMd, /`clip:hiyuki:HYK_CHAIN_1`/)
-    assert.match(takeMd, /no layers of its own/)
-    // The parts after this one start from the item they were given: their counts of programs are of its stage.
-    await v((id) => window.__studio.choose(id), itemBefore)
-    await page.waitForTimeout(400)
     assert.equal(await v(() => document.querySelectorAll('[data-cmd*="approve" i]').length), 0)
     delete process.env.STUDIO_VFX_LOCK
     report.jobs = { audit: audit.text, compare: shown.cells.length, perf: { added: perf.added, programs: perf.programs, p95: perf.runs.map((r) => r.p95) }, why }

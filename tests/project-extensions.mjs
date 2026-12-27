@@ -1,11 +1,12 @@
 // Document extensions (docs/architecture/local.md#document-extensions): the working document keeps each tool's data as a
 // part with an id, a version, a validator, a limit and its own upgrade. Runs in Node against the editor's store and the
 // Studio's registry (apps/studio/project/extensions.ts imports nothing); it needs no build or browser.
-//   node tests/project-extensions.mjs
+//   node tests/project-extensions.mjs      on harbour (tests/lib/harbour.mjs)
 // Proves: a format 1 document opens and saves byte for byte; a part whose tool is gone is kept exactly and comes back
 // when the tool returns (at its version or upgraded); an unknown part survives every save, an old client's included; a
 // too-large or invalid part is refused with a Vietnamese message and the rest is saved or left whole; a reset backs the
 // parts up and a restore brings them back; the migration order is unchanged.
+import './lib/harbour.mjs'
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'

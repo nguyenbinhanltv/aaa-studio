@@ -33,13 +33,6 @@ export async function language({ browser, base, errors }) {
   })
 
   const twice = (page) => page.evaluate(() => window.__studio.commands.list().map((c) => c.title).filter((s) => /(^|\s)(\p{L}+) \2(?=\s|$)/iu.test(s)))
-  const health = async (page) => {
-    await page.evaluate(() => window.__studio.ui.show('ws:arena'))
-    await page.waitForFunction(() => /\d/.test(document.getElementById('health')?.textContent ?? ''), null, { timeout: 15000 })
-    const text = await page.evaluate(() => document.getElementById('health').textContent)
-    await page.evaluate(() => window.__studio.ui.show('ws:animation'))
-    return text
-  }
 
   // ---- first
   const page = await fresh({ locale: 'vi-VN' })
@@ -47,7 +40,7 @@ export async function language({ browser, base, errors }) {
     const seen = (window.__langs = [])
     requestAnimationFrame(() => seen.push(document.documentElement.lang))
   })
-  await page.goto(demoURL(base + 'studio?ws=animation&item=hiyuki'))
+  await page.goto(demoURL(base + 'studio?ws=animation&item=keeper'))
   await ready(page)
   assert.deepEqual(await face(page), ['en', 'English', 'Language: English'])
 
@@ -56,7 +49,7 @@ export async function language({ browser, base, errors }) {
   if (model) {
     await page.evaluate(() => { const s = window.__studio; s.tl.pick(document.querySelector('[data-clip]').dataset.clip); s.tl.stop(); s.tl.seek(0.5) })
     await page.waitForTimeout(500)
-  } else console.log('No clip on stage (HIYUKI.glb is not installed): the frame is not checked')
+  } else console.log('No clip on stage (keeper.glb is not built): the frame is not checked')
   const place = () => page.evaluate(() => window.__studio.snapshot())
   const before = await place()
   if (model) assert(before.clip && Math.abs(before.t - 0.5) < 0.05, 'the clip is not held at 0.5 s: ' + JSON.stringify(before))
@@ -75,9 +68,6 @@ export async function language({ browser, base, errors }) {
 
   // ---- said
   assert.deepEqual(await twice(page), [], 'a command that says a word twice, in English')
-  const hp = await health(page)
-  // One way in both languages (int() of packages/project-api/words.ts): never the dot of Vietnamese, nor a comma here alone.
-  assert.match(hp, /^\d{1,3}(\u202f\d{3})+ \/ \d{1,3}(\u202f\d{3})+$/, 'the health of the fight on an English page: ' + hp)
 
   // ---- ids: the page is English here, and an old Vietnamese name still opens its tab
   const ids = await page.evaluate(() => [...window.__studio.ui.list(), ...[...document.querySelectorAll('#studio [data-ui], #studio [data-pane], #studio [data-tab]')].flatMap((e) => [e.dataset.ui, e.dataset.pane, e.dataset.tab].filter(Boolean))])
@@ -88,7 +78,7 @@ export async function language({ browser, base, errors }) {
   assert.deepEqual(await open(), ['animation', 'reference', 'measure'], 'a state from before the ids')
   await page.evaluate(() => window.__studio.ui.show('tab:Soi clip'))
   assert.equal((await open())[1], 'clip', 'ui.show with the old name')
-  await page.goto(demoURL(base + 'studio?ws=animation&item=hiyuki&tab=Ghi chú&dock=Chuyển động'))
+  await page.goto(demoURL(base + 'studio?ws=animation&item=keeper&tab=Ghi chú&dock=Chuyển động'))
   await ready(page)
   await page.waitForTimeout(500)
   assert.deepEqual(await open(), ['animation', 'notes', 'motion'], 'a link from before the ids')
@@ -110,7 +100,7 @@ export async function language({ browser, base, errors }) {
   // ---- fits: one page a language, side by side
   await Promise.all(['vi', 'en'].map(async (lang) => {
     const p = await fresh({ studioLang: lang })
-    await p.goto(demoURL(base + 'studio?ws=animation&item=hiyuki'))
+    await p.goto(demoURL(base + 'studio?ws=animation&item=keeper'))
     await ready(p)
     for (const [width, height] of [[1024, 700], [1366, 768], [1920, 1080]]) {
       await p.setViewportSize({ width, height })
@@ -135,7 +125,7 @@ export async function language({ browser, base, errors }) {
   const logged = []
   without.on('console', (m) => logged.push(m.text()))
   await without.route(/\/vi(-[\w-]+)?\.js$/, (r) => r.abort())
-  await without.goto(demoURL(base + 'studio?ws=animation&item=hiyuki'))
+  await without.goto(demoURL(base + 'studio?ws=animation&item=keeper'))
   await ready(without)
   assert.equal((await face(without))[2], 'Language: Tiếng Việt', 'a missing translation did not show its English')
   assert(logged.some((x) => x.startsWith('The Vietnamese words did not load')), 'the words that did not come are not told')

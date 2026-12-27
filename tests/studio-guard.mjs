@@ -5,6 +5,8 @@
 // The character workshop's routes (/studio-api/v1/projects/<project>/avatars, apps/api/avatar/studio.mjs) also need
 // X-Studio: 1 on every write (PUT, PATCH and DELETE too).
 // Headless Chrome, muted. Only an isolated notes folder and AAA_HOME are opened.
+// On harbour (tests/lib/harbour.mjs).
+import './lib/harbour.mjs'
 import './lib/tmp.mjs'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
@@ -33,10 +35,10 @@ const ask = (url, { method = 'GET', headers = {}, body } = {}) =>
     r.end(body)
   })
 
-const note = JSON.stringify({ note: { id: 'n20261219-000000-abc', text: 'guard test', item: 'hiyuki', itemName: 'HIYUKI', status: 'new', created: new Date().toISOString() } })
+const note = JSON.stringify({ note: { id: 'n20261219-000000-abc', text: 'guard test', item: 'keeper', itemName: 'Harbour keeper', status: 'new', created: new Date().toISOString() } })
 const json = { 'Content-Type': 'application/json' }
 const evil = 'http://evil.example'
-const AV = '/studio-api/v1/projects/studio-demo/avatars'
+const AV = '/studio-api/v1/projects/harbour/avatars'
 const cases = [
   // [what, url, options, expected status]
   ['notes list, same origin', '/__studio/notes', {}, 200],
@@ -106,7 +108,7 @@ try {
   }
   const saved = JSON.parse(fs.readFileSync(path.join(notesDir, 'notes.json'), 'utf-8'))
   assert.deepEqual(saved.map((n) => n.id).sort(), ['n20261219-000000-abc', 'n20261219-000001-own'], 'only the Studio\'s own notes were saved')
-  const avatars = path.join(home, 'projects', 'studio-demo', 'avatars')
+  const avatars = path.join(home, 'projects', 'harbour', 'avatars')
   const names = fs.readdirSync(avatars).filter((n) => /^c_/.test(n)).map((n) => JSON.parse(fs.readFileSync(path.join(avatars, n, 'project.json'), 'utf-8')).name)
   assert.deepEqual(names, ['guard'], 'only the Studio\'s own character was made')
 } finally {

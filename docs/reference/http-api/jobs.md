@@ -15,7 +15,7 @@ Shows the check a job would run on a version, and starts nothing.
 - Refused with `MISSING_ARTIFACT`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/plans
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/plans
 Authorization: Bearer <read.key>
 Content-Type: application/json
 
@@ -44,7 +44,7 @@ Puts a check of a version in the queue. The answer names its address in Location
 - Refused with `KEY_CONFLICT`, `MISSING_ARTIFACT`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/jobs
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/jobs
 Authorization: Bearer <owner.key>
 Idempotency-Key: jobs-submit-1
 Content-Type: application/json
@@ -54,7 +54,7 @@ Content-Type: application/json
 
 ```json
 {
-  "project": "studio-demo",
+  "project": "harbour",
   "id": "6f1c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11",
   "request_key": "jobs-submit-1",
   "payload": {
@@ -83,13 +83,13 @@ How a job stands, and its report once it is done.
 - Get `Job`
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/jobs/6f1c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/jobs/6f1c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11
 Authorization: Bearer <read.key>
 ```
 
 ```json
 {
-  "project": "studio-demo",
+  "project": "harbour",
   "id": "6f1c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11",
   "request_key": "jobs-submit-1",
   "payload": {
@@ -120,7 +120,7 @@ Stops a job: at once while it waits, at its next heartbeat while it runs.
 - Refused with `KEY_CONFLICT`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/jobs/6f1c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11/cancel
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/jobs/6f1c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11/cancel
 Authorization: Bearer <owner.key>
 Idempotency-Key: jobs-cancel-1
 Content-Type: application/json
@@ -130,7 +130,7 @@ Content-Type: application/json
 
 ```json
 {
-  "project": "studio-demo",
+  "project": "harbour",
   "id": "6f1c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11",
   "request_key": "jobs-submit-1",
   "payload": {
@@ -159,7 +159,7 @@ The worker takes the oldest waiting job for 30 seconds; null when there is none.
 - Get `{ job: string, worker: id, attempt: integer, token: uuid, payload: Plan } | null`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/worker/claim
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/worker/claim
 Authorization: Bearer <worker.key>
 Content-Type: application/json
 
@@ -196,7 +196,7 @@ The worker's side of a job it took: input gives the files, heartbeat asks for 30
 - Refused with `CANCELLING`, `CHECKSUM_FAILED`, `LEASE_LOST`, `MISSING_ARTIFACT`, `BAD_ACTION`, `WRONG_BYTES`, `WRONG_OUTPUT`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/attempts/6f1c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11/complete
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/attempts/6f1c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11/complete
 Authorization: Bearer <worker.key>
 Content-Type: application/json
 

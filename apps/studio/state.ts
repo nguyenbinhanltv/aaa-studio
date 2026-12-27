@@ -13,7 +13,9 @@
 // only the parameters of project/links.ts KEPT and always names its project; `item` is applied before `ws`.
 import { workspaceOf, type WorkspaceId } from "./workspaces";
 import type { Shot, View } from "./camera";
+import { isSide, shotOf } from "./stagekit/shots";
 import { KEPT, projectLink } from "./project/links";
+import type { RigMode } from "./rig";
 import { tabId } from "./tabnames";
 import { every, signal } from "./ui/store";
 
@@ -44,10 +46,13 @@ export interface StudioState {
   loop: boolean;
   /** "Tại chỗ". */
   still: boolean;
+  /** One of the three shots, or an exact side: "front", "right", "left", "behind", "above". */
   shot: Shot;
   cam: [yaw: number, pitch: number, zoom: number];
   /** The point the camera is held close to (apps/studio/camera.ts View); it goes with `cam`. */
   near?: View["near"];
+  /** Without perspective (HU22); it goes with `cam` too, and is left out with it. */
+  flat?: true;
   /** The palette by name ("Havoc"). */
   pal: string;
   bloom: boolean;
@@ -59,12 +64,22 @@ export interface StudioState {
   dock?: string;
   /** Shader uniforms held in the Shader tab, "<material key>|<uniform>". */
   held?: Record<string, number | number[] | string>;
+  /** The Rig tab's material mode (apps/studio/rig.ts), left out in Original, and the bone whose weights show. A project is
+   *  saved without them (./project/place.ts). */
+  mode?: RigMode;
+  bone?: string;
+  /** The parts of the item that are put away, by the ids of their materials (./characters/hidden.ts); left out when it is
+   *  whole, and by a project as the mode is. */
+  hide?: string[];
+  /** One setting of the Shader or the Rig tab, "shader:<material key>|<uniform>" or "rig:<mesh>|<blendshape>" (./mount/targets.ts):
+   *  only in a link the user copies there and in a note written there. */
+  row?: string;
 }
-type Part = "ws" | "item" | "arena" | "pal" | "bloom" | "q" | "dummy" | "src" | "clip" | "speed" | "loop" | "still" | "fx" | "shot" | "cam" | "tab" | "dock" | "held" | "seed";
+type Part = "ws" | "item" | "arena" | "pal" | "bloom" | "q" | "dummy" | "src" | "clip" | "speed" | "loop" | "still" | "fx" | "shot" | "cam" | "tab" | "dock" | "held" | "seed" | "mode" | "hide" | "row";
 /** The order restore() applies a state in: what stands on stage, then the page's frame, then what plays, the camera,
  *  and the panels. A clip's `t` goes with its clip, a move's `step` with its move. `item` comes before `ws` (U1.6):
  *  choosing an item leaves Xưởng nhân vật, so a state of the workshop that names another item would land in Nhân vật. */
-export const ORDER: Part[] = ["item", "ws", "arena", "pal", "bloom", "q", "dummy", "src", "clip", "speed", "loop", "still", "fx", "shot", "cam", "tab", "dock", "held", "seed"];
+export const ORDER: Part[] = ["item", "ws", "arena", "pal", "bloom", "q", "dummy", "src", "clip", "speed", "loop", "still", "fx", "shot", "cam", "tab", "dock", "held", "seed", "mode", "hide", "row"];
 const FIELDS: Record<Part, (keyof StudioState)[]> = {
   ws: ["ws"],
   item: ["item"],
@@ -85,12 +100,16 @@ const FIELDS: Record<Part, (keyof StudioState)[]> = {
   dock: ["dock"],
   held: ["held"],
   seed: ["seed"],
+  mode: ["mode", "bone"],
+  hide: ["hide"],
+  row: ["row"],
 };
 
 /** What apps/studio/mount/statehost.ts gives: the state now, and how to apply each part (false: it could not). */
 export interface StateHost {
   read(): StudioState;
-  apply: Record<Part, (s: Partial<StudioState>) => unknown>;
+  /** `stop` is that of restore(); "late": whoever asked for the part wants it no more, or the user went elsewhere meanwhile. */
+  apply: Record<Part, (s: Partial<StudioState>, stop?: AbortSignal) => unknown>;
   /** The URL follows the Studio only while this is true (not in the Phòng tập, not before the first restore). */
   follow(): boolean;
   /** U1.1: the parts a restore could not apply (not those left for another page to open), and what they threw. */
@@ -105,7 +124,7 @@ const r3 = (x: number) => Math.round(x * 1000) / 1000;
 const num = (x: string | null) => (x === null || x === "" || !Number.isFinite(Number(x)) ? undefined : Number(x));
 const flag = (x: string | null) => (x === null ? undefined : x !== "0" && x !== "false");
 /** Keys of a link; of the rest of an address only project/links.ts KEPT stays (?qa, ?rate). */
-const KEYS = ["ws", "item", "arena", "clip", "t", "fx", "step", "seed", "src", "outcome", "cancelAt", "layers", "room", "rs", "speed", "loop", "still", "shot", "cam", "near", "pal", "bloom", "q", "dummy", "tab", "dock", "held"];
+const KEYS = ["ws", "item", "arena", "clip", "t", "fx", "step", "seed", "src", "outcome", "cancelAt", "layers", "room", "rs", "speed", "loop", "still", "shot", "cam", "near", "flat", "pal", "bloom", "q", "dummy", "tab", "dock", "held", "mode", "bone", "hide", "row"];
 
 export function studioState(host: StateHost) {
   // What the page shows when an address names nothing: link() leaves out what equals it, parse() fills it in.
@@ -114,22 +133,34 @@ export function studioState(host: StateHost) {
 
   const snapshot = (): StudioState => host.read();
 
-  async function restore(s: Partial<StudioState>) {
+  /** `stop`, for an agent: once it wants this no more nothing that still loads is waited for, and the parts still to come are
+   *  left as they are. So they are when the user went elsewhere while its item loaded (`late`). */
+  async function restore(s: Partial<StudioState>, stop?: AbortSignal) {
     const applied: Part[] = [],
       skipped: Part[] = [],
-      errors: unknown[] = [];
-    let moving = false;
+      errors: unknown[] = [],
+      stopped = stop && new Promise<void>((done) => stop.addEventListener("abort", () => done(), { once: true }));
+    let moving = false,
+      late = false;
+    // A whole state that names no material mode was taken in Original.
+    if (s.v && s.mode === undefined) s = { ...s, mode: "base", bone: undefined };
+    if (s.v && s.hide === undefined) s = { ...s, hide: [] };
     restoring++;
     try {
       for (const part of ORDER) {
+        if (stop?.aborted) break;
         if (!FIELDS[part].some((k) => s[k] !== undefined)) continue;
         let ok: unknown;
         try {
-          ok = await host.apply[part](s);
+          ok = await (stopped ? Promise.race([host.apply[part](s, stop), stopped]) : host.apply[part](s));
         } catch (e) {
           console.warn("studio state: " + part, e);
           errors.push(e);
           ok = false;
+        }
+        if (ok === "late" || stop?.aborted) {
+          late = true;
+          break;
         }
         // The page is going to another address that holds the rest (an item this page could not load).
         if (ok === "reload") {
@@ -144,7 +175,7 @@ export function studioState(host: StateHost) {
     }
     // Named to the person (U1.1), unless the page is going to the address that holds them.
     if (skipped.length && !moving) host.skipped(skipped, errors);
-    return { applied, skipped };
+    return { applied, skipped, late };
   }
 
   /** The address of `s` (now by default), leaving out what a fresh page shows anyway. */
@@ -174,9 +205,13 @@ export function studioState(host: StateHost) {
     put("loop", s.loop ? 1 : 0, (d?.loop ?? true) === s.loop);
     put("still", s.still ? 1 : 0, (d?.still ?? false) === s.still);
     put("shot", s.shot, (d?.shot ?? "full") === s.shot);
-    const cam = s.cam.map(r3);
-    put("cam", cam.join(","), !s.near && !!d && d.shot === s.shot && d.cam.every((x, i) => r3(x) === cam[i]));
+    const cam = s.cam.map(r3),
+      // An exact view not turned says it all with its name.
+      { yaw, pitch } = shotOf(s.shot),
+      own = isSide(s.shot) ? [yaw, pitch, 1] : d?.shot === s.shot ? d.cam : undefined;
+    put("cam", cam.join(","), !s.near && !s.flat && !!own?.every((x, i) => r3(x) === cam[i]));
     put("near", s.near?.map(r3).join(","));
+    if (s.flat) put("flat", 1);
     put("pal", s.pal, d?.pal === s.pal);
     put("bloom", s.bloom ? 1 : 0, (d?.bloom ?? true) === s.bloom);
     put("q", s.q, (d?.q ?? "auto") === s.q);
@@ -184,6 +219,10 @@ export function studioState(host: StateHost) {
     put("tab", s.tab);
     put("dock", s.dock);
     if (s.held && Object.keys(s.held).length) put("held", JSON.stringify(s.held));
+    put("mode", s.mode, s.mode === "base");
+    put("bone", s.bone);
+    if (s.hide?.length) put("hide", JSON.stringify(s.hide));
+    put("row", s.row);
     // Of the rest of the address only the kept parameters stay (U1.6); projectLink names the project.
     for (const [k, v] of new URLSearchParams(location.search)) if ((KEPT as readonly string[]).includes(k) && !q.has(k)) q.append(k, v);
     return projectLink(q);
@@ -223,14 +262,15 @@ export function studioState(host: StateHost) {
     s.speed = num(p.get("speed"));
     s.loop = flag(p.get("loop"));
     s.still = flag(p.get("still"));
-    const shot = p.get("shot");
-    if (shot === "full" || shot === "portrait" || shot === "back") s.shot = shot;
+    const shot = p.get("shot") as Shot;
+    if (shotOf(shot)) s.shot = shot;
     const list = (k: string, n: number) => {
       const v = (p.get(k) ?? "").split(",").map(Number);
       return v.length === n && v.every(Number.isFinite) ? v : undefined;
     };
     s.cam = list("cam", 3) as StudioState["cam"] | undefined;
     if (s.cam) s.near = list("near", 4) as StudioState["near"];
+    if (s.cam && flag(p.get("flat"))) s.flat = true;
     s.pal = text(p.get("pal"));
     s.bloom = flag(p.get("bloom"));
     s.q = text(p.get("q"));
@@ -243,6 +283,16 @@ export function studioState(host: StateHost) {
     } catch {
       // A held list that does not read is left out.
     }
+    const mode = p.get("mode");
+    if (mode) s.mode = mode as RigMode;
+    if (mode) s.bone = text(p.get("bone"));
+    try {
+      const hide: unknown = JSON.parse(p.get("hide") ?? "null");
+      if (Array.isArray(hide)) s.hide = hide.filter((x) => typeof x === "string");
+    } catch {
+      // Nor is a list of parts that does not read.
+    }
+    s.row = text(p.get("row"));
     for (const k of Object.keys(s) as (keyof StudioState)[]) if (s[k] === undefined) delete s[k];
     return s;
   }

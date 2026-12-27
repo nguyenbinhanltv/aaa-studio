@@ -17,14 +17,14 @@ An effect of the library on an item, from a frame of a clip on, and its colours,
 ## What to look for in the picture
 
 - **Nothing there:** many effects show nothing in their first half second or fly in from outside the view (`ice-shard` is empty at frame 30 and full at frame 90). Try a later frame.
-- **The character is hidden:** say so, and offer a smaller `scale`. `fireball` covers HIYUKI at 1.
+- **The character is hidden:** say so, and offer a smaller `scale`. At 1 `fireball` hides a person's head and shoulders.
 
 ## Try one without saving
 
 In a hidden browser. Here the effect begins at frame 20 of a clip of 60 frames a second and is seen 30 frames later:
 
 ```bash
-node tools/studio/look.mjs '?project=studio-demo&ws=library&item=hiyuki&clip=cheer&t=0.3333' --out work/effect.png --stage --run '
+node tools/studio/look.mjs '?project=harbour&ws=library&item=keeper&clip=HBR_BELL&t=0.3333' --out work/effect.png --stage --run '
   while (!studio.vfx.library()) await new Promise((done) => setTimeout(done, 100))
   const library = studio.vfx.library()
   await library.pick("fireball")

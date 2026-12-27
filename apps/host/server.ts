@@ -242,12 +242,10 @@ async function studio() {
   // knows that too: it links to the person's own, and leaves out what they have no file for (project-api, lacks()).
   const marks = 'data-hosted ' + (store.doors ? 'data-account="/account" ' : '')
   for (const [at, f] of built) if (at.endsWith('.html')) files.set(at, made(readFileSync(f.path, 'utf8').replace('<html ', '<html ' + marks), f.type))
-  if (registry.uses('vfx-library')) {
-    const { dir, assets } = vendorCatalog()
-    for (const { id } of assets) files.set(`/vfx-vendor/00gamedevs/${id}.js`, served(join(dir, id + '.js')))
-    for (const [name, { type, body }] of Object.entries(eteruCatalog().served)) files.set('/vfx-vendor/eteru/' + name, made(body, type))
-    for (const name of Object.keys(THUMBS)) files.set('/vfx-vendor/thumbs/' + name, served(resolve('vendor/thumbs', name)))
-  }
+  const { dir, assets } = vendorCatalog()
+  for (const { id } of assets) files.set(`/vfx-vendor/00gamedevs/${id}.js`, served(join(dir, id + '.js')))
+  for (const [name, { type, body }] of Object.entries(eteruCatalog().served)) files.set('/vfx-vendor/eteru/' + name, made(body, type))
+  for (const name of Object.keys(THUMBS)) files.set('/vfx-vendor/thumbs/' + name, served(resolve('vendor/thumbs', name)))
   const pages = { installed, list: '/studio/index.html' }
 
   // The routes of the development server, in its order. A plugin asks its server for one thing here: where to add a step.

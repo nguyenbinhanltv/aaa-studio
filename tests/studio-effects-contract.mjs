@@ -3,10 +3,9 @@
 //            none and tunes nothing. A made-up project with other names (a "smoke" layer by object name, a "glow" layer
 //            by its uniforms, a "burst" layer by a pool's geometry, a "jolt" shake) hides exactly what it declares for
 //            the draw alone, reads and writes its tuned fields, keeps its shake's gain, and its name table finds what
-//            was drawn. Studio Demo's own declaration (projects/studio-demo/studio/effects/catalog.ts) keeps the ids
-//            and labels the workshop's test reads.
+//            was drawn.
 //   rooms    apps/studio/vfx/rooms.ts opens a room the project supplies itself first; a reference-library room only when
-//            the project lists it or declares "vfx-library"; anything else is refused with its reason.
+//            the project lists it or the library is open there; anything else is refused with its reason.
 // Run: node tests/studio-effects-contract.mjs
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
@@ -27,7 +26,6 @@ async function load(entry, externals = []) {
 }
 
 const { skillLayers } = await load('apps/studio/vfx/layers.ts')
-const { LAYERS, TUNE } = await load('projects/studio-demo/studio/effects/catalog.ts')
 
 function shaderHost() {
   const held = {}
@@ -132,12 +130,6 @@ const glowMat = new THREE.ShaderMaterial({ uniforms: { uTint: { value: new THREE
   console.log('own names: each layer hides what it declares, tuned fields read and written, shake gain kept')
 }
 
-// ---- Studio Demo's declaration ----
-assert.deepEqual(LAYERS.map((l) => l.id), ['blade', 'trail', 'shockwave', 'shake'], 'Studio Demo layer ids')
-assert.deepEqual(TUNE.fields.map((f) => f.label), ['ink (r g b)', 'qi (r g b)', 'erosion'], 'Studio Demo tuned fields')
-assert.equal(TUNE.layer, 'blade')
-console.log('Studio Demo: layers', LAYERS.map((l) => l.id).join(' '), '· tune', TUNE.title)
-
 // ---- Rooms ----
 {
   const { room } = await load('apps/studio/vfx/rooms.ts', ['./rooms/*', './library'])
@@ -148,6 +140,6 @@ console.log('Studio Demo: layers', LAYERS.map((l) => l.id).join(' '), '· tune',
   await assert.rejects(room('vendor', [], undefined, false), /does not use the reference VFX library/, 'the reference cards for a project that does not use the library')
   await assert.rejects(room('nowhere', [], undefined, true), /There is no room "nowhere"/)
   await assert.rejects(room('later', [{ id: 'later', title: 'Sau', loop: 'V9', range: '', topics: '', ready: false }], undefined, true), /is not in the Studio yet \(round V9\)/)
-  console.log('rooms: own first, reference only when listed or declared, others refused')
+  console.log('rooms: own first, reference only when listed or the library is open, others refused')
 }
 console.log('studio-effects-contract: ok')

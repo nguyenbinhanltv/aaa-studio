@@ -16,7 +16,7 @@ export function itemBrowser(o: {
   sh: Pick<Shell, "ws" | "section">;
   host: Pick<ShellHost, "canvas" | "bosses">;
   cast: Pick<Cast, "items" | "item" | "find">;
-  cam: Pick<Camera, "state">;
+  cam: Pick<Camera, "state" | "lent">;
   replay: Pick<Replay, "fixed">;
   /** The id of the item on stage. */
   onStage: Read<string>;
@@ -37,9 +37,11 @@ export function itemBrowser(o: {
     canvas: host.canvas,
     on: o.inCharacter,
     now() {
+      // An agent looks from somewhere else for a picture; what the camera says of itself is the user's view all the same.
+      if (cam.lent) return null;
       const c = cam.state(),
         full = shotOf("full");
-      if (o.rigged() || o.replay.fixed || c.shot !== "full" || c.zoom !== 1 || Math.abs(c.yaw - full.yaw) > 0.05 || Math.abs(c.pitch - full.pitch) > 0.05) return null;
+      if (o.rigged() || o.replay.fixed || c.shot !== "full" || c.zoom !== 1 || c.near || c.flat || Math.abs(c.yaw - full.yaw) > 0.05 || Math.abs(c.pitch - full.pitch) > 0.05) return null;
       const m = o.model();
       // A model that has just loaded stands in its rest pose until its clip starts: the picture is taken again then.
       return m.meshes ? { id: cast.item.id, key: [cast.item.id, m.triangles, m.textures.length, o.moves() ? "moves" : "rests"].join("|") } : null;

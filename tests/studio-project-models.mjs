@@ -2,7 +2,7 @@
 // and a GLB's own clips list and play in Hoạt ảnh. On a build served by vite preview (headless, muted), with the project's
 // editor store on a temporary AAA_HOME (tests/lib/demo-url.mjs). Both models are made in code: a VRM 1.0
 // (packages/avatar/sample-vrm.mjs) and an animated GLB (tests/lib/clip-glb.mjs); no private model is read.
-//   save      two models saved in studio-demo's document, as Tài nguyên's Nhập does (apps/api/editor.ts)
+//   save      two models saved in harbour's document, as Tài nguyên's Nhập does (apps/api/editor.ts)
 //   tree      both are rows `model:<id>` of the tree in Nhân vật and of the picker in Hoạt ảnh, under "Model của dự án"
 //   VRM       chosen: read as a VRM (characters.saved.probe), on a VRM stand of its own with the VRM's meshes, the
 //             subject kind "stand"; in Hoạt ảnh its clip list has the walk, which plays (the clock goes on)
@@ -26,17 +26,28 @@
 //             it opens on the stage and in the workshop, and is renamed and deleted only there. The list can be narrowed
 //             by rights. A model says what uses it (the view the project opens on, a note, a tool's data), and is
 //             deleted only after those are named
+//   look      (HU13) the Shader tab stands in Nhân vật, in a project without moves too: a VRM with outlines and a plain GLB have
+//             rows for each of their materials, in words, and the copy that draws an outline is no material of its own. A
+//             colour held changes the picture, "Trước khi chỉnh" shows it as it was, and given back it is the same to the pixel.
+//             No row makes a shader at either end. A colour brighter than white keeps its three parts. The outline goes to 5 mm
+//   unread    (HU19) four files chosen in Assets: the sound one says nothing, one without a hand bone, one packed with Draco and
+//             one with a second set of weights each say their sentence before the save, and beside the version after it; all
+//             four are saved. Of a file of 90 MB twenty bytes and the description are read, and the words stand within 300 ms;
+//             a file left out takes its line along. Chosen for the stage, the two that cannot be shown say the same there
 //   deleted   the model on stage deleted in Tài nguyên and saved: the panel says saved, now and opened again, the saved
 //             view is empty, and the project opens again without a message
 // No page error. Writes <buildDir>/studio-project-models.json.
-//   node tests/studio-project-models.mjs <buildDir> [stage | pictures | versions | rights | list]   (stage: tree to removed; all without)
+//   node tests/studio-project-models.mjs <buildDir> [stage | pictures | versions | rights | list | look | unread | deleted]   (stage: tree to removed; all without)
+// On harbour (tests/lib/harbour.mjs).
+import './lib/harbour.mjs'
 import { temporary } from './lib/tmp.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { buildDir, launch } from './lib/studio-page.mjs'
-import { clipGlb } from './lib/clip-glb.mjs'
+import { clipGlb, glb } from './lib/clip-glb.mjs'
+import { unreadGlbs } from './lib/unread-glbs.mjs'
 
 const outDir = buildDir('node tests/studio-project-models.mjs <buildDir>', true)
 const part = process.argv[3]
@@ -210,7 +221,7 @@ try {
     same(first[empty.id], 'icon', 'pictures: a file that shows nothing keeps its icon')
     ok(first[vrmModel.id] !== first[box2.id], 'pictures: each model has its own')
     await page.waitForFunction((id) => document.querySelector(`[data-detail][data-of="${id}"] [data-picture="drawn"]`), vrmModel.id, { timeout: 5000 })
-    const kept = fs.readdirSync(path.join(home, 'projects', 'studio-demo', 'pictures'))
+    const kept = fs.readdirSync(path.join(home, 'projects', 'harbour', 'pictures'))
     const held = (await localEditor()).modelHashes
     ok([vrmModel.id, box2.id].every((id) => kept.includes(held[id])) && !kept.includes(held[empty.id]), 'pictures: kept in the store by the file ' + kept.length)
     const other = await browser.newContext({ viewport: { width: 1366, height: 768 } })
@@ -339,7 +350,7 @@ try {
     await d('[data-proceed]').click()
     await says('Đã xóa hẳn')
     same((await localEditor({ action: 'deleted' })).deleted.some((m) => m.id === three.id), false, 'versions: gone for good')
-    const objects = fs.readdirSync(path.join(home, 'projects', 'studio-demo'), { recursive: true }).map(String)
+    const objects = fs.readdirSync(path.join(home, 'projects', 'harbour'), { recursive: true }).map(String)
     ok(files.every((f) => !objects.some((o) => o.endsWith(f.hash))), 'versions: its files and pictures are gone from the disk')
     same(await d(`[data-asset="${three.id}"]`).count(), 0, 'versions: no row is left')
     report.versions = files.length
@@ -352,7 +363,7 @@ try {
     }
     const pick = (id) => d(`[data-asset="${id}"]`).click()
     const card = (rest) => d('[data-rights] ' + rest)
-    await page.goto(origin + '/?project=studio-demo&manage')
+    await page.goto(origin + '/?project=harbour&manage')
     await d(`[data-asset="${glbModel.id}"]`).waitFor({ timeout: 30000 })
     await pick(glbModel.id)
     same(await card('[data-scope]').textContent(), 'Chỉ dùng ở đây', 'rights: a new model is only for here')
@@ -413,9 +424,9 @@ try {
     const { localIndex } = await import('../apps/api/avatar/studio.mjs')
     const { addAvatarVersion } = await import('../apps/api/avatars.ts')
     const sample = await import('./lib/avatar-sample.mjs')
-    const store = path.join(home, 'projects/studio-demo/avatars')
+    const store = path.join(home, 'projects/harbour/avatars')
     const call = async (method, route, body) => {
-      const r = await fetch(`${origin}/studio-api/v1/projects/studio-demo/${route}`, { method, headers: { 'X-Studio': '1', 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) })
+      const r = await fetch(`${origin}/studio-api/v1/projects/harbour/${route}`, { method, headers: { 'X-Studio': '1', 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) })
       ok(r.ok, `${method} ${route}: ${r.status}`)
       return r.json()
     }
@@ -433,7 +444,7 @@ try {
     // The finish answers before the index is written; the list of versions waits for it.
     same((await call('GET', 'avatars/versions'))[0].versions.length, 1, 'list: finished in the workshop')
     // Its second version, as an agent's change to a finished character keeps one.
-    await localIndex((s) => addAvatarVersion(s, 'studio-demo', made, sampleVRM({ name: 'Đổi màu tóc' })))
+    await localIndex((s) => addAvatarVersion(s, 'harbour', made, sampleVRM({ name: 'Đổi màu tóc' })))
     const listed = async () => (await localEditor({ action: 'characters' })).characters
     same((await listed()).map((c) => [c.id, c.label, c.rev, c.versions, c.rights.scope]), [[made, 'Kiếm khách', 2, 2, 'private']], 'list: the store names the character')
 
@@ -475,7 +486,7 @@ try {
     await page.waitForFunction((id) => window.__studio.avatar.state().chosen === id, made, { timeout: 20000 })
     same(await v(() => window.__studio.ui.workspace().id), 'charakuru', 'list: opened in the workshop')
     // From the project's page, where there is no stage, each leads to the Studio.
-    await page.goto(origin + '/?project=studio-demo&manage')
+    await page.goto(origin + '/?project=harbour&manage')
     await row.waitFor({ timeout: 30000 })
     await row.click()
     await d('[data-workshop]').click()
@@ -485,9 +496,9 @@ try {
     // What uses a model: the view the project opens on, a note, a tool's data.
     const { state, revision } = await localEditor()
     await localEditor({ action: 'save', base: revision, state: { ...state, view: JSON.stringify({ ...JSON.parse(state.view || '{}'), item: GLB }) } })
-    const note = await fetch(origin + '/__studio/projects/studio-demo/notes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note: { id: 'n20261223-080000-aaa', item: GLB, itemName: 'Hộp có clip', text: 'Sửa chân', status: 'new', created: '2026-12-23T08:00:00.000Z', updated: '2026-12-23T08:00:00.000Z', history: [] } }) })
+    const note = await fetch(origin + '/__studio/projects/harbour/notes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note: { id: 'n20261223-080000-aaa', item: GLB, itemName: 'Hộp có clip', text: 'Sửa chân', status: 'new', created: '2026-12-23T08:00:00.000Z', updated: '2026-12-23T08:00:00.000Z', history: [] } }) })
     ok(note.ok, 'list: a note about the model: ' + note.status)
-    await page.goto(origin + '/?project=studio-demo&manage')
+    await page.goto(origin + '/?project=harbour&manage')
     await d(`[data-asset="${glbModel.id}"]`).waitFor({ timeout: 30000 })
     await d(`[data-asset="${glbModel.id}"]`).click()
     await page.waitForFunction(() => document.querySelector('[data-dialog="project"] [data-uses]')?.textContent, null, { timeout: 10000 })
@@ -502,6 +513,261 @@ try {
     await d('[data-remove]').click()
     same(await d(`[data-asset="${vrmModel.id}"]`).count(), 0, 'list: and it goes without a question')
     report.list = 1
+  }
+  if (does('look')) {
+    const at = (b) => new DataView(b.buffer, b.byteOffset, b.byteLength), plain = sampleVRM({ name: 'Có viền' }), long = at(plain).getUint32(12, true)
+    const json = JSON.parse(new TextDecoder().decode(plain.subarray(20, 20 + long)))
+    for (const m of json.materials) Object.assign(m.extensions.VRMC_materials_mtoon, { outlineWidthMode: 'worldCoordinates', outlineWidthFactor: 0.002, outlineColorFactor: [0.1, 0.05, 0.05], outlineLightingMixFactor: 0 })
+    const lined = (await upload('Có viền.vrm', glb(json, plain.slice(28 + long, 28 + long + at(plain).getUint32(20 + long, true))))).state.models.at(-1)
+    report.look = {}
+    for (const [item, kind, want] of [['model:' + lined.id, 'vrm', json.materials.map((m) => m.name)], [GLB, 'glb', ['Clay']]]) {
+      await open('item=' + item + '&ws=character')
+      await onStage(item, kind)
+      await v(() => window.__studio.ui.show('tab:shader'))
+      same(await v(() => document.querySelector('#studio [data-ws]')?.dataset.ws ?? document.getElementById('studio').dataset.ws), 'character', 'look: the tab opens beside the model')
+      await page.waitForFunction((want) => { const has = [...document.querySelectorAll('#studio [data-pane="shader"] select option')].map((o) => o.value); return want.every((n) => has.some((k) => k.endsWith('/' + n))) }, want, { timeout: 20000 })
+      const materials = await v(() => [...document.querySelectorAll('#studio [data-pane="shader"] select option')].map((o) => ({ key: o.value, name: o.value.slice(o.value.lastIndexOf('/') + 1) })))
+      same(materials.map((m) => m.name).sort(), [...want].sort(), 'look: one entry for each material, none for its outline')
+      const rows = await v(async (keys) => {
+        const pick = document.querySelector('#studio [data-pane="shader"] select'), out = {}
+        for (const key of keys) {
+          pick.value = key
+          pick.dispatchEvent(new Event('change', { bubbles: true }))
+          out[key] = [...document.querySelectorAll('#studio [data-pane="shader"] [data-uniform]')].map((r) => [r.dataset.uniform, ...((n) => [n.textContent, n.title])(r.querySelector('label, span')), ...['min', 'max', 'step'].map((n) => r.querySelector('input[type=range]')?.[n])])
+        }
+        return out
+      }, materials.map((m) => m.key))
+      const COLOUR = kind === 'vrm' ? 'litFactor' : 'color'
+      for (const { key } of materials) same(rows[key].find((r) => r[0] === COLOUR)?.slice(1, 3), ['Màu chính', COLOUR], 'look: the main colour of ' + key + ', with its name in the code')
+      if (kind === 'vrm') for (const { key } of materials) same(rows[key].find((r) => r[0] === 'outlineWidthFactor'), ['outlineWidthFactor', 'Bề rộng', 'outlineWidthFactor', '0', '5', '0.05'], 'look: the outline in millimetres of ' + key)
+      else ok(['roughness', 'metalness'].every((n) => rows[materials[0].key].some((r) => r[0] === n)), 'look: a plain material has its surface')
+      // The picture, held still.
+      await v(() => window.__studio.tl.stop(true))
+      await page.waitForTimeout(3000)
+      await v(() => {
+        const from = document.querySelector('canvas[data-ready]'), kept = {}
+        window.__pixels = (name) => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => {
+          const c = document.createElement('canvas')
+          ;[c.width, c.height] = [from.width, from.height]
+          const g = c.getContext('2d', { willReadFrequently: true })
+          g.drawImage(from, 0, 0)
+          const now = g.getImageData(0, 0, c.width, c.height).data
+          kept[name] ??= now
+          r(now.reduce((n, x, i) => n + (x !== kept[name][i]), 0))
+        })))
+      })
+      const { key } = materials.find((m) => m.name === (kind === 'vrm' ? 'Cloth' : 'Clay'))
+      const look = await v(async ([key, colour]) => {
+        const s = window.__studio, { shader } = s, run = s.commands.run, px = window.__pixels, steps = () => s.history.rows().undo.length, out = {}
+        await px('first')
+        out.still = await px('first')
+        shader.hold(key, colour, '#20c040')
+        out.held = await px('first')
+        await px('held')
+        const n = steps()
+        await run('shader.before', true)
+        out.before = await px('first')
+        await run('shader.before', false)
+        out.again = await px('held')
+        out.steps = steps() - n
+        shader.hold(key, colour, null)
+        out.back = await px('first')
+        // Each number at both of its ends, and a colour of white and black.
+        const built = s.perf.memory().programs
+        for (const u of shader.uniforms(key)) {
+          const input = document.querySelector(`#studio [data-pane="shader"] [data-uniform="${u.name}"] input[type=range]`), scale = u.name === 'outlineWidthFactor' ? 1000 : 1
+          for (const x of u.kind === 'color' ? ['#000000', '#ffffff'] : input ? [input.min / scale, input.max / scale] : []) {
+            shader.hold(key, u.name, x)
+            await px('ends')
+          }
+          shader.hold(key, u.name, null)
+        }
+        out.built = s.perf.memory().programs - built
+        out.after = await px('first')
+        return out
+      }, [key, COLOUR])
+      say('look', kind, JSON.stringify(look))
+      ok(look.held > 1000 && look.held > 0, 'look: a colour held does not show ' + JSON.stringify(look))
+      same({ ...look, held: 0 }, { still: 0, held: 0, before: 0, again: 0, steps: 0, back: 0, built: 0, after: 0 }, 'look: held, before, held again, given back, and each row at its ends')
+      // The button, by the pointer and by the keyboard: the look before for as long as it is held down.
+      const press = page.locator('#studio [data-pane="shader"] [data-shader="before"]'), px = (name) => v((name) => window.__pixels(name), name)
+      await v(([key, colour]) => void window.__studio.shader.hold(key, colour, '#20c040'), [key, COLOUR])
+      const by = []
+      for (const [down, up] of [[() => press.hover().then(() => page.mouse.down()), () => page.mouse.up()], [() => press.focus().then(() => page.keyboard.down('Space')), () => page.keyboard.up('Space')]]) {
+        await down()
+        by.push(await px('first'))
+        await up()
+        by.push(await px('held'))
+      }
+      same(by, [0, 0, 0, 0], 'look: Before, held down and let go')
+      await v(() => window.__studio.shader.release())
+      // Brighter than white, changed by its strength and back, by the row itself.
+      const bright = await v(async ([key, colour]) => {
+        const { shader } = window.__studio, rest = () => new Promise((r) => setTimeout(r, 60)), out = []
+        const pick = document.querySelector('#studio [data-pane="shader"] select')
+        pick.value = key
+        pick.dispatchEvent(new Event('change', { bubbles: true }))
+        shader.holdValues({ [`${key}|${colour}`]: [2.4, 1.1, 0.3] })
+        const force = () => document.querySelector(`#studio [data-pane="shader"] [data-uniform="${colour}"] input[type=number]`)
+        for (const x of ['', '5', '2.4', '0', '2.4']) {
+          await rest()
+          if (x) {
+            const el = force()
+            el.value = x
+            el.dispatchEvent(new Event('input', { bubbles: true }))
+            el.dispatchEvent(new Event('change', { bubbles: true }))
+          }
+          out.push([].concat(shader.value(key, colour)))
+        }
+        shader.release()
+        return out
+      }, [key, COLOUR])
+      // At no strength it is black, which a colour's code can say.
+      const near = (a, b) => (b[0] ? a.length === 3 && a.every((x, i) => Math.abs(x - b[i]) < 1e-6) : a[0] === '#000000'), B = [2.4, 1.1, 0.3]
+      ok([B, B.map((x) => (x * 5) / 2.4), B, [0, 0, 0], B].every((want, i) => near(bright[i], want)), 'look: a colour brighter than white after a change of its strength and back: ' + JSON.stringify(bright))
+      // Ten times drawn anew, the slider of the outline keeps its ends.
+      if (kind === 'vrm') {
+        const ends = await v((key) => {
+          const { shader } = window.__studio, out = new Set()
+          for (let i = 0; i < 10; i++) {
+            shader.hold(key, 'outlineWidthFactor', 0.0005 * i)
+            shader.scan()
+            const e = document.querySelector('#studio [data-pane="shader"] [data-uniform="outlineWidthFactor"] input[type=range]')
+            out.add([e.min, e.max, e.step].join())
+          }
+          shader.release()
+          return [...out]
+        }, key)
+        same(ends, ['0,5,0.05'], 'look: the ends of the outline after ten redraws')
+      }
+      // A note tells what is held as the model's file would hold it: the colour the stage shows now is the one in the file.
+      const own = kind === 'vrm' ? json.materials.find((m) => key.endsWith('/' + m.name)).pbrMetallicRoughness.baseColorFactor.slice(0, 3) : null
+      const written = await v(async ([key, colour]) => {
+        const { shader, commands, notes } = window.__studio, live = shader.value(key, colour), save = async (value) => {
+          shader.holdValues({ [`${key}|${colour}`]: value })
+          await commands.run('notes.open')
+          for (let i = 0; i < 100 && !document.querySelector('[data-dialog="note"] textarea'); i++) await new Promise((r) => setTimeout(r, 50))
+          const text = document.querySelector('[data-dialog="note"] textarea')
+          text.value = 'look ' + Math.random()
+          text.dispatchEvent(new Event('input', { bubbles: true }))
+          await commands.run('notes.save')
+          for (let i = 0; i < 200 && !notes.notes.some((n) => n.text === text.value.trim()); i++) await new Promise((r) => setTimeout(r, 50))
+          shader.release()
+          return notes.notes.find((n) => n.text === text.value.trim())?.tried
+        }
+        return { live, same: await save(live), bright: await save([2.4, 1.1, 0.3]) }
+      }, [key, COLOUR])
+      const code = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), srgb = (x) => 255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055)
+      const [told] = written.same ?? [], [over] = written.bright ?? [], from = own ? own.map(srgb) : code(written.live)
+      ok(told?.setting === 'baseColorFactor' && told.material === key.slice(key.lastIndexOf('/') + 1) && told.reached && code(told.value).every((x, i) => Math.abs(x - from[i]) <= 1), `look: the note's number for the file ${JSON.stringify({ told, own, live: written.live })}`)
+      ok(over && !over.reached && Math.max(...over.linear) === 1, 'look: a colour brighter than the file can hold is told as not reached ' + JSON.stringify(over))
+      // A ring round the middle of the picture, by the user's own hand: the same names in the material modes. And what is held
+      // on this item is in no note on the next, nor in one written while the picture shows the look before.
+      const write = async (ring) => {
+        const text = 'ring ' + Math.random()
+        await v(() => window.__studio.commands.run('notes.open'))
+        await page.locator('[data-dialog="note"] textarea').fill(text)
+        if (ring) {
+          const b = await page.locator('[data-dialog="note"] [data-hook="note-picture"] canvas').last().boundingBox(), [x, y] = [b.x + b.width / 2, b.y + b.height / 2]
+          await page.mouse.move(x - 12, y - 12)
+          await page.mouse.down()
+          await page.mouse.move(x + 12, y + 12, { steps: 4 })
+          await page.mouse.up()
+        }
+        await v(() => window.__studio.commands.run('notes.save'))
+        await page.waitForFunction((text) => window.__studio.notes.notes.some((n) => n.text === text), text)
+        return v((text) => window.__studio.notes.notes.find((n) => n.text === text), text)
+      }
+      const names = {}
+      for (const mode of ['base', 'clay', 'wire']) {
+        await v((mode) => window.__studio.commands.run('rig.mode', mode), mode)
+        names[mode] = (await write(true)).rings
+      }
+      await v(() => window.__studio.commands.run('rig.mode', 'base'))
+      ok(names.base?.[0]?.[0]?.material, 'look: the ring names what lies under it ' + JSON.stringify(names))
+      same([names.clay, names.wire], [names.base, names.base], 'look: the same names in clay and in wireframe')
+      await v(([key, colour]) => void window.__studio.shader.hold(key, colour, '#20c040'), [key, COLOUR])
+      same((await write()).tried?.length, 1, 'look: the value held, in a note on its item')
+      await v(() => window.__studio.commands.run('shader.before', true))
+      same((await write()).tried, undefined, 'look: none while the picture shows the look before')
+      await v(() => window.__studio.commands.run('shader.before', false))
+      const other = kind === 'vrm' ? GLB : 'model:' + lined.id
+      await v(() => window.__studio.ui.show('tab:materials'))
+      await onStage(other, kind === 'vrm' ? 'glb' : 'vrm')
+      const next = await write()
+      same([next.item, next.tried], [other, undefined], 'look: a value held on one item, in a note on the next')
+      await v(() => window.__studio.shader.release())
+      report.look[kind] = { materials: materials.length, rows: rows[key].length, changed: look.held }
+    }
+  }
+  if (does('unread')) {
+    // ---- unread
+    const made = unreadGlbs(), WORDS = { 'without a hand': /thiếu xương.*leftHand/, packed: /nén bằng Draco/, 'more weights': /hơn bốn xương/ }
+    const four = ['sound', 'without a hand', 'packed', 'more weights'].map((k) => ({ k, ...made[k] }))
+    const lines = () => d('[data-upload-unread] p').allTextContents()
+    await open()
+    await assets()
+    ok(await d('[data-upload-unread]').evaluate((e) => getComputedStyle(e).display !== 'none' && !e.textContent), 'unread: the place of the lines is there before the first one')
+    await d('[data-file]').setInputFiles(four.map(({ name, bytes }) => ({ name, mimeType: 'model/gltf-binary', buffer: Buffer.from(bytes) })))
+    await page.waitForFunction(() => document.querySelectorAll('[data-upload-unread] p').length === 3, null, { timeout: 5000 })
+    const before = await lines()
+    for (const { k, name } of four.slice(1)) ok(before.some((l) => l.startsWith(name + ': ') && WORDS[k].test(l)), `unread: ${k}, before the save: ${before.join(' | ')}`)
+    ok(!before.some((l) => l.startsWith('sound.glb')), 'unread: the sound one says nothing')
+    same(await d('[data-upload-unread]').evaluate((e) => [e.role, e.ariaAtomic]), ['status', 'false'], 'unread: said to a screen reader, each line alone')
+    await page.screenshot({ path: path.join(outDir, 'studio-project-models-unread.png') })
+    await save()
+    same(await lines(), [], 'unread: no line without a file that waits')
+    const saved = (await localEditor()).state.models
+    for (const { k, name } of four) {
+      const model = saved.find((m) => m.label === name)
+      ok(model, `unread: ${name} is saved`)
+      await d(`[data-asset="${model.id}"]`).click()
+      await page.waitForFunction((id) => document.querySelector(`[data-detail][data-of="${id}"] [data-compare]`), model.id, { timeout: 10000 })
+      const said = await d('[data-detail] [data-unread]').allTextContents()
+      if (WORDS[k]) ok(said.length === 1 && WORDS[k].test(said[0]), `unread: ${k}, after the save: ${said}`)
+      else same(said, [], 'unread: nothing beside the sound one')
+    }
+    // A file of 90 MB: what is read of it, and how soon the words stand there.
+    const took = await v(async (head) => {
+      const bytes = Uint8Array.from(atob(head), (c) => c.charCodeAt(0)), read = [], slice = Blob.prototype.slice
+      const file = new File([bytes, new Uint8Array(90e6 - bytes.length)], 'large.glb')
+      for (const whole of ['arrayBuffer', 'text', 'stream']) {
+        const own = Blob.prototype[whole]
+        Blob.prototype[whole] = function () { return this === file && read.push('whole'), own.call(this) }
+      }
+      Blob.prototype.slice = function (a, b) { return this === file && read.push([a, b]), slice.call(this, a, b) }
+      const box = document.querySelector('[data-upload-unread]'), t0 = performance.now(), data = new DataTransfer()
+      const there = new Promise((done) => new MutationObserver(() => box.textContent && done(performance.now() - t0)).observe(box, { childList: true }))
+      data.items.add(file)
+      document.querySelector('[data-dialog="project"]').dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data }))
+      return { ms: await Promise.race([there, new Promise((r) => setTimeout(r, 5000, 'never'))]), read }
+    }, Buffer.from(made.packed.bytes).toString('base64'))
+    const json = Buffer.from(made.packed.bytes).readUInt32LE(12)
+    same(took.read, [[0, 20], [20, 20 + json]], 'unread: twenty bytes and the description of a large file')
+    ok(took.ms < 300, `unread: the words within 300 ms (${took.ms})`)
+    report.unread = took.ms
+    await d('[data-upload] button').click()
+    same(await lines(), [], 'unread: a file left out takes its line along')
+    // A folder of packed files at once: their lines scroll, also by keyboard, and the models stay in view.
+    const box = d('[data-upload-unread]')
+    await d('[data-file]').setInputFiles([...Array(20)].map((_, i) => ({ name: `packed ${i}.glb`, mimeType: 'model/gltf-binary', buffer: Buffer.from(made.packed.bytes) })))
+    await page.waitForFunction(() => document.querySelectorAll('[data-upload-unread] p').length === 20, null, { timeout: 5000 })
+    const many = await box.evaluate((e) => ({ high: e.offsetHeight, scrolls: e.scrollHeight > e.clientHeight, tab: e.tabIndex, models: document.querySelector('[data-dialog="project"] [data-list]').parentElement.clientHeight }))
+    ok(many.high <= 100 && many.scrolls && many.tab === 0 && many.models > 150, `unread: twenty lines leave the models their room ${JSON.stringify(many)}`)
+    await page.screenshot({ path: path.join(outDir, 'studio-project-models-unread-many.png') })
+    while (await d('[data-upload] button').count()) await d('[data-upload] button').first().click()
+    same(await box.evaluate((e) => [e.childElementCount, e.hasAttribute('tabindex')]), [0, false], 'unread: nothing left to scroll')
+    // On the stage the two that cannot be shown say it in the words that stood in Assets, and nothing of a library's.
+    const [hand, packed] = ['without a hand', 'packed'].map((k) => ({ ...saved.find((m) => m.label === made[k].name), said: before.find((l) => l.startsWith(made[k].name + ': ')).slice(made[k].name.length + 2) }))
+    await open()
+    await page.waitForFunction((i) => window.__studio.characters.saved.list().includes(i), 'model:' + packed.id, { timeout: 20000 })
+    await v((i) => window.__studio.choose(i), 'model:' + hand.id)
+    const empty = page.locator('#studio [data-ui="stage-missing"]'), alert = page.locator('[data-ui="toasts"] [role="alert"]', { hasText: packed.label })
+    await empty.waitFor({ timeout: 20000 })
+    ok((await empty.textContent()).startsWith(`Không tải được VRM của ${hand.label}: ${hand.said}`), 'unread: a VRM without a hand, on the stage: ' + (await empty.textContent()))
+    await v((i) => void window.__studio.choose(i)?.catch?.(() => {}), 'model:' + packed.id)
+    await alert.waitFor({ timeout: 20000 })
+    ok((await alert.textContent()).startsWith(`Không mở được ${packed.label}: ${packed.said}`), 'unread: a packed one, chosen for the stage: ' + (await alert.textContent()))
   }
   if (does('deleted')) {
     // ---- deleted on stage: the stage goes to another item by itself, which is nothing to save, and the project keeps no

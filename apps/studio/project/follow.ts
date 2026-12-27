@@ -8,6 +8,7 @@ import { changeWords, undoAction } from './agents'
 import { projectErrorWords } from './errors'
 import { onlyLook, ownerName, shared } from './shared'
 import { followWindows, leftPlace, trackPlace, type Place } from './session'
+import { watchUnsaved } from './unsaved'
 
 export function followProject(o: {
   place: Place
@@ -23,7 +24,11 @@ export function followProject(o: {
 }) {
   const open = { label: t('Open Project'), run: () => void commands.run('project.edit') }
   if (shared()) o.toast(onlyLook() ? t('{owner} shared this project with you. Look round as you like: nothing here is saved.', { owner: ownerName() }) : t('This project is {owner}’s. What you save, {owner} has at once.', { owner: ownerName() }))
-  if (!onlyLook()) o.own(trackPlace(o.place))
+  // Who only looks has nothing to save, so the mark on the Project button never looks either.
+  if (!onlyLook()) {
+    o.own(trackPlace(o.place))
+    o.own(watchUnsaved())
+  }
   // One message at a time: the next save's takes the place of the last one's.
   let close = () => {}
   o.own(

@@ -6,6 +6,8 @@
 // Tooltip on focus and Esc, Dialog/Alert/Sheet focus trap and focus return, Menu arrows/typeahead/Esc, Context menu,
 // Command filter and Enter, Resizable arrows and aria-valuenow, task bar 1..N and Stop, the store's one write per
 // frame); axe-core finds 0 serious or critical problems on the kit page (skipped with a note when axe-core is absent).
+// On harbour (tests/lib/harbour.mjs).
+import './lib/harbour.mjs'
 import { temporary } from './lib/tmp.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -308,6 +310,15 @@ try {
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   assert.equal(await outText(page, 'menu'), 'Về frame đầu')
+  // An entry that is off with a reason is reached and read, and does nothing; the browser's own menu stays away from this one.
+  await page.click(`${sel('menu')} [data-kit-context]`, { button: 'right' })
+  await page.keyboard.press('End')
+  await page.keyboard.press('ArrowUp')
+  assert.equal(await item(), 'Viết ghi chú ở đây…Mục này không có khung xương')
+  await page.keyboard.press('Enter')
+  assert.deepEqual([await outText(page, 'menu'), await page.locator('[role=menu]').count()], ['Về frame đầu', 1])
+  assert.equal(await page.$eval('[role=menu]', (m) => m.firstElementChild.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))), false, 'the menu of the browser over that of the Studio')
+  await page.keyboard.press('Escape')
   await page.focus(`${sel('menu')} [data-kit-context]`)
   await page.keyboard.press('Shift+F10')
   report.contextMenuKey = !!(await page.$('[role=menu]'))

@@ -52,9 +52,17 @@ export interface SceneItem {
   box: [number, number, number]
 }
 
+/** The lens of a frame: its angle in degrees, and for a stage that `zooms` how many times as large it draws and the two
+ *  planes that cut the picture, in metres from the eye; left out, the stage's own. */
+export interface CameraLens {
+  fov: number
+  zoom?: number
+  near?: number
+  far?: number
+}
 /** The Studio's camera, once a frame, before the project moves anything: write the eye, the target and the lens; `each`
  *  returns the time step the project should move by (0 holds the picture). */
-export type CameraFrame = (dt: number, eye: T.Vector3, look: T.Vector3, v: { fov: number }) => boolean | void
+export type CameraFrame = (dt: number, eye: T.Vector3, look: T.Vector3, v: CameraLens) => boolean | void
 
 /** What a project contributes, each part optional. The Studio shows a workspace, a tab or a command only when the part
  *  it needs is here (and, for `practice` and `audio`, declared in project.json "capabilities"). */
@@ -77,6 +85,9 @@ export interface ProjectStage extends Contributions {
   /** The project's frame calls `frame` for its camera and `each` for the Studio's clocks; a null frame gives the camera
    *  back to the project (its Phòng tập); `each` keeps running. */
   view(frame: CameraFrame | null, each: (raw: number) => number): void
+  /** Its camera takes `zoom`, `near` and `far` of the frame's lens, not only the angle. Without perspective the Studio
+   *  stands 24 times as far away and draws 24 times as large, so a stage that does not say this never shows that view. */
+  zooms?: boolean
   /** Playback rate (0 stops time); without an argument, just read it. */
   rate(r?: number): number
   /** The page went to the back-forward cache: stop the loop and the sound. */

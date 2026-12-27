@@ -13,7 +13,7 @@
 //             says so under the field and stays open; one file imported twice gives two rows that can be told apart
 //   steps     a step already passed opens to review and back; a step ahead does not open; the stage shows the step
 //   request   Nhờ agent opens the draft, "Chép lời nhờ" makes the request (copied); the agent's begin locks the
-//             character (strip closed, rename refused, a task in ui/tasks.ts); progress shows in Tiến trình; the task's
+//             character (steps ahead closed, rename refused, a task in ui/tasks.ts); progress shows in Tiến trình; the task's
 //             Dừng puts the character back; asked again and completed, the character moves to the kind's step; a
 //             failure shows its reason until avatar.stop closes it
 //             UX8: the pane's foot has the step's one main button, on screen however long the tools are, and says
@@ -29,6 +29,8 @@
 //             of a model in another format or any other file a message says what the step takes
 // Writes <buildDir>/studio-avatar.json and studio-avatar.png.
 //   node tests/studio-avatar.mjs <buildDir>
+// On harbour (tests/lib/harbour.mjs).
+import './lib/harbour.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -110,6 +112,8 @@ try {
   assert.equal(shell.crumb, 'Xưởng nhân vật')
   assert.equal(shell.rail, 'Xưởng nhân vật')
   assert.equal(shell.api, 'mock', 'the workspace does not run on the mock API')
+  assert.equal(await v(() => window.__studio.avatar.wizard.state().available), false)
+  assert.equal(await page.locator('#studio [data-cmd="wizard.open"]').count(), 0, 'the mock has no local review store')
   assert.equal(shell.rows.length, 3, 'the mock has three characters: ' + JSON.stringify(shell.rows))
   assert(shell.rows.every((r) => r.name && r.stepText && r.thumb), 'a row without its name, step or thumbnail: ' + JSON.stringify(shell.rows))
   assert.deepEqual(shell.strip?.map((s) => s[1]), ['Nguồn', 'Ảnh', 'Kiểm mesh', 'Tỉ lệ', 'Rig', 'Biểu cảm', 'Chạy thử', 'Đã xong'], 'the strip')
@@ -290,7 +294,8 @@ try {
   await refresh()
   s = await st()
   const lockedUi = await v(() => ({
-    strip: [...document.querySelectorAll('#studio [data-ui="avatar-steps"] [data-step]')].every((b) => b.disabled),
+    // The steps already passed stay open to look at (HU8).
+    strip: [...document.querySelectorAll('#studio [data-ui="avatar-steps"] [data-step]')].every((b) => b.disabled === (b.dataset.state === 'ahead')),
     rename: window.__studio.commands.list().find((c) => c.id === 'avatar.rename').enabled,
     tasks: window.__studio.tasks.list().map((t) => t.label),
     row: document.querySelector(`#studio [data-avatar][aria-pressed="true"]`)?.dataset.job,
@@ -408,8 +413,8 @@ try {
   const says = (hasText) => page.locator('[data-hook="toast"]').filter({ hasText }).waitFor({ timeout: 5000 })
   await says('Chưa nhận ảnh: chỉ ở bước Nguồn.')
   // A model in another format, or any other file, is no broken .charakit: the message says what this step takes.
-  await drop('[data-avatar]', 'other', 'HIYUKI.glb')
-  await says('Chưa nhận HIYUKI.glb: ở bước này chỉ thả được tệp .charakit')
+  await drop('[data-avatar]', 'other', 'keeper.glb')
+  await says('Chưa nhận keeper.glb: ở bước này chỉ thả được tệp .charakit')
   await run('avatar.step', 'images')
   // Looking back: going back undoes the steps after, so it is offered, but nothing here is the page's main button.
   await run('ui.show', 'tab:step')

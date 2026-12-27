@@ -12,7 +12,7 @@ import { button, offWhy } from "./ui/button";
 import { icon } from "./ui/icons";
 import { lockWhileBusy } from "./ui/progress";
 import { effect, every, type Read } from "./ui/store";
-import { busyWhy, job } from "./ui/tasks";
+import { busy, busyWhy, job, startTask } from "./ui/tasks";
 import { tokenColour } from "./ui/token-colour";
 import { windowSize } from "../../packages/core/view-size";
 
@@ -27,6 +27,8 @@ interface RefInfo {
 interface MeasureHost {
   /** Ground point under the subject. */
   at(): T.Vector3;
+  /** How tall a subject without a skin is (m); 0 for any other. */
+  solid(): number;
   /** Changes when the subject does (item and fighter). */
   key(): string;
   /** The clip on the timeline: seconds in, none for loops and gait. */
@@ -147,10 +149,9 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
   // ---- Character height ----
   const box = new T.Box3(),
     part = new T.Box3();
-  function tallNow() {
-    const k = host.key();
-    const known = talls.get(k);
-    if (known) return known;
+  /** How high the skin of the subject reaches over its ground as it is posed now (m), on the CPU; 0 without a skin. `crown`:
+   *  only what hangs on its head, where it has one: an arm held up is no part of how tall somebody is. */
+  function reach(crown = false) {
     const at = host.at(),
       p = new T.Vector3(),
       skins: { m: T.SkinnedMesh; d: number }[] = [];
@@ -163,18 +164,47 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     if (!skins.length) return 0;
     const best = Math.min(...skins.map((s) => s.d));
     box.makeEmpty();
-    for (const { m, d } of skins) {
-      if (d > best + 1) continue;
-      // Posed, on the CPU: once per subject.
+    const near = skins.filter((s) => s.d <= best + 1);
+    if (crown) {
+      let top = -Infinity;
+      for (const { m } of near) top = Math.max(top, headTop(m));
+      if (top > at.y) return top - at.y;
+    }
+    for (const { m } of near) {
       m.computeBoundingBox();
       part.copy(m.boundingBox!).applyMatrix4(m.matrixWorld);
       box.union(part);
     }
-    const h = box.isEmpty() ? 0 : box.max.y - at.y;
+    return box.isEmpty() ? 0 : box.max.y - at.y;
+  }
+  /** The highest point of a skin that hangs on the head or on what the head carries (its hair, a hat); -Infinity without one. */
+  function headTop(m: T.SkinnedMesh) {
+    const { bones } = m.skeleton,
+      head = bones.find((b) => /head$/i.test(b.name)),
+      { skinIndex, skinWeight, position } = m.geometry.attributes;
+    if (!head || !skinIndex || !skinWeight) return -Infinity;
+    const on = bones.map((b) => {
+      for (let o: T.Object3D | null = b; o; o = o.parent) if (o === head) return true;
+      return false;
+    });
+    let top = -Infinity;
+    for (let i = 0; i < position.count; i++) {
+      let held = 0;
+      for (let k = 0; k < 4; k++) if (on[skinIndex.getComponent(i, k)]) held += skinWeight.getComponent(i, k);
+      if (held > 0.5) top = Math.max(top, m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld).y);
+    }
+    return top;
+  }
+  function tallNow() {
+    const k = host.key();
+    const known = talls.get(k);
+    if (known) return known;
+    const h = reach();
     if (h > 0.3 && h < 30) talls.set(k, h);
     return h;
   }
-  const v = new T.Vector3();
+  const v = new T.Vector3(),
+    crown = new T.Vector3();
   /** Window pixels of a world point. */
   function toScreen(p: T.Vector3) {
     v.copy(p).project(camera!);
@@ -189,6 +219,16 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
       a = toScreen(at),
       b = toScreen(v.set(at.x, at.y + m, at.z).clone());
     return Math.hypot(a[0] - b[0], a[1] - b[1]);
+  }
+  /** The figure on the picture as last drawn (window px): the ground under it, how far across its crown is (seen from above
+   *  and beside the middle that is not over the ground), and how high it is there as it is posed now; or something else of
+   *  `m` metres. Behind the camera it has no height. Null where nothing stands whose height is known. */
+  function figure(m = reach(true) || host.solid()) {
+    if (!camera || !m) return null;
+    const at = host.at(),
+      [, y, near] = toScreen(at),
+      [x, top, high] = toScreen(crown.set(at.x, at.y + m, at.z));
+    return { m, x, y, px: near < 1 && high < 1 ? Math.max(0, y - top) : 0 };
   }
 
   // ---- Drawing ----
@@ -299,7 +339,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
   }
   const live: Sample[] = [];
   // A recording of one move: the stage and, when it follows, the reference video.
-  let rec: { game: Sample[]; video: Sample[]; name: string; title: string; light: boolean; t0: number; done: (r: Result) => void; start: number; area: number | null; videoArea: number | null } | null = null;
+  let rec: { game: Sample[]; video: Sample[]; name: string; title: string; light: boolean; t0: number; done: (r: Result | null) => void; stop: AbortSignal; start: number; area: number | null; videoArea: number | null } | null = null;
   interface Result {
     name: string;
     /** The clip's name on the clip list. */
@@ -352,9 +392,17 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
   }
   function record(n: { name: string; t?: number }, m: { f: number; w: number; g: number }) {
     const r = rec!;
+    if (r.stop.aborted) return finish();
     const elapsed = performance.now() / 1000 - r.start;
     const over = n.name !== r.name || n.t === undefined || (r.game.length > 5 && n.t < r.game.at(-1)!.t - 1e-3);
     if (n.t !== undefined && n.name === r.name && !over) {
+      // Square character heights in a whole frame (the canvas): coverage in H² is the same on any framing. Measured in the first
+      // frame that is read: the one before it may be an agent's view of a hand.
+      if (!r.game.length) {
+        const hp = hPixels(),
+          frame = canvas.getBoundingClientRect();
+        r.area = hp ? (frame.width * frame.height) / (hp * hp) : null;
+      }
       r.game.push({ t: n.t, ...m });
       r.light ||= !host.dark();
       const ref = host.ref();
@@ -365,6 +413,8 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
   function finish() {
     const r = rec!;
     rec = null;
+    // Stopped: the numbers from before stand there again.
+    if (r.stop.aborted) return drawResult(), r.done(null);
     const game = read(r.game, r.area),
       video = read(r.video, r.videoArea);
     const checks = game && video
@@ -379,23 +429,25 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     r.done(lastResult);
   }
   /** Play the move on stage again and read it, with the reference video when it follows. */
-  function measureMove(): Promise<Result | null> {
-    if (rec) return Promise.resolve(null);
-    if (!host.again()) return Promise.resolve(null);
-    // Square character heights in a whole frame (the canvas): coverage in H² is the same on any framing.
-    const hp = hPixels(),
-      r = host.ref(),
-      frame = canvas.getBoundingClientRect();
-    const area = hp ? (frame.width * frame.height) / (hp * hp) : null,
-      videoArea = r?.tall ? (r.video.videoWidth * r.video.videoHeight) / (r.tall * r.tall) : null;
-    return new Promise((done) => {
+  async function measureMove(): Promise<Result | null> {
+    if (busy.peek()) return null;
+    // A job: drawn to the end of the move, whatever page is opened over it meanwhile, and no agent turns the camera under it.
+    const task = startTask(t("Measure the move"), 1);
+    try {
+      if (!host.again()) return null;
+      const r = host.ref(),
+        videoArea = r?.tall ? (r.video.videoWidth * r.video.videoHeight) / (r.tall * r.tall) : null;
       // The clip starts on the next frame: wait for it, then record.
-      requestAnimationFrame(() => {
-        const n = host.now();
-        rec = { game: [], video: [], name: n.name, title: host.title(n.name), light: false, t0: n.t ?? 0, done, start: performance.now() / 1000, area, videoArea };
-        status.textContent = t("Measuring…");
+      await new Promise(requestAnimationFrame);
+      const n = host.now();
+      status.textContent = t("Measuring…");
+      return await new Promise((done) => {
+        rec = { game: [], video: [], name: n.name, title: host.title(n.name), light: false, t0: n.t ?? 0, done, stop: task.signal, start: performance.now() / 1000, area: null, videoArea };
       });
-    });
+    } finally {
+      task.end();
+      offs();
+    }
   }
 
   // ---- Line by drag ----
@@ -480,7 +532,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
 
   function drawLineInfo() {
     const text = line ? lineText(line) : null;
-    lineInfo.textContent = text ? t("Line: {text}", { text: text.text }) : lineOn ? t("Drag on the picture to measure.") : "";
+    lineInfo.textContent = text ? t("Line: {text}", { text: text.text }) : lineOn ? t("Drag on the picture to measure. Every drag measures now: turn Measure a line off to turn or move the picture.") : "";
     setTallB.hidden = !text?.video;
     lineRow.hidden = !lineInfo.textContent;
   }
@@ -551,6 +603,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     live: (on: boolean) => ((liveOn = on), (live.length = 0), sync()),
     /** The last live reading. */
     now: () => live.at(-1) ?? null,
+    figure,
     /** One character height: metres, and window pixels where the subject stands. */
     tall: () => ({ m: +tallNow().toFixed(3), px: +hPixels().toFixed(1) }),
     move: measureMove,

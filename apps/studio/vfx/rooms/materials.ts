@@ -13,6 +13,7 @@ import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { base, catalog } from "virtual:vfx-materials";
 import { materialSource, objectStudy, shaderStudy, REFERENCE, type MaterialEntry, type SampleModule, type Study, type View } from "../adapters/material";
+import { part } from "../../ui/chunks";
 import { h } from "../../ui/dom";
 import { finds, written } from "../../ui/find";
 import type { LabHost } from "../labhost";
@@ -266,7 +267,7 @@ export function materialsRoom(): MaterialsRoom {
       /** The file of a sample, from where the plugin serves it. */
       const fetchModule = async (id: string) => {
         loaded.push(id);
-        return (await import(/* @vite-ignore */ base + id + ".js")) as SampleModule;
+        return part(() => import(/* @vite-ignore */ base + id + ".js") as Promise<SampleModule>)();
       };
       select = async (id) => {
         const a = entries.find((e) => e.id === id);

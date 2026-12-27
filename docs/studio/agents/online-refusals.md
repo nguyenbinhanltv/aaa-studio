@@ -9,7 +9,7 @@ What to do when [sending a project online](online.md) or [bringing one back](bac
 | `AGENTS_LOOK_ONLY` | The project that would change does not let agents edit. The user opens it and switches it on: **Assets**, **Agents** |
 | `DELIVERY_ELSEWHERE` | The ticket is for another project than the one you send. Look at `online` again, and ask for a new ticket |
 | `DELIVERY_LIMIT` | The two together are more than a project holds, or differ in more than 2,000 things. Say so and stop: the user takes something out first, or sends it as a new project |
-| `SEND_SHIPPED` | It comes with both Studios: ask for a ticket with its own id as `project` |
+| `SEND_SHIPPED` | It is a package, and the Studio online has it too: ask for a ticket with its own id as `project` |
 | `SEND_MANY` | More than one delivery takes. Ask the user what stays: ids go into `without`, and notes stay when `notes` is left out |
 | `SEND_CHANGED` | Something was changed at that moment: send the same call again |
 | `SITE_OLDER`, `DELIVERY_NEWER` | The server has to be updated first. Say so and stop |

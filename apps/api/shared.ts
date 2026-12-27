@@ -8,7 +8,7 @@ import { ensure, Fault, type Tx } from './db.ts'
 import { documentsOf } from './editor.ts'
 import type { Home, Row } from './home.ts'
 import { finished, modelHash } from './models.ts'
-import type { Note, Notes } from './notes.ts'
+import { historyOf, type Notes } from './notes.ts'
 import { characterRights, rightsOf } from './rights.ts'
 
 export interface Guest {
@@ -74,12 +74,12 @@ const signedBy = (notes: Notes, by: string): Notes => ({
   ...notes,
   change: (edit) =>
     notes.change((list) => {
-      const before = new Map(list.map((n) => [n.id, structuredClone(n.history ?? [])]))
+      const before = new Map(list.map((n) => [n.id, structuredClone(historyOf(n))]))
       const out = edit(list)
       for (const n of list) {
-        const old = before.get(n.id)
-        const more: NonNullable<Note['history']> = (n.history ?? []).slice(old?.length ?? 0).map((e) => ({ ...e, by }))
-        if (more.length || old?.length) n.history = [...(old ?? []), ...more]
+        if (!n.history) continue // one that another program wrote without
+        const old = before.get(n.id) ?? []
+        n.history = [...old, ...n.history.slice(old.length).map((e) => ({ ...e, by }))]
       }
       return out
     }),

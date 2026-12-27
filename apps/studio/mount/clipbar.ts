@@ -31,6 +31,7 @@ export function clipBar(o: {
   playback: ReturnType<typeof subjects>;
   motion: ReturnType<typeof studioMotion>;
   bones(): T.Bone[];
+  giveBack(): void;
   /** Where the clip list goes, and the transport. */
   list: HTMLElement;
   transport: HTMLElement;
@@ -59,6 +60,7 @@ export function clipBar(o: {
     lost,
     bones: () => o.bones(),
     rate: host.rate,
+    giveBack: o.giveBack,
     now: () => measured.now(),
     motion,
     shown: o.panes.shown("clip"),

@@ -16,11 +16,13 @@ Nothing is open. What the sweep still leaves out is listed at the end of the [au
 
 Turn Charakuru into a real Studio workspace: the kit's workflow kept exactly, the interface built on the Studio's system, data kept per project, and a finished character becoming an item of the project. Ten rounds A0–A9 in the [plan](planning/charakuru.md), approved on 2026-12-21.
 
+The [Character Wizard](planning/character-wizard.md) adds local reviews and corrections to these steps, from the source picture to opening the reviewed version in Character or Animation.
+
 ### 3. Projects and data
 
 | Milestone | Output |
 |---|---|
-| P7 | Extend the local model library with thumbnails, dependency editing, rights controls and a browsable revision history ([plan](planning/model-library.md), approved 2026-12-23) |
+| P7 | Extend the local model library with thumbnails, dependency editing, rights controls and a browsable revision history ([plan](planning/model-library.md), approved 2026-12-23; the history came with [HU14](planning/humanoit.md#hu14--go-back-to-any-save)) |
 | P8 | A standalone worker for licensed pipelines, with reports and step-by-step review |
 | P9 | Grant MCP write access when approved, separate creating from publishing ([plan](planning/agent-access.md), approved 2026-12-23). Next, [a project goes online through agents](planning/project-online.md): approved 2026-12-24; a project can be sent, and sent again with its characters and notes (AX13 to AX16); single models and the way back are next |
 | P11 | Move data in groups with reconciliation, drop redundant sources once nothing depends on them |
@@ -33,7 +35,7 @@ Turn Charakuru into a real Studio workspace: the kit's workflow kept exactly, th
 | Check import direction | `layout.mjs` blocks reverse imports by the rules in the [architecture](architecture/overview.md); the existing count of reverse imports goes to 0 |
 | Stop using `packages/core` as a catch-all | Its code moves to the right packages; no import cycles between packages |
 | One shared GPU lock | `queued.sh` and `work/.perf-lock` share one lock |
-| Organize `work/` | Each pipeline has one input folder with an owner; the cleanup of 2026-12-22 and what is left are in the [record](planning/work-cleanup.md) |
+| Organize `work/` | Each pipeline has one input folder with an owner; the cleanup of 2026-12-22 and what is left are in the cleanup record among Studio Demo's documents; the rules are in [keeping `work/` small](production/assets.md#keeping-work-small) |
 
 ### 5. Studio upgrade
 
@@ -43,7 +45,9 @@ The VFX library gets two effects 00GameDevs published since and up to 120 from a
 
 Next, approved on 2026-12-25: [film, motion check, compare and timeline](planning/studio-next.md), 13 rounds.
 
-Approved on the same day for its stages 1 and 2: the [motion library](planning/motion-library.md), poses, base motions and movesets that any character can take. Its rounds ML1a to ML12 are being built.
+Approved on the same day for its stages 1 and 2: the [motion library](planning/motion-library.md), poses, base motions and movesets that any character can take. Its rounds are ML1a to ML12; none had begun on 2026-12-26.
+
+Approved on 2026-12-26, first its priority P0 and then all of it; these priorities are not the milestones P7 to P12 above: [what the Studio takes from humanoit](planning/humanoit.md), 23 rounds HU1 to HU23, built by 2026-12-27 but for HU17, whose trial failed. The motion library comes next. The first eight: repairs, a guard over what gets into Git, exact values and views, clay, better pictures for agents, saving with a key, and a workshop that says what really happened.
 
 Suggested order: debt first, then U0 and U1 of the Studio upgrade, then P7. P8 and P9 come after P7. P11 comes last. P10, packages for the game Tu Tiên, was dropped by the user on 2026-12-23.
 

@@ -9,9 +9,10 @@ Look at the message first: the Studio says what failed and where. **Copy the det
 
 | You see | Why | Do |
 |---|---|---|
-| `Unknown file extension ".ts"`, a syntax error in a `.ts` file, or `needs Node.js 24.14 or newer, below 25` | Another version of Node runs | `node -v` must say 24.14 or a later 24. Install it, open a new terminal, run both installs again |
+| `Unknown file extension ".ts"`, a syntax error in a `.ts` file, or `needs Node.js 24.14 or newer, below 27` | Another version of Node runs | `node -v` must say 24.14 or newer, below 27. Install Node.js 26, open a new terminal, run both installs again |
 | `Cannot find package …` | One of the two sets of packages is missing | `npm ci`, then `npm --prefix apps ci --ignore-scripts`, both in the folder of the repository |
 | The address `http://localhost:5173` shows something else, or nothing | The port is taken, and Vite took the next free one | Open the address that Vite printed. Settings of the browser belong to one port, so sound and layout start fresh there |
+| A card with **This project cannot open** | A file of that package in `projects/` breaks a rule. The other projects open | The card says what is wrong and names the file, and so does the terminal. Repair it, then stop `npm run dev` and start it again. [What the messages mean](/docs/contracts/project#errors) |
 | **That project is not here. Choose one from the list.** | The link names a project of another store or computer | Choose from the list, or start with the `AAA_HOME` that holds it |
 
 In PowerShell write `npm.cmd` in place of `npm`.
@@ -51,7 +52,7 @@ A backup that says `WRITER_BUSY` often meets an agent: its server keeps the stor
 | It runs, but at a few frames a second | The browser draws without the graphics card. The line `GPU` or the browser's own GPU page names a software renderer, such as SwiftShader or llvmpipe | The same. On a laptop with two graphics cards give the browser the fast one |
 | Slow with a real graphics card | The picture is large, or the item is heavy | In **Scene**, set **Sharpness: 75%** and turn Bloom off. **Performance** shows draw calls and triangles. Close other tabs with a Studio in them |
 | It fails at another step | One item or file breaks | Press **Reload**, then the link **Open with a light item** |
-| The stage is empty and a card names a file | The model is not on this computer | For HIYUKI this is expected: her model is private. [Add one of your own](/docs/start/first-project) |
+| The stage is empty and a card names a file | The model is not on this computer | Choose **Open Assets** and add the file that the card names, or [a model of your own](/docs/start/first-project) |
 
 ## A model is refused
 
@@ -62,7 +63,7 @@ A backup that says `WRITER_BUSY` often meets an agent: its server keeps the stor
 | **… it is too complex for the Studio to open. …** | Export fewer nodes or clips |
 | **Not accepted: …** | Only GLB and VRM, at most 90 MB each |
 | It is accepted, but huge, tiny or lying down | Work in metres, apply scale and rotation, and export with +Y up |
-| It is gone after a reload | It was never saved. Choose **Save the project** in **Assets** |
+| It is gone after a reload | It was never saved. Press Ctrl+S, or choose **Save the project** in **Assets**. A dot on **Project** says that something is not saved |
 
 A file that is left out does not stop the others: they are saved. More on models in [Optimize a model](/docs/pipeline/optimize).
 
@@ -72,6 +73,7 @@ A file that is left out does not stop the others: they are saved. More on models
 |---|---|
 | Knows no `studio_start` | It is not connected. Run `node tools/studio/connect.mjs`, then start a **new** conversation |
 | Was connected before you moved the repository | Run the command in the new place, with `--replace` |
+| Says that AAA Studio needs Node.js 24.14 or newer, below 27 | Install Node.js 26 and run `node tools/studio/connect.mjs` again with it. In the folder of the repository the agent takes the first `node` in your PATH |
 | Says that the packages of `apps/` are not installed | `npm --prefix apps ci --ignore-scripts`, then start its program again |
 | Says that it may only look | In **Assets**, **Agents**, switch on **May edit**. It counts at once, for this project |
 | Finds no open window | Switch on **Let an agent use this window** in the same place. Three windows at most |

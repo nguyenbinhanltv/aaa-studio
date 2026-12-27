@@ -14,7 +14,7 @@ The study covers every feature a person or an agent reaches in the Studio on `ma
 | B. Characters | **Nhân vật**: item tree, Sổ nhân vật, Rig, Vật liệu, LOD, Hiệu năng; local models and **Tài nguyên**; **Xưởng nhân vật**: the seven steps, VRM versions, Đã xong, agent requests | `apps/studio/{tree,inspect,rig,perf,perfhud,weapons,vrm-stand}.ts`, `apps/studio/characters/`, `apps/studio/avatar/`, `packages/avatar/` |
 | C. Animation | **Hoạt ảnh**: clip list, transport row, timeline, camera and Xoay, Tham khảo (reference video), Soi clip, Chuyển động, Số đo, replay | `apps/studio/{timeline,camera,refvideo,motion,measure,replay,compare,stage}.ts`, `apps/studio/stagekit/`, `packages/animation/` |
 | D. Effects | **Kỹ năng VFX**: move list, Shader, Kỹ năng, So sánh, Hồ sơ (dossier) and VFX jobs; **Thư viện VFX**: test rooms, test sources, the 98 reference effects | `apps/studio/vfx/`, `apps/studio/{shaderlab,skill-viewer}.ts`, `packages/vfx/` |
-| E. Sound and practice | **Thư viện SFX**: sound list, Âm đang chọn, Đo âm; the volume panel and mute; **Phòng tập**: fighter, opponent, Tacet Construct, stand-in, HUD, test backdrop, `?qa` | `apps/studio/sfx/`, `packages/audio/`, `apps/studio/arenas/`, `projects/studio-demo/content/` |
+| E. Sound and practice | **Thư viện SFX**: sound list, Âm đang chọn, Đo âm; the volume panel and mute; **Phòng tập**: fighter, opponent, Tacet Construct, stand-in, HUD, test backdrop, `?qa` | `apps/studio/sfx/`, `packages/audio/`, `apps/studio/arenas/`, *projects/studio-demo/content/* |
 
 ### What each feature gets
 
@@ -69,7 +69,7 @@ Small fixes for wrong output. Each is effort S.
 | U0.5 | Workshop safety: **Xuất VRM** needs an author, **Hoàn tất** asks first, **Chép lời nhờ** copies only after the server accepts | Each case has a test | B Shell L1, Requests L1 |
 | U0.6 | The Hit-stop lane label shows | The lane's name is readable at 1920 (`dock.css`) | C Lanes UI 1, shots V2 |
 | U0.7 | `scene.backdrop` goes through `allowedKey` | Đấu trường cũ cannot be set outside Phòng tập | C Stage L2 |
-| U0.8 | Fix the two docs check errors already on `main` | `node tools/test/docs.mjs` reports 0 wrong (`docs/production/huyet-hoa.md`, the glossary's old fight path) | E-X6 |
+| U0.8 | Fix the two docs check errors already on `main` | `node tools/test/docs.mjs` reports 0 wrong (*docs/production/huyet-hoa.md*, the glossary's old fight path) | E-X6 |
 
 ### U1 · Feedback and safety
 
@@ -106,7 +106,7 @@ Replaced by the rounds of the [interface redesign](studio-redesign.md) (approved
 | U3.2 | **Transport with the scrub first**: at 1366 the scrub takes at least 40% of the row; the shots become one select; speed, Lặp and Tại chỗ go into a compact group; a typed frame field | The scrub is ≥ 300 px at 1366x768 | S–M | C Transport UI 1, C-X9 |
 | U3.3 | **Dòng thời gian that scrubs**: the ruler and lanes scrub with the pointer and arrows; empty lanes collapse | Clicking the ruler seeks; an idle clip shows no empty combat lanes | S–M | C Lanes UI 1–2 |
 | U3.4 | **Tools reachable at 1366x768**: a visible handle or count on the closed bottom panel, Soi clip earlier in Hoạt ảnh, a workspace-specific default tab (not Ghi chú) | Each animation tool opens in one action from the default layout | S | C-X9, shots G5, A3 |
-| U3.5 | **Leftover game strings in Vietnamese**: the fight notices, BREAK, PARRY, DODGE, "Lv.", the volume layer's labels, a Vietnamese `aria-label` and `aria-pressed` on `#mute`; `tests/practice.mjs` checks the new text | No English text in Phòng tập or the volume layer; axe passes | S | E-X1, A Accessibility |
+| U3.5 | **Leftover game strings in Vietnamese**: the fight notices, BREAK, PARRY, DODGE, "Lv.", the volume layer's labels, a Vietnamese `aria-label` and `aria-pressed` on `#mute`; *projects/studio-demo/tests/browser/practice.mjs* checks the new text | No English text in Phòng tập or the volume layer; axe passes | S | E-X1, A Accessibility |
 | U3.6 | **Bảng âm lượng on the kit**: one name, kit sliders with number fields, dragging never unmutes, Lời thoại and Nhạc buses | The layer has no game markup; dragging Tổng while muted stays muted | M | E Volume L1–L4, UI 3–5 |
 | U3.7 | **Phòng tập panel**: one switch for boss attacks (the opponent chip), the opponent saved per project, an "Đấu sĩ vào trận" list that says what will fight, wider cards, a real button for Đặt lại, HUD bars on every backdrop | Screenshots P1–P5 are fixed; the chip and T cannot disagree | M | E Practice L1–L3, UI 1–3 |
 | U3.8 | **Thư viện VFX layout**: room controls in a Thuộc tính tab, the open room marked, topics instead of lab codes, Vietnamese names for the 81 English cards | Screenshots L1–L3 are fixed | M | D Rooms UI 1–4, Library UI 1 |

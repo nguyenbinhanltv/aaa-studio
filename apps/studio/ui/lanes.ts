@@ -128,6 +128,7 @@ export function timelineLanes(
   const scrub = slider({
     label: t("Time on the timeline (frame)"),
     look: "native",
+    seeks: true,
     min: 0,
     max: 1,
     step: 1,

@@ -8,10 +8,10 @@ Third-party code kept byte for byte. Nothing here is Vesper's own work, and noth
 file, and `manifest.json` lists each file's name, category, length, page and sha256.
 
 - **Where it came from:** moved unchanged from `.agents/skills/aaa-combat-vfx/assets/library/00gamedevs/` (tag
-  `vfx-library-frozen`) in Studio v2 loop V3, 2026-12-19. `git diff -M100% --name-status vfx-library-frozen HEAD -- vendor`
-  shows every file as `R100`, except those 00GameDevs changed or added since: `ice-shard.js` (a new version),
-  `rainbow-flame.js` and `precision-sword-rain.js`, taken from the site's catalogue `82ae71c9…` on 2026-12-23, and
-  `manifest.json`. `tests/lib/frozen.mjs` names them.
+  `vfx-library-frozen`) in Studio v2 loop V3, 2026-12-19, except those 00GameDevs changed or added since: `ice-shard.js` (a
+  new version), `rainbow-flame.js` and `precision-sword-rain.js`, taken from the site's catalogue `82ae71c9…` on 2026-12-23,
+  and `manifest.json`. `tests/fixtures/vfx-sealed.json` holds the SHA-256 of every file as it was sealed, and of those four
+  under `later`.
 - **How it is used:** the Studio's reference shelf loads one file at a time with `import()` and draws it in its own room
   (`apps/studio/vfx/library.ts`, `apps/studio/vfx/adapters/vendor.ts`). Each one is labelled "Tham khảo, không phải hiệu ứng
   của dự án này" (reference, not an effect of this project). None is attached to a character's kit.
@@ -20,7 +20,8 @@ file, and `manifest.json` lists each file's name, category, length, page and sha
   none into the build. The user said on 2026-12-23 that the site's effects may be distributed; the hosted Studio
   (`apps/host/server.ts`, behind its login) serves them the same way, and not the material samples.
 - **Do not edit these files.** `.gitattributes` keeps them out of line-ending conversion. A changed byte stops the dev
-  server and the build. To update one, replace the file and its sha256 in `manifest.json` together, in a commit of its own.
+  server and the build. To update one, replace the file, its sha256 in `manifest.json` and its
+  line in `tests/fixtures/vfx-sealed.json` (under `later`) together, in a commit of its own.
 - **Check:** `node tests/vfx-vendor.mjs [buildDir]`.
 
 ## eteru/
@@ -47,7 +48,8 @@ which those 38 give back once shared.js's body is put in place of their import l
 shader pages to definitions that ship with three.
 
 - **Where it came from:** moved unchanged from `.agents/skills/aaa-combat-vfx/assets/library/materials/exports/` and its
-  two JSON files (tag `vfx-library-frozen`) in Studio v2 loop V9, 2026-12-20. Every file shows as `R100`.
+  two JSON files (tag `vfx-library-frozen`) in Studio v2 loop V9, 2026-12-20. `tests/fixtures/vfx-sealed.json`
+  holds the SHA-256 of each.
 - **How it is used:** the Studio's room **Mẫu vật liệu** (material samples) (`apps/studio/vfx/rooms/materials.ts`,
   `apps/studio/vfx/adapters/material.ts`) loads one sample at a time with `import()`, labelled "Tham khảo, không phải hiệu
   ứng của dự án này". None is attached to a character's kit.

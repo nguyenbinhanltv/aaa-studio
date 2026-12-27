@@ -1,9 +1,10 @@
 // Studio v3, round W1: the `workspaces` part of tests/studio-ui.mjs (node tests/studio-ui.mjs <buildDir> workspaces).
-// The seven workspaces of the rail and their contracts (apps/studio/workspaces.ts), at 1366x768:
-//   rail      seven tabs in three named groups (UX4: Tạo hình, Diễn và đánh, Thư viện), each with its icon and its name:
-//             written beside it once "Chữ ở thanh bên" is on, and not cut; the tooltip's before that. Alt+1..7 open
-//             them in the user's order (Nhân vật, Xưởng nhân vật, Hoạt ảnh, Kỹ năng VFX, Thư viện SFX, Thư viện VFX,
-//             Phòng tập)
+// The workspaces of the rail and their contracts (apps/studio/workspaces.ts), at 1366x768, on harbour: six of the seven, as
+// it has no Training room (the Phòng tập's contract and controls: projects/studio-demo/tests/browser/studio-ui.mjs):
+//   rail      six tabs in three named groups (UX4: Tạo hình, Diễn và đánh, Thư viện), each with its icon and its name:
+//             written beside it once "Chữ ở thanh bên" is on, and not cut; the tooltip's before that. Alt+1..6 open
+//             them in the user's order (Nhân vật, Xưởng nhân vật, Hoạt ảnh, Kỹ năng VFX, Thư viện SFX, Thư viện VFX);
+//             Alt+7, the Phòng tập's, opens nothing
 //   contract  in each workspace (__studio.ui.workspace()): the browser shows exactly the parts its contract names, the
 //             inspector and dock tabs that show are its contract's, and the tree lists every row of its kinds and no
 //             other (weapons only in Nhân vật, cutscenes only in Hoạt ảnh, no tree in Thư viện SFX or VFX); Hoạt ảnh
@@ -18,28 +19,26 @@
 //             Thư viện SFX lists its sounds (Studio v3 W5; tests/studio-sfx.mjs checks the list)
 //   picker    (Studio v3 W4) Hoạt ảnh has a one-row picker over its clip list and no tree: it lists exactly the
 //             items of its kinds, grouped as the tree is; choosing each character and boss in it puts that item on stage
-//             and changes the clip list (Tạ Hồi Yến, whose private VRM this project does not have, empties it); an item of another kind on stage (a weapon) shows under "Đang mở", also on a
-//             page opened on ?ws=animation&item=w:xuyen-vu; a cutscene in it plays (none since R0: the count is recorded)
+//             and changes the clip list (the harbourmaster, whose private file no copy of the repository has, and the
+//             crane, which has moves and no clip, empty it); an item of another kind on stage (a weapon) shows under
+//             "Đang mở", also on a page opened on ?ws=animation&item=w:boathook; a cutscene in it plays (harbour has
+//             none: the count is recorded)
 //   split     (Studio v3 W6) Kỹ năng VFX and Thư viện VFX share no tab (other than those of every workspace, Ghi chú
 //             and Hiệu năng) and no button: in the browser (tree rows aside) and in each of their own inspector and dock
 //             tabs, buttons told apart by command and words. The rooms, the Twin Casts and the test sources are the
 //             library's; the move list is the Kỹ năng VFX's
-//   practice  (Studio v3 W7) the Phòng tập's browser is its practice controls, not the tree: the fighter (the stand-in,
-//             "Đấu thủ tạm", since 2026-12-21), the opponent chips (Hình nộm, Tacet đánh trả), "Điều khiển trực
-//             tiếp", Cho boss đánh and Đặt lại trận đấu, the "HUD trận đấu" switch and the arena row, every one a known
-//             command, none of them in the Cảnh layer; its Kiểm thử tab is the first; the switch takes #hud out of the
-//             page and puts it back
-//   keys      F6 reaches the browser in Thư viện SFX (its list has buttons); Ctrl+K lists the seven workspaces
-//   links     restore({ws}) takes ids, labels with or without marks and old names (library, practice, vrm), and skips
-//             a name it does not know; a page opened on ?ws=library is in Thư viện VFX, one on ?ws=vrm in Xưởng
-//             nhân vật, and link() from Thư viện SFX opens Thư viện SFX
+//   keys      F6 reaches the browser in Thư viện SFX (its list has buttons); Ctrl+K lists the six workspaces
+//   links     restore({ws}) takes ids, labels with or without marks and old names (library, vrm), and skips a name
+//             it does not know and a workspace the project does not have (practice); a page opened on ?ws=library is
+//             in Thư viện VFX, one on ?ws=vrm in Xưởng nhân vật, and link() from Thư viện SFX opens Thư viện SFX
 // Writes <buildDir>/studio-ui-workspaces.json and one picture per workspace next to it.
 import { demoURL } from './demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 
-const ORDER = [
+/** Every workspace, in the order of Alt+1..7. */
+export const ORDER = [
   ['character', 'Nhân vật'],
   ['charakuru', 'Xưởng nhân vật'],
   ['animation', 'Hoạt ảnh'],
@@ -48,8 +47,76 @@ const ORDER = [
   ['library', 'Thư viện VFX'],
   ['arena', 'Phòng tập'],
 ]
+/** Those of a project without a Training room. */
+const OFFERED = ORDER.filter(([id]) => id !== 'arena')
 /** UX5: where the transport row shows; "effect" is only while an effect or a room is on it, or (UX13) a fighter of the project's in Phòng tập. */
 const TRANSPORT = { character: 'always', charakuru: 'never', animation: 'always', vfx: 'always', sfx: 'never', library: 'effect', arena: 'effect' }
+
+/** What a workspace shows, beside its contract. */
+export const look = (page) => page.evaluate(() => {
+  const shown = (n) => n.checkVisibility()
+  const browser = document.querySelector('#studio [data-ui="browser"]')
+  const parts = [...browser.querySelectorAll('[data-hook="browser-column"] > [data-part]')].filter(shown).map((n) => n.dataset.part)
+  const rows = [...browser.querySelectorAll('[data-hook="tree-item"][data-item]')]
+  const tabs = (where) => [...document.querySelectorAll(`#studio [data-ui="${where}"] [role="tablist"] [role="tab"]`)].filter(shown).map((t) => t.dataset.ui.replace(/^\w+:/, ''))
+  const coming = [...browser.querySelectorAll('.st-coming')].filter(shown)
+  return {
+    contract: window.__studio.ui.workspace(),
+    parts,
+    rows: rows.filter(shown).map((b) => [b.dataset.item, b.dataset.kind]),
+    all: rows.map((b) => [b.dataset.item, b.dataset.kind]),
+    inspector: tabs('inspector'),
+    dock: tabs('dock'),
+    crumb: document.querySelector('#studio [data-hook="crumb"]')?.textContent,
+    page: document.title,
+    row: shown(document.querySelector('#studio [data-ui="transport"]')),
+    coming: coming.map((c) => ({ text: c.textContent.replace(/\s+/g, ' ').trim(), buttons: [...c.querySelectorAll('button')].map((b) => b.dataset.cmd), code: c.querySelector('code')?.textContent ?? null })),
+    ck: (() => {
+      const old = !!document.querySelector('#studio .st-vrm-slot, #studio .st-vrm, #studio .st-ck-panel, #studio .st-ck-dev')
+      const vp = document.querySelector('#studio [data-ui="viewport"]')
+      return {
+        old,
+        rows: [...browser.querySelectorAll('[data-avatar]')].filter(shown).map((r) => r.querySelector('[data-hook="avatar-name"]')?.textContent),
+        chosen: browser.querySelector('[data-avatar][aria-pressed="true"] [data-hook="avatar-name"]')?.textContent ?? null,
+        strip: shown(vp.querySelector('[data-ui="avatar-steps"]')),
+        frame: shown(vp.querySelector('[data-ui="avatar-frame"]')),
+        name: document.querySelector('#studio [data-hook="title"] strong')?.textContent,
+      }
+    })(),
+    none: [...browser.querySelectorAll('[data-hook="tree-none"]')].some(shown),
+    picker: [...browser.querySelectorAll('[data-hook="picker"] select optgroup')].filter(() => shown(browser.querySelector('[data-hook="picker"]')))
+      .map((g) => [g.label, [...g.querySelectorAll('option')].map((o) => o.value)]),
+  }
+})
+/** Its contract's parts, tabs and rows, and no others. */
+export function meets(id, label, p, itemName) {
+  const c = p.contract
+  assert.equal(c.id, id, 'ui.workspace() is not ' + id)
+  assert.equal(p.crumb, label, 'the browser is not headed ' + label)
+  // The browser's own tab: the item first where the workspace shows one, then the workspace, the product last.
+  const shows = ['character', 'animation', 'vfx'].includes(id)
+  assert.equal(p.page, (shows ? itemName + ' · ' : '') + label + ' · AAA Studio', "the name of the browser's tab in " + label)
+  // UX5: the transport row, by the contract; without it the picture takes its 40 px.
+  assert.equal(c.transport, TRANSPORT[id], id + ': the contract\'s transport')
+  assert.equal(p.row, c.transport === 'always', `${id}: the transport row ${p.row ? 'shows' : 'is hidden'}`)
+  assert.deepEqual(p.parts, [...c.browser], id + ': the browser shows other parts than its contract')
+  assert.deepEqual(p.inspector, [...c.inspector], id + ': the inspector tabs are not the contract\'s')
+  assert.deepEqual(p.dock, [...c.dock], id + ': the dock tabs are not the contract\'s')
+  assert(['light', 'dark'].includes(c.stage), id + ': no stage mode')
+  assert(!p.ck.old, id + ': the old workshop\'s panel or notice shows')
+  if (id !== 'charakuru') assert(!p.ck.strip && !p.ck.frame && !p.ck.rows.length, id + ': Xưởng nhân vật shows outside its workspace')
+  if (c.browser.includes('tree')) {
+    const want = p.all.filter(([, k]) => c.items.includes(k)).map((r) => r[0])
+    assert.deepEqual(p.rows.map((r) => r[0]), want, id + ': the tree does not list exactly the rows of ' + c.items.join(', '))
+    assert(want.length > 0 && !p.none, id + ': an empty tree')
+  } else assert.equal(p.rows.length, 0, id + ': tree rows show without a tree')
+  // Studio v3 W4: the picker lists the stage items of the workspace's kinds (the tree's rows less its dev rows).
+  if (c.browser.includes('picker')) {
+    const want = p.all.filter(([item, k]) => c.items.includes(k) && !/^(skill|t):/.test(item)).map((r) => r[0])
+    assert.deepEqual(p.picker.filter(([g]) => g !== 'Đang mở').flatMap(([, ids]) => ids), want, id + ': the picker does not list exactly the items of ' + c.items.join(', ') + ': ' + JSON.stringify(p.picker))
+    assert(want.length > 0, id + ': an empty picker')
+  } else assert.equal(p.picker.length, 0, id + ': a picker shows outside its contract')
+}
 
 export async function workspaces({ open, browser, base, outDir, errors }) {
   const report = { workspaces: {} }
@@ -61,14 +128,14 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
   const ws = () => ev(() => document.querySelector('#studio').dataset.ws)
 
   // ---- rail ----
-  const RAIL = [['Tạo hình', 'character', 'charakuru'], ['Diễn và đánh', 'animation', 'vfx', 'arena'], ['Thư viện', 'sfx', 'library']]
-  const bare = await ev(() => [...document.querySelectorAll('#studio [data-ui="rail"] [role="tab"]')].map((t) => ({ name: t.getAttribute('aria-label'), title: t.title, text: !!t.querySelector('[data-hook="rail-label"]')?.checkVisibility() })))
+  const RAIL = [['Tạo hình', 'character', 'charakuru'], ['Diễn và đánh', 'animation', 'vfx'], ['Thư viện', 'sfx', 'library']]
+  const bare = await ev(() => [...document.querySelectorAll('#studio [data-ui="rail"] [role="tab"]:not([hidden])')].map((t) => ({ name: t.getAttribute('aria-label'), title: t.title, text: !!t.querySelector('[data-hook="rail-label"]')?.checkVisibility() })))
   report.bareRail = bare
   assert(bare.every((r) => r.name && r.title.includes(r.name) && !r.text), 'the rail at 1366 px shows no icon only, or an icon without a name: ' + JSON.stringify(bare))
   await ev(() => window.__studio.commands.run('rail.labels')); await wait(120)
   const rail = await ev(() => {
     const rr = document.querySelector('#studio [data-ui="rail"]').getBoundingClientRect()
-    return [...document.querySelectorAll('#studio [data-ui="rail"] [role="tab"]')].map((t) => {
+    return [...document.querySelectorAll('#studio [data-ui="rail"] [role="tab"]:not([hidden])')].map((t) => {
       const label = t.querySelector('[data-hook="rail-label"]'), tr = t.getBoundingClientRect(), range = document.createRange()
       range.selectNodeContents(label)
       const lr = range.getBoundingClientRect()
@@ -86,123 +153,31 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
   const byAlt = []
   for (let n = 1; n <= 7; n++) { await page.keyboard.press('Alt+' + n); await wait(150); byAlt.push(await ws()) }
   report.alt = byAlt
-  assert.deepEqual(byAlt, ORDER.map(([id]) => id), 'Alt+1..7: ' + byAlt)
+  assert.deepEqual(byAlt, [...OFFERED.map(([id]) => id), 'library'], 'Alt+1..7: ' + byAlt)
 
   // ---- contract, per workspace ----
   await ev(() => window.__studio.ui.show('panel:browser')); await wait(120)
-  const look = () => ev(() => {
-    const shown = (n) => n.checkVisibility()
-    const browser = document.querySelector('#studio [data-ui="browser"]')
-    const parts = [...browser.querySelectorAll('[data-hook="browser-column"] > [data-part]')].filter(shown).map((n) => n.dataset.part)
-    const rows = [...browser.querySelectorAll('[data-hook="tree-item"][data-item]')]
-    const tabs = (where) => [...document.querySelectorAll(`#studio [data-ui="${where}"] [role="tablist"] [role="tab"]`)].filter(shown).map((t) => t.dataset.ui.replace(/^\w+:/, ''))
-    const coming = [...browser.querySelectorAll('.st-coming')].filter(shown)
-    return {
-      contract: window.__studio.ui.workspace(),
-      parts,
-      rows: rows.filter(shown).map((b) => [b.dataset.item, b.dataset.kind]),
-      all: rows.map((b) => [b.dataset.item, b.dataset.kind]),
-      inspector: tabs('inspector'),
-      dock: tabs('dock'),
-      crumb: document.querySelector('#studio [data-hook="crumb"]')?.textContent,
-      page: document.title,
-      row: shown(document.querySelector('#studio [data-ui="transport"]')),
-      coming: coming.map((c) => ({ text: c.textContent.replace(/\s+/g, ' ').trim(), buttons: [...c.querySelectorAll('button')].map((b) => b.dataset.cmd), code: c.querySelector('code')?.textContent ?? null })),
-      ck: (() => {
-        const old = !!document.querySelector('#studio .st-vrm-slot, #studio .st-vrm, #studio .st-ck-panel, #studio .st-ck-dev')
-        const vp = document.querySelector('#studio [data-ui="viewport"]')
-        return {
-          old,
-          rows: [...browser.querySelectorAll('[data-avatar]')].filter(shown).map((r) => r.querySelector('[data-hook="avatar-name"]')?.textContent),
-          chosen: browser.querySelector('[data-avatar][aria-pressed="true"] [data-hook="avatar-name"]')?.textContent ?? null,
-          strip: shown(vp.querySelector('[data-ui="avatar-steps"]')),
-          frame: shown(vp.querySelector('[data-ui="avatar-frame"]')),
-          name: document.querySelector('#studio [data-hook="title"] strong')?.textContent,
-        }
-      })(),
-      none: [...browser.querySelectorAll('[data-hook="tree-none"]')].some(shown),
-      picker: [...browser.querySelectorAll('[data-hook="picker"] select optgroup')].filter(() => shown(browser.querySelector('[data-hook="picker"]')))
-        .map((g) => [g.label, [...g.querySelectorAll('option')].map((o) => o.value)]),
-    }
-  })
   const itemName = await ev(() => document.querySelector('#studio [data-hook="title"] strong').textContent)
-  for (const [id, label] of ORDER) {
+  for (const [id, label] of OFFERED) {
     // Where the bottom panel holds no tool each workspace has its own choice: asked for in each.
     await ev((id) => (window.__studio.ui.show('ws:' + id), window.__studio.ui.show('panel:dock')), id); await wait(250)
-    const p = await look()
+    const p = await look(page)
     const c = p.contract
     report.workspaces[id] = { parts: p.parts, rows: p.rows.map((r) => r[0]), picker: p.picker, inspector: p.inspector, dock: p.dock, stage: c.stage, items: c.items, coming: p.coming, ck: p.ck }
     say(id.padEnd(9), 'parts', p.parts.join(','), '· rows', p.rows.length, '· inspector', p.inspector.join(', '), '· dock', p.dock.join(', '), '· stage', c.stage)
-    assert.equal(c.id, id, 'ui.workspace() is not ' + id)
-    assert.equal(p.crumb, label, 'the browser is not headed ' + label)
-    // The browser's own tab: the item first where the workspace shows one, then the workspace, the product last.
-    const shows = ['character', 'animation', 'vfx'].includes(id)
-    assert.equal(p.page, (shows ? itemName + ' · ' : '') + label + ' · AAA Studio', "the name of the browser's tab in " + label)
-    // UX5: the transport row, by the contract; without it the picture takes its 40 px.
-    assert.equal(c.transport, TRANSPORT[id], id + ': the contract\'s transport')
-    assert.equal(p.row, c.transport === 'always', `${id}: the transport row ${p.row ? 'shows' : 'is hidden'}`)
-    assert.deepEqual(p.parts, [...c.browser], id + ': the browser shows other parts than its contract')
-    assert.deepEqual(p.inspector, [...c.inspector], id + ': the inspector tabs are not the contract\'s')
-    assert.deepEqual(p.dock, [...c.dock], id + ': the dock tabs are not the contract\'s')
-    assert(['light', 'dark'].includes(c.stage), id + ': no stage mode')
-    assert(!p.ck.old, id + ': the old workshop\'s panel or notice shows')
-    if (id !== 'charakuru') assert(!p.ck.strip && !p.ck.frame && !p.ck.rows.length, id + ': Xưởng nhân vật shows outside its workspace')
-    if (c.browser.includes('tree')) {
-      const want = p.all.filter(([, k]) => c.items.includes(k)).map((r) => r[0])
-      assert.deepEqual(p.rows.map((r) => r[0]), want, id + ': the tree does not list exactly the rows of ' + c.items.join(', '))
-      assert(want.length > 0 && !p.none, id + ': an empty tree')
-    } else assert.equal(p.rows.length, 0, id + ': tree rows show without a tree')
-    // Studio v3 W4: the picker lists the stage items of the workspace's kinds (the tree's rows less its dev rows).
-    if (c.browser.includes('picker')) {
-      const want = p.all.filter(([item, k]) => c.items.includes(k) && !/^(skill|t):/.test(item)).map((r) => r[0])
-      assert.deepEqual(p.picker.filter(([g]) => g !== 'Đang mở').flatMap(([, ids]) => ids), want, id + ': the picker does not list exactly the items of ' + c.items.join(', ') + ': ' + JSON.stringify(p.picker))
-      assert(want.length > 0, id + ': an empty picker')
-    } else assert.equal(p.picker.length, 0, id + ': a picker shows outside its contract')
+    meets(id, label, p, itemName)
     await page.screenshot({ path: path.join(outDir, `studio-ui-workspaces-${id}.png`) })
   }
   const W = report.workspaces
   const kinds = (id) => new Set(W[id].rows.map((r) => (r.startsWith('w:') ? 'weapon' : r.startsWith('s:') ? 'cutscene' : 'other')))
-  assert(!kinds('animation').has('weapon') && !kinds('character').has('cutscene') && !kinds('vfx').has('weapon') && !kinds('arena').has('weapon'), 'weapons or cutscenes out of place: ' + JSON.stringify(W))
+  assert(!kinds('animation').has('weapon') && !kinds('character').has('cutscene') && !kinds('vfx').has('weapon'), 'weapons or cutscenes out of place: ' + JSON.stringify(W))
   assert.notDeepEqual(W.animation.rows, W.character.rows, 'Hoạt ảnh and Nhân vật list the same rows')
   assert(W.animation.parts.includes('clips') && W.vfx.parts.includes('moves') && W.library.parts.includes('rooms'), 'clips, moves or rooms out of place')
   assert.deepEqual(W.animation.parts, ['picker', 'clips'], 'Hoạt ảnh: the picker over the clip list, and no tree')
 
-  // ---- practice: the Phòng tập's browser (Studio v3 W7) ----
-  {
-    await ev(() => window.__studio.ui.show('ws:arena')); await wait(300)
-    const pp = await ev(() => {
-      const root = document.querySelector('#studio [data-ui="browser"] [data-part="practice"]')
-      const shown = [...root.querySelectorAll('button')].filter((b) => b.checkVisibility())
-      const scene = document.querySelector('#studio [data-ui="panel:scene"]')
-      return {
-        heads: [...root.querySelectorAll('h3')].map((n) => n.textContent),
-        fighter: root.querySelector('[data-fighter][aria-pressed="true"] strong')?.textContent,
-        opponents: [...root.querySelectorAll('[data-opponent]')].filter((b) => b.checkVisibility()).map((b) => b.dataset.opponent),
-        cmds: [...new Set(shown.map((b) => b.dataset.cmd))],
-        unknown: shown.filter((b) => !window.__studio.commands.has(b.dataset.cmd ?? '')).map((b) => b.textContent.trim()),
-        inScene: ['#test', '#reset', '[data-opponent]', '[data-hook="backdrop"]', '[data-act="practice"]'].filter((q) => scene?.querySelector(q)),
-        firstTab: document.querySelector('#studio [data-ui="inspector"] [role="tab"][aria-selected="true"]')?.textContent.trim(),
-      }
-    })
-    await page.click('#studio [data-part="practice"] [data-act="hud"]'); await wait(150)
-    const hudOff = await ev(() => !!document.getElementById('hud'))
-    await page.click('#studio [data-part="practice"] [data-act="hud"]'); await wait(150)
-    pp.hud = [hudOff, await ev(() => !!document.getElementById('hud'))]
-    report.practice = pp
-    say('practice', JSON.stringify(pp))
-    assert.deepEqual(pp.heads, ['Đấu sĩ vào trận', 'Đối thủ', 'Trận đấu', 'Phông thử'], 'the Phòng tập browser: ' + JSON.stringify(pp))
-    assert.equal(pp.fighter, 'Đấu thủ tạm', 'the fighter')
-    assert.deepEqual(pp.opponents, ['dummy', 'tacet'], 'the opponents')
-    for (const c of ['practice.enter', 'practice.opponent', 'practice.hud', 'practice.standIn', 'fight.reset', 'arena.neutral', 'arena.ink', 'arena.legacy']) assert(pp.cmds.includes(c), 'no ' + c + ' in the Phòng tập browser: ' + pp.cmds)
-    assert.deepEqual(pp.unknown, [], 'buttons without a known command')
-    assert.deepEqual(pp.inScene, [], 'fight controls in the Cảnh layer')
-    assert.equal(pp.firstTab, 'Kiểm thử', 'the Phòng tập does not open on Kiểm thử')
-    assert.deepEqual(pp.hud, [false, true], 'HUD trận đấu does not take #hud out and back')
-  }
-
   // ---- split: Kỹ năng VFX and Thư viện VFX (Studio v3 W6) ----
   {
-    const every = (where) => ORDER.map(([id]) => W[id][where]).reduce((a, t) => a.filter((x) => t.includes(x)))
+    const every = (where) => OFFERED.map(([id]) => W[id][where]).reduce((a, t) => a.filter((x) => t.includes(x)))
     const common = new Set([...every('inspector'), ...every('dock')])
     const buttons = (scope) => ev((scope) => [...document.querySelectorAll(scope + ' button')]
       .filter((b) => b.checkVisibility() && !b.closest('[data-hook="tree"]') && !b.closest('[role="tablist"]') && !b.closest('[data-hook="title"]')) // the browser's head is every workspace's (UX4)
@@ -237,15 +212,15 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     await ev(() => window.__studio.ui.show('ws:animation')); await wait(200)
     const clips = () => ev(() => [...document.querySelectorAll('#studio [data-ui="browser"] [data-clip]')].filter((b) => b.checkVisibility()).map((b) => b.dataset.clip))
     const groups = Object.fromEntries(W.animation.picker)
-    const picks = [...(groups['Nhân vật'] ?? []), ...(groups['Boss'] ?? [])]
+    const picks = [...(groups['Nhân vật'] ?? []), ...(groups['Máy móc'] ?? [])]
     report.picker = { groups: W.animation.picker, cutscenes: (groups['Cutscene'] ?? []).length, picks: {} }
-    assert(['hiyuki', 'ta-hoi-yen', 'tacet'].every((id) => picks.includes(id)), 'the picker lacks the characters and bosses: ' + JSON.stringify(W.animation.picker))
-    // Tạ Hồi Yến has no clips here: this isolated project has no private VRM (the state part checks she stays empty).
-    const noClips = new Set(['ta-hoi-yen'])
-    // From HIYUKI, through every other one and back to her.
-    await ev(() => window.__studio.choose('hiyuki')); await wait(400)
+    assert(['keeper', 'harbourmaster', 'crane'].every((id) => picks.includes(id)), 'the picker lacks a character or the crane: ' + JSON.stringify(W.animation.picker))
+    // The harbourmaster's file is in no copy of the repository, and the crane has no skeleton. Each is picked after the
+    // keeper: an empty list after an empty one would not show a change.
+    const noClips = new Set(['harbourmaster', 'crane'])
+    await ev(() => window.__studio.choose('keeper')); await wait(400)
     let before = (await clips()).join()
-    for (const id of [...picks.filter((x) => x !== 'hiyuki'), 'hiyuki']) {
+    for (const id of picks.filter((x) => x !== 'keeper').flatMap((id) => [id, 'keeper'])) {
       await page.selectOption('#studio [data-hook="picker"] select', id)
       await page.waitForFunction((id) => window.__studio.state().item === id, id, { timeout: 90000 })
       const changed = await page.waitForFunction(([before, none]) => {
@@ -259,7 +234,7 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
       assert(changed && value === id, `picking ${id}: the clip list did not change, or the picker does not name it: ${JSON.stringify(report.picker.picks[id])}`)
       before = list.join()
     }
-    // A cutscene plays from the picker (all four went with Rin in R0; any new one is checked here).
+    // A cutscene plays from the picker (harbour has none; any new one is checked here).
     for (const id of groups['Cutscene'] ?? []) {
       await page.selectOption('#studio [data-hook="picker"] select', id)
       await page.waitForFunction((id) => window.__studio.state().item === id, id, { timeout: 90000 })
@@ -270,12 +245,12 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     }
     say('picker', 'cutscenes', report.picker.cutscenes)
     // An item of another kind on stage shows under "Đang mở", and the picker takes the stage back from it.
-    await ev(() => window.__studio.choose('w:xuyen-vu')); await wait(600)
+    await ev(() => window.__studio.choose('w:boathook')); await wait(600)
     const outside = await ev(() => { const s = document.querySelector('#studio [data-hook="picker"] select'); return { value: s.value, group: s.selectedOptions[0]?.parentElement?.label } })
     report.picker.outside = outside
-    assert.deepEqual(outside, { value: 'w:xuyen-vu', group: 'Đang mở' }, 'a weapon on stage is not named by the picker: ' + JSON.stringify(outside))
-    await page.selectOption('#studio [data-hook="picker"] select', 'hiyuki')
-    await page.waitForFunction(() => window.__studio.state().item === 'hiyuki', null, { timeout: 30000 }); await wait(300)
+    assert.deepEqual(outside, { value: 'w:boathook', group: 'Đang mở' }, 'a weapon on stage is not named by the picker: ' + JSON.stringify(outside))
+    await page.selectOption('#studio [data-hook="picker"] select', 'keeper')
+    await page.waitForFunction(() => window.__studio.state().item === 'keeper', null, { timeout: 30000 }); await wait(300)
     assert.equal(await ev(() => [...document.querySelectorAll('#studio [data-hook="picker"] optgroup')].some((g) => g.label === 'Đang mở')), false, '"Đang mở" stays after the pick')
   }
 
@@ -296,7 +271,7 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
   await page.waitForSelector('#studio [data-ui="browser"] [data-sfx]', { timeout: 30000 })
   report.sfxRows = await ev(() => document.querySelectorAll('#studio [data-ui="browser"] [data-sfx]').length)
 
-  // ---- keys: F6 into the Thư viện SFX's browser; Ctrl+K lists the seven ----
+  // ---- keys: F6 into the Thư viện SFX's browser; Ctrl+K lists the six ----
   await ev(() => window.__studio.ui.show('ws:sfx')); await wait(150)
   await ev(() => document.activeElement?.blur())
   const regions = []
@@ -306,30 +281,32 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
   await ev(() => window.__studio.palette.open()); await wait(200)
   const rows = await ev(() => window.__studio.palette.find(''))
   await ev(() => window.__studio.palette.close())
-  const listed = ORDER.map(([id, label]) => rows.some((r) => r.id === 'ws.' + id && r.label === 'Workspace ' + label))
+  const listed = OFFERED.map(([id, label]) => rows.some((r) => r.id === 'ws.' + id && r.label === 'Workspace ' + label))
   report.palette = listed
-  assert(listed.every(Boolean), 'Ctrl+K does not list the seven workspaces: ' + JSON.stringify(rows.filter((r) => r.id.startsWith('ws.'))))
+  assert(listed.every(Boolean), 'Ctrl+K does not list the six workspaces: ' + JSON.stringify(rows.filter((r) => r.id.startsWith('ws.'))))
 
   // ---- links ----
   await ev(() => window.__studio.ui.show('ws:animation')); await wait(150)
   report.restore = {}
-  for (const [name, want] of [['library', 'library'], ['Thư viện VFX', 'library'], ['thu vien sfx', 'sfx'], ['practice', 'arena'], ['vrm', 'charakuru'], ['character', 'character'], ['nope', null]]) {
+  for (const [name, want] of [['library', 'library'], ['Thư viện VFX', 'library'], ['thu vien sfx', 'sfx'], ['vrm', 'charakuru'], ['character', 'character'], ['nope', null], ['practice', undefined]]) {
     const before = await ws()
     const r = await ev((name) => window.__studio.restore({ ws: name }), name)
     await wait(150)
     const now = await ws()
     report.restore[name] = { applied: r.applied, skipped: r.skipped, ws: now }
     if (want) assert(now === want && r.applied.includes('ws'), `restore ws=${name}: ${JSON.stringify(report.restore[name])}`)
-    else assert(now === before && r.skipped.includes('ws'), `restore ws=${name} should be skipped: ${JSON.stringify(report.restore[name])}`)
+    else assert(now === before, `restore ws=${name} should change nothing: ${JSON.stringify(report.restore[name])}`)
+    // `practice` is an old name of the Phòng tập, which harbour does not offer: known, and nowhere to go.
+    if (want === null) assert(r.skipped.includes('ws'), `restore ws=${name} should be skipped: ${JSON.stringify(report.restore[name])}`)
   }
   // UX5: Thư viện VFX has the transport row while an effect is on the timeline.
-  await ev(() => window.__studio.choose('hiyuki')); await wait(600)
+  await ev(() => window.__studio.choose('keeper')); await wait(600)
   await ev(() => window.__studio.ui.show('ws:library')); await wait(200)
   const row = () => ev(() => { const t = document.querySelector('#studio [data-ui="transport"]'), v = document.querySelector('#studio [data-ui="viewport"]'); return { shown: t.checkVisibility(), cell: Math.round(v.getBoundingClientRect().height) } })
   const quiet = await row()
   await ev(() => window.__studio.vfx.pick('spec:sample')); await wait(300)
   const playing = await row()
-  await ev(() => window.__studio.vfx.pick(window.__studio.vfx.sources('clip')[0].id)); await wait(300)
+  await ev(() => window.__studio.tl.pick('walk')); await wait(300) // a clip of the keeper's on the timeline in its place
   const after = await row()
   report.transport = { quiet, playing, after }
   say('transport in the library', JSON.stringify(report.transport))
@@ -339,7 +316,7 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
   await ev(() => window.__studio.ui.show('ws:sfx')); await wait(400)
   const sfxLink = await ev(() => window.__studio.link())
   report.links = {}
-  for (const [url, want, item] of [[base + 'studio?ws=library', 'library'], [base + 'studio?ws=vrm&item=hiyuki', 'charakuru'], [sfxLink, 'sfx'], [base + 'studio?ws=animation&item=w:xuyen-vu', 'animation', 'w:xuyen-vu']]) {
+  for (const [url, want, item] of [[base + 'studio?ws=library', 'library'], [base + 'studio?ws=vrm&item=keeper', 'charakuru'], [sfxLink, 'sfx'], [base + 'studio?ws=animation&item=w:boathook', 'animation', 'w:boathook']]) {
     const p2 = await browser.newPage({ viewport: { width: 1366, height: 768 } })
     p2.on('pageerror', (e) => errors.push('link page: ' + e.message))
     await p2.goto(demoURL(url))

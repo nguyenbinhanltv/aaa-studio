@@ -9,7 +9,7 @@
 //   node pipelines/avatar/scripted/run.mjs body FOLDER              recipe.json -> body.blend
 //   node pipelines/avatar/scripted/run.mjs look FOLDER head|body    renders and the comparison with the pictures (look/<part>/)
 //   node pipelines/avatar/scripted/run.mjs export FOLDER [--size 4096]   FBX files, one picture per texture group, joints, parts.json
-//   node pipelines/avatar/scripted/run.mjs models CHARACTER FOLDER      the two meshes in the workshop
+//   node pipelines/avatar/scripted/run.mjs models CHARACTER FOLDER [head|body]    both meshes, or just the mesh to remake
 //   node pipelines/avatar/scripted/run.mjs materials CHARACTER FOLDER   parts, texture groups, assembly, the head on the body
 //   node pipelines/avatar/scripted/run.mjs rig CHARACTER FOLDER         joints, weights, swaying parts, springs, review VRM
 //   node pipelines/avatar/scripted/run.mjs stances CHARACTER FOLDER     four stances on one sheet (look/stances.png)
@@ -69,7 +69,7 @@ const steps={
   run('compare-'+part,python(),['-I',here('compare.py'),at('pictures'),out,out,'--frame',part,'--recipe',at('recipe.json'),...(part==='head'?['--landmarks',marks]:[])],/./);
  },
  export(){for(const f of ['head.blend','body.blend'])need(at(f));blender('export',null,here('export.py'),[at('head.blend'),at('body.blend'),F,'--face',at('base','face.json'),...args.slice(1)],/^(EXPORTED|WARNING)/);},
- models(){node('models',here('intake.mjs'),'models',C,F);},
+ models(){node('models',here('intake.mjs'),'models',C,F,...args.slice(2));},
  materials(){node('materials',here('intake.mjs'),'materials',C,F);},
  rig(){
   const work=(...p)=>path.join(C,'work',...p);need(at('joints.fbx'));

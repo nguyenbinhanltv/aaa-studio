@@ -17,10 +17,7 @@
 // has it: a package's, and editor.html for the projects made in the Studio, which all have the library.
 // virtual:vfx-vendor also says which effects may be put in the Studio scene ("Đặt vào cảnh"): `sceneOk`, read from
 // tools/studio/vfx-scene-ok.json (written by tests/vfx-vendor-all.mjs), so the Studio's source imports nothing of tools/.
-// A missing file, or no project with the library, gives an empty list.
-// Only when an installed project declares the "vfx-library" capability (project.json, apps/api/registry.ts) does any of
-// this run, checks included. Otherwise the two virtual modules answer with an empty catalogue: the Studio's VFX library
-// shows nothing, no vendor file is read, and a project without VFX builds on a machine without vendor/.
+// A missing file gives an empty list.
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -149,22 +146,7 @@ export function materialCatalog(root = process.cwd()) {
   return { dir, assets: manifest.assets }
 }
 
-/** The catalogues a project without the "vfx-library" capability gets: empty, so nothing under vendor/ is read. */
-function emptyVendor(): Plugin {
-  return {
-    name: 'vfx-vendor',
-    resolveId(id) {
-      if (id === VIRTUAL || id === MATERIALS.virtual) return '\0' + id
-    },
-    load(id) {
-      if (id === '\0' + VIRTUAL) return 'export const base = "";\nexport const catalog = [];\n' + sceneOk()
-      if (id === '\0' + MATERIALS.virtual) return 'export const base = "";\nexport const catalog = [];\n'
-    },
-  }
-}
-
-export function vfxVendor(enabled = true): Plugin {
-  if (!enabled) return emptyVendor()
+export function vfxVendor(): Plugin {
   let command: 'serve' | 'build' = 'serve'
   let root = process.cwd()
   let catalog: ReturnType<typeof vendorCatalog>

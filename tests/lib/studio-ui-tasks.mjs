@@ -1,6 +1,6 @@
 // Studio upgrade U1.4 and U1.7 (docs/planning/studio-upgrade.md): the `tasks` part of tests/studio-ui.mjs
 // (node tests/studio-ui.mjs <buildDir> tasks), at 1366x768, where the bottom panel starts closed.
-// U1.4, long tasks (apps/studio/ui/tasks.ts, progress.ts): Đo tất cả on Tacet Construct is an exclusive task (kind
+// U1.4, long tasks (apps/studio/ui/tasks.ts, progress.ts): Đo tất cả on the quay crane is an exclusive task (kind
 //   "exclusive" in __studio.tasks.list()). While it runs, Lấy mọi frame (anim.markers.bake), Chuỗi frame (qa.sequence),
 //   Quét tất cả, Đo clip này, the So sánh buttons and Đo tất cả itself are off in the command table, the palette's reason
 //   names the job, the buttons of Lấy mọi frame and Chuỗi frame are aria-disabled with that reason, and running
@@ -8,7 +8,7 @@
 //   the bottom panel is closed and hides it while the panel is open; its Dừng stops the job and every lock lifts.
 //   A table that is empty says that the job runs, not to press a button that is locked.
 //   (A background task, the agent's request, locks nothing: tests/studio-kit.mjs and tests/studio-avatar-requests.mjs.)
-// U1.7, the hold (apps/studio/vfx/player.ts): in Kỹ năng VFX, "back to frame 30" on the construct's parry holds the
+// U1.7, the hold (apps/studio/vfx/player.ts): in Kỹ năng VFX, "back to frame 30" on the crane's raise holds the
 //   fight, and the transport shows [data-ui="hold"] "Đang giữ khung 30" with Tiếp (vfx.resume on). Leaving for Nhân vật
 //   lets the fight run (replay.fixed() false, the chip hidden, vfx.resume off); a hold ends when another item is chosen;
 //   Tiếp in the chip ends one.
@@ -34,8 +34,8 @@ export async function tasks({ open, outDir }) {
 
   // ---- U1.4: Đo tất cả is exclusive and locks the other jobs ----
   assert.equal(await ev(() => document.querySelector('#studio [data-ui="dock"]').dataset.open), 'false', 'the bottom panel starts open at 1366x768')
-  await ev(() => window.__studio.choose('tacet'))
-  await page.waitForFunction(() => window.__studio.state().item === 'tacet', null, { timeout: 30000 })
+  await ev(() => window.__studio.choose('crane'))
+  await page.waitForFunction(() => window.__studio.state().item === 'crane', null, { timeout: 30000 })
   await wait(600)
   report.before = await cmds()
   assert.equal(report.before['perf.measureAll'], true, 'Đo tất cả is off before any job: ' + JSON.stringify(report.before))
@@ -112,8 +112,8 @@ export async function tasks({ open, outDir }) {
   const hold = async () => {
     await ev(() => window.__studio.ui.show('ws:vfx'))
     await wait(300)
-    await ev(() => window.__studio.vfx.pick('game:tacet:parry'))
-    await page.waitForFunction(() => window.__studio.vfx.active()?.id === 'game:tacet:parry', null, { timeout: 20000 })
+    await ev(() => window.__studio.vfx.pick('game:crane:raise'))
+    await page.waitForFunction(() => window.__studio.vfx.active()?.id === 'game:crane:raise', null, { timeout: 20000 })
     await wait(300)
     await ev(() => window.__studio.vfx.seek(30))
     await frames(4)
@@ -142,8 +142,8 @@ export async function tasks({ open, outDir }) {
 
   report.hold3 = await hold()
   assert.deepEqual(report.hold3, held, 'back to frame 30 a third time: ' + JSON.stringify(report.hold3))
-  await ev(() => window.__studio.choose('hiyuki'))
-  await page.waitForFunction(() => window.__studio.state().item === 'hiyuki', null, { timeout: 30000 })
+  await ev(() => window.__studio.choose('keeper'))
+  await page.waitForFunction(() => window.__studio.state().item === 'keeper', null, { timeout: 30000 })
   await frames(3)
   report.item = await after()
   assert.deepEqual(report.item, free, 'the hold survives another item: ' + JSON.stringify(report.item))

@@ -6,7 +6,7 @@ A part of [the API](../http-api.md), which says where the keys are and how to ca
 
 ## requests.create
 
-The user asks for a step to be made: the answer holds the text to hand to an agent. One request at a time.
+Prepare the text to hand to an agent. One request can be open per project. With a Wizard, send the current input.wizard.revision and input.wizard.node in the draft and the copy. For a Tripo step set input.wizard.confirm only after the owner confirms preparing the request. The agent must still ask before each paid operation or external upload.
 
 - `POST /studio-api/v1/projects/{project}/avatars/requests`, with the key `owner`
 - On the Studio's own server: the same address
@@ -18,10 +18,10 @@ The user asks for a step to be made: the answer holds the text to hand to an age
   - `text`: The text, when the user changed it.
   - `preview`: Only a draft to read.
 - Get (201, or 200) `{ request: WorkshopRequest, text: string }`
-- Refused with `bad_stage`, `locked`, `missing_file`, `not_ready`, `request_busy`, `broken`, `broken_file`
+- Refused with `bad_stage`, `conflict`, `locked`, `missing_file`, `not_ready`, `request_busy`, `broken`, `broken_file`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/requests
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/requests
 Authorization: Bearer <owner.key>
 Content-Type: application/json
 
@@ -66,7 +66,7 @@ The request in progress, or null.
 - Get `WorkshopRequest | null`
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/requests/current
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/requests/current
 Authorization: Bearer <read.key>
 ```
 
@@ -106,7 +106,7 @@ Adds a picture of the screen to the request.
 - Get `{ ok: true, name: string }`
 
 ```http
-PUT http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/requests/r_7d3kq0z8pa/attachment
+PUT http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/requests/r_7d3kq0z8pa/attachment
 Authorization: Bearer <owner.key>
 Content-Type: application/octet-stream
 
@@ -119,19 +119,19 @@ Content-Type: application/octet-stream
 
 ## requests.begin
 
-The agent takes the request, or takes it up again; the character is locked until it ends. A character's id works in place of the request's.
+Start or resume the request. The character stays locked until it ends. For a Wizard request, always use the request ID. Pass the full character.folder path to the registration scripts. It is private to this job. A second begin on the same live request returns the same working folder and attachments.
 
 - `POST /studio-api/v1/projects/{project}/avatars/requests/{request}/begin`, with the key `owner` or `agent`
 - On the Studio's own server: the same address
 - An agent: asked
-- Path `request`: The id of the request, or of the character. `string`
+- Path `request`: The request ID. Only the original steps also accept a character ID. `string`
 - Send `{ kind?: "images" | "image-fix" | "models" | "regenerate" | "materials" | "rig" | "expressions" | "expressions-redo" | "free" }`
 - Get `{ request: WorkshopRequest, resumed: boolean, character: { id: string, name: string, folder: string, project: string }, title: string, skills: string[], make: string, attachments: string[], language: string, … }`
   - `character.id`: The id of the character.
-- Refused with `bad_stage`, `cancelled`, `missing_file`, `request_busy`, `request_done`, `broken`, `broken_file`
+- Refused with `bad_stage`, `cancelled`, `conflict`, `locked`, `missing_file`, `not_ready`, `request_busy`, `request_done`, `broken`, `broken_file`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/requests/r_7d3kq0z8pa/begin
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/requests/r_7d3kq0z8pa/begin
 Authorization: Bearer <agent.key>
 Content-Type: application/json
 
@@ -165,13 +165,13 @@ Content-Type: application/json
   "character": {
     "id": "c_4k2m9x1a",
     "name": "Knight",
-    "folder": "<AAA_HOME>/projects/studio-demo/avatars/c_4k2m9x1a",
-    "project": "<AAA_HOME>/projects/studio-demo/avatars/c_4k2m9x1a/project.json"
+    "folder": "<AAA_HOME>/projects/harbour/avatars/c_4k2m9x1a",
+    "project": "<AAA_HOME>/projects/harbour/avatars/c_4k2m9x1a/project.json"
   },
   "title": "Mesh check",
   "skills": ["tripo-agent-workflow"],
   "make": "Generate one head and one body from the 8 images …",
-  "attachments": ["<AAA_HOME>/projects/studio-demo/avatars/c_4k2m9x1a/work/requests/r_7d3kq0z8pa/screen.png"],
+  "attachments": ["<AAA_HOME>/projects/harbour/avatars/c_4k2m9x1a/work/requests/r_7d3kq0z8pa/screen.png"],
   "language": "en"
 }
 ```
@@ -190,7 +190,7 @@ The agent says which step it is at.
 - Refused with `bad_stage`, `cancelled`, `request_done`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/requests/r_7d3kq0z8pa/progress
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/requests/r_7d3kq0z8pa/progress
 Authorization: Bearer <agent.key>
 Content-Type: application/json
 
@@ -203,17 +203,18 @@ Content-Type: application/json
 
 ## requests.complete
 
-The agent is done; the character goes on to the next step when everything that step needs is there.
+Check the required output and advance the character. The answer names any unchanged results. For a Wizard job this is the only operation that publishes the working files. The request must have started, the original character revision must still match and the files must pass the checks. A change to a finished character returns it to Test run for review.
 
 - `POST /studio-api/v1/projects/{project}/avatars/requests/{request}/complete`, with the key `owner` or `agent`
 - On the Studio's own server: the same address
 - An agent: asked
 - Path `request`: The id of the request. `string`
-- Get `{ ok: true, step: string | null }`
+- Get `{ ok: true, step: string | null, same?: string[] }`
+  - `same`: What the job had to make again and that is as it was before: pictures by their key (head-front, body-back …), head or body, expressions, or model. Left out when there is nothing to name.
 - Refused with `bad_stage`, `cancelled`, `conflict`, `locked`, `missing_file`, `not_ready`, `request_done`, `broken`, `broken_file`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/requests/r_7d3kq0z8pa/complete
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/requests/r_7d3kq0z8pa/complete
 Authorization: Bearer <agent.key>
 ```
 
@@ -223,7 +224,7 @@ Authorization: Bearer <agent.key>
 
 ## requests.fail
 
-The agent cannot do it, and says why.
+The agent reports why it cannot finish the job. A Wizard job discards its working files without changing the live character. The error stays until the owner dismisses it.
 
 - `POST /studio-api/v1/projects/{project}/avatars/requests/{request}/fail`, with the key `owner` or `agent`
 - On the Studio's own server: the same address
@@ -234,7 +235,7 @@ The agent cannot do it, and says why.
 - Refused with `bad_stage`, `cancelled`, `request_done`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/requests/r_7d3kq0z8pa/fail
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/requests/r_7d3kq0z8pa/fail
 Authorization: Bearer <agent.key>
 Content-Type: application/json
 
@@ -257,7 +258,7 @@ The user stops the agent.
 - Refused with `bad_stage`, `request_done`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/requests/r_7d3kq0z8pa/cancel
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/requests/r_7d3kq0z8pa/cancel
 Authorization: Bearer <owner.key>
 ```
 
@@ -277,7 +278,7 @@ The user puts a request that ended away.
 - Refused with `bad_stage`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/requests/r_7d3kq0z8pa/dismiss
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/requests/r_7d3kq0z8pa/dismiss
 Authorization: Bearer <owner.key>
 ```
 
@@ -287,7 +288,7 @@ null
 
 ## requests.close
 
-The user closes a request past its time limit.
+Close an overdue request. Wizard jobs discard unfinished changes. The original steps keep partial saves.
 
 - `POST /studio-api/v1/projects/{project}/avatars/requests/{request}/close`, with the key `owner`
 - On the Studio's own server: the same address
@@ -297,7 +298,7 @@ The user closes a request past its time limit.
 - Refused with `bad_stage`, `request_done`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/requests/r_7d3kq0z8pa/close
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/requests/r_7d3kq0z8pa/close
 Authorization: Bearer <owner.key>
 ```
 

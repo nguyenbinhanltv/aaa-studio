@@ -17,7 +17,7 @@ Takes the file of a model, as it is. The save that follows puts it in the projec
 - Refused with `JSON_LIMIT`, `EXTERNAL_URI`, `INVALID_GLB`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/models
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/models
 Authorization: Bearer <owner.key>
 Content-Type: model/gltf-binary
 
@@ -40,7 +40,7 @@ The file of a saved model or a finished character as it is, at the version in us
 - Refused with `CHECKSUM_FAILED`, `MISSING_ARTIFACT`, `BAD_MODEL`
 
 ```http
-GET http://localhost:5173/__studio/projects/studio-demo/models/local-7b3d9a52-0c1e-4f6a-8d24-5e9f1c7a3b60?rev=1
+GET http://localhost:5173/__studio/projects/harbour/models/local-7b3d9a52-0c1e-4f6a-8d24-5e9f1c7a3b60?rev=1
 X-Studio: 1
 ```
 
@@ -53,11 +53,12 @@ Every version of a saved model, or of a finished character, newest first, with w
 - An agent: never
 - Header `X-Studio-By` (may be left out): who saves, percent-encoded, at most 80 characters: the project's history says it
 - Send `{ action: "versions", id: id }`
-- Get `{ versions: ({ rev: integer, created: integer, hash: sha256, bytes: integer, rights: { scope: "private" | "local-test" | "redistributable", author: string, source: string, licence: string }, triangles?: integer, bones?: integer, clips?: integer, forbids: boolean })[] }`
+- Get `{ versions: ({ rev: integer, created: integer, hash: sha256, bytes: integer, rights: { scope: "private" | "local-test" | "redistributable", author: string, source: string, licence: string }, triangles?: integer, bones?: integer, clips?: integer, unread?: ModelFact[], forbids: boolean })[] }`
   - `versions[].created`: Milliseconds since 1970.
+  - `versions[].unread`: What the Studio cannot read in the file; left out when there is nothing.
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/editor
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/editor
 Authorization: Bearer <owner.key>
 Content-Type: application/json
 
@@ -95,7 +96,7 @@ The characters finished in the workshop, each at the version in use.
   - `characters[].rights.forbids`: The terms inside the file do not allow sharing it.
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/editor
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/editor
 Authorization: Bearer <owner.key>
 Content-Type: application/json
 
@@ -135,7 +136,7 @@ The models taken out of the document that the store still holds. A save that nam
 - Get `{ deleted: { id: id, label: string, rev: integer, hash: sha256, versions: integer, bytes: integer, inBackup: boolean }[] }`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/editor
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/editor
 Authorization: Bearer <owner.key>
 Content-Type: application/json
 
@@ -171,7 +172,7 @@ The file of a saved model or a finished character, at the version in use or at t
 - Refused with `CHECKSUM_FAILED`, `MISSING_ARTIFACT`, `BAD_MODEL`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/editor
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/editor
 Authorization: Bearer <owner.key>
 Content-Type: application/json
 
@@ -196,7 +197,7 @@ Deletes a model for good, with all its versions. It cannot be brought back.
 - Refused with `MODEL_IN_BACKUP`, `MODEL_IN_USE`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/editor
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/editor
 Authorization: Bearer <owner.key>
 Content-Type: application/json
 
@@ -219,7 +220,7 @@ The small pictures of models, by the SHA-256 of their files; one that nobody dre
 - Get `{ pictures: { <sha256>: string } }`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/editor
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/editor
 Authorization: Bearer <owner.key>
 Content-Type: application/json
 
@@ -247,7 +248,7 @@ Keeps the small picture the Studio drew of a model.
 - Refused with `BAD_PICTURE`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/editor
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/editor
 Authorization: Bearer <owner.key>
 Content-Type: application/json
 
@@ -262,5 +263,8 @@ Content-Type: application/json
 {"saved":"9372c470eeadd5ecd9c3c74c2b3cb633f8e2f2fad799250a0f70d652b6b825e4"}
 ```
 
+## Shapes
+
+- **ModelFact**: Something in a model that the Studio cannot read: packed with a method it has no decoder for, a VRM whose own part is damaged or of another version, a VRM without a needed bone, needed extensions it does not know (five by name, `more` counts the others), or room for more than four bones a point. `{ is: "packed", with: string[] } | { is: "vrm" } | { is: "bones", bones: string[] } | { is: "unknown", extensions: string[], more?: integer } | { is: "weights" }`
 
 A `?` marks a field that may be left out, `…` a shape that may hold more, `sha256` 64 small hexadecimal digits, and `id` 1 to 64 small letters, digits, `-` and `_`, starting with a letter or a digit. What a code means: [Refusals](refusals.md).

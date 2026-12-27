@@ -1,5 +1,5 @@
-// The sounds laid on frames of a clip (apps/studio/sfx/placed.ts, player.ts), in Studio Demo, the project with a sound library,
-// on a clip of HIYUKI that has no sound of its own. In a Chrome that is silent itself; the project is unmuted in it.
+// The sounds laid on frames of a clip (apps/studio/sfx/placed.ts, player.ts), in harbour, a project with a sound library, on a
+// clip of its keeper that has no sound of its own. In a Chrome that is silent itself; the project is unmuted in it.
 //   put        "Đặt âm thanh ở đây" holds the frame, opens the library; "Đặt vào frame" puts the sound there, the message leads
 //              back; the same sound on the same frame again is the one that lies there
 //   time       it begins at its frame: the mixer's clock against the clip's, measured from outside, at full, half and quarter
@@ -12,7 +12,8 @@
 //   kept       saved, another browser has the same; who only looks hears them and can change nothing
 // No page error, no request off this machine. That a film has them is in tests/studio-video.mjs, part sound.
 //   node tests/timeline-sounds.mjs <buildDir>
-import { demoURL } from './lib/demo-url.mjs'
+import './lib/harbour.mjs'
+import { demoURL, installed } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { buildDir, launch, still } from './lib/studio-page.mjs'
@@ -21,7 +22,7 @@ const outDir = buildDir('node tests/timeline-sounds.mjs <buildDir>', true)
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
 const say = (...a) => console.log('[timeline-sounds]', ...a)
 const same = assert.deepEqual
-const CLIP = 'evade_side', OTHER = 'idle'
+const CLIP = 'HBR_HALT_1', OTHER = 'idle'
 
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14331, strictPort: false }, logLevel: 'error' })
@@ -67,7 +68,7 @@ try {
     page.on('request', (r) => /^https?:/.test(r.url()) && !r.url().startsWith(base) && errors.push('asked for ' + r.url()))
     await page.addInitScript(ears)
     await more?.(page)
-    await page.goto(demoURL(`${base}?ws=animation&item=hiyuki`))
+    await page.goto(demoURL(`${base}?ws=animation&item=keeper`))
     await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
     await page.evaluate(() => window.__studio.ready)
     await page.waitForFunction((c) => window.__studio.tl.list().some((x) => x.name === c), CLIP, { timeout: 60000 })
@@ -104,7 +105,7 @@ try {
   const put = page.locator('#studio [data-hook="sfx-onclip"] [data-cmd="sfx.place"]')
   assert.match(await put.textContent(), new RegExp(`^Đặt vào frame ${AT} của `), 'put: the button says where')
   await put.click()
-  same([await told(), (await placed()).map(({ id, ...p }) => p)], [0, [{ sound: SOUND, item: 'hiyuki', clip: CLIP, frame: AT, level: 1 }]], 'put: what lies there')
+  same([await told(), (await placed()).map(({ id, ...p }) => p)], [0, [{ sound: SOUND, item: 'keeper', clip: CLIP, frame: AT, level: 1 }]], 'put: what lies there')
   await put.click()
   same((await placed()).length, 1, 'put: the same again')
   await page.getByRole('button', { name: 'Về dòng thời gian' }).last().click()
@@ -307,10 +308,10 @@ try {
   await page.click('[data-dialog="project"] [data-save]')
   await page.waitForFunction(() => document.querySelector('[data-dialog="project"] [data-status]')?.textContent === 'Đã lưu')
   const now = await placed()
-  const doc = await (await fetch(base + '__studio/projects/studio-demo/editor', { headers: { 'X-Studio': '1' } })).json()
+  const doc = await (await fetch(`${base}__studio/projects/${installed}/editor`, { headers: { 'X-Studio': '1' } })).json()
   same(Object.entries(JSON.parse(doc.state.extensions['sfx.placed'].data)).map(([id, p]) => ({ id, ...p })), now, 'kept: what is saved')
   await page.close()
-  // Studio Demo itself is nobody's to share: the page is told so as the list of projects tells it of a shared one.
+  // An installed project is nobody's to share: the page is told so as the list of projects tells it of a shared one.
   const looks = await visit((p) => p.route((url) => url.pathname === '/', async (route) => {
     const page = await route.fetch()
     return route.fulfill({ response: page, body: (await page.text()).replace('<html', '<html data-shared="look" data-owner="An"') })

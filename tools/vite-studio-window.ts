@@ -52,7 +52,9 @@ const send = (res: ServerResponse, { status, body }: Answer) => {
   res.setHeader('Cache-Control', 'no-store')
   res.end(JSON.stringify(body))
 }
-const no = (status: number, error: string): Answer => ({ status, body: { error } })
+/** `plain`: the words name nothing of who stands on the stage, so an agent is told them whoever that is (apps/mcp/kept.ts); of a
+ *  refusal of the page only the page can say so. */
+const no = (status: number, error: string, plain: unknown = true): Answer => ({ status, body: { error, plain } })
 
 function json(req: IncomingMessage, limit: number): Promise<Record<string, unknown> | undefined> {
   return new Promise((done, fail) => {
@@ -146,7 +148,7 @@ async function answer(req: IncomingMessage, res: ServerResponse) {
   const w = [...windows.values()].find((x) => x.now && x.now.id === b.call)
   // The call is over: stopped, or its time was up.
   if (!w) return send(res, no(404, 'Nobody waits for this call.'))
-  w.now!.end(typeof b.error === 'string' ? no(409, b.error) : { status: 200, body: { answer: b.answer ?? null, picture: typeof b.picture === 'string' ? b.picture : undefined } })
+  w.now!.end(typeof b.error === 'string' ? no(409, b.error, b.plain ?? false) : { status: 200, body: { answer: b.answer ?? null, picture: typeof b.picture === 'string' ? b.picture : undefined } })
   send(res, { status: 200, body: { ok: true } })
 }
 
@@ -175,7 +177,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, next: () => voi
   try {
     await route[1](req, res, url)
   } catch (e) {
-    send(res, no(500, String(e)))
+    send(res, no(500, String(e), false))
   }
 }
 

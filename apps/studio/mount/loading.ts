@@ -1,14 +1,16 @@
 // Loading an item in the page, taken out of apps/studio/studio.ts (U4.2).
-// Studio v2 G9b and G9c: the page's item set (projects/studio-demo/content/items.ts), and loading an item in the page
+// Studio v2 G9b and G9c: the page's item set (Studio Demo's content/items.ts), and loading an item in the page
 // The page loaded the fight only if the item it opened on needed it (G9b). Choosing an item outside that set
 // loads what it needs in the page (G9c): behind a cover over the viewport ("Đang nạp <tên>… n%"), into the slot made at
-// start-up, through the warm gate (projects/studio-demo/studio/arena/warm.ts warmObject); the item row, the timeline and the effect list wait
+// start-up, through the warm gate (Studio Demo's studio/arena/warm.ts warmObject); the item row, the timeline and the effect list wait
 // until it is done. Nothing here navigates. If the load fails the item is refused as in G9b, with a message whose
 // button opens the page on it.
 import { t } from "../lang";
+import { needPicture } from "../../../packages/renderer/covered";
 import type { ShellHost } from "../project/host";
 import { projectLink } from "../project/links";
 import { toast } from "../toast";
+import { RELOAD } from "../ui/chunks";
 import { h } from "../ui/dom";
 import type { Item } from "./parts";
 
@@ -64,6 +66,8 @@ export function pageLoader(o: {
       cover.textContent = t("Loading {label}… 0%", { label });
       showCover(true);
       for (const el of o.waits()) el.inert = true, el.setAttribute("aria-busy", "true");
+      // What loads is compiled by being drawn once behind the cover.
+      const drawn = needPicture();
       try {
         for (const [i, id] of left.entries())
           await host.load(id, (done, total) => {
@@ -71,6 +75,7 @@ export function pageLoader(o: {
           });
         await under?.();
       } finally {
+        drawn();
         showCover(false);
         for (const el of o.waits()) el.inert = false, el.removeAttribute("aria-busy");
       }
@@ -90,7 +95,7 @@ export function pageLoader(o: {
       throw refuse(it, url, t("could not be loaded on this page"));
     });
   }
-  // Studio v3 B2: the fight (projects/studio-demo/studio/arena/fight/runtime.ts) is a slot too. A page opened on an item
+  // Studio v3 B2: the fight (Studio Demo's studio/arena/fight/runtime.ts) is a slot too. A page opened on an item
   // that does not need it (/?item=hiyuki) has not loaded it: the Phòng tập, a fighter's move and a boss load it first,
   // behind the same cover ("Đang nạp trận đấu… n%"), through its warm gate. Once in, it stays.
   /** Load the fight in the page if it is not in; `under` runs while the cover is still up (only when it had to load). */
@@ -98,7 +103,7 @@ export function pageLoader(o: {
     if (host.items.fight) return Promise.resolve();
     return loadSlots(() => (host.items.fight ? [] : ["fight"]), t("the fight"), under).catch((e) => {
       console.warn("in-page load", "fight", e);
-      toast(t("The fight could not be loaded on this page"), { action: { label: t("Reload the page"), run: () => location.reload() } });
+      toast(t("The fight could not be loaded on this page"), { action: RELOAD });
       throw e;
     });
   }

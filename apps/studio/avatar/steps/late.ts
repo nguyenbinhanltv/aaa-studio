@@ -9,19 +9,41 @@ import "./late.css";
 import { h } from "../../ui/dom";
 import { effect } from "../../ui/store";
 import { errorWords } from "../api";
+import type { Around } from "../last-job";
+import { checkWarnings } from "./checks";
 import { expressionTools, faceLine } from "./expressions";
 import { fileFacts } from "./finish";
+import type { Reference } from "./reference";
 import { rigTools } from "./rig";
 import { isLate, LATE, lateState, put, restJoints, type LateContext, type LatePlace } from "./state";
 import { motionLine, motionTools } from "./testrun";
 import { vrmStepView } from "./vrm-view";
 
-export function lateSteps(c: LateContext) {
+export function lateSteps(c: LateContext, reference: Reference, last: Around) {
   const s = lateState();
   let view: ReturnType<typeof vrmStepView> | null = null;
-  for (const p of LATE)
+  for (const p of LATE) {
+    // The head is on view in Biểu cảm, the whole figure in the others; the VRM faces +Z. A picture lies over it only while
+    // it stands as it was drawn, arms out.
+    reference.model(p, {
+      kind: () => (p === "expressions" ? "head" : "body"),
+      solid: () => view?.solid() ?? null,
+      sways: true,
+      off: () =>
+        p === "expressions"
+          ? t("a picture of the head can only stand beside the whole figure")
+          : !s.facts()
+            ? t("there is no preview VRM yet")
+            : p === "rig"
+              ? s.stance() || Object.values(s.joints()).some(Boolean)
+                ? t("a joint is turned: press Back to the first pose")
+                : undefined
+              : s.motion() === "pose"
+                ? undefined
+                : t("a motion plays: choose Stand still"),
+    });
     c.stage.use(p, () => {
-      const v = vrmStepView(p, s, c);
+      const v = vrmStepView(p, s, c, last);
       view = v;
       const dispose = v.dispose;
       return {
@@ -32,6 +54,7 @@ export function lateSteps(c: LateContext) {
         },
       };
     });
+  }
 
   // ---- the chosen character's detail: fetched again when it changes (a new VRM, a new step, finished)
   let key = "";
@@ -49,6 +72,7 @@ export function lateSteps(c: LateContext) {
       s.face.set("");
       s.look.set("");
       s.joints.set(restJoints());
+      s.stance.set("");
       s.gaze.set("front");
       s.motion.set("walk");
       s.playing.set(true);
@@ -66,11 +90,11 @@ export function lateSteps(c: LateContext) {
 
   // ---- the Bước pane: the tools of the step on view
   const rig = rigTools(s, c);
-  const face = expressionTools(s, c);
+  const face = expressionTools(s, c, last);
   const motion = motionTools(s, c);
   const file = fileFacts(s, c);
   const empty = h("p", { class: "avl-hint", data: { late: "no-vrm" } });
-  const tools = h("div", { class: "avl-tools", data: { ui: "avatar-late" }, hidden: true }, empty, rig, face, motion, file);
+  const tools = h("div", { class: "avl-tools", data: { ui: "avatar-late" }, hidden: true }, checkWarnings(s, c), empty, rig, face, motion, file);
   c.slots.stepTools.append(tools);
   const parts: [HTMLElement, LatePlace[]][] = [
     [rig, ["rig"]],
@@ -109,7 +133,7 @@ export function lateSteps(c: LateContext) {
             ? t("No preview VRM yet.")
             : t("Loading the preview VRM…")
           : v === "rig"
-            ? t("{bones} standard bones, {springs} swaying bones. Drag the joints in Step to try them.", { bones: f.bones, springs: f.springs })
+            ? t("{bones} standard bones, {springs} swaying bones. Drag the joints or press a pose in Step to try them.", { bones: f.bones, springs: f.springs })
             : v === "expressions"
               ? faceLine(s)
               : motionLine(s),
@@ -123,6 +147,7 @@ export function lateSteps(c: LateContext) {
       bones: s.bones.peek(),
       springs: s.springs.peek(),
       joints: { ...s.joints.peek() },
+      stance: s.stance.peek(),
       face: s.face.peek(),
       strength: s.strength.peek(),
       blink: s.blink.peek(),
@@ -133,6 +158,10 @@ export function lateSteps(c: LateContext) {
       playing: s.playing.peek(),
       motions: s.motions.peek().map((m) => ({ id: m.id, name: m.name })),
     }),
+    displaying: (id: string, at: string) => {
+      const d = s.detail.peek();
+      return d?.id === id && d.updatedAt === at && !!d.integrated && !!s.facts.peek() && !!view?.solid();
+    },
     probe: () => (view as ReturnType<typeof vrmStepView> | null)?.probe() ?? null,
   };
 }

@@ -6,15 +6,18 @@
 //   - the marks as the user has them, saved 400 ms after the last change (a newer edit wins over an older answer),
 //     and the marked pictures for the agent, drawn 900 ms after a change, only for the images whose marks changed;
 //   - flush(): the requests read what the steps saved, so pending saves go first;
-//   - read-only while looking back at a step already passed or while the agent works on the character.
+//   - read-only while looking back at a step already passed, while the agent works on the character, or while the state
+//     on view is the other one of its last job (../last-job.ts): `seen` and `seenMarks` are what is drawn.
 // The steps themselves are ./source.ts, ./images.ts and ./mesh.ts; they plug into the workspace's frame (the viewport's
 // foot, wide for the two picture steps), the Bước pane's step tools, the stage's builders and the agent buttons' gates.
 import { t } from "../../lang";
 import "./steps13.css";
 import { h } from "../../ui/dom";
 import { history } from "../../ui/history";
-import { computed, effect, signal, type Read } from "../../ui/store";
+import { computed, effect, signal, type Read, type Signal } from "../../ui/store";
 import { errorWords, type AvatarApi, type Character, type Early, type Request } from "../api";
+import type { Around } from "../last-job";
+import type { requestFlow } from "../requests";
 import type { KindId, Place } from "../steps";
 import type { avatarStage } from "../stage";
 import { marksOf, overlayPng, IMAGE_KEYS, type ImageKey, type Marks } from "./marks";
@@ -22,6 +25,7 @@ import { sourceStep } from "./source";
 import { imagesStep } from "./images";
 import { meshSource } from "./mesh-source";
 import { meshStep } from "./mesh";
+import type { Reference } from "./reference";
 
 /** Whether a kind can be asked now: no button of the step's row (hidden), refused with a reason (why), other words. */
 export interface AskGate {
@@ -43,10 +47,18 @@ export interface Workshop {
   frame: HTMLElement;
   stepTools: HTMLElement;
   stage: ReturnType<typeof avatarStage>;
-  askInput: Partial<Record<KindId, () => Record<string, unknown> | Promise<Record<string, unknown>>>>;
+  /** The approved picture beside the model (HU9), and the addresses of the eight pictures it shows. */
+  reference: Reference;
+  pictures: Signal<Early["images"] | null>;
+  /** The state before the agent's last job, or after it. */
+  last: Around;
+  /** What a kind takes from the screen, beside what its button or an agent has `given`. */
+  askInput: Partial<Record<KindId, (given?: Record<string, unknown>) => Record<string, unknown> | Promise<Record<string, unknown>>>>;
   askGate: Partial<Record<KindId, () => AskGate>>;
   /** The steps that have tools of their own (the frame drops its placeholder line). */
   withTools: Set<Place>;
+  /** What to change when a kind makes something again, and the picture sent with it (../requests.ts). */
+  again: ReturnType<typeof requestFlow>["again"];
   toast(text: string): void;
   note(line: string): void;
   refresh(): Promise<void>;
@@ -72,10 +84,14 @@ export function earlyState(w: Workshop) {
   let before: Marks | null = null;
   const on = computed(() => w.shown() && !!w.view() && MINE.includes(w.view()!));
   /** Nothing may be changed: looking back, or the agent works on the character. */
-  const ro = computed(() => w.reviewing() || w.locked());
+  const ro = computed(() => w.reviewing() || w.locked() || !!w.last.look());
+  const whyRo = () => (w.locked() ? t("the agent is working on this character") : w.last.look() ? t("this is not how the character is now") : t("this is a past step"));
+  const seen = computed(() => w.last.look()?.early ?? data());
+  const seenMarks = computed(() => (w.last.look() ? marksOf(w.last.look()!.early.marks) : marks()));
 
   function adopt(d: Early, force = false) {
     data.set(d);
+    if (w.chosen.peek()?.id === d.id) w.pictures.set(d.images);
     stamp = d.updatedAt;
     if (!pend.marks || force) marks.set(marksOf(d.marks));
   }
@@ -208,7 +224,7 @@ export function earlyState(w: Workshop) {
     }
   }
 
-  return { data, marks, failed, ro, on, setMarks, flush, adopt, ready, reload: () => (forId ? load(forId) : Promise.resolve()), id: () => forId };
+  return { data, marks, seen, seenMarks, failed, ro, whyRo, on, setMarks, flush, adopt, ready, reload: () => (forId ? load(forId) : Promise.resolve()), id: () => forId };
 }
 export type EarlyState = ReturnType<typeof earlyState>;
 
@@ -249,6 +265,8 @@ export function steps13(w: Workshop) {
       };
     },
     flush: E.flush,
+    /** The mesh on view is still being read. */
+    loading: mesh.loading,
     /** Resolves once the data of the character on view is read. */
     ready: E.ready,
     /** The user's own mesh files take the place of the agent in Ảnh: the way on, and whether both are there. */

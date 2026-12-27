@@ -9,6 +9,7 @@ import type { ShellHost } from "../project/host";
 import type { ProjectSession } from "../project/lifecycle";
 import type { Now } from "../subject";
 import { toast } from "../toast";
+import { part } from "../ui/chunks";
 import { lazyPart } from "../ui/lazy";
 import { computed, effect, type Read } from "../ui/store";
 import { skillLayers } from "../vfx/layers";
@@ -26,6 +27,8 @@ import type { placedEffects } from "./placed";
 import type { Camera, Replay, Shader, Shell, Skill, Timeline } from "./parts";
 import type { effectRuns } from "./runs";
 
+const dossierChunk = part(() => import("../vfx/dossier"));
+
 export function effectPlayer(o: {
   session: Pick<ProjectSession, "caps" | "declares" | "own">;
   /** The reference effects open here (apps/studio/project/capabilities.ts). */
@@ -33,7 +36,7 @@ export function effectPlayer(o: {
   sh: Pick<Shell, "ws" | "tabs" | "transport" | "viewport" | "playing">;
   host: Pick<ShellHost, "scene" | "canvas" | "tuning" | "tip" | "hilt" | "clips" | "playClip" | "seek" | "rate" | "pos" | "target">;
   cast: Pick<Cast, "item" | "isBoss" | "apart" | "avatarOn" | "avatar" | "showcase" | "own" | "localOn">;
-  cam: Pick<Camera, "state" | "restore" | "cut">;
+  cam: Pick<Camera, "state" | "restore" | "cut" | "giveBack">;
   subject: Subject;
   panes: Panes;
   moves: Moves;
@@ -101,9 +104,7 @@ export function effectPlayer(o: {
   };
   // The practice arena is the game's own: what a character does there it does with the game's effects. Whoever only looks at
   // the project sees them too, where the library itself does not open.
-  const placed = session.declares("vfx-library")
-    ? o.placedEffects({ stage: place, item: () => cast.item.id, on: () => sh.ws.peek() !== "arena", fps: () => o.tl()?.fps ?? 30, cost: (r) => perf.cost(r), toast, own: session.own })
-    : null;
+  const placed = o.placedEffects({ stage: place, item: () => cast.item.id, on: () => sh.ws.peek() !== "arena", fps: () => o.tl()?.fps ?? 30, cost: (r) => perf.cost(r), toast, own: session.own });
 
   // U2.2: the scrubbable source that started last (the player's began).
   let begun = "";
@@ -149,7 +150,8 @@ export function effectPlayer(o: {
       rooms: o.rooms,
       castRoom: effects?.castRoom ? (id) => effects.castRoom!(id) : undefined,
       library: o.reference,
-      rate: host.rate,
+      // As the user has it: a room puts it back when it closes, and an agent's picture may hold it just now.
+      rate: (r) => (cam.giveBack(), host.rate(r)),
       toast,
       watch: (s) => perf.watch(s),
       toRoom() {
@@ -194,7 +196,7 @@ export function effectPlayer(o: {
       what: t("Dossier"),
       cmd: "dossier.load",
       group: t("VFX dossier"),
-      load: () => import("../vfx/dossier").then((m) => m.dossier(sh.tabs.dock.pane("dossier"), {
+      load: () => dossierChunk().then((m) => m.dossier(sh.tabs.dock.pane("dossier"), {
         shown: dossierShown, item: () => cast.item.id, source: () => vfx.active, player: vfx.api, hold: () => o.tl()?.stop(true), draws: () => perf.live(1).calls, perf,
         canvas: () => vfx.canvas() ?? host.canvas, camera: { state: () => cam.state(), restore: (s) => (cam.restore(s), cam.cut()) }, toast,
       })),
