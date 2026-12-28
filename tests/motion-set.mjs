@@ -124,6 +124,17 @@ check(plays([[from, 'press', 'attack'], [from + 0.1, 'press', 'hurt']], 3).hits.
   check(began.join() === 'slash,block,answer' && p.now.does === 'stance', `a guard that follows a cut, and a cut that follows the guard: ${began}, then ${p.now.does}`)
 }
 {
+  // motions that somebody else named: "walk" and "run" are ids like any other
+  const plain = JSON.parse(JSON.stringify(SWORD_SET)), ids = { walk: 'sword-guard-1', run: 'sword-slash-1' }
+  plain.moves.guard.motion = 'walk'
+  plain.moves.slash.motion = 'run'
+  const other = movesetOf(plain, (id) => known(ids[id] ?? id)), p = new Player(other, figure, (id) => onFigure(ids[id] ?? id)), q = player()
+  let far = 0
+  for (const one of [p, q]) for (const [at, does, x] of [[0.1, 'press', 'guard'], [1, 'release', 'guard'], [1.1, 'press', 'attack'], [2, 'go', { x: 0, z: 1 }]]) one[does](x, at)
+  for (let i = 1; i <= 180; i++) { for (const one of [p, q]) one.stepTo(i / FPS); far = Math.max(far, apart(p.frame(), q.frame())) }
+  check(far === 0, `a set whose own motions are called walk and run goes ${far.toFixed(2)} m another way`)
+}
+{
   // what a page may tell by mistake
   const keys = { x: 0, z: 1 }, p = player()
   p.go(keys); p.stepTo(0.5); keys.z = 0
