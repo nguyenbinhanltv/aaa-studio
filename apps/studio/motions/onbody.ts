@@ -74,7 +74,8 @@ function timesIn(is: Text) {
   try {
     const times = timesOf(is),
       { frames, stands } = times,
-      goesOn = !("keys" in is) || is.keys.every(({ t }, i) => (i ? t > is.keys[i - 1].t : t === 0)),
+      at = "keys" in is ? is.keys.map(({ t }) => Math.round(t * FPS)) : [0],
+      goesOn = at.every((frame, i) => (i ? frame > at[i - 1] : frame === 0)),
       inside = SIDES.every((side) => stands[side].every(([from, to]) => from >= 0 && to <= 2 * frames));
     return Number.isInteger(frames) && frames > 0 && frames <= LONGEST * FPS && goesOn && inside ? times : null;
   } catch {

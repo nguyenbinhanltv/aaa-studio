@@ -548,8 +548,13 @@ export function motionBench(o: {
     seen,
     /** Who stands there takes motions. */
     takes: () => !!taker(),
-    /** How long it is on who stands there, the first rule of the library it breaks on that body, and whether nobody can read it. */
-    says: (id: string) => ((c) => ({ dur: c?.dur, wrong: c?.written?.wrong[0], broken: c?.written?.broken }))(pass.toSave(id)),
+    /** How long it is on who stands there, the first rule of the library it breaks on that body, and whether nobody can read it. Of a
+     *  text of the project that is known before anybody tries it. */
+    says(id: string) {
+      const its = ownOnes(cast.item.id).find((r) => r.id === id),
+        c = pass.toSave(id) ?? (its && taker()?.saysOf(its));
+      return { dur: c?.dur, wrong: c?.written?.wrong[0], broken: c?.written?.broken };
+    },
     /** One comes in to be tried. */
     coming: coming as Read<Row | null>,
     /** Under the search of the clip list. */

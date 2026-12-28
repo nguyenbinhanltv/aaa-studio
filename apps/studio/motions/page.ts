@@ -222,7 +222,7 @@ export function motionPage(o: {
       { author, source, licence } = r.entry?.from ?? files.peek()?.find((m) => m.id === r.id)?.rights ?? {},
       { dur, wrong, broken } = motions.says(r.id),
       held = r.entry && "pose" in r.entry.is;
-    row(t("Length", "time"), held ? t("Held, with breath") : lengthOf(r) || (dur ? measure(dur, 2, "s") : ""), "length");
+    if (!broken) row(t("Length", "time"), held ? t("Held, with breath") : lengthOf(r) || (dur ? measure(dur, 2, "s") : ""), "length");
     row(t("Speed"), speedOf(r), "speed");
     row(t("It ends"), endsOf(r), "ends");
     row(t("What it does"), doesOf(r.id).join(", "), "does");

@@ -31,8 +31,10 @@
 //   text     a motion that another program wrote as text for the project: the window lists it once, it is tried and kept like the
 //            others and is there after a reload; a link opens it where the project was never open; a file of it is only for here.
 //            Written anew under its id it goes on from the same frame, on whoever plays or tries it, and so does the text before
-//            when that is put back. One that nobody can read says so and plays nothing, and the others play. What the library's
-//            rules find in one is told in English, with its frame
+//            when that is put back. One that nobody can read says so and plays nothing, and the others play; a first key within
+//            half a frame of the start is at the start, as the server has it. What the library's rules find in one is told in
+//            English, with its frame. Given to another character it is the text of who gives it, also where the grey figure has
+//            another version under the same id
 import './lib/harbour.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -785,6 +787,7 @@ try {
       await localEditor({ action: 'save', base: revision, state: { ...state, extensions: { ...state.extensions, 'motion.given': { version: 1, data: JSON.stringify({ ...was, ...rows }) } } } })
     }
     const row = (item, id, text, name = 'Chào cao', order = 1000) => ({ [`${item} ${id}`]: { item, text, name, from, order } })
+    const second = await upload('second.vrm', sampleVRM({ name: 'Second' }))
     await write(row('figure', ID, HIGH))
     // A link to it, in a browser that never had the project open.
     const fresh = await browser.newPage({ viewport: { width: 1366, height: 768 } })
@@ -865,6 +868,24 @@ try {
     const clean = await judged(STAND), nobody = await judged(ODD)
     same([clean.filter((x) => !x.unread), nobody.map((x) => [x.rule, x.much, x.unread])], [[], [['all', null, true]]], 'nothing of the way to stand, and nobody can look at the broken one')
     await p.waitForFunction((id) => /chân trái lún/.test(document.querySelector(`[data-clip="${id}"]`).innerText), SUNK)
+
+    // The grey figure has another version by now; who takes it takes the one it saw.
+    const EARLY = 'own-33333333'
+    await write({ ...row('figure', ID, HIGH), ...row(BODY, EARLY, { keys: HIGH.keys.map((k, i) => (i ? k : { ...k, t: 0.004 })) }, 'Sớm', 6000) })
+    await p.waitForFunction((id) => window.__studio.tl.list().some((c) => c.name === id), EARLY, { timeout: 30000 })
+    await run(p, 'clip.play', EARLY)
+    await plays(p, EARLY)
+    await run(p, 'clip.play', ID)
+    await plays(p, ID)
+    await run(p, 'clip.give', { to: second })
+    await p.waitForFunction((i) => window.__studio.state().item === i, second, { timeout: 40000 })
+    await plays(p, ID)
+    await shows(p, ID)
+    await p.evaluate(() => (window.__studio.tl.stop(true), window.__studio.tl.seek(1.5)))
+    same(await hand(), ['low', [ID, 90]], 'as who gave it has it')
+    await p.click('[data-cmd="clip.keep"]')
+    await shows(p, null)
+    same(await p.evaluate(([item, id]) => Object.values(localStorage).flatMap((v) => { try { return JSON.parse(v)[`${item} ${id}`]?.text ?? [] } catch { return [] } }), [second, ID]), [LOW], 'and that one is kept')
     await p.close()
     await back()
     say(`text: tried, kept, written anew and put back at the same frame; two that nobody can read; a foot ${first.much} mm in the floor`)
