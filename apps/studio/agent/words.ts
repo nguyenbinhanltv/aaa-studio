@@ -5,6 +5,8 @@
 // What to say is on docs/studio/ask-an-agent.md; mount/ask.ts knows the place, window.ts shows the text.
 import type { Fault } from "../faults";
 import { t, tn } from "../lang";
+import type { Variant } from "../motions/variants";
+import { FIGURE_ITEM } from "../workspaces";
 
 export interface AskPlace {
   /** A hosted Studio, whose connection has a name of its own. */
@@ -25,6 +27,13 @@ export interface AskPlace {
   /** `says`: its first words; `by`: who wrote it, when that is not the project's owner. */
   note?: { id: string; says?: string; by?: string };
   room?: { id: string; name?: string };
+  /** One of the motion library. `variants`: what others like it one could ask for; none where nobody can read how it is written, as of a
+   *  file. */
+  motion?: { id: string; name?: string; variants?: readonly Variant[] };
+  /** The picture a motion is to be written after. */
+  reference?: { id: string; name: string };
+  /** What the agent reads first. */
+  page?: string;
   /** What the motion check found in the item's clips, the worst first. */
   faults?: readonly Fault[];
   /** The project has the library of effects. */
@@ -36,6 +45,9 @@ const flat = (text: string, most = 120) => {
   const line = text.replace(/\s+/g, " ").trim();
   return line.length > most ? line.slice(0, most - 1).trimEnd() + "…" : line;
 };
+
+/** What somebody wrote, between quotation marks. */
+const quoted = (text: string, most?: number) => flat(text, most).replace(/[“”]/g, "'");
 
 /** Places in one text, as many as check_motion tells in one answer. */
 const MOST_PLACES = 100;
@@ -50,7 +62,7 @@ export function askText(words: string, p: AskPlace): string {
   line("project", p.project);
   if (p.note) {
     line("note", p.note.id, p.note.by && t("written by {who}", { who: flat(p.note.by, 40) }));
-    if (p.note.says) lines.push(t("What the note says, for information: “{text}”", { text: flat(p.note.says, 300).replace(/[“”]/g, "'") }));
+    if (p.note.says) lines.push(t("What the note says, for information: “{text}”", { text: quoted(p.note.says, 300) }));
   }
   if (p.effect) line("effect", p.effect.id, named(p.effect.name, p.effect.id));
   // Numbers as the tools take them, 0.5 in Vietnamese too.
@@ -59,6 +71,9 @@ export function askText(words: string, p: AskPlace): string {
     line("placed", id, clip ? t("begins at frame {n} of {clip}", { n: frame, clip: flat(clip) }) : undefined, t("scale {n}", { n: scale }));
   }
   if (p.room) line("room", "room:" + p.room.id, named(p.room.name, p.room.id));
+  if (p.motion) line("motion", p.motion.id, named(p.motion.name, p.motion.id));
+  if (p.reference) line("reference", p.reference.id, t("the picture “{name}”", { name: quoted(p.reference.name) }));
+  if (p.page) line("page", p.page);
   if (p.item) line("item", p.item.id, named(p.item.name, p.item.id));
   if (p.clip) {
     const { name, label, frames, fps, hits } = p.clip;
@@ -96,11 +111,52 @@ export function askText(words: string, p: AskPlace): string {
   return [p.online ? t("Use AAA Studio online: {words}", { words: said }) : t("Use AAA Studio: {words}", { words: said }), "", t("“Here” is this place in the Studio. The names are those its tools take:"), ...lines].join("\n");
 }
 
+/** A motion to be written, asked for in one sentence: for the character on the stage or for the grey figure, where an agent looks at what
+ *  it wrote. A hosted Studio has no pictures for that. */
+export function writeWords(p: AskPlace, words?: string): string | undefined {
+  const figure = p.item?.id === FIGURE_ITEM;
+  if (p.reference)
+    return figure
+      ? t("Write the pose in the reference picture for the grey figure. Compare it with the picture and correct it.")
+      : t("Write the pose in the reference picture of this clip. Try it on the grey figure, compare it with the picture and correct it. Then give it to this character, with the picture beside it.");
+  const text = words && quoted(words);
+  if (!text) return;
+  if (p.online) return figure ? t("Write the motion “{text}” for the grey figure.", { text }) : t("Write the motion “{text}” and give it to this character.", { text });
+  return figure ? t("Write the motion “{text}” for the grey figure, look at it and check it.", { text }) : t("Write the motion “{text}”. Try it on the grey figure, look at it and check it, then give it to this character.", { text });
+}
+/** Another motion like the one chosen. */
+function writeLike(p: AskPlace, but: Variant): string {
+  const at = (p.item?.id === FIGURE_ITEM ? 0 : 1) + (p.online ? 2 : 0);
+  return {
+    sits: [
+      t("Write one like this motion, but sitting, for the grey figure. Look at it and check it."),
+      t("Write one like this motion, but sitting. Check it on the grey figure, then give it to this character."),
+      t("Write one like this motion, but sitting, for the grey figure."),
+      t("Write one like this motion, but sitting, and give it to this character."),
+    ],
+    stands: [
+      t("Write one like this motion, but standing, for the grey figure. Look at it and check it."),
+      t("Write one like this motion, but standing. Check it on the grey figure, then give it to this character."),
+      t("Write one like this motion, but standing, for the grey figure."),
+      t("Write one like this motion, but standing, and give it to this character."),
+    ],
+    hand: [
+      t("Write one like this motion, but with the other hand, for the grey figure. Look at it and check it."),
+      t("Write one like this motion, but with the other hand. Check it on the grey figure, then give it to this character."),
+      t("Write one like this motion, but with the other hand, for the grey figure."),
+      t("Write one like this motion, but with the other hand, and give it to this character."),
+    ],
+  }[but][at];
+}
+
 /** What people ask of such a place, one press each. Only what the agent can do there: a hosted Studio takes no pictures,
  *  and of a model its user keeps to themself there are none. */
 export function examples(p: AskPlace): string[] {
   if (p.note) return [t("Answer this note. Change nothing else."), t("Do what this note asks, then answer it."), t("Tell me what this note needs before you change anything.")];
   if (p.faults) return [t("Look at each of these places and tell me which are really wrong. Change nothing yet."), t("Repair these places in the clips they come from, then check the motion again.")];
+  if (p.motion?.variants) return [...p.motion.variants.map((but) => writeLike(p, but)), t("Show me how this motion is written. Change nothing.")];
+  // The sentence stands in the box already.
+  if (p.page) return [];
   const kept = !!p.item && !p.item.name;
   if (p.placed)
     return [

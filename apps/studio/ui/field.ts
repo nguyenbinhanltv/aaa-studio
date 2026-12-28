@@ -344,11 +344,12 @@ export function selectField(o: { label: string; class?: string; hook?: string } 
 }
 
 /** What stands in a list's place when its search finds nothing: the words that found nothing, and the button that clears
- *  them (`cmd`). `show` takes the words in the box and how many rows are left; with no words it says `empty`, or nothing. */
-export function noMatch(o: { cmd: string; say(text: string): string; empty?: string; hook: string; class?: string }) {
+ *  them (`cmd`), beside it one more that does something with them (`more`). `show` takes the words in the box and how many rows are left;
+ *  with no words it says `empty`, or nothing. */
+export function noMatch(o: { cmd: string; say(text: string): string; empty?: string; hook: string; class?: string; more?: HTMLButtonElement }) {
   const say = document.createTextNode(""),
     clear = button({ variant: "outline", size: "sm", cmd: o.cmd }, t("Clear the search")),
-    root = emptyState({ compact: true, hidden: true, hook: o.hook, class: o.class, say, actions: [clear] });
+    root = emptyState({ compact: true, hidden: true, hook: o.hook, class: o.class, say, actions: o.more ? [clear, o.more] : [clear] });
   root.setAttribute("role", "status");
   return {
     root,
@@ -356,6 +357,7 @@ export function noMatch(o: { cmd: string; say(text: string): string; empty?: str
       const said = left ? "" : words ? o.say(words) : (o.empty ?? "");
       root.hidden = !said;
       clear.hidden = !words;
+      if (o.more) o.more.hidden = !words;
       if (said && said !== say.data) say.data = said;
     },
   };
