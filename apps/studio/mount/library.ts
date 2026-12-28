@@ -1,5 +1,6 @@
 // The two library workspaces in the shell, Thư viện VFX and Thư viện SFX; taken out of apps/studio/studio.ts (U4.2).
 import { t } from "../lang";
+import { onlyTried } from "../motions/trying";
 import type { ProjectSession } from "../project/lifecycle";
 import { onlyLook } from "../project/shared";
 import type { ClipHost } from "../sfx/onclip";
@@ -102,7 +103,7 @@ export function libraryWorkspace(o: {
     if (c.kind === "action" && c.place === "practice" && c.key)
       o.hints.append(button({ variant: "ghost", size: "sm", cmd: c.command.id, attrs: { class: "st-hint-fight", title: c.hint } }, c.label, h("kbd", null, c.key)));
   const visit = fromTimeline(o, "library", "lib.placed");
-  const noRoom = () => (!o.reference ? t("the project does not use the reference VFX library") : o.item() === STAGE_ITEM ? t("put a model or a character on the stage first") : !o.tl()?.clip ? t("choose a clip first") : undefined);
+  const noRoom = () => (!o.reference ? t("the project does not use the reference VFX library") : o.item() === STAGE_ITEM ? t("put a model or a character on the stage first") : !o.tl()?.clip ? t("choose a clip first") : onlyTried());
   /** The grid of cards and rooms, once the player is there. */
   function start(vfx: Player, placed: PlacedEffects | null) {
     // The reference cards are the library's: not for whoever only looks.
@@ -192,7 +193,7 @@ export function sfxWorkspace(o: {
     back: visit.back,
     toast,
   };
-  const none = () => (!o.sounds ? t("the project has no sound") : (onlyLook() ?? (o.tl()?.clip ? undefined : t("choose a clip first"))));
+  const none = () => (!o.sounds ? t("the project has no sound") : (onlyLook() ?? (o.tl()?.clip ? onlyTried() : t("choose a clip first"))));
   if (o.sounds)
     o.own(commands.add(
       {

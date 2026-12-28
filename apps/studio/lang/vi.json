@@ -1705,7 +1705,8 @@
     "{at}: a move has to end, and a stance, a walk or a guard has to go on": "{at}: chiêu phải có lúc kết thúc, còn thế đứng, bước đi và thế đỡ thì phải lặp được",
     "{at} names legs that do not go ahead": "{at} nhắc tới bước chân không đi tới trước",
     "{at}: the times are out of order, past the end, or before the last hit": "{at}: các mốc thời gian sai thứ tự, quá cuối động tác hoặc trước cú đánh cuối",
-    "a whole set cannot be the way to stand: use {name}": "không dùng cả bộ làm dáng đứng được: hãy dùng {name}"
+    "a whole set cannot be the way to stand: use {name}": "không dùng cả bộ làm dáng đứng được: hãy dùng {name}",
+    "keep this motion first": "giữ động tác này trước"
   },
   "sounds": {
     "Not saved yet: {names}": "Chưa lưu: {names}",
