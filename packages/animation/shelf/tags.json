@@ -54,13 +54,13 @@
   "archer-1": ["stands", "wide", "handUp"],
   "sword-high-1": ["stands", "wide", "handsUp"],
   "sword-ready-1": ["stands", "wide"],
-  "sword-slash-1": ["stands", "wide"],
-  "sword-backhand-1": ["stands", "wide"],
+  "sword-slash-1": ["stands", "crouches", "wide"],
+  "sword-backhand-1": ["stands", "crouches", "wide"],
   "sword-thrust-1": ["stands", "crouches", "wide"],
-  "sword-heavy-1": ["stands", "crouches", "wide"],
-  "sword-whirl-1": ["stands", "air", "wide"],
+  "sword-heavy-1": ["stands", "crouches", "wide", "handUp"],
+  "sword-whirl-1": ["stands", "crouches", "air", "wide"],
   "sword-dodge-1": ["stands", "crouches", "air", "wide"],
-  "sword-guard-1": ["stands", "wide"],
-  "sword-hurt-1": ["stands", "wide"],
-  "sword-win-1": ["stands", "wide", "handUp"]
+  "sword-guard-1": ["crouches", "wide"],
+  "sword-hurt-1": ["stands", "crouches", "wide"],
+  "sword-win-1": ["stands", "wide", "onHip"]
 }

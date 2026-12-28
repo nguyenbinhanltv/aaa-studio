@@ -2,181 +2,181 @@
   "sword-ready-1": {
     "frames": 288,
     "gate": {
-      "figure": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -29.75, "touch": 0, "seat": 0, "wrist": -17.77, "behind": 0, "even": 0, "drape": -20, "card": -58.89, "front": 27.02, "self": -28, "under": -80.24},
-      "stiff": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -27.77, "touch": 0, "seat": 0, "wrist": -16.65, "behind": 0, "even": 0, "drape": -20, "card": -64.79, "front": 27.02, "self": -29.23, "under": -86.69},
-      "robe": {"planted": 0.01, "floor": 1.11, "loop": 0, "arms": 0, "clothes": -20, "legs": -31.25, "touch": 0, "seat": 0, "wrist": -16.88, "behind": 0, "even": 0, "drape": -0.08, "card": -61.88, "front": 27.02, "self": -27.65, "under": -83.56},
-      "small": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -14.12, "touch": 0, "seat": 0, "wrist": -37.81, "behind": 0, "even": 0, "drape": -20, "card": -14.87, "front": 27.02, "self": -11.37, "under": -47.93},
-      "coat": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -30.77, "touch": 0, "seat": 0, "wrist": -14.39, "behind": 0, "even": 0, "drape": -20, "card": -66.17, "front": 27.02, "self": -30, "under": -93.04}
+      "figure": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -39, "touch": 0, "seat": 0, "wrist": -15.75, "behind": 0, "even": 0, "drape": -20, "card": -62.16, "front": 24, "self": -27.65, "under": -73.83},
+      "stiff": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -37.65, "touch": 0, "seat": 0, "wrist": -15.19, "behind": 0, "even": 0, "drape": -20, "card": -67.62, "front": 24, "self": -26.61, "under": -79.31},
+      "robe": {"planted": 0.01, "floor": 1.14, "loop": 0, "arms": 0, "clothes": -20, "legs": -41.03, "touch": 0, "seat": 0, "wrist": -15.64, "behind": 0, "even": 0, "drape": -0.17, "card": -64.68, "front": 24, "self": -27.17, "under": -76.48},
+      "small": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -18.64, "touch": 0, "seat": 0, "wrist": -31.54, "behind": 0, "even": 0, "drape": -20, "card": -18.29, "front": 24, "self": -11.85, "under": -44.56},
+      "coat": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -41.25, "touch": 0, "seat": 0, "wrist": -12.66, "behind": 0, "even": 0, "drape": -20, "card": -69.85, "front": 24, "self": -28.27, "under": -85.96}
     },
     "places": {
-      "hips": [[0,766,0],[7,766,1],[0,766,0],[-7,766,-1]],
-      "head": [[-24,1267,58],[-16,1267,60],[-27,1267,57],[-35,1267,56]],
-      "leftHand": [[188,867,314],[199,867,314],[188,869,314],[177,869,314]],
-      "rightHand": [[-175,842,255],[-164,842,259],[-174,842,256],[-186,842,252]],
-      "leftFoot": [[108,75,154],[108,75,154],[108,75,154],[108,75,154]],
-      "rightFoot": [[-94,75,-266],[-94,75,-266],[-94,75,-266],[-94,75,-266]]
+      "hips": [[0,725,0],[7,725,1],[0,725,0],[-7,725,-1]],
+      "head": [[-55,1217,98],[-46,1216,101],[-57,1217,97],[-65,1217,96]],
+      "leftHand": [[117,924,349],[129,924,350],[117,926,349],[105,926,348]],
+      "rightHand": [[-209,784,255],[-198,784,259],[-208,784,256],[-219,784,252]],
+      "leftFoot": [[128,75,195],[128,75,195],[128,75,195],[128,75,195]],
+      "rightFoot": [[-113,75,-337],[-113,75,-337],[-113,75,-337],[-113,75,-337]]
     }
   },
   "sword-slash-1": {
     "frames": 62,
     "gate": {
-      "figure": {"planted": 0.31, "floor": 0, "arms": 0, "clothes": -20, "legs": -13.7, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 13.48, "drape": -20, "card": -106.19, "self": -10.39, "under": -11.35, "leads": 18.86},
-      "stiff": {"planted": 0.01, "floor": 0, "arms": 0, "clothes": -20, "legs": -10.86, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 15.56, "drape": -20, "card": -115.49, "self": -13.82, "under": -11.57, "leads": 32.89},
-      "robe": {"planted": 0.13, "floor": 0, "arms": 0, "clothes": -20, "legs": -14.35, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 15.55, "drape": 0.64, "card": -110.55, "self": -8.19, "under": -11, "leads": 31.17},
-      "small": {"planted": 0, "floor": 0, "arms": 0, "clothes": -20, "legs": -3.34, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 14.2, "drape": -20, "card": -38.49, "self": -1.64, "under": -14.02, "leads": 19.81},
-      "coat": {"planted": 0.12, "floor": 0, "arms": 0, "clothes": -20, "legs": -12.74, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 13.47, "drape": -20, "card": -118.62, "self": -14.1, "under": -16.93, "leads": 18.95}
+      "figure": {"planted": 0.46, "floor": 0, "arms": 0, "clothes": -20, "legs": -17.71, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 12.98, "drape": -20, "card": -127.7, "self": -11.45, "under": -6.86, "leads": 10.58},
+      "stiff": {"planted": 0.01, "floor": 0, "arms": 0, "clothes": -20, "legs": -14.94, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 14.38, "drape": -20, "card": -134.74, "self": -14.85, "under": -8.48, "leads": 27.75},
+      "robe": {"planted": 0.13, "floor": 0.01, "arms": 0, "clothes": -20, "legs": -18.56, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 14.37, "drape": 0.64, "card": -129.49, "self": -8.84, "under": -7.53, "leads": 28.99},
+      "small": {"planted": 0.07, "floor": 0, "arms": 0, "clothes": -20, "legs": -5.71, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 13.01, "drape": -20, "card": -50.13, "self": -2.59, "under": -12.42, "leads": 10.96},
+      "coat": {"planted": 0.06, "floor": 0, "arms": 0, "clothes": -20, "legs": -17.55, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 12.98, "drape": -20, "card": -142.27, "self": -16.15, "under": -11.23, "leads": 11.39}
     },
     "places": {
-      "hips": [[0,766,0],[12,722,214],[10,693,371],[19,738,122]],
-      "head": [[-26,1267,58],[-12,1224,259],[93,1178,476],[11,1238,188]],
-      "leftHand": [[188,868,314],[157,870,590],[298,860,129],[379,822,224]],
-      "rightHand": [[-175,842,256],[-312,1076,488],[209,696,540],[-8,784,415]],
-      "leftFoot": [[108,75,154],[109,86,161],[114,123,196],[109,85,160]],
-      "rightFoot": [[-94,75,-266],[-129,113,408],[-133,75,508],[-103,130,-166]]
+      "hips": [[0,725,0],[0,673,390],[10,641,680],[19,683,252]],
+      "head": [[-56,1217,98],[-36,1169,477],[142,1101,831],[3,1173,372]],
+      "leftHand": [[117,925,349],[152,839,784],[267,910,367],[358,872,408]],
+      "rightHand": [[-208,784,255],[-311,980,711],[242,585,795],[9,693,543]],
+      "leftFoot": [[128,75,195],[131,102,214],[139,141,270],[130,91,206]],
+      "rightFoot": [[-113,75,-337],[-169,109,785],[-176,75,948],[-122,146,-138]]
     }
   },
   "sword-backhand-1": {
     "frames": 56,
     "gate": {
-      "figure": {"planted": 0.13, "floor": 0, "arms": 0, "clothes": -20, "legs": -15.06, "touch": 0, "seat": 0, "wrist": -0.33, "behind": 0, "even": 11.8, "drape": -20, "card": -77.37, "self": -10.85, "under": -12.49, "leads": 6.34},
-      "stiff": {"planted": 0, "floor": 0, "arms": 0, "clothes": -20, "legs": -12.14, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 13.29, "drape": -20, "card": -89.39, "self": -15.37, "under": -12.95, "leads": 6.23},
-      "robe": {"planted": 0.04, "floor": 0, "arms": 0, "clothes": -20, "legs": -15.8, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 13.29, "drape": 1.18, "card": -85.37, "self": -9.59, "under": -12.35, "leads": 6.21},
-      "small": {"planted": 0.03, "floor": 0, "arms": 0, "clothes": -20, "legs": -4.38, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 11.82, "drape": -20, "card": -26.27, "self": -5.88, "under": -14.59, "leads": 6.3},
-      "coat": {"planted": 0, "floor": 0, "arms": 0, "clothes": -20, "legs": -14.54, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 11.79, "drape": -20, "card": -86.83, "self": -15.57, "under": -18.09, "leads": 6.35}
+      "figure": {"planted": 0, "floor": 0, "arms": 0, "clothes": -20, "legs": -18.92, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 12.76, "drape": -20, "card": -79.69, "self": -11.26, "under": -8.13, "leads": 9.62},
+      "stiff": {"planted": 0, "floor": 0, "arms": 0, "clothes": -20, "legs": -16.56, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 14.45, "drape": -20, "card": -93.68, "self": -15.07, "under": -10.41, "leads": 11.3},
+      "robe": {"planted": 0.04, "floor": 0, "arms": 0, "clothes": -20, "legs": -19.9, "touch": 0, "seat": 0, "wrist": -1.02, "behind": 0, "even": 14.45, "drape": 0.43, "card": -89.5, "self": -9.44, "under": -9.09, "leads": 11.31},
+      "small": {"planted": 0, "floor": 0, "arms": 0, "clothes": -20, "legs": -7.42, "touch": 0, "seat": 0, "wrist": -0.23, "behind": 0, "even": 12.78, "drape": -20, "card": -28.38, "self": -5.75, "under": -13.11, "leads": 9.68},
+      "coat": {"planted": 0.01, "floor": 0, "arms": 0, "clothes": -20, "legs": -18.01, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 12.75, "drape": -20, "card": -89.33, "self": -16.73, "under": -12.96, "leads": 9.6}
     },
     "places": {
-      "hips": [[10,694,-422],[0,715,-74],[0,704,52],[0,738,26]],
-      "head": [[92,1179,-318],[10,1214,-1],[-41,1206,83],[-35,1239,72]],
-      "leftHand": [[298,859,-666],[300,855,186],[12,891,467],[110,882,401]],
-      "rightHand": [[209,697,-253],[-77,880,344],[-420,921,-146],[-332,881,77]],
-      "leftFoot": [[113,122,-598],[108,75,154],[108,75,154],[108,75,154]],
-      "rightFoot": [[-133,75,-286],[-136,89,-277],[-138,101,-268],[-95,99,-268]]
+      "hips": [[10,632,-639],[0,683,-49],[0,653,103],[0,709,29]],
+      "head": [[148,1088,-481],[10,1172,72],[-56,1154,127],[-65,1206,90]],
+      "leftHand": [[266,904,-950],[340,838,132],[56,906,566],[101,933,429]],
+      "rightHand": [[246,572,-521],[-95,810,385],[-347,906,-224],[-350,865,17]],
+      "leftFoot": [[139,143,-1046],[128,75,195],[128,75,195],[128,75,195]],
+      "rightFoot": [[-176,75,-371],[-179,103,-351],[-184,125,-327],[-116,100,-340]]
     }
   },
   "sword-thrust-1": {
     "frames": 64,
     "gate": {
-      "figure": {"planted": 0.29, "floor": 0, "arms": 0, "clothes": -20, "legs": -15.2, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 8.97, "drape": -20, "card": -118.75, "self": -7.5, "under": -77.21, "leads": 20.55},
-      "stiff": {"planted": 0.01, "floor": 0, "arms": 0, "clothes": -20, "legs": -12.12, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 10.01, "drape": -20, "card": -133.9, "self": -4.03, "under": -80.98, "leads": 24.57},
-      "robe": {"planted": 0.1, "floor": 0.01, "arms": 0, "clothes": -20, "legs": -15.89, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 10.05, "drape": 0.33, "card": -128.5, "self": -2.75, "under": -77.97, "leads": 24.84},
-      "small": {"planted": 0.07, "floor": 0, "arms": 0, "clothes": -20, "legs": -3.72, "touch": 0, "seat": 0, "wrist": -0.16, "behind": 0, "even": 9.93, "drape": -20, "card": -50.29, "self": -1.81, "under": -46.11, "leads": 19.29},
-      "coat": {"planted": 0.14, "floor": 0, "arms": 0, "clothes": -20, "legs": -14.16, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 11.88, "drape": -20, "card": -132.39, "self": -0.62, "under": -89.49, "leads": 21.66}
+      "figure": {"planted": 0.32, "floor": 0, "arms": 0, "clothes": -20, "legs": -17.74, "touch": 0, "seat": 0, "wrist": -0.85, "behind": 0, "even": 11.62, "drape": -20, "card": -152.95, "self": -5.41, "under": -73.92, "leads": 23.95},
+      "stiff": {"planted": 0.01, "floor": 0, "arms": 0, "clothes": -20, "legs": -15.45, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 15.08, "drape": -20, "card": -172.82, "self": -0.85, "under": -79, "leads": 31.79},
+      "robe": {"planted": 0.12, "floor": 0.01, "arms": 0, "clothes": -20, "legs": -18.73, "touch": 0, "seat": 0, "wrist": -0.44, "behind": 0, "even": 15.14, "drape": -0.19, "card": -165.45, "self": -1.32, "under": -76.49, "leads": 31.74},
+      "small": {"planted": 0.07, "floor": 0, "arms": 0, "clothes": -20, "legs": -6.09, "touch": 0, "seat": 0, "wrist": -0.44, "behind": 0, "even": 11.54, "drape": -20, "card": -68.9, "self": -1.67, "under": -44.61, "leads": 24.19},
+      "coat": {"planted": 0.11, "floor": 0, "arms": 0, "clothes": -20, "legs": -16.61, "touch": 0, "seat": 0, "wrist": -0.09, "behind": 0, "even": 11.61, "drape": -20, "card": -170.17, "self": -0.39, "under": -86.06, "leads": 23.85}
     },
     "places": {
-      "hips": [[0,704,52],[-12,703,87],[0,619,495],[19,719,187]],
-      "head": [[-41,1206,83],[-35,1206,121],[33,1104,630],[7,1218,261]],
-      "leftHand": [[12,891,467],[-119,924,464],[383,895,365],[384,851,299]],
-      "rightHand": [[-420,921,-146],[-304,881,-94],[-109,833,1076],[-105,827,518]],
-      "leftFoot": [[108,75,154],[110,97,169],[118,141,229],[109,94,167]],
-      "rightFoot": [[-138,101,-268],[-146,146,150],[-157,75,741],[-103,146,-111]]
+      "hips": [[0,653,103],[-10,662,189],[0,615,793],[19,679,284]],
+      "head": [[-55,1154,127],[-55,1160,260],[78,1095,932],[3,1170,401]],
+      "leftHand": [[49,916,567],[-137,875,670],[295,1016,367],[381,901,425]],
+      "rightHand": [[-343,907,-227],[-329,863,63],[-98,809,1454],[-142,797,654]],
+      "leftFoot": [[128,75,195],[131,100,213],[139,143,274],[130,94,208]],
+      "rightFoot": [[-184,127,-323],[-186,137,358],[-192,75,1070],[-124,146,-119]]
     }
   },
   "sword-heavy-1": {
     "frames": 108,
     "gate": {
-      "figure": {"planted": 0.3, "floor": 0, "arms": 0, "clothes": -20, "legs": -15.26, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 10.54, "drape": -20, "card": -118.38, "self": -9.02, "under": -20.36, "leads": 13.05},
-      "stiff": {"planted": 0.01, "floor": 0, "arms": 0, "clothes": -20, "legs": -12.43, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 12.12, "drape": -20, "card": -130.36, "self": -8.53, "under": -18.16, "leads": 15.5},
-      "robe": {"planted": 0.11, "floor": 0, "arms": 0, "clothes": -20, "legs": -15.93, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 12.11, "drape": 0.35, "card": -125.04, "self": -7.96, "under": -17.76, "leads": 15.37},
-      "small": {"planted": 0.06, "floor": 0, "arms": 0, "clothes": -20, "legs": -3.73, "touch": 0, "seat": 0, "wrist": -5.19, "behind": 0, "even": 10.59, "drape": -20, "card": -46.2, "self": -0.58, "under": -17.27, "leads": 13.43},
-      "coat": {"planted": 0.12, "floor": 0, "arms": 0, "clothes": -20, "legs": -13.84, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 10.53, "drape": -20, "card": -131.66, "self": -8.47, "under": -26.76, "leads": 12.99}
+      "figure": {"planted": 0.37, "floor": 0, "arms": 0, "clothes": -20, "legs": -19.3, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 10.91, "drape": -20, "card": -147.37, "self": -11.51, "under": -12.39, "leads": 13.26},
+      "stiff": {"planted": 0.01, "floor": 0, "arms": 0, "clothes": -20, "legs": -16.81, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 12.64, "drape": -20, "card": -160.47, "self": -12.5, "under": -9.15, "leads": 15.96},
+      "robe": {"planted": 0.13, "floor": 0.01, "arms": 0, "clothes": -20, "legs": -20.12, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 12.64, "drape": -0.02, "card": -154.03, "self": -11.19, "under": -9.1, "leads": 15.83},
+      "small": {"planted": 0.05, "floor": 0, "arms": 0, "clothes": -20, "legs": -5.89, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 10.96, "drape": -20, "card": -62.34, "self": -1.08, "under": -13.11, "leads": 14.2},
+      "coat": {"planted": 0.14, "floor": 0, "arms": 0, "clothes": -20, "legs": -18.02, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 10.9, "drape": -20, "card": -163.65, "self": -11.32, "under": -18.01, "leads": 13.22}
     },
     "places": {
-      "hips": [[0,766,0],[-35,699,-88],[0,591,443],[17,686,239]],
-      "head": [[-26,1267,58],[-103,1198,-59],[44,1022,694],[9,1169,384]],
-      "leftHand": [[188,868,314],[-343,863,212],[389,807,418],[395,818,292]],
-      "rightHand": [[-175,842,256],[-269,822,-380],[-36,534,844],[-58,710,579]],
-      "leftFoot": [[108,75,154],[108,75,154],[116,134,214],[111,103,174]],
-      "rightFoot": [[-94,75,-266],[-96,81,-263],[-157,75,689],[-118,164,119]]
+      "hips": [[0,725,0],[-47,690,-128],[0,560,783],[15,645,446]],
+      "head": [[-56,1217,98],[-147,1183,-107],[72,957,1077],[17,1114,630]],
+      "leftHand": [[117,925,349],[-407,826,116],[435,948,721],[408,907,486]],
+      "rightHand": [[-208,784,255],[-229,805,-452],[-5,455,1170],[-29,640,785]],
+      "leftFoot": [[128,75,195],[128,75,195],[140,145,278],[132,110,222]],
+      "rightFoot": [[-113,75,-337],[-116,82,-335],[-188,75,1070],[-142,164,232]]
     }
   },
   "sword-whirl-1": {
     "frames": 96,
     "gate": {
-      "figure": {"planted": 0.27, "floor": 0, "arms": 0, "clothes": -20, "legs": -7.44, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 13.44, "drape": -20, "card": -147.78, "self": -15.19, "under": -43.73, "leads": 10.86},
-      "stiff": {"planted": 0.02, "floor": 0, "arms": 0, "clothes": -20, "legs": -2.36, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 15.04, "drape": -20, "card": -161.32, "self": -17.29, "under": -47.34, "leads": 11.27},
-      "robe": {"planted": 0.16, "floor": 0, "arms": 0, "clothes": -20, "legs": -6.95, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 15.03, "drape": 0.5, "card": -155.29, "self": -11.98, "under": -45.52, "leads": 11.21},
-      "small": {"planted": 0.08, "floor": 0, "arms": 0, "clothes": -20, "legs": -3.17, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 13.97, "drape": -20, "card": -63.33, "self": -6.16, "under": -29.38, "leads": 10.84},
-      "coat": {"planted": 0.27, "floor": 0, "arms": 0, "clothes": -20, "legs": -4.27, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 13.43, "drape": -20, "card": -164.63, "self": -13.65, "under": -53.47, "leads": 10.87}
+      "figure": {"planted": 0.27, "floor": 0, "arms": 0, "clothes": -20, "legs": -7.72, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 13.03, "drape": -20, "card": -160.25, "self": -14.45, "under": -40.18, "leads": 10.27},
+      "stiff": {"planted": 0.02, "floor": 0, "arms": 0, "clothes": -20, "legs": -2.29, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 14.71, "drape": -20, "card": -174.43, "self": -13.8, "under": -42.07, "leads": 11.53},
+      "robe": {"planted": 0.16, "floor": 0, "arms": 0, "clothes": -20, "legs": -7.19, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 14.7, "drape": 1, "card": -167.9, "self": -4.67, "under": -40.83, "leads": 11.46},
+      "small": {"planted": 0.08, "floor": 0, "arms": 0, "clothes": -20, "legs": -2.93, "touch": 0, "seat": 0, "wrist": -0.27, "behind": 0, "even": 13.44, "drape": -20, "card": -69.86, "self": -5.5, "under": -27.54, "leads": 9.5},
+      "coat": {"planted": 0.27, "floor": 0, "arms": 0, "clothes": -20, "legs": -4.37, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 13.02, "drape": -20, "card": -178.3, "self": -12.57, "under": -48.59, "leads": 10.05}
     },
     "places": {
-      "hips": [[0,766,0],[14,792,168],[0,665,869],[8,691,872]],
-      "head": [[-26,1267,58],[15,1294,217],[31,1152,994],[57,1182,973]],
-      "leftHand": [[188,868,314],[219,1008,518],[377,834,878],[362,883,742]],
-      "rightHand": [[-175,842,256],[-410,995,152],[118,741,1268],[199,774,1100]],
-      "leftFoot": [[108,75,154],[115,131,208],[108,75,947],[108,75,947]],
-      "rightFoot": [[-94,75,-266],[-163,177,34],[-112,112,550],[-101,91,536]]
+      "hips": [[0,725,0],[14,779,190],[0,634,982],[8,659,985]],
+      "head": [[-56,1217,98],[22,1277,277],[43,1105,1156],[74,1135,1136]],
+      "leftHand": [[117,925,349],[232,978,587],[417,856,977],[387,933,812]],
+      "rightHand": [[-208,784,255],[-406,991,183],[130,663,1380],[141,686,1283]],
+      "leftFoot": [[128,75,195],[136,131,249],[128,75,1102],[128,75,1102]],
+      "rightFoot": [[-113,75,-337],[-150,177,65],[-138,117,593],[-123,95,579]]
     }
   },
   "sword-dodge-1": {
     "frames": 48,
     "gate": {
-      "figure": {"planted": 0.09, "floor": 0, "arms": 0, "clothes": -20, "legs": -29.53, "touch": 0, "seat": 0, "wrist": -10.47, "behind": 0, "even": 6.5, "drape": -20, "card": -101.92, "self": -18.96, "under": -50.92},
-      "stiff": {"planted": 0.02, "floor": 0, "arms": 0, "clothes": -20, "legs": -27.17, "touch": 0, "seat": 0, "wrist": -8.03, "behind": 0, "even": 6.58, "drape": -20, "card": -111.72, "self": -17.12, "under": -52.84},
-      "robe": {"planted": 0.07, "floor": 0.02, "arms": 0, "clothes": -20, "legs": -30.97, "touch": 0, "seat": 0, "wrist": -9.45, "behind": 0, "even": 6.62, "drape": -0.18, "card": -106.89, "self": -9.8, "under": -51.08},
-      "small": {"planted": 0, "floor": 0, "arms": 0, "clothes": -20, "legs": -12.9, "touch": 0, "seat": 0, "wrist": -21.71, "behind": 0, "even": 7.4, "drape": -20, "card": -47.52, "self": -8.37, "under": -33.07},
-      "coat": {"planted": 0, "floor": 0, "arms": 0, "clothes": -20, "legs": -30.81, "touch": 0, "seat": 0, "wrist": -7.87, "behind": 0, "even": 6.37, "drape": -20, "card": -111.44, "self": -18.85, "under": -60.64}
+      "figure": {"planted": 0.34, "floor": 0, "arms": 0, "clothes": -20, "legs": -38.55, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 9.63, "drape": -20, "card": -130.82, "self": -21.35, "under": -33.07},
+      "stiff": {"planted": 0.01, "floor": 0, "arms": 0, "clothes": -20, "legs": -37.11, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 9.98, "drape": -20, "card": -142.63, "self": -21.83, "under": -35.96},
+      "robe": {"planted": 0.05, "floor": 0.01, "arms": 0, "clothes": -20, "legs": -40.75, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 9.88, "drape": 0.12, "card": -137.52, "self": -18.4, "under": -33.29},
+      "small": {"planted": 0, "floor": 0, "arms": 0, "clothes": -20, "legs": -17.62, "touch": 0, "seat": 0, "wrist": -0.75, "behind": 0, "even": 9.65, "drape": -20, "card": -61.59, "self": -11.38, "under": -23.35},
+      "coat": {"planted": 0.04, "floor": 0, "arms": 0, "clothes": -20, "legs": -38.06, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 9.65, "drape": -20, "card": -145.91, "self": -23.14, "under": -40.82}
     },
     "places": {
-      "hips": [[0,766,0],[0,801,-217],[0,696,-861],[0,643,-920]],
-      "head": [[-26,1267,58],[4,1305,-219],[-94,1162,-699],[-85,1112,-759]],
-      "leftHand": [[188,868,314],[269,987,62],[285,865,-527],[287,751,-618]],
-      "rightHand": [[-175,842,256],[-214,968,-41],[-238,715,-631],[-213,635,-662]],
-      "leftFoot": [[108,75,154],[109,159,155],[107,141,-642],[108,75,-722]],
-      "rightFoot": [[-94,75,-266],[-94,155,-384],[-102,95,-1131],[-94,75,-1142]]
+      "hips": [[0,725,0],[0,812,-268],[0,664,-1091],[0,611,-1152]],
+      "head": [[-56,1217,98],[31,1314,-303],[-146,1121,-944],[-141,1066,-991]],
+      "leftHand": [[117,925,349],[158,1146,87],[91,821,-556],[118,749,-639]],
+      "rightHand": [[-208,784,255],[-368,984,-279],[-409,756,-1298],[-400,675,-1271]],
+      "leftFoot": [[128,75,195],[130,166,195],[128,153,-788],[128,75,-887]],
+      "rightFoot": [[-113,75,-337],[-114,156,-483],[-124,97,-1409],[-113,75,-1419]]
     }
   },
   "sword-guard-1": {
     "frames": 288,
     "gate": {
-      "figure": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -30.54, "touch": 0, "seat": 0, "wrist": -7.4, "behind": 0, "even": 0, "drape": -20, "card": -75.16, "front": 38, "self": -18.19, "under": -86.79},
-      "stiff": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -28.66, "touch": 0, "seat": 0, "wrist": -8.17, "behind": 0, "even": 0, "drape": -20, "card": -81.82, "front": 38, "self": -21.01, "under": -92.4},
-      "robe": {"planted": 0.01, "floor": 1.07, "loop": 0, "arms": 0, "clothes": -20, "legs": -32.11, "touch": 0, "seat": 0, "wrist": -8.93, "behind": 0, "even": 0, "drape": -0.08, "card": -78.14, "front": 38, "self": -16.67, "under": -88.53},
-      "small": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -14.48, "touch": 0, "seat": 0, "wrist": -16.79, "behind": 0, "even": 0, "drape": -20, "card": -22.95, "front": 38, "self": -8.38, "under": -51},
-      "coat": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -31.57, "touch": 0, "seat": 0, "wrist": -5.19, "behind": 0, "even": 0, "drape": -20, "card": -84.27, "front": 38, "self": -19.92, "under": -100.33}
+      "figure": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -39.04, "touch": 0, "seat": 0, "wrist": -17.76, "behind": 0, "even": 0, "drape": -20, "card": -67.03, "front": 44, "self": -22.92, "under": -80.95},
+      "stiff": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -37.87, "touch": 0, "seat": 0, "wrist": -17.65, "behind": 0, "even": 0, "drape": -20, "card": -74.3, "front": 44, "self": -24.26, "under": -86.03},
+      "robe": {"planted": 0.01, "floor": 1.06, "loop": 0, "arms": 0, "clothes": -20, "legs": -41.18, "touch": 0, "seat": 0, "wrist": -18, "behind": 0, "even": 0, "drape": -0.05, "card": -70.8, "front": 44, "self": -21.34, "under": -82.35},
+      "small": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -18.95, "touch": 0, "seat": 0, "wrist": -18, "behind": 0, "even": 0, "drape": -20, "card": -20.87, "front": 44, "self": -9.93, "under": -47.98},
+      "coat": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -41.1, "touch": 0, "seat": 0, "wrist": -15.64, "behind": 0, "even": 0, "drape": -20, "card": -75.32, "front": 44, "self": -25.17, "under": -93.88}
     },
     "places": {
-      "hips": [[-21,704,-72],[-16,704,-72],[-21,704,-72],[-25,704,-73]],
-      "head": [[-73,1197,21],[-68,1197,23],[-74,1197,20],[-79,1197,19]],
-      "leftHand": [[-22,808,265],[-15,808,266],[-22,809,265],[-29,809,264]],
-      "rightHand": [[-296,903,199],[-289,903,202],[-296,903,199],[-303,903,196]],
-      "leftFoot": [[108,75,154],[108,75,154],[108,75,154],[108,75,154]],
-      "rightFoot": [[-94,75,-266],[-94,75,-266],[-94,75,-266],[-94,75,-266]]
+      "hips": [[-21,642,-93],[-16,642,-92],[-21,642,-93],[-25,642,-93]],
+      "head": [[-76,1131,17],[-71,1131,19],[-77,1131,16],[-82,1131,16]],
+      "leftHand": [[39,925,332],[47,925,333],[39,926,333],[32,926,332]],
+      "rightHand": [[-359,838,160],[-353,838,163],[-359,838,160],[-366,838,157]],
+      "leftFoot": [[128,75,195],[128,75,195],[128,75,195],[128,75,195]],
+      "rightFoot": [[-113,75,-337],[-113,75,-337],[-113,75,-337],[-113,75,-337]]
     }
   },
   "sword-hurt-1": {
     "frames": 54,
     "gate": {
-      "figure": {"planted": 0.14, "floor": 0, "arms": 0, "clothes": -20, "legs": -28.17, "touch": 0, "seat": 0, "wrist": -0.98, "behind": 0, "even": 2.39, "drape": -20, "card": -60.23, "self": -22.25, "under": -67.72},
-      "stiff": {"planted": 0.01, "floor": 0, "arms": 0, "clothes": -20, "legs": -26.18, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 2.61, "drape": -20, "card": -67.72, "self": -20.14, "under": -71.98},
-      "robe": {"planted": 0.12, "floor": 0.01, "arms": 0, "clothes": -20, "legs": -29.59, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 2.58, "drape": -0.2, "card": -64.98, "self": -21.24, "under": -69.44},
-      "small": {"planted": 0, "floor": 0, "arms": 0, "clothes": -20, "legs": -13.94, "touch": 0, "seat": 0, "wrist": -8.7, "behind": 0, "even": 2.48, "drape": -20, "card": -19.9, "self": -10.52, "under": -41.36},
-      "coat": {"planted": 0.02, "floor": 0, "arms": 0, "clothes": -20, "legs": -28.63, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 2.38, "drape": -20, "card": -67.47, "self": -22.01, "under": -79.22}
+      "figure": {"planted": 0.24, "floor": 0, "arms": 0, "clothes": -20, "legs": -35.89, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 2.51, "drape": -20, "card": -70.37, "self": -17.09, "under": -24.28},
+      "stiff": {"planted": 0, "floor": 0, "arms": 0, "clothes": -20, "legs": -34.67, "touch": 0, "seat": 0, "wrist": -0.6, "behind": 0, "even": 2.7, "drape": -20, "card": -80.11, "self": -15.12, "under": -24.25},
+      "robe": {"planted": 0.36, "floor": 0.03, "arms": 0, "clothes": -20, "legs": -37.86, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 2.7, "drape": -0.2, "card": -77.13, "self": -5.41, "under": -23.26},
+      "small": {"planted": 0, "floor": 0, "arms": 0, "clothes": -20, "legs": -17.32, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 2.56, "drape": -20, "card": -27.86, "self": -7.63, "under": -18.65},
+      "coat": {"planted": 0, "floor": 0, "arms": 0, "clothes": -20, "legs": -37.03, "touch": 0, "seat": 0, "wrist": -1.07, "behind": 0, "even": 2.52, "drape": -20, "card": -78.5, "self": -17.2, "under": -30.47}
     },
     "places": {
-      "hips": [[0,766,0],[-9,769,-209],[-13,690,-242],[9,747,-56]],
-      "head": [[-26,1267,58],[-36,1244,-370],[-62,1179,-137],[-30,1242,32]],
-      "leftHand": [[188,868,314],[366,1080,-96],[287,798,18],[233,840,242]],
-      "rightHand": [[-175,842,256],[-301,1016,-40],[-242,700,-34],[-169,782,185]],
-      "leftFoot": [[108,75,154],[107,77,148],[108,75,154],[108,75,154]],
-      "rightFoot": [[-94,75,-266],[-94,125,-554],[-111,110,-595],[-94,82,-274]]
+      "hips": [[0,725,0],[-21,704,-319],[-26,595,-382],[10,689,-120]],
+      "head": [[-56,1217,98],[-92,1168,-495],[-93,1064,-219],[-67,1164,24]],
+      "leftHand": [[117,925,349],[393,1066,-337],[267,709,-99],[160,759,227]],
+      "rightHand": [[-208,784,255],[-346,985,-124],[-335,561,-196],[-195,676,99]],
+      "leftFoot": [[128,75,195],[126,81,181],[128,75,195],[128,75,195]],
+      "rightFoot": [[-113,75,-337],[-111,115,-667],[-125,99,-748],[-111,91,-361]]
     }
   },
   "sword-win-1": {
     "frames": 120,
     "gate": {
-      "figure": {"planted": 0.07, "floor": 0, "arms": 0, "clothes": -20, "legs": -12.87, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 2.73, "drape": -20, "card": -51.52, "self": -26.17, "under": -47.12},
-      "stiff": {"planted": 0.01, "floor": 0, "arms": 0, "clothes": -20, "legs": -9.78, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 2.87, "drape": -20, "card": -56.13, "self": -27.99, "under": -50.93},
-      "robe": {"planted": 0.05, "floor": 0.01, "arms": 0, "clothes": -20, "legs": -13.47, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 2.86, "drape": -0.08, "card": -53.5, "self": -23.31, "under": -48.48},
-      "small": {"planted": 0, "floor": 0, "arms": 0, "clothes": -20, "legs": -2.66, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 2.67, "drape": -20, "card": -15.84, "self": -10.75, "under": -30.42},
-      "coat": {"planted": 0.05, "floor": 0, "arms": 0, "clothes": -20, "legs": -11.58, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 2.72, "drape": -20, "card": -58.11, "self": -26.5, "under": -55.82}
+      "figure": {"planted": 0.15, "floor": 0, "arms": 0, "clothes": -20, "legs": -18.77, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 2.68, "drape": -20, "card": -48.95, "self": -11.16, "under": -16.89},
+      "stiff": {"planted": 0, "floor": 0, "arms": 0, "clothes": -20, "legs": -17.23, "touch": 0, "seat": 0, "wrist": -0.34, "behind": 0, "even": 2.86, "drape": -20, "card": -53.16, "self": -13.56, "under": -17.68},
+      "robe": {"planted": 0.05, "floor": 0.01, "arms": 0, "clothes": -20, "legs": -20.17, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 2.85, "drape": 0.3, "card": -50.72, "self": -10.72, "under": -16.64},
+      "small": {"planted": 0, "floor": 0, "arms": 0, "clothes": -20, "legs": -7.45, "touch": 0, "seat": 0, "wrist": -0.34, "behind": 0, "even": 2.69, "drape": -20, "card": -12.14, "self": -5.17, "under": -15.15},
+      "coat": {"planted": 0.07, "floor": 0, "arms": 0, "clothes": -20, "legs": -18.39, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 2.67, "drape": -20, "card": -55.08, "self": -12.02, "under": -22.81}
     },
     "places": {
-      "hips": [[0,766,0],[18,821,81],[21,881,149],[21,887,155]],
-      "head": [[-26,1267,58],[-6,1324,111],[30,1386,119],[35,1388,96]],
-      "leftHand": [[188,868,314],[250,881,322],[226,907,260],[219,906,235]],
-      "rightHand": [[-175,842,256],[-432,903,143],[-389,1467,124],[-341,1601,101]],
-      "leftFoot": [[108,75,154],[108,75,154],[108,75,154],[108,75,154]],
-      "rightFoot": [[-94,75,-266],[-106,101,-251],[-102,75,96],[-102,75,96]]
+      "hips": [[0,725,0],[-10,644,10],[51,821,153],[82,886,211]],
+      "head": [[-56,1217,98],[-130,1119,128],[27,1325,167],[97,1384,139]],
+      "leftHand": [[117,925,349],[228,901,402],[365,946,392],[270,1006,263]],
+      "rightHand": [[-208,784,255],[-438,674,-109],[-329,840,161],[-269,925,285]],
+      "leftFoot": [[128,75,195],[128,75,195],[128,75,195],[128,75,195]],
+      "rightFoot": [[-113,75,-337],[-113,75,-337],[-138,104,8],[-144,101,29]]
     }
   }
 }

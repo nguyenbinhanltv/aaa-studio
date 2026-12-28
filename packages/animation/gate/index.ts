@@ -197,12 +197,12 @@ const twisted = (id: string, deg: number) => ({
   },
 });
 /** Over the other hand in one frame, and under it in the next. */
-const [OVER, UNDER]: Lies[] = [[[0.9, 0.5, 0.05], [0, -1, 0]], [[0.9, -0.4, 0.2], [0, -1, 0]]];
+const [OVER, UNDER]: Lies[] = [[[0.9, 0.9, 0], [0, -1, 0]], [[0.9, 0.24, 0], [0, -1, 0]]];
 /** What of the sword has to fail: by what is wrong, like BROKEN. */
 export const BROKEN_BLADE: Record<string, { rule: BladeRule; verdicts(body: Body): BladeVerdict[] }> = {
   "the blade of a stance points to the side": pointing("front", [-1, 0, 0.6], [0, -1, 0]),
   "the point of a stance is in the floor": pointing("under", [-0.3, -1, 0.2], [0, 0, 1], [-0.24, -0.3, 0.2]),
-  "the blade lies in the other arm": pointing("self", [0.9, 0.3, -0.05], [0, -1, 0]),
+  "the blade lies in the other arm": pointing("self", [0.9, 0.41, 0], [0, -1, 0]),
   "the blade goes through the other arm between two frames": {
     rule: "self",
     verdicts(body) {
