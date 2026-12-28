@@ -607,14 +607,14 @@ if (/tools.studio.look\\.mjs$/.test(process.argv[1] ?? '')) {
   }
   assert.equal(films().length, 4, 'the two pictures and the film that were given')
   // What the rules of the Motion library read of motions written as text (ML9), in words and in rows.
-  const { faultsTold, WINDOW } = await at2('apps/mcp/window.ts')
+  const { faultsTold } = await at2('apps/mcp/window.ts')
   const slid = { clip: 'own-0a1b2c3d', rule: 'planted', says: 'a foot slides', frame: 40, side: 'left', much: 31, limit: 20, unit: 'mm' }, blind = { clip: 'own-1a1b2c3d', rule: 'all', says: 'its text cannot be solved', much: null, limit: 0, unit: '', unread: true }
   const unhurt = faultsTold({ checked: 1, places: [], ruled: ['own-0a1b2c3d'] }), wrong = faultsTold({ checked: 9, places: [], rules: [slid, blind], ruled: ['own-0a1b2c3d', 'own-1a1b2c3d'], unruled: ['own-2a1b2c3d'] })
   assert.match(unhurt.said, /^No fault of the arms in 1 clip\. The motion written as text was also read for the feet, .*: no rule is broken\. No check sees a hand that stops short/)
   assert.match(wrong.said, /The 2 motions written as text were .*: 1 rule is broken, under "rules"\. Look at each: .* One could not be looked at: .* There was no time to read own-2a1b2c3d: name them as "clips"\. Of the other clips only the arms were checked: not the cloth/)
   assert.deepEqual([wrong.rules, unhurt.rules], [[slid, blind], undefined])
   // Of a set the move is named, and the declared form of the answer has it.
-  const inSet = { ...slid, clip: 'one-handed-sword-1', move: 'sword-whirl-1', rule: 'under', unit: 'cm' }, form = WINDOW.find((t) => t.name === 'check_motion').output.shape.rules
+  const inSet = { ...slid, clip: 'one-handed-sword-1', move: 'sword-whirl-1', rule: 'under', unit: 'cm' }, form = OPEN.find((t) => t.name === 'check_motion').output.shape.rules
   assert.deepEqual(form.parse([inSet, blind]), [inSet, blind])
   const crowd = faultsTold({ checked: 60, places: [], rules: Array(60).fill(slid), ruled: Array(60).fill(slid.clip) })
   assert.deepEqual([crowd.rules.length, /60 rules are broken, .* The first 40 are listed\./.test(crowd.said)], [40, true])

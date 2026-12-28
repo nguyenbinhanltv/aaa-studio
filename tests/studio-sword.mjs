@@ -397,7 +397,13 @@ try {
     const body = await upload('wide.vrm', bodyVRM(wide, { name: 'Wide' })), bad = await saidOn(body), names = SWORDPLAY.map(({ name }) => name.vi)
     assert.ok(bad.wrong.length === 1 && names.some((name) => bad.wrong[0].startsWith(`Không hợp cơ thể này: Ở chiêu ${name}: `)), 'what the chain says of a body with a wide trunk: ' + bad.wrong)
     // Kept as soon as it plays: what is found of its moves after that stands there too.
-    const kept = await saidOn(body, { first: (p) => run(p, 'clip.keep') })
+    // The page chooses the card in the frame after that, which a program that keeps at once would forestall.
+    const kept = await saidOn(body, {
+      async first(p) {
+        await p.waitForSelector('[data-hook="motion-facts"] [data-fact="sword"]')
+        await run(p, 'clip.keep')
+      },
+    })
     same(kept.wrong, bad.wrong, 'what the page says of a chain that was kept before its moves were looked at')
     // Held on its last frame once it has run out, the character has the sword in its hand, and the page says so when it draws anew.
     const good = await saidOn('figure', {
