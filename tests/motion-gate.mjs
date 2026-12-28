@@ -10,7 +10,7 @@
 // arithmetic the rules read the skin by is what three.js draws, within 0.1 mm; a broken example of each rule fails that
 // rule, and what cannot be read fails too; a character is read alike when it was turned and moved, when its clothes took the
 // place of its skin, when they have few faces, and when it holds something; what a text may say though
-// no entry says it yet is solved right; hands lie on the skin and the clothes they should
+// no entry says it yet is solved right, and one that nobody can solve says why; hands lie on the skin and the clothes they should
 // touch, and whoever sits, kneels or leans is on seat, floor or wall; each of the five bodies shows the faults its shoes and clothes were made for, when
 // a foot is held at its toe joint and the arms get no room; the numbers and the places of hands, feet, hips and head and
 // the tags are those kept beside the shelf, so a change of the solver that moves an approved motion shows; ids, names, rights and groups are as
@@ -186,6 +186,8 @@ for (const name of ['figure', 'coat', 'small']) {
   // Two steps to the left: each foot stands where its step ends, also before the last one.
   const steps = textOn(name, keysOf(ASIDE, { goes: [0.3, 0] })).motion, right = [0, 0.9, 1.6].map((t) => placeOn(name, steps, 'rightFoot', t).x)
   check(Math.abs(right[1] - right[0] - 15) < 2 && Math.abs(right[2] - right[0] - 30) < 2, `two steps of 15 cm aside put the right foot at ${right.map((x) => x.toFixed(1))} cm on ${name}`)
+  // A walk so slow that the foot leaves the floor late still has the time to land where it stops.
+  for (const v of textOn(name, { stop: { ...walk.is.gait, frames: 120, stance: 0.8, speed: 0.4 }, stand: { pose: STAND } }).verdicts) check(v.ok, `the end of a slow walk on ${name}: ${told(v)}`)
 }
 {
   // A hand comes to the hip as slowly before the seam of a loop as in the middle of it.
@@ -195,6 +197,24 @@ for (const name of ['figure', 'coat', 'small']) {
   const stays = textOn('figure', keysOf([[0, STAND], [1, STAND]], { goes: [0, 0] })).motion
   check(!stays.way?.flat().some(Number.isNaN), 'a motion that goes nowhere has a way that is no number')
 }
+/** What no body can be solved for says why. */
+const WHY = {
+  'a turn is one by': [{ turn: 0, stand: { pose: STAND } }, { turn: 270, stand: { pose: STAND } }],
+  'begin and end in a stand': [{ start: walk.is.gait, stand: { pose: poseOf('akimbo-1') } }, { turn: 90, stand: { pose: SEAT } }, { stop: walk.is.gait, stand: { pose: { ...STAND, l: { ankle: [0.1, 0.08, 0], yaw: 13 } } } }],
+  'a walk straight on': [{ start: { ...walk.is.gait, back: true }, stand: { pose: STAND } }, { stop: { ...walk.is.gait, aside: 'left' }, stand: { pose: STAND } }, { start: BASE.find((e) => e.as === 'run').is.gait, stand: { pose: STAND } }],
+  'two of them': [keysOf([[0, STAND]], { loop: true })],
+  'not at 0 s': [keysOf([[0.5, STAND], [1, STAND]])],
+  'not a frame after': [keysOf([[0, STAND], [1, STAND], [1.005, STAND]]), keysOf([[0, STAND], [1, STAND], [0.5, STAND]])],
+  'even number': [{ gait: { ...walk.is.gait, frames: 63 } }],
+  'half of the cycle': [{ gait: { ...walk.is.gait, stance: 0.3 } }],
+  'not both': [{ gait: { ...walk.is.gait, back: true, aside: 'left' } }],
+}
+for (const [why, texts] of Object.entries(WHY)) for (const is of texts) {
+  let said = 'nothing'
+  try { gate.motionOf(is, bodies.figure) } catch (error) { said = error.message }
+  check(said.includes(why), `a text that cannot be solved says "${said}", not "${why}": ${JSON.stringify(is).slice(0, 90)}`)
+}
+
 // ---- what the five bodies are for
 for (const [name, body] of Object.entries(bodies)) {
   const { planted, floor, clothes } = Object.fromEntries(gate.careless(BASE.find((e) => e.as === 'walk'), body).map((v) => [v.rule, v]))

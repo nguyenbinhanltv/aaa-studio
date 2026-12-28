@@ -17,7 +17,7 @@ export type Span = readonly [from: number, to: number];
 type Low = Omit<Pose, "L" | "R">;
 
 /** The frame of a key. */
-const frameOf = ({ t }: Key) => Math.round(t * FPS);
+export const frameOf = ({ t }: Key) => Math.round(t * FPS);
 /** When its feet stand, its hands swing or lie on something, and it sits. */
 export function timesOfKeys(keys: readonly Key[], loop = false) {
   const n = frameOf(keys[keys.length - 1]),

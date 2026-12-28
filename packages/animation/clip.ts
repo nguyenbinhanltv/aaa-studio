@@ -1,5 +1,6 @@
 // A written motion on a body: solved once for every frame, then an ordinary clip that the Studio plays like any other.
 import * as T from "three";
+import { amiss } from "./amiss";
 import { carry, lies, type Body, type Frame } from "./body";
 import { BREATHS, breathing } from "./breath";
 import { backOf, settled } from "./floor";
@@ -73,7 +74,10 @@ export function timesOf(text: Text): Omit<Motion, "frames" | "speed" | "seat" | 
     };
   return { frames: n, loop: true, stands: { left: [planted("left")], right: [planted("right")] }, free: { left: [[0, n]], right: [[0, n]] }, rests: { left: [], right: [] }, sits: [], down: [], leans: [] };
 }
+/** It throws the reason where a text cannot be solved on any body. */
 export function motionOf(text: Text, body: Body): Motion {
+  const wrong = amiss(text);
+  if (wrong) throw Error(wrong);
   const times = timesOf(text);
   if ("pose" in text) {
     const { pose, lower } = holding(text, body),

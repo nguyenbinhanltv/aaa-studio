@@ -87,7 +87,7 @@ export interface Gait {
   frames: number;
   /** Metres a second. */
   speed: number;
-  /** The part of the cycle a foot stands on the floor. */
+  /** The part of the cycle a foot stands on the floor: half of it or more, and less in a run. */
   stance: number;
   /** How far before the hips a foot lands, and how far beside the middle it stands. */
   front: number;
@@ -118,7 +118,7 @@ export interface Gait {
   run?: true;
   /** The head's pitch, + down. */
   nod?: number;
-  /** Backwards. */
+  /** Backwards, and not to a side then. */
   back?: true;
   /** The arms hang before a bowed trunk. */
   hang?: true;
@@ -141,7 +141,8 @@ export interface Held {
 /** A motion by its key poses, `t` seconds from its beginning. Between two of them everything goes over evenly. A foot with a
  *  `toe` stands there from the first pose that says so to the last one, and rolls as its pitch changes; one with an `ankle` is
  *  in the air. While neither foot stands the body flies: how high the hips are follows from where they leave and land. With
- *  `loop` the last pose is the first one again: all goes on over the seam, and the body breathes on top of it. */
+ *  `loop` the last pose is the first one again: all goes on over the seam, and the body breathes on top of it. The first key is
+ *  at 0, and each of the others at least a frame after the one before it. */
 export interface Key {
   t: number;
   pose: Pose;
@@ -155,7 +156,8 @@ export interface Keyed {
 }
 /** Steps between a stand and something else, as a formula (paces.ts): out of the stand into a way of going, so that its loop goes
  *  on from its first frame; out of that loop, where it begins again, into the stand; or round on the spot by so many degrees, + to
- *  the left, into the same stand turned so. */
+ *  the left and 200 at most, into the same stand turned so. The stand has both feet flat on the floor, with `toe` and `yaw`, and both
+ *  arms hang from the shoulder with `elbow`, `wrist` and `curl`; the gait is a walk straight on. */
 export type Paces = { stand: Held } & ({ start: Gait } | { stop: Gait } | { turn: number });
 export type Text = Held | { gait: Gait } | Keyed | Paces;
 
