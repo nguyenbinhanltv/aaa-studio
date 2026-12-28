@@ -13,10 +13,9 @@ const blank = (width: number, height: number) => {
   return { c, g };
 };
 
-/** Behind a picture that has nothing behind its figure: ink and chalk both show on it. */
-const GREY = "#808080";
+/** On grey: a picture may have nothing behind its figure, and ink and chalk both show on it. */
 function lay(g: CanvasRenderingContext2D, what: HTMLVideoElement | HTMLImageElement, ...at: [x: number, y: number, w: number, h: number]) {
-  g.fillStyle = GREY;
+  g.fillStyle = "gray";
   g.fillRect(...at);
   g.drawImage(what, ...at);
 }
