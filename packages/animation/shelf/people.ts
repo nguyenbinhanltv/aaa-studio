@@ -44,8 +44,8 @@ type Trunk = Partial<Record<(typeof TRUNK)[number], Moments<V3>>>;
 interface Parts extends Trunk {
   L?: Moments<Arm>;
   R?: Moments<Arm>;
-  /** How far the heels are up. */
-  heels?: Moments<number>;
+  /** How far the left heel is up and the right one. */
+  heels?: Moments<readonly [left: number, right: number]>;
 }
 /** Numbers at any moment, out of those that are told. */
 function between(told: Moments<readonly number[]>, loop: boolean) {
@@ -67,7 +67,7 @@ function armOf([x, y, z, far, ex, ey, ez, roll, up, front, curl, lifts, comes]: 
   const by = far / Math.hypot(x, y, z);
   return { from: "shoulder", at: [x * by, y * by, z * by], elbow: [ex, ey, ez], wrist: { roll, bend: [up, front] }, curl, lift: [lifts, comes] };
 }
-const tiptoe = (pitch: number): Pick<Pose, "l" | "r"> => ({ l: { ...STAND.l, pitch }, r: { ...STAND.r, pitch } });
+const tiptoe = ([left, right]: readonly number[]): Pick<Pose, "l" | "r"> => ({ l: { ...STAND.l, pitch: left }, r: { ...STAND.r, pitch: right } });
 /** The key poses of it all: one wherever a part says something. */
 function together(parts: Parts, long: number, loop = false): Key[] {
   const trunk = trunkOf(parts, long, loop),
@@ -82,12 +82,12 @@ function together(parts: Parts, long: number, loop = false): Key[] {
         return here ? here[1] : { ...armOf(at(t)), ...(shape && told[next][1].shape === shape && { shape }) };
       };
     }),
-    heels = parts.heels && between(whole(parts.heels, 0, long, loop).map(([t, is]) => [t, [is]] as const), loop),
+    heels = parts.heels && between(whole(parts.heels, [0, 0], long, loop), loop),
     frames = new Set([0, long, ...Object.values(parts).flatMap((told: Moments<unknown>) => told.map(([t]) => t))].map((t) => Math.round(t * FPS)));
   return [...frames].sort((a, b) => a - b).map((frame) => {
     const t = frame / FPS,
       [L, R] = arms.map((arm) => arm(t));
-    return { t, pose: { ...STAND, ...trunk(t), ...(heels && tiptoe(heels(t)[0])), L, R } };
+    return { t, pose: { ...STAND, ...trunk(t), ...(heels && tiptoe(heels(t))), L, R } };
   });
 }
 /** A hand held before the body: so far to the outside, up and ahead of its shoulder. `roll`: 0 the palm looks inwards, -70 up, 70 down. */
@@ -167,26 +167,28 @@ const SHRUG = together({
   ],
 }, 2.1);
 
-/** Down first, and up out of the knees; one fist is always a little ahead of the other. */
-const fist = (sg: number, [out, up, ahead]: V3, curl = 0.92, elbow: V3 = [1, -0.1, -0.3]): Arm => ({ ...hand(sg, [out, up, ahead], 0, 4, curl, elbow), lift: [up > 0.5 ? 8 : 0, 0] });
+/** Down first, and up out of the knees; one fist is always a little ahead of the other, and they take turns to be the higher one. */
+const fist = (sg: number, [out, up, ahead]: V3, curl = 0.92, elbow: V3 = [1, -0.1, -0.3]): Arm => ({ ...hand(sg, [out, up, ahead], 0, 4, curl, elbow), lift: [up > 0.5 ? 10 : 0, 0] });
 const LOW: V3 = [0.5, 0.05, -1];
+/** The elbows fall to the ribs before the hands go down. */
+const FALL: V3 = [0.5, -0.8, -0.35];
 const HOORAY = together({
-  heels: [[0.38, 0], [0.62, 26], [0.86, 0], [1.0, 0], [1.22, 18], [1.44, 0], [1.58, 0], [1.78, 13], [2, 0]],
-  hips: [[0.3, [0, -0.13, -0.035]], [0.6, [0, 0.03, 0.02]], [0.94, [0.012, -0.065, -0.01]], [1.22, [0.03, 0.015, 0.012]], [1.52, [0, -0.055, -0.008]], [1.78, [-0.022, 0.005, 0.01]], [2.1, [-0.01, -0.025, 0]], [2.7, [0, -0.013, 0]]],
-  pelvis: [[0.3, [14, -4, 0]], [0.6, [-3, 0, 0]], [0.94, [5, 0, -1]], [1.22, [-2, 5, -3]], [1.52, [4, 0, 0]], [1.78, [-1, -9, 2]], [2.15, [1, -5, 0]]],
-  chest: [[0.32, [13, 2, 0]], [0.64, [-13, 0, 0]], [0.98, [-2, 0, 0]], [1.26, [-12, 6, 4]], [1.56, [-3, 0, 0]], [1.82, [-10, -4, -4]], [2.3, [1, 2, 0]], [2.75, [-2, 3, 0]]],
-  head: [[0.26, [-12, 2, 0]], [0.62, [-10, 2, 0]], [0.96, [-2, 2, 0]], [1.24, [-11, 4, 3]], [1.54, [-3, 2, 0]], [1.8, [-9, 0, -3]], [2.25, [5, 3, 1]], [2.7, [1, 3, 0]]],
+  heels: [[0.38, [0, 0]], [0.62, [28, 26]], [0.86, [0, 0]], [1.0, [0, 0]], [1.22, [8, 24]], [1.44, [0, 0]], [1.58, [0, 0]], [1.8, [22, 6]], [2.04, [0, 0]]],
+  hips: [[0.3, [0, -0.14, -0.04]], [0.6, [0, 0.03, 0.02]], [0.94, [0.012, -0.07, -0.012]], [1.22, [0.045, 0.008, 0.014]], [1.52, [0, -0.065, -0.01]], [1.8, [-0.042, 0.005, 0.012]], [2.12, [-0.012, -0.04, -0.004]], [2.45, [-0.004, -0.02, 0]], [2.8, [0, -0.012, 0]]],
+  pelvis: [[0.3, [16, -4, 0]], [0.6, [-3, 0, 0]], [0.94, [6, 0, -1]], [1.22, [-2, 6, -5]], [1.52, [5, 0, 0]], [1.8, [-1, -11, 4.5]], [2.15, [3, -5, 0]], [2.6, [0, -5, 0]]],
+  chest: [[0.32, [15, 2, 0]], [0.64, [-14, 0, 0]], [0.98, [-1, 0, 0]], [1.26, [-12, 9, 8]], [1.56, [-2, 0, 0]], [1.84, [-12, -7, -8]], [2.3, [3, 2, 0]], [2.75, [-2.5, 3, 0]]],
+  head: [[0.26, [-14, 2, 0]], [0.62, [-11, 2, 0]], [0.96, [-2, 2, 0]], [1.24, [-12, 2, 6]], [1.54, [-3, 2, 0]], [1.82, [-10, 2, -6]], [2.25, [6, 3, 1]], [2.7, [1, 3, 0]]],
   R: [
-    [0.3, fist(-1, [0.3, -0.52, 0.27], 0.85, LOW)], [0.62, fist(-1, [0.32, 0.9, 0.14])], [0.94, fist(-1, [0.42, 0.42, 0.36])], [1.2, fist(-1, [0.3, 0.9, 0.16])],
-    [1.5, fist(-1, [0.42, 0.45, 0.36])], [1.76, fist(-1, [0.34, 0.88, 0.16])], [2.02, fist(-1, [0.36, 0.5, 0.44], 0.6, [0.9, -0.5, 0])],
-    [2.32, right([0.28, -0.38, 0.5], 16, 20, 0.32, [0.6, -0.7, -0.3])], [2.64, hangs(-1, 0.22, 0.17, 7)], [2.88, hangs(-1, 0.2, 0.09, -10)],
+    [0.3, fist(-1, [0.3, -0.56, 0.24], 0.85, LOW)], [0.62, fist(-1, [0.28, 0.93, 0.12])], [0.94, fist(-1, [0.4, 0.4, 0.38])], [1.21, fist(-1, [0.2, 0.95, 0.14])],
+    [1.5, fist(-1, [0.42, 0.42, 0.38])], [1.78, fist(-1, [0.44, 0.72, 0.28])], [2.04, fist(-1, [0.27, 0.06, 0.45], 0.66, FALL)],
+    [2.31, right([0.27, -0.76, 0.32], -8, 10, 0.36, FALL)], [2.6, hangs(-1, 0.21, 0.13, 2)], [2.9, hangs(-1, 0.2, 0.1, -10)],
   ],
   L: [
-    [0.33, fist(1, [0.31, -0.54, 0.25], 0.85, LOW)], [0.68, fist(1, [0.34, 0.88, 0.12])], [1, fist(1, [0.44, 0.36, 0.38])], [1.27, fist(1, [0.32, 0.9, 0.12])],
-    [1.56, fist(1, [0.44, 0.4, 0.38])], [1.82, fist(1, [0.38, 0.85, 0.14])], [2.1, fist(1, [0.38, 0.42, 0.46], 0.6, [0.9, -0.5, 0])],
-    [2.4, left([0.29, -0.44, 0.48], 16, 20, 0.32, [0.6, -0.7, -0.3])], [2.72, hangs(1, 0.22, 0.17, 7)], [2.96, hangs(1, 0.2, 0.1, -10)],
+    [0.33, fist(1, [0.31, -0.58, 0.22], 0.85, LOW)], [0.69, fist(1, [0.33, 0.9, 0.12])], [1.01, fist(1, [0.43, 0.36, 0.4])], [1.28, fist(1, [0.45, 0.7, 0.28])],
+    [1.56, fist(1, [0.43, 0.4, 0.4])], [1.83, fist(1, [0.2, 0.95, 0.12])], [2.13, fist(1, [0.28, 0.08, 0.45], 0.66, FALL)],
+    [2.42, left([0.27, -0.77, 0.3], -8, 10, 0.36, FALL)], [2.72, hangs(1, 0.21, 0.13, 2)], [3.0, hangs(1, 0.2, 0.105, -10)],
   ],
-}, 3.2);
+}, 3.3);
 
 /** The right hand comes down on the left one, which goes a little to meet it. `open`: how far they are from each other. */
 const claps = (open: number): Pick<Pose, "L" | "R"> => ({
