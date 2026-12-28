@@ -184,6 +184,7 @@ export function characterWorkspace(o: {
       if (why) toast(t("{file} was not opened: {why}", { file: files[0].name, why }), { error: true });
       else void fire("clip.open", files);
     },
+    references: (files) => void fire("ref.open", files),
   });
   /** What the item costs a frame, in Hiệu năng while Nhân vật shows; `hide` are the buttons of the moves. */
   const cost = (perf: Perf, hide: HTMLElement[]) => perf.itemCost({

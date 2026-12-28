@@ -295,7 +295,7 @@ Content-Type: application/json
 
 ## Shapes
 
-- **Change**: One thing that was changed. `{ change: "level" | "name" | "skill-preset" | "shader-preset" | "note" | "model" | "placed-effect" | "placed-sound" | "effect" | "asset-name" | "asset" | "part" | "meant" | "given", id: string, name?: string, where?: { effect?: string, sound?: string, item: string, itemName?: string, clip?: string, frame?: integer }, how: "added" | "changed" | "removed", from?: string | number, to?: string | number }`
+- **Change**: One thing that was changed. `{ change: "level" | "name" | "skill-preset" | "shader-preset" | "note" | "model" | "placed-effect" | "placed-sound" | "effect" | "given" | "asset-name" | "asset" | "part" | "meant", id: string, name?: string, where?: { effect?: string, sound?: string, item: string, itemName?: string, clip?: string, frame?: integer }, how: "added" | "changed" | "removed", from?: string | number, to?: string | number }`
   - `id`: The sound's level, the model, the name of the preset, the id of the placed effect or sound, of the mark, or the effect; a motion given, as "`<item>` `<motion>`", or the item alone for how far its arms hang from the body; the asset; the part of a tool; "note" for the project's note.
   - `where`: Of a placed effect or sound: its id in the library, the item it is on, its clip, and the frame it begins at. Of a mark: the item, the clip and the worst frame. Of a motion given: the item.
   - `from`: What it was: a level, a name, a version, or the words of the note.

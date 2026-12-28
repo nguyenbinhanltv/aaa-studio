@@ -41,6 +41,10 @@ test('contents: what the Studio ships and what the store holds; of a private mod
     for (const i of all.items.filter((i: any) => i.private)) assert.deepEqual(Object.keys(i).sort(), ['clips', 'id', 'kind', 'moves', 'name', 'nameVi', 'private'])
     assert.ok(all.items.some((i: any) => i.private && !i.clips.length))
     assert.deepEqual(Object.keys(await contents(s, demoId, 'effects')), ['project', 'effects'])
+    // The Motion library: what each is and how long, not how it is written.
+    const { motions } = (await contents(s, demoId, 'motions')) as any
+    assert.partialDeepStrictEqual(motions.find((m: any) => m.id === 'folded-1'), { name: 'Arms folded', nameVi: 'Khoanh tay', fps: 60 })
+    assert.ok(motions.every((m: any) => m.about && m.frames && m.seconds && !('text' in m)))
     const [item] = (await contents(s, demoId, undefined, all.items[0].id) as any).items
     assert.ok(item.clips.length && item.clips.every((c: any) => c.fps && c.frames === Math.round(c.frames)))
     await assert.rejects(async () => contents(s, demoId, undefined, 'nobody'), /NOT_FOUND/)
@@ -78,10 +82,12 @@ test('a project made in the Studio has the library of effects and the grey figur
     const s = await LocalStore.open()
     try {
       await init(s, id)
-      const { effects, items, ...rest } = await contents(s, id) as any
+      const { effects, items, motions, ...rest } = await contents(s, id) as any
       assert.deepEqual(items.map((i: any) => [i.id, i.kind, i.private, i.clips.length > 10]), [['figure', 'character', undefined, true]])
       assert.deepEqual(rest, { project: id, arenas: [], rooms: [], sounds: [], models: [], characters: [] })
       assert.deepEqual(effects, shippedContents(demoId).effects)
+      // What every character has is also what the grey figure has.
+      assert.deepEqual(motions.filter((m: any) => m.base).map((m: any) => [m.id, m.frames]), items[0].clips.map((c: any) => [c.name, c.frames]))
       assert.deepEqual(await history(s, id), { project: id, revisions: [], next: null })
     } finally {
       await s.close()

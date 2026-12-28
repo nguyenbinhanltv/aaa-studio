@@ -13,14 +13,34 @@ const blank = (width: number, height: number) => {
   return { c, g };
 };
 
-/** The stage on the left, and on the right the video that goes with it, as large as the stage; `video` null where the video
- *  has no frame of this moment. */
-export function pair(stage: HTMLCanvasElement, video: HTMLVideoElement | null, of: { w: number; h: number }) {
+/** On grey: a picture may have nothing behind its figure, and ink and chalk both show on it. */
+function lay(g: CanvasRenderingContext2D, what: HTMLVideoElement | HTMLImageElement, ...at: [x: number, y: number, w: number, h: number]) {
+  g.fillStyle = "gray";
+  g.fillRect(...at);
+  g.drawImage(what, ...at);
+}
+interface Size {
+  width: number;
+  height: number;
+}
+export const sizeOf = (image: HTMLImageElement) => ({ width: image.naturalWidth, height: image.naturalHeight });
+
+/** The stage on the left, and on the right the picture or the video that goes with it, as large as the stage; `beside` null
+ *  where the video, whose size is `of`, has no frame of this moment. */
+export function pair(stage: HTMLCanvasElement, beside: HTMLVideoElement | HTMLImageElement | null, of: Size) {
   const { width, height } = stage,
-    k = Math.min(width / of.w, height / of.h),
-    { c, g } = blank(width + GAP + of.w * k, height);
+    k = Math.min(width / of.width, height / of.height),
+    { c, g } = blank(width + GAP + of.width * k, height);
   g.drawImage(stage, 0, 0);
-  if (video) g.drawImage(video, width + GAP, (height - of.h * k) / 2, of.w * k, of.h * k);
+  if (beside) lay(g, beside, width + GAP, (height - of.height * k) / 2, of.width * k, of.height * k);
+  return c;
+}
+/** A picture by itself, all of it, as large as goes into a cell of this size. */
+export function whole(image: HTMLImageElement, cell: Size) {
+  const { width, height } = sizeOf(image),
+    k = Math.min(cell.width / width, cell.height / height),
+    { c, g } = blank(cell.width, cell.height);
+  lay(g, image, (cell.width - width * k) / 2, (cell.height - height * k) / 2, width * k, height * k);
   return c;
 }
 

@@ -19,7 +19,7 @@ export function stateHost(o: {
   sh: Pick<Shell, "ws" | "seen" | "tabs">;
   cam: Pick<Camera, "state" | "shot" | "setShot" | "restore" | "cut">;
   stage: Pick<Stage, "key">;
-  tl: Pick<Timeline, "at" | "clip" | "speed" | "loop" | "still" | "fps" | "stopped" | "pick" | "seek" | "stop" | "setSpeed" | "setLoop" | "setStill">;
+  tl: Pick<Timeline, "at" | "list" | "clip" | "speed" | "loop" | "still" | "fps" | "stopped" | "pick" | "seek" | "stop" | "setSpeed" | "setLoop" | "setStill">;
   vfx: Pick<Player, "state" | "restore" | "api">;
   skill: Pick<Skill, "sync">;
   shader: Pick<Shader, "heldValues" | "holdValues" | "missed">;
@@ -228,6 +228,8 @@ export function stateHost(o: {
       async clip(s, stop) {
         const late = since(stop),
           on = cast.own();
+        // What the project gave a character comes with its document, which a browser that never had it open still waits for.
+        if (s.clip && !tl.list().some((c) => c.name === s.clip)) await cast.documentNow();
         // A file of the project comes after the character that has it.
         if (s.clip && on && "settled" in on) await on.settled(s.clip);
         if (late()) return "late";

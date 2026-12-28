@@ -1,15 +1,15 @@
 # Agents: take a picture
 
-A picture of an item at a frame, and questions to the page itself. The Studio need not run: without one, both ways below start a hidden one of their own and end it. [Start](../agents.md)
+A picture of an item at a frame, and questions to the page itself. The Studio need not run: both ways start a hidden one then. [Start](../agents.md)
 
 ## With the tools
 
 `take_picture` with the item, the clip and the frame, or a move and its step. `camera` is `full` (all of it, 20° round from the front), `portrait` (close), `back` (from behind), or close to a part, from where it is seen best: `"left_arm"`, `"right_arm"`, `"left_hand"`, `"right_hand"`, `feet`. `ground` is `light` or `dark`: there is no other colour.
 
 - With no window open to you it uses a hidden browser and shows the project as it was saved last. With [an open window](window.md) it takes the picture there, and the user sees that place too; `hidden` leaves the window alone.
-- The user may not see the picture that you see. `file` is its path on their computer: give them that.
-- What plays stands still for the picture, and a camera that turns by itself stops when you name `camera`. If the user goes to another item, view, moment or workspace meanwhile, or begins a note, there is no picture: ask again.
-- Not ready in time? Ask once more: the first takes longest.
+- The user may not see the picture you see. `file` is its path on their computer: give them that.
+- What plays stands still for the picture, and a turning camera stops when you name `camera`. If the user goes elsewhere meanwhile, or begins a note, there is no picture: ask again.
+- Not ready in time? Ask once more.
 - Some moves bring a dark sky of their own (`shown` says so), and `ground` changes nothing there.
 - To find a fault, compare before and after, see four sides or the form in clay, or stand at a note's place: [which picture shows it](sides.md).
 - From above: `camera.from.above` in [an open window](window.md), then the picture without `camera`.
@@ -24,12 +24,12 @@ A picture of an item at a frame, and questions to the page itself. The Studio ne
 
 ## Beside the user's reference video
 
-`reference: true` puts the frame of the video that goes with each moment to the right of the stage, by the offset the user set. Use it whenever you make or change a clip after a video, and compare pose by pose: the body's lean, the feet, the hands, the blade.
+`reference: true` puts what the user keeps with the clip beside the stage: of a video the frame that goes with each moment, by the offset the user set; or a **picture**, once, also with `frames` or `round`. The `id` of a picture (`ref-…`) in place of `true` puts that one beside any clip. Use it for a clip made after one, and compare pose by pose: the body's lean, the feet, the hands, the blade.
 
-- `window_state` and every picture say under `reference` whether the clip has a video, and whether it is `open` to you.
-- **Only the user opens it**: workspace Animation, panel Reference, **Keep with this clip** and **Agents may see it**. When it is not open, ask them; do not look for the file.
-- `moments` in the answer lists the frame of the video beside each frame of the clip; `null` where the video has none.
-- The two cameras differ. Judge the pose and the timing by it, not the distance or the angle.
+- `window_state` and every picture say under `reference` whether the clip has one, and whether it is `open` to you.
+- **Only the user opens it**: workspace Animation, panel Reference, **Keep with this clip** and **Agents may see it**. If not, ask them; do not look for the file.
+- `moments` lists the frame of the video beside each frame of the clip; `null` where it has none. A video does not go with `round`.
+- The cameras differ: judge pose and timing by it, not distance or angle.
 
 ## Without the tools
 

@@ -30,11 +30,11 @@ Answers: `studio`, `here`, `project`, `projects`, `contains`, `notes`, `saved`, 
 
 ### list_contents
 
-One list of a project, with ids and how many there are: "items" (characters, bosses, weapons), "effects" (those with "placeable" can stand on a character), "sounds", "arenas", "rooms" (test rooms of effects), "saved_models" (added by the user) or "workshop_characters" (finished in the character workshop). "private" marks a model the user keeps to themself. find looks by name; describe_item has an item's clips.
+One list of a project, with ids and how many there are: "items" (characters, bosses, weapons), "effects" (those with "placeable" can stand on a character), "sounds", "arenas", "rooms" (test rooms of effects), "motions" (of the library; read_settings shows how one is written), "saved_models" (added by the user) or "workshop_characters" (finished in the character workshop). "private" marks a model the user keeps to themself. find looks by name; describe_item has an item's clips.
 
 | Takes | Form | Meaning |
 |---|---|---|
-| `list`, needed | "items", "effects", "sounds", "arenas", "rooms", "saved_models", "workshop_characters" | Which list. |
+| `list`, needed | "items", "effects", "sounds", "arenas", "rooms", "motions", "saved_models", "workshop_characters" | Which list. |
 | `group` | string | Only the groups whose name contains this, such as "Projectile". |
 | `page` | integer | Long lists come in pages, from 1. |
 | `project` | string | Left out: the one studio_start names. |
@@ -67,7 +67,7 @@ Looks for words in the ids and names of everything a project contains, clips too
 | Takes | Form | Meaning |
 |---|---|---|
 | `words`, needed | string | All of them must fit, such as "parry" or "ice lance". |
-| `list` | "items", "effects", "sounds", "arenas", "rooms", "saved_models", "workshop_characters", "clips" | Only in this list. |
+| `list` | "items", "effects", "sounds", "arenas", "rooms", "motions", "saved_models", "workshop_characters", "clips" | Only in this list. |
 | `page` | integer | Long lists come in pages, from 1. |
 | `project` | string | Left out: the one studio_start names. |
 
@@ -185,14 +185,15 @@ Answers: `project`, `saves`, `next`.
 
 ### read_settings
 
-The project's note, the levels of its sounds, its presets by name, the effects and sounds placed on its items, the effects with colours of their own, and the files in its inbox: what the changing tools change. Name a preset to get its values.
+The project's note, the levels of its sounds, its presets by name, the effects and sounds placed on its items, the effects with colours of their own, the motions given to characters, and the files in its inbox: what the changing tools change. Name a preset or a motion to get its values.
 
 | Takes | Form | Meaning |
 |---|---|---|
 | `preset` | string | The name of a skill or shader preset. |
+| `motion` | string | The id of a motion, for its text. |
 | `project` | string | Left out: the one studio_start names. |
 
-Answers: `project`, `agents`, `note`, `levels`, `skillPresets`, `shaderPresets`, `placed`, `sounds`, `effects`, `preset`, `inbox`.
+Answers: `project`, `agents`, `note`, `levels`, `skillPresets`, `shaderPresets`, `placed`, `sounds`, `effects`, `motions`, `motion`, `preset`, `inbox`.
 
 - `agents`: "edit": the user lets agents change this project.
 - `note`: The project's note, one for the whole project. The user's notes on items are in list_notes.
@@ -202,9 +203,11 @@ Answers: `project`, `agents`, `note`, `levels`, `skillPresets`, `shaderPresets`,
 - `placed`: The effects placed on items: which, on what, from which frame of which clip, and where. place_effect takes the id as "placed".
 - `sounds`: The sounds placed on clips, so for place_sound.
 - `effects`: The effects that have colours or numbers of their own here: adjust_effect.
+- `motions`: The motions given to characters, beside those that every character has: give_motion. The id is the clip's name. "library", "set", "file" or "text".
+- `motion.text`: What a pose leaves out is as in standing.
 - `preset.leftOut`: So many values are held on a model the user keeps to themself, or do not say on which. Save this under another name: under its own they are lost.
-- `inbox.folder`: Put a .glb or .vrm file here for add_model. A hosted Studio has none.
-- `inbox.files.tooLarge`: Above 90 MB.
+- `inbox.folder`: Put a .glb or .vrm file here for add_model, a .vrma, .fbx, .glb or .gltf for give_motion. A hosted Studio has none.
+- `inbox.files.tooLarge`: A model above 90 MB, a motion above 64 MB.
 - `inbox.files.model`: The saved model that has this very file.
 
 ### workshop_status
@@ -413,6 +416,55 @@ Answers: `project`, `saved`, `revision`, `changes`.
 - `changes.where`: Of a placed effect or sound: its id in the library, the item it is on, its clip, and the frame it begins at. Of a mark: the item, the clip and the worst frame. Of a motion given: the item.
 - `changes.from`: What it was: a level, a name, a version, or the words of the note.
 
+### give_motion
+
+Gives a character, or the grey figure ("figure"), a motion as a clip of its own: one of the library, a set of moves, a file, or a "text" you write in key poses; or takes it off. How a text is written is on the page docs/studio/agents/poses.md: read it first. Write on the figure, then take_picture and check_motion, and give the same "motion" to the character. Never a sexual pose, and nothing taken over in bulk from a gallery. Only where the user lets agents edit.
+
+| Takes | Form | Meaning |
+|---|---|---|
+| `item`, needed | string | "figure", or the id of a character. |
+| `motion` | string | The id of a motion ("motions" of list_contents, or "own-…" of a text), or a motion file in the inbox. With "text": the own one it corrects. |
+| `set` | string | In its place: the id of a set of moves. |
+| `text` | object | One pose or key poses. docs/studio/agents/poses.md says how a text is written. |
+| `text.pose` | any |  |
+| `text.sway` | number |  |
+| `text.sword` | "left", "right" |  |
+| `text.keys` | list |  |
+| `text.keys.t`, needed | number |  |
+| `text.keys.pose`, needed | any |  |
+| `text.keys.hit` | boolean |  |
+| `text.loop` | boolean |  |
+| `text.goes` | list |  |
+| `text.gait` | any |  |
+| `text.stand` | object |  |
+| `text.stand.pose`, needed | any |  |
+| `text.stand.sway` | number |  |
+| `text.start` | any |  |
+| `text.stop` | any |  |
+| `text.turn` | number |  |
+| `name` | string | What the user calls it. |
+| `reference` | string | The "id" of the reference picture the text was written after. |
+| `rights` | object | Of a file: who made it, where it is from, and its licence, as you were told or the file says; "not stated" when you do not know. |
+| `rights.author`, needed | string |  |
+| `rights.source`, needed | string |  |
+| `rights.licence`, needed | string |  |
+| `remove` | boolean | Takes it off "item". |
+| `try` | boolean | Dry run. |
+| `project` | string | Left out: the one studio_start names. |
+
+For example `{"item":"figure","name":"Hand up","text":{"pose":{"head":[0,4,8],"R":{"from":"shoulder","at":[-0.4,0.4,0.3],"elbow":[-1,-1,0],"palm":[0,0,1],"curl":0.1}}}}`.
+
+Answers: `project`, `saved`, `revision`, `changes`, `clip`, `says`, `open`.
+
+- `saved`: false for a try, and when everything was so already.
+- `revision`: Of the project now. undo_changes takes it when "saved" is true.
+- `changes.id`: The level of a sound, "model:<id>", the name of a preset, the id place_effect or place_sound takes as "placed", or an effect; "note" for the project's note.
+- `changes.where`: Of a placed effect or sound: its id in the library, the item it is on, its clip, and the frame it begins at. Of a mark: the item, the clip and the worst frame. Of a motion given: the item.
+- `changes.from`: What it was: a level, a name, a version, or the words of the note.
+- `clip`: What the motion is called as a clip of the item, and as "motion" here.
+- `says`: What to tell the user.
+- `open`: The link that plays it, once the Studio runs (npm run dev).
+
 ### add_model
 
 Adds a .glb or .vrm file (90 MB at most, with its textures inside) from the project's inbox to its saved models, or as a new version of one. read_settings names the inbox folder: put the file there first. The model is always only for this computer; the user decides about sharing. Give the author, source and licence as the user or the file says them, and "not stated" where nobody does: never guess. Only where the user lets agents edit.
@@ -570,7 +622,7 @@ Answers: `window`, `project`, `workspace`, `item`, `kept`, `clip`, `reference`, 
 - `item`: What stands on the stage.
 - `kept`: Why no more is told: the user keeps this model to themself.
 - `clip`: The clip on the timeline.
-- `reference`: The user keeps a reference video with this clip. "open": they let you see it, with take_picture and "reference".
+- `reference`: The user keeps a reference video with this clip, or a "picture". "open": they let you see it, with take_picture and "reference"; the "id" of a picture shows it beside any clip.
 - `move`: The move that plays or is held.
 - `source`: The effect source on the stage.
 - `room`: The effect room that is open.
@@ -615,7 +667,7 @@ Answers: `window`, `project`, `workspace`, `item`, `kept`, `clip`, `reference`, 
 - `item`: What stands on the stage.
 - `kept`: Why no more is told: the user keeps this model to themself.
 - `clip`: The clip on the timeline.
-- `reference`: The user keeps a reference video with this clip. "open": they let you see it, with take_picture and "reference".
+- `reference`: The user keeps a reference video with this clip, or a "picture". "open": they let you see it, with take_picture and "reference"; the "id" of a picture shows it beside any clip.
 - `move`: The move that plays or is held.
 - `source`: The effect source on the stage.
 - `room`: The effect room that is open.
@@ -652,7 +704,7 @@ Answers: `window`, `ran`, `gave`, `note`, `still`, `saved`, `now`.
 - `now.item`: What stands on the stage.
 - `now.kept`: Why no more is told: the user keeps this model to themself.
 - `now.clip`: The clip on the timeline.
-- `now.reference`: The user keeps a reference video with this clip. "open": they let you see it, with take_picture and "reference".
+- `now.reference`: The user keeps a reference video with this clip, or a "picture". "open": they let you see it, with take_picture and "reference"; the "id" of a picture shows it beside any clip.
 - `now.move`: The move that plays or is held.
 - `now.source`: The effect source on the stage.
 - `now.room`: The effect room that is open.
@@ -669,7 +721,7 @@ Answers: `window`, `ran`, `gave`, `note`, `still`, `saved`, `now`.
 
 ### take_picture
 
-A picture of an item on the stage, at a frame of a clip or a step of a move, without panels or buttons, from the front, close, from behind or from up to four sides at once, on light or dark ground. "shown" says what you got: tell the user that, not what you asked for. It is taken in the user's window when one is open to you, which then shows that place, and else in a hidden browser with the project as it was last saved. Look at it before you say how something looks. "frames" gives several moments in one picture. Compare a clip you made or changed with the user's own video of it: "reference".
+A picture of an item on the stage, at a frame of a clip or a step of a move, without panels or buttons, from the front, close, from behind or from up to four sides at once, on light or dark ground. "shown" says what you got: tell the user that, not what you asked for. It is taken in the user's window when one is open to you, which then shows that place, and else in a hidden browser with the project as it was last saved. Look at it before you say how something looks. "frames" gives several moments in one picture. Compare it with the user's own video or picture: "reference".
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -681,7 +733,7 @@ A picture of an item on the stage, at a frame of a clip or a step of a move, wit
 | `camera` | "full", "portrait", "back", "left_arm", "right_arm", "left_hand", "right_hand", "feet" | "full": all of it, 20° round from the front; "portrait": the head; "back": from behind; else close to that part. Left out: as the window has it. |
 | `ground` | "light", "dark" | The stage and its light. |
 | `frames` | list | In place of "frame": up to 8 frames of the clip in one picture, each with its number over it. |
-| `reference` | boolean | true: beside each frame the one of the reference video that goes with it. Only for a clip with a video the user keeps and lets agents see. |
+| `reference` | boolean or string | true: beside it the video or picture the user keeps with the clip and lets agents see. The "id" of such a picture: that one, beside any clip. |
 | `round` | list | Up to 4 sides in one picture, in degrees round it: 0 the front, 90 its own left, 180 behind, 270 its own right. With "camera", round that part. |
 | `spot` | list | The "spot" of an earlier picture: from exactly there again, to compare. Not with camera, round, frames, reference. |
 | `show` | "original", "clay", "wireframe" | For this picture: "clay" is one matt colour, to judge the form; "wireframe" the triangles; "original" its own look. Left out: as the window has it. |
@@ -693,13 +745,13 @@ A picture of an item on the stage, at a frame of a clip or a step of a move, wit
 
 For example `{"item":"knight","clip":"slash_01","frame":40,"camera":"back","ground":"dark"}`.
 
-Answers: `window`, `project`, `workspace`, `item`, `kept`, `clip`, `reference`, `move`, `source`, `room`, `camera`, `view`, `ground`, `drawn`, `away`, `surroundings`, `effects`, `running`, `seen`, `open`, `moments`, `sides`, `spot`, `flat`, `note`, `gone`, `shown`, `file`, and the picture.
+Answers: `window`, `project`, `workspace`, `item`, `kept`, `clip`, `reference`, `move`, `source`, `room`, `camera`, `view`, `ground`, `drawn`, `away`, `surroundings`, `effects`, `running`, `seen`, `open`, `moments`, `beside`, `sides`, `spot`, `flat`, `note`, `gone`, `shown`, `file`, and the picture.
 
 - `window`: The window that answered; none for the hidden browser.
 - `item`: What stands on the stage.
 - `kept`: Why no more is told: the user keeps this model to themself.
 - `clip`: The clip on the timeline.
-- `reference`: The user keeps a reference video with this clip. "open": they let you see it, with take_picture and "reference".
+- `reference`: The user keeps a reference video with this clip, or a "picture". "open": they let you see it, with take_picture and "reference"; the "id" of a picture shows it beside any clip.
 - `move`: The move that plays or is held.
 - `source`: The effect source on the stage.
 - `room`: The effect room that is open.
@@ -714,6 +766,7 @@ Answers: `window`, `project`, `workspace`, `item`, `kept`, `clip`, `reference`, 
 - `seen`: false: the window is covered or in the background. It still works for you; only its speed cannot be measured.
 - `open`: The link to this very place, for the user.
 - `moments`: With "frames" or "reference": the frames in the picture, row by row; "video": the frame of the reference video, null where it has none.
+- `beside`: With "reference": the user's picture that stands beside the stage, or after several frames or sides, as the last cell. A video is told under "moments".
 - `sides`: With "round": the sides in the picture, row by row, each with its "spot".
 - `spot`: Where the camera stood and what it looked at, in metres from the item: give it back as "spot" for a picture to compare with this one. With "round" each side has its own, and with "frames" each moment where the camera went with an arm, a hand or the clip.
 - `flat`: true: without perspective. Give it back with "spot".
@@ -754,17 +807,17 @@ Answers: `project`, `item`, `clip`, `file`, `film`, `moments`, `shown`, `open`, 
 
 ### check_motion
 
-Looks through a character's clips, frame by frame, for hands folded back at the wrist and arms inside the body, the worst first, and for nothing else. With the list comes one picture of the first 8 places. Call it when you made or changed a clip, before you say that it is done. The user's window stays as it is.
+Looks through a character's clips, frame by frame, for hands folded back at the wrist and arms inside the body, the worst first. Of a motion written as text also for feet, floor, seat, loop and clothes. With the list comes one picture of the first 8 places. Call it when you made or changed a clip, before you say that it is done. The user's window stays as it is.
 
 | Takes | Form | Meaning |
 |---|---|---|
-| `item`, needed | string | The id of a character. |
+| `item`, needed | string | The id of a character, or "figure". |
 | `clips` | list | Only these clips, by their names; left out, all of them. |
 | `project` | string | Left out: the one studio_start names. |
 
 For example `{"item":"knight","clips":["slash_01"]}`.
 
-Answers: `checked`, `places`, `more`, `meant`, `pictured`, `said`, `file`, and the picture.
+Answers: `checked`, `places`, `more`, `meant`, `pictured`, `rules`, `ruled`, `unruled`, `said`, `file`, and the picture.
 
 - `checked`: How many clips were looked through.
 - `places`: The worst first.
@@ -777,6 +830,15 @@ Answers: `checked`, `places`, `more`, `meant`, `pictured`, `said`, `file`, and t
 - `more`: So many more places, less bad: name the clips to see them.
 - `meant`: So many places are not in the list: the user marked them as meant.
 - `pictured`: So many of the places, from the first, are in the picture: each arm close at its worst frame, with its number, clip, frame, side and degrees or cm over it.
+- `rules`: What the rules of the Motion library find wrong in the motions under "ruled", clip by clip, the worst first. Their arms are under "places".
+- `rules.move`: The move that breaks it, of a set.
+- `rules.rule`: planted, floor, loop, clothes, legs, wrist, behind, even, touch, seat, drape; of a sword front, self, under, leads; all: no rule could look.
+- `rules.says`: What is wrong, in a few words.
+- `rules.frame`: Where it is worst.
+- `rules.limit`: So much is still right.
+- `rules.unread`: It could not be looked at, so nothing is known of it.
+- `ruled`: The motions written as text that were read by those rules: all of this project's that the item has, or those of "clips", the library's too.
+- `unruled`: Those there was no time for.
 - `said`: The result in words, what the picture shows or why there is none, and what to do next.
 - `file`: The picture as a file on this computer. The user may not see the picture itself: give them this path.
 
@@ -811,7 +873,7 @@ Answers: `window`, `frame`, `gpuMegabytes`, `speed`, `without`, `adds`, `why`, `
 - `now.item`: What stands on the stage.
 - `now.kept`: Why no more is told: the user keeps this model to themself.
 - `now.clip`: The clip on the timeline.
-- `now.reference`: The user keeps a reference video with this clip. "open": they let you see it, with take_picture and "reference".
+- `now.reference`: The user keeps a reference video with this clip, or a "picture". "open": they let you see it, with take_picture and "reference"; the "id" of a picture shows it beside any clip.
 - `now.move`: The move that plays or is held.
 - `now.source`: The effect source on the stage.
 - `now.room`: The effect room that is open.

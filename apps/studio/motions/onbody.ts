@@ -3,6 +3,7 @@
 // first played, and what the library's rules say of it there. The stand (../vrm-stand.ts) plays them and says which ones they are.
 import * as T from "three";
 import { VRMHumanBoneList, type VRM } from "@pixiv/three-vrm";
+import { amiss } from "../../../packages/animation/amiss";
 import { bodyOf } from "../../../packages/animation/body";
 import { chaining } from "../../../packages/animation/chain";
 import { clipOf, FPS, motionOf, timesOf, type Motion } from "../../../packages/animation/clip";
@@ -18,7 +19,7 @@ import { recordingOf } from "../../../packages/animation/recorded";
 import { outOf, outOfWall } from "../../../packages/animation/seat";
 import chained from "../../../packages/animation/shelf/sword-set.json";
 import { putThing } from "../../../packages/animation/springs";
-import type { Entry, Way } from "../../../packages/animation/text";
+import type { Entry, Text, Way } from "../../../packages/animation/text";
 import { slidesOf } from "../../../packages/animation/told";
 import { giving } from "../../../packages/animation/transfer";
 import { rigOf } from "../../../packages/animation/vrm";
@@ -27,11 +28,12 @@ import { named } from "../../../packages/project-api/words";
 import { t } from "../lang";
 import type { Clip } from "../timeline";
 import { eyesOf } from "./eyes";
-import { entryOf, movesOf, SETS } from "./given";
+import { entryOf, isOwn, movesOf, SETS } from "./given";
+import { judgedOf, nobody, type Judged } from "./judged";
 import "./poses";
 import { swordsOn } from "./sword";
 import { thingsFor } from "./things";
-import { told } from "./words";
+import { told, type Found } from "./words";
 
 export interface Solved {
   clip: T.AnimationClip;
@@ -77,9 +79,33 @@ const GOES = 0.15;
  *  ms: less than a picture of it. */
 const FEW = 8,
   GO = 6;
+/** The longest text that is worked out, seconds; the server takes half of it. */
+const LONGEST = 60;
 /** When the page has nothing to draw. Safari has no word for that. */
 const idle = (run: (left: () => number) => void) =>
   "requestIdleCallback" in window ? void requestIdleCallback((d) => run(() => d.timeRemaining()), { timeout: 100 }) : void setTimeout(run, 60, () => 0);
+/** When its feet stand and how long it is; null for a text that does not say it. One of the project may come from any program, and
+ *  everything else is counted from this. What is amiss is asked first: a turn by a billion degrees has as many steps. */
+function timesIn(is: Text) {
+  try {
+    if (amiss(is)) return null;
+    const times = timesOf(is),
+      { frames, stands } = times,
+      inside = SIDES.every((side) => stands[side].every(([from, to]) => from >= 0 && to <= 2 * frames));
+    return Number.isInteger(frames) && frames > 0 && frames <= LONGEST * FPS && inside ? times : null;
+  } catch {
+    return null;
+  }
+}
+
+/** What is amiss with a text, in English; null where that is only on this body. */
+function whyNot(is: Text) {
+  try {
+    return amiss(is);
+  } catch {
+    return "it has not the form of a motion";
+  }
+}
 
 /** Reads the body as it stands: at rest, before anything else is hung on it. It throws where a bone is missing that every
  *  motion needs. `arms`: how far they hang from it, cm, where somebody corrected that by hand. `heard`: a row says something
@@ -96,7 +122,7 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
     swords = swordsOn(body),
     /** Those being worked out between two pictures. */
     going = new Map<Of, Generator<undefined, Solved | null>>(),
-    found = new Map<Of, ReturnType<typeof told>>(),
+    found = new Map<Of, ReturnType<typeof told> & { judged: readonly Judged[] }>(),
     slides = new Map<Of, number>(),
     waiting: Generator<unknown, void>[] = [];
   let gone = false,
@@ -116,14 +142,19 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
 
   /** The rules read the clip as it plays on the character itself. It stands as before whenever a picture is drawn. */
   function* judge(of: Of, clip: T.AnimationClip, about: About, motion: Motion) {
-    const played = yield* playing(clip, body, about, FEW),
-      verdicts: Parameters<typeof told>[0][number][] = [];
-    for (const verdict of judging(played, about)) {
-      verdicts.push(verdict);
-      yield;
+    try {
+      const played = yield* playing(clip, body, about, FEW),
+        verdicts: Found[] = [];
+      for (const verdict of judging(played, about)) {
+        verdicts.push(verdict);
+        yield;
+      }
+      verdicts.push(...judgeBlade(played, motion));
+      found.set(of, { ...told(verdicts), judged: judgedOf(verdicts, isLaid(of) ? of.fps : FPS) });
+    } catch (e) {
+      console.warn("A motion could not be checked:", e);
+      found.set(of, { wrong: [], unread: [], judged: nobody(null) });
     }
-    verdicts.push(...judgeBlade(played, motion));
-    found.set(of, told(verdicts));
     heard();
   }
   function work(left: () => number) {
@@ -153,8 +184,8 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
     return motion;
   }
   const moveOn = (id: string) => moves.get(id) ?? keep(id, motionOf(entryOf(id)!.is, body));
-  /** A text on this body. One without a sword is in no chain, and is not kept. */
-  const written = ({ id, is }: Entry) => (timesOf(is).sword ? moveOn(id) : motionOf(is, body));
+  /** A text on this body. One without a sword is in no chain, and is not kept; nor is one of the project, which may be written anew. */
+  const written = ({ id, is }: Entry) => (timesOf(is).sword && !isOwn(id) ? moveOn(id) : motionOf(is, body));
   function* solving(of: Of): Generator<undefined, Solved | null> {
     try {
       if (isSet(of)) {
@@ -169,6 +200,7 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
         ask();
         return { clip: clipOf(of.id, motion, body), speed: 0, cycles: 1, loop: false, on: {}, goes: goes(motion), sword: swordIn(motion), swings };
       }
+      if (!isLaid(of) && !timesIn(of.is)) throw Error("its text cannot be read");
       const motion = isLaid(of) ? yield* giving(of.recorded, body) : written(of),
         { frames, speed, aside, way, loop, seat, wall } = motion,
         clip = clipOf(of.id, motion, body),
@@ -244,12 +276,10 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
   }
 
   let away = () => {};
-  /** When its feet stand and how long it is, which is known before it is worked out. */
-  const timesIn = (of: Entry | Laid) => (isLaid(of) ? { frames: of.recorded.frames.length - 1, stands: of.recorded.stands } : timesOf(of.is));
   /** What a row says of the sword: which one, and from when to when it cuts, once that is known on this body. A weapon of the
    *  character's own has a shape of its own, and nobody knows where its blade runs. */
   function cutsOf(of: Of): Pick<Clip, "blade" | "swings"> {
-    const hand = isLaid(of) ? of.notes.sword?.hand : timesOf(entryOf(isSet(of) ? of.stance : of.id)!.is).sword,
+    const hand = isLaid(of) ? of.notes.sword?.hand : timesOf(isSet(of) ? entryOf(of.stance)!.is : of.is).sword,
       drawn = isLaid(of) ? of.notes.sword?.drawn : undefined,
       swings = solved.get(of)?.swings,
       seconds = ([from, to]: Span): [number, number] => [from / FPS, to / FPS];
@@ -275,11 +305,12 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
   /** The first fault of its moves, with the move's name. */
   const faultOf = ({ moves }: Moveset) =>
     Object.values(moves).flatMap(({ motion }) => ((e, fault) => (fault ? [t("In {move}: {fault}", { move: named(e.name), fault })] : []))(entryOf(motion)!, found.get(entryOf(motion)!)?.wrong[0])).slice(0, 1);
-  /** The row of one in the list, but its name there. */
+  /** The row of one in the list, but its name there. How long it is and when its feet stand is known before it is worked out. */
   const row = (of: Of): Omit<Clip, "name" | "label" | "group"> => {
     if (isSet(of)) return rowOfSet(of);
-    const { frames, stands } = timesIn(of),
-      { hits = [] } = isLaid(of) ? {} : timesOf(of.is),
+    const times = isLaid(of) ? { frames: of.recorded.frames.length - 1, stands: of.recorded.stands, hits: undefined } : timesIn(of.is);
+    if (!times) return { dur: 0, written: { dead: true, wrong: [], unread: [], broken: true } };
+    const { frames, stands, hits = [] } = times,
       cancel = isLaid(of) ? undefined : leavesOf(of.id),
       dead = solved.get(of) === null,
       { wrong, unread } = found.get(of) ?? { wrong: [], unread: [] },
@@ -322,9 +353,9 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
         if (isSet(of) && !solve(of)) return;
         const motion = isSet(of) ? moves.get(of.id)! : written(of),
           sword = swordIn(motion),
-          { from } = isSet(of) ? entryOf(of.stance)! : of;
+          { author, source, licence } = (isSet(of) ? entryOf(of.stance)! : of).from;
         return fileOf(recordingOf(motion, body), {
-          rights: { scope: "redistributable", ...from },
+          rights: { scope: isOwn(of.id) ? "private" : "redistributable", author, source, licence },
           // Who sits down goes back with the hips while the feet stay: "In place" leaves that alone here, and has to do so in the file.
           ...(goes(motion) && { inPlace: false }),
           ...(sword && { sword: noteOf(body, sword, motion.frames.length - 1) }),
@@ -351,6 +382,25 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
       const had = solved.get(of);
       for (const all of [solved, going, found, slides]) all.delete(of);
       return had?.clip;
+    },
+    /** What the rules say of it on this body, once they have read it: nothing where it breaks none. */
+    async judged(of: Of): Promise<readonly Judged[]> {
+      if (isSet(of)) {
+        await soon(of);
+        if (gone || !solved.get(of)) return nobody(null);
+        // The rules read each move by itself, and the chain is put together from them.
+        const all: Judged[] = [];
+        for (const id of movesOf(of)) all.push(...(await this.judged(entryOf(id)!)).map((one) => ({ ...one, move: id })));
+        return all;
+      }
+      for (;;) {
+        await soon(of);
+        const { judged } = found.get(of) ?? {};
+        if (judged) return judged;
+        if (gone || solved.get(of) === null) return nobody(isLaid(of) ? null : whyNot(of.is));
+        // The arms may hang another way meanwhile: then it is worked out once more.
+        await new Promise((r) => setTimeout(r, 50));
+      }
     },
     /** The skin of the hair and the cloth, which lies on the floor of the stand. */
     loose: body.loose,

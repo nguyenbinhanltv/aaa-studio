@@ -40,8 +40,8 @@ export interface TimelineHost {
   play(name: string): void;
   /** A clip the list leaves out (an old note's). */
   hidden(name: string): Clip | undefined;
-  /** A reference video is kept with it (apps/studio/project/references.ts). */
-  filmed?(name: string): boolean;
+  /** What is kept with it to compare it with (apps/studio/project/references.ts). */
+  reference?(name: string): "video" | "picture" | undefined;
   /** What is playing: name, seconds in, length (none for loops and gait). */
   now(): { name: string; t?: number; dur?: number };
   /** Move the playing clip to `t` seconds. */
@@ -114,7 +114,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   };
   /** What the library's rules say of a motion on this body: the first fault on the row, all of it in the hint. */
   const unfit = (c: Clip, said: readonly string[] | undefined = c.written?.wrong.slice(0, 1)) => (said?.length ? t("Not made for this body: {why}", { why: said.join(", ") }) : "");
-  const missing = (c: Clip) => (c.written?.lost ? t("This motion is missing: {why}", { why: c.written.lost }) : "");
+  const missing = (c: Clip) => (c.written?.lost ? t("This motion is missing: {why}", { why: c.written.lost }) : c.written?.broken ? t("This motion could not be read.") : "");
   const warning = (says: string, data: Record<string, string>) => h("span", { class: "st-clipunfit", data }, icon("alert"), h("span", null, says));
   const hint = (c: Clip) =>
     missing(c) ||
@@ -125,6 +125,11 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     ]
       .filter(Boolean)
       .join("\n");
+  const referenceMark = (what: "video" | "picture" | undefined) => {
+    if (!what) return [];
+    const [label, title] = what === "picture" ? [t("has a reference picture"), t("A reference picture is kept with this clip")] : [t("has a reference video"), t("A reference video is kept with this clip")];
+    return [h("i", { class: "ml-auto grid flex-none place-items-center text-dim", role: "img", "aria-label": label, title, data: { hook: "clip-filmed" } }, icon(what === "picture" ? "image" : "video"))];
+  };
   function drawList() {
     const list: HTMLElement[] = [];
     let group = "";
@@ -134,7 +139,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
         { variant: "bare", cmd: "clip.play", args: c.name, attrs: { class: "st-clip", title: hint(c), data: { clip: c.name } } },
         // Studio v3 F2: a clip code ("Victory Sheathe") is a name, not words to translate or read as Vietnamese.
         c.label ? h("span", null, c.label) : h("span", { translate: "no", lang: "en" }, c.name.replace(/_/g, " ")),
-        ...(host.filmed?.(c.name) ? [h("i", { class: "ml-auto grid flex-none place-items-center text-dim", role: "img", "aria-label": t("has a reference video"), title: t("A reference video is kept with this clip"), data: { hook: "clip-filmed" } }, icon("video"))] : []),
+        ...referenceMark(host.reference?.(c.name)),
         ...(missing(c) ? [] : [h("em", { class: "flex-none whitespace-nowrap tabular-nums" }, c.dur.toFixed(2) + " s")]),
         ...(missing(c) ? [warning(missing(c), { hook: "clip-lost" })] : unfit(c) ? [warning(unfit(c), { hook: "clip-unfit" })] : []),
       );

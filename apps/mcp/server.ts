@@ -17,7 +17,7 @@ import { WINDOW } from './window.ts'
 // Read by every agent before its first call. Codex keeps the first 512 characters in front, so those stand alone: what this
 // is, when to use it, where to begin, and which Studio it is. Claude Code loads the tools by search, and searches when these
 // words fit what the user says; it cuts at 4,096 characters.
-export const INSTRUCTIONS = `AAA Studio is the user's editor for game characters, motion, visual effects and sound, on this computer. Use these tools when the user says "AAA Studio", or asks about a character, clip, move, effect, sound or note in it: to find and look, take a picture, place an effect, set how loud a sound is, answer a note, undo. Do not search the disk for it. Begin with studio_start: it says which projects are open to you, whether you may change them, what waits, and what the user's window shows.
+export const INSTRUCTIONS = `AAA Studio is the user's editor for game characters, motion, visual effects and sound, on this computer. Use these tools when the user says "AAA Studio", or asks about a character, clip, move, effect, sound or note in it: to find and look, take a picture, place an effect, give a motion, set how loud a sound is, answer a note, undo. Do not search the disk for it. Begin with studio_start: it says which projects are open to you, whether you may change them, what waits, and what the user's window shows.
 
 ${FIND}
 

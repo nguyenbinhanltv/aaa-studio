@@ -583,7 +583,7 @@ export function mount(session: ProjectSession) {
   });
   session.own(commands.add(...agent.commands));
   // The way to one: a text to paste, with the place in it (apps/studio/mount/ask.ts).
-  session.own(commands.add(...askAgent({ project: session.project.id, library: access.has("library"), rooms: library.rooms, cast, tl, moves, vfx, notes, read: () => read() })));
+  session.own(commands.add(...askAgent({ project: session.project.id, library: access.has("library"), rooms: library.rooms, cast, tl, moves, motions, vfx, notes, read: () => read() })));
   session.own(() => void closeToAgents());
   session.own(control.on((fights) => fights && takeStage()));
   // Its Hit-stop and Rung stand in the move head: off for an item that fights nothing.

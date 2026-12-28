@@ -58,11 +58,11 @@ export async function capabilities(s: Tx, p: string, access: 'owner' | 'read' | 
 export const LOOKING = {
   contents: ({ s, p }: Look, { only, item }: Given<'contents'>) => contents(s, p, only, item),
   history: ({ s, p }: Look, { before }: Given<'history'>) => history(s, p, before),
-  async 'changes.read'({ s, p, inbox }: Look) {
+  async 'changes.read'({ s, p, inbox }: Look, { motion }: Partial<Given<'changes.read'>> = {}) {
     ensure(await editableProject(s, p), 'NOT_EDITABLE')
     return s.look(async (t) => {
       const head = await headOf(t, p)
-      return settings(t, p, await savedAt(t, p, head), head, inbox)
+      return settings(t, p, await savedAt(t, p, head), head, inbox, motion)
     })
   },
   'assets.list': ({ s, p }: Look, { q, cursor }: Given<'assets.list'>) => list(s, p, q, cursor),

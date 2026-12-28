@@ -6,7 +6,7 @@ import { named } from "../../../packages/project-api/words";
 import { t, tn } from "../lang";
 import { askCredit, type Credit } from "../motions/asking";
 import { chooser } from "../motions/chooser";
-import { ARMS_MOST, armsOf, BASES, canMove, entryOf, give, motionsOf, move, ofFile, POSES, setArms, SETS, standIn, standsIn, SWORDPLAY, takeOff, type Row } from "../motions/given";
+import { ARMS_MOST, armsOf, asNow, BASES, canMove, entryOf, give, motionsOf, move, ofFile, ownOnes, POSES, setArms, SETS, standIn, standsIn, SWORDPLAY, takeOff, type Row } from "../motions/given";
 import { motionPassing } from "../motions/give";
 import { heldOf, isHeld, letGo } from "../motions/held";
 import { opened, openFiles, picker, wasKept } from "../motions/opening";
@@ -63,7 +63,7 @@ export function motionBench(o: {
     return s && "takes" in s && s.takes ? s : null;
   };
   /** All there is. Every character has the base motions, so what it may not have comes first. */
-  const all = () => [...opened(), ...(files() ?? []).map((m) => ofFile(m.id, m.name)), ...POSES, ...SETS, ...SWORDPLAY, ...BASES];
+  const all = () => [...opened(), ...ownOnes(cast.item.id), ...(files() ?? []).map((m) => ofFile(m.id, m.name)), ...POSES, ...SETS, ...SWORDPLAY, ...BASES];
   const has = (id: string) => motionsOf(cast.item.id).some((r) => r.id === id);
   const why = () =>
     onlyLook() ?? (!taker() ? t("only for a character of the Character workshop and for a saved VRM") : !taker()!.ready ? t("the character is not on the stage yet") : undefined);
@@ -105,7 +105,7 @@ export function motionBench(o: {
     trial.set({ item, row, among, before: mine ? last.before : now(), from: from ?? (mine ? last.from : undefined) });
     if (o.tl()!.pick(row.id)) return true;
     const lost = who.hidden(row.id)?.written;
-    toast(t("Could not play {name}: {why}", { name: row.name, why: lost?.lost ?? lost?.wrong[0] ?? t("it cannot be worked out on these bones") }), { error: true });
+    toast(lost?.broken ? t("This motion could not be read.") : t("Could not play {name}: {why}", { name: row.name, why: lost?.lost ?? lost?.wrong[0] ?? t("it cannot be worked out on these bones") }), { error: true });
     if (last) trial.set(last);
     else end(true);
     return false;
@@ -256,7 +256,7 @@ export function motionBench(o: {
         keeping.set(false);
       }
     }
-    give(item, row, { label: t("Add {name} to the list", { name }) });
+    give(item, asNow(item, row), { label: t("Add {name} to the list", { name }) });
     // Something else may be on the bar by now: it stays there, and the motion is in the list.
     if (trial.peek() !== is) return true;
     const { t: at } = o.tl()!.at(),
@@ -555,8 +555,14 @@ export function motionBench(o: {
     seen,
     /** Who stands there takes motions. */
     takes: () => !!taker(),
-    /** How long it is on who stands there, the first rule of the library it breaks on that body, and which sword is in its hand. */
-    says: (id: string) => ((c, who) => ({ dur: c?.dur, wrong: c?.written?.wrong[0], sword: who && o.tl()?.at().name === id ? who.sword() : null }))(pass.toSave(id), taker()),
+    /** How long it is on who stands there, the first rule of the library it breaks on that body, whether nobody can read it, and which
+     *  sword is in its hand. Of a text of the project that is known before anybody tries it. */
+    says(id: string) {
+      const who = taker(),
+        its = ownOnes(cast.item.id).find((r) => r.id === id),
+        c = pass.toSave(id) ?? (its && who?.saysOf(its));
+      return { dur: c?.dur, wrong: c?.written?.wrong[0], broken: c?.written?.broken, sword: who && o.tl()?.at().name === id ? who.sword() : null };
+    },
     /** One comes in to be tried. */
     coming: coming as Read<Row | null>,
     /** Under the search of the clip list. */

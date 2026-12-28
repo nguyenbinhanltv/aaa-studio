@@ -101,7 +101,7 @@ export function remote({ home, projects, origin, by, closed }: Reached) {
     if (row.agent !== 'look') return change(name, p, look, contract, a, sent)
     if (name === 'contents') return contents(look, a as Parameters<typeof LOOKING.contents>[1])
     if (name === 'changes.read') {
-      const now = await LOOKING['changes.read'](look)
+      const now = await LOOKING['changes.read'](look, a as Parameters<(typeof LOOKING)['changes.read']>[1])
       return closed ? { ...now, agents: 'look' } : now
     }
     return (LOOKING[name as keyof typeof LOOKING] as (c: Look, a: unknown) => unknown)(look, a)

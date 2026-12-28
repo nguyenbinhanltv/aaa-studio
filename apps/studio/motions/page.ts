@@ -8,10 +8,11 @@ import { FPS } from "../../../packages/animation/text";
 import { named } from "../../../packages/project-api/words";
 import { t } from "../lang";
 import type { MotionBench } from "../mount/motions";
+import { shared } from "../project/shared";
 import { projectKey } from "../project/storage";
 import { emptyState } from "../ui/bits";
 import { button, offWhy } from "../ui/button";
-import { commands, fire } from "../ui/commands";
+import { bind, commands, fire } from "../ui/commands";
 import { h } from "../ui/dom";
 import { pressed, searchField } from "../ui/field";
 import { finds, written } from "../ui/find";
@@ -23,10 +24,10 @@ import baseSheet from "./cards/base.webp";
 import cards from "./cards/cards.json";
 import posesSheet from "./cards/poses.webp";
 import swordSheet from "./cards/sword.webp";
-import { canMove, countOf, entryOf, foundBy, motionsOf, movesOf, SHELVES, standsIn, type Row } from "./given";
+import { canMove, countOf, entryOf, foundBy, isOwn, motionsOf, movesOf, SHELVES, standsIn, type Row } from "./given";
 import "./poses";
 import { files, readShelf } from "./shelf";
-import { trial } from "./trying";
+import { chosenCard, trial } from "./trying";
 
 /** What is said of the picture of one entry: where it lies on its sheet, how many cells it is wide, and how the grey figure goes. `aside`:
  *  metres a second to its left. `way`: how far to its left and ahead it ends, and `turns`: turned by so many degrees to its left. */
@@ -125,13 +126,15 @@ export function motionPage(o: {
     thumb.style.backgroundPosition = `${part(x, cols - cell.wide)} ${part(y, rows - 1)}`;
     return thumb;
   }
-  const metaOf = (r: Row) => (r.shelf === "project" ? t("Motion file") : countOf(r) || [lengthOf(r), speedOf(r)].filter(Boolean).join(" · ") || doesOf(r.id).join(", "));
+  const metaOf = (r: Row) =>
+    isOwn(r.id) ? t("Written for this project") : r.shelf === "project" ? t("Motion file") : countOf(r) || [lengthOf(r), speedOf(r)].filter(Boolean).join(" · ") || doesOf(r.id).join(", ");
   /** The mark on the card of each one that the project gave the character, and the words of it. */
   const marks = new Map<string, HTMLElement[]>(),
     isGiven = (r: Pick<Row, "id" | "shelf">) => r.shelf !== "base" && motions.has(r.id);
   const nothing = h("p", { class: "m-0" }),
     everywhere = button({ variant: "outline", size: "sm", cmd: "motions.group", args: "", attrs: { class: "w-auto" } }, t("Look in all motions")),
-    empty = h("div", { class: "flex flex-col items-start gap-2", role: "status", data: { hook: "motions-none" } }, nothing, everywhere);
+    write = button({ variant: "outline", size: "sm", cmd: "agent.ask", attrs: { class: "w-auto" } }, t("Ask an agent to write it")),
+    empty = h("div", { class: "flex flex-col items-start gap-2", role: "status", data: { hook: "motions-none" } }, nothing, everywhere, write);
   const grid = thumbGrid<Row>({
     label: t("Motions"),
     cell: CELL,
@@ -199,11 +202,14 @@ export function motionPage(o: {
     const found = rows.filter((r) => wanted(written([motions.nameOf(r), ...foundBy(r)].join(" "))));
     listed = found.filter((r) => inGroup(r));
     everywhere.hidden = !group || !words || !found.length;
+    // One that nobody has; another group may hold it otherwise.
+    write.hidden = !words || !!found.length || !!shared();
+    bind(write, "agent.ask", { write: { words } });
     nothing.textContent = words
       ? t("No motion matches “{text}”.", { text: words })
       : shelf === null
         ? t("Reading the project's motion files…")
-        : shelf || t("This project has no motion file yet. One added in the Character workshop, at Test run, is here too.");
+        : shelf || t("This project has no motions of its own yet. Those you keep from a file are here, those added in the Character workshop, at Test run, and those an agent writes.");
     grid.set(listed);
     grid.select(picked);
     if (still) grid.root.scrollTop = top;
@@ -225,16 +231,16 @@ export function motionPage(o: {
     const dl = h("dl", { class: "vx-facts m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs" }),
       row = (name: string, says: Node | string | undefined, fact: string) => says && dl.append(h("dt", { class: "text-dim" }, name), h("dd", { class: "m-0 min-w-0 wrap-anywhere text-fg", data: { fact } }, says)),
       { author, source, licence } = (r.entry ?? (r.moveset && entryOf(r.moveset.stance)))?.from ?? files.peek()?.find((m) => m.id === r.id)?.rights ?? {},
-      { dur, wrong, sword } = motions.says(r.id),
+      { dur, wrong, broken, sword } = motions.says(r.id),
       held = r.entry && "pose" in r.entry.is;
-    row(t("Length", "time"), held ? t("Held, with breath") : lengthOf(r) || (dur ? measure(dur, 2, "s") : ""), "length");
+    if (!broken) row(t("Length", "time"), held ? t("Held, with breath") : lengthOf(r) || (dur ? measure(dur, 2, "s") : ""), "length");
     row(t("Speed"), speedOf(r), "speed");
     row(t("It ends"), endsOf(r), "ends");
     row(t("What it does"), r.moveset ? t("Three attacks in a row") : doesOf(r.id).join(", "), "does");
     // Once it is kept they stand in the list below.
     row(t("Moves"), r.moveset && !motions.has(r.id) ? movesOf(r.moveset).map((id) => named(entryOf(id)!.name)).join(", ") : "", "moves");
     row(t("In the hand"), sword ? (sword === "grey" ? t("A grey sword") : t("Its own weapon")) : "", "sword");
-    row(t("On this character"), wrong && t("Not made for this body: {why}", { why: wrong }), "wrong");
+    row(t("On this character"), broken ? t("This motion could not be read.") : wrong && t("Not made for this body: {why}", { why: wrong }), "wrong");
     row(t("Made by"), author, "author");
     row(t("Source", "step"), source && /^https?:/.test(source) && URL.canParse(source) ? h("a", { class: "text-fg underline underline-offset-2 hover:no-underline", href: source, target: "_blank", rel: "noopener noreferrer" }, new URL(source).hostname + " ↗") : source, "source");
     row(t("Licence"), licence, "licence");
@@ -250,7 +256,9 @@ export function motionPage(o: {
       plays = o.plays.peek() === r.id,
       stands = has && standsIn(id)[0] === r.id,
       useAs = button({ variant: "outline", size: "sm", cmd: "clip.useAs", args: r.id, attrs: { title: t("The character opens in this motion, on every page of the project") } }, t("Use as the way to stand")),
-      save = button({ variant: "outline", size: "sm", cmd: "clip.saveFile", args: r.id }, t("Save as a file"));
+      save = button({ variant: "outline", size: "sm", cmd: "clip.saveFile", args: r.id }, t("Save as a file")),
+      // Of a file nobody can read how it is written.
+      ask = r.entry && !shared() && button({ variant: "outline", size: "sm", cmd: "agent.ask", args: { write: { like: r.id } }, attrs: { title: t("Ask an agent for one like this, or about it") } }, t("Ask an agent"));
     pressed(useAs, stands);
     offWhy(useAs, !motions.takes() ? t("the character on the stage takes no motions") : !has && t("press Keep first: it is not in the character's list"));
     if (r.moveset) offWhy(useAs, motions.noStand(r));
@@ -258,7 +266,7 @@ export function motionPage(o: {
     chosen.replaceChildren(
       picture(r, `vx-thumb grid place-items-center overflow-hidden rounded-xl text-dim [&>svg]:size-6 ${cell ? "bg-(--st-picture) bg-no-repeat" : "bg-inset"} ${!cell || cell.wide < 2 ? "aspect-[2/3] w-44" : "aspect-[4/3] w-full"}`),
       h("div", { class: "flex flex-col gap-1" }, h("h3", { class: "m-0 text-lg font-semibold text-fg wrap-anywhere" }, motions.nameOf(r)), h("p", { class: NOTE }, [SHELVES[r.shelf], PLACE.has(r.id) ? TITLES[PLACE.get(r.id)!] : countOf(r)].filter(Boolean).join(" · "))),
-      h("div", { class: "flex flex-wrap gap-2 [&>button]:w-auto" }, !plays && button({ size: "sm", cmd: "motions.try", args: { id: r.id, among: listed.map((x) => x.id) } }, t("Try it on the stage")), useAs, save),
+      h("div", { class: "flex flex-wrap gap-2 [&>button]:w-auto" }, !plays && button({ size: "sm", cmd: "motions.try", args: { id: r.id, among: listed.map((x) => x.id) } }, t("Try it on the stage")), useAs, save, ask),
       facts(r),
     );
   }
@@ -323,7 +331,7 @@ export function motionPage(o: {
   }
   function choose(id: string) {
     if (picked === id) return;
-    picked = id;
+    chosenCard.set((picked = id));
     grid.select(id, true);
     draw();
     keep();
@@ -331,7 +339,7 @@ export function motionPage(o: {
   try {
     const was = JSON.parse(localStorage.getItem(LEFT) ?? "null") as { group?: unknown; motion?: unknown } | null;
     if (typeof was?.group === "string" && groups.has(was.group)) group = was.group;
-    if (typeof was?.motion === "string") picked = was.motion;
+    if (typeof was?.motion === "string") chosenCard.set((picked = was.motion));
   } catch {
     // Unreadable: the page starts as new.
   }
@@ -364,6 +372,16 @@ export function motionPage(o: {
   effect(() => {
     for (const m of files() ?? []) grid.redraw(m.id);
     filter(true);
+  });
+  // The same of the motions written for the project: an agent may write one, or write it anew, while the page is open.
+  let texts: readonly Row[] = [];
+  effect(() => {
+    void motions.seen();
+    const now = motions.all().filter((r) => isOwn(r.id));
+    if (now.length === texts.length && now.every((r, i) => r.entry === texts[i].entry && r.name === texts[i].name)) return;
+    texts = now;
+    filter(true);
+    for (const r of now) grid.redraw(r.id);
   });
   // Another character, or its list says something new.
   effect(() => {

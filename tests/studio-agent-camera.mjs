@@ -868,7 +868,11 @@ try {
       const BOATHOOK = { item: 'w:boathook' }
       const side = () => p.evaluate(() => { const { eye, target } = window.__studio.view(); return ((Math.atan2(eye[0] - target[0], eye[2] - target[2]) - window.__studio.weapon().turned) * 180) / Math.PI })
       const hook = async ({ picture }) => { const { width, height } = await looks(p, picture); return looks(p, picture, [width * 0.44, height * 0.07, width * 0.12, height * 0.11]) }
-      const behind = await take(p, { ...BOATHOOK, camera: 'back' }), still = await take(p, { ...BOATHOOK, camera: 'full' }), was = await side()
+      const behind = await take(p, { ...BOATHOOK, camera: 'back' })
+      // A picture may be a millimetre before the camera has come to rest: the side is read of one that was taken at rest.
+      await take(p, { ...BOATHOOK, camera: 'full' })
+      await rests(p)
+      const still = await take(p, { ...BOATHOOK, camera: 'full' }), was = await side()
       await run(p, 'camera.spin')
       await p.waitForTimeout(2500)
       await run(p, 'camera.spin')

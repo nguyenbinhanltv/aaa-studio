@@ -11,7 +11,9 @@ import { PARTS, type Part } from "../closeup";
 import { loadOther, otherWords, t } from "../lang";
 import { isMeant, type Checked } from "../faultkept";
 import { clipTitle } from "../motion";
-import { references, type Place, type Reference } from "../project/references";
+import { BASES, isOwn, POSES, SETS, SWORDPLAY } from "../motions/given";
+import type { Judged } from "../motions/judged";
+import { isPicture, references, type Place, type Reference } from "../project/references";
 import { agentWork, outsideWork, unsavedWork } from "../project/session";
 import type { RigMode } from "../rig";
 import type { StudioState } from "../state";
@@ -27,7 +29,7 @@ import { roomChoices } from "../vfx/labhost";
 import { WORKSPACES, workspaceOf } from "../workspaces";
 import { frames } from "./frames";
 import { markOf } from "./marks";
-import { pair, sheet } from "./sheet";
+import { pair, sheet, sizeOf, whole } from "./sheet";
 import { callEnds, heldHere, jobName } from "./state";
 
 /** Why not, for the agent to read. What stands on the stage may be a model the user keeps to themself, and what a refusal says of
@@ -115,6 +117,9 @@ export interface AgentHost {
   cost(): { calls: number; triangles: number; programs: number; geometries: number; textures: number; gpuBytes: number; fps: number; p95: number; max: number };
   /** The motion check over every clip or those named (apps/studio/faultcheck.ts); null when it was stopped. */
   faults(clips?: readonly string[]): Promise<Checked | null>;
+  /** What the rules of the Motion library say of a motion written as text on who stands there, once they have read it: nothing
+   *  where it breaks none (apps/studio/motions/judged.ts). */
+  judged(clip: string): Promise<readonly Judged[]>;
   /** What goes on that an agent must not disturb: the user's note or fight, or a long job, whoever began it. */
   engaged(): string | undefined;
 }
@@ -183,14 +188,14 @@ function named(o: AgentHost, sure: boolean) {
     fps = clip?.fps ?? s.fps ?? 30,
     hidden = s.room || o.workshop() ? 0 : o.hidden(),
     bare = !!o.second()?.bare;
-  const film = s.clip ? references.of({ item: o.item().id, clip: s.clip }) : undefined;
+  const ref = s.clip ? references.of({ item: o.item().id, clip: s.clip }) : undefined;
   return {
     project: o.project,
     workspace: s.ws,
     item: o.item(),
     ...(s.clip && { clip: { name: s.clip, frame: Math.round((s.t ?? 0) * fps), frames: clip ? framesOf(clip) : undefined, fps, playing: !!s.run } }),
-    // Its name too is the user's to show.
-    ...(film && { reference: film.agents && sure ? { open: true, name: film.name } : { open: false } }),
+    // Its name too is the user's to show, and by its id a picture is asked for.
+    ...(ref && { reference: { ...(ref.agents && sure ? { open: true, name: ref.name, ...(isPicture(ref) && { id: references.idOf(ref) }) } : { open: false }), ...(isPicture(ref) && { picture: true }) } }),
     ...(s.fx && { move: { id: s.fx, step: s.step } }),
     ...(s.src && { source: s.src }),
     ...(s.room && { room: s.room.id }),
@@ -479,14 +484,41 @@ const beside = (a: number[], b: number[]) => Math.hypot(...a.map((x, i) => x - b
 /** The most moments of a clip in one picture. */
 const MOMENTS = 8;
 type Cell = Parameters<typeof sheet>[0][number];
-/** The video kept with this clip, once the user lets agents see it. */
-async function shared(place: Place | undefined): Promise<Reference> {
-  if (!(await known())) throw No.plain("The project's store did not answer, so it is not known whether you may see the reference video. Try again.");
-  const ref = place && references.of(place);
-  if (!ref) throw new No(`${place ? `No reference video is kept with the clip "${place.clip}"` : "There is no clip on the stage"}. The user keeps one with a clip in the Studio: workspace Animation, panel Reference, "Keep with this clip".`);
-  if (!ref.agents) throw new No('The user keeps a reference video with this clip and does not let agents see it. They allow it in the Studio: workspace Animation, panel Reference, "Agents may see it".');
+/** The video or the picture kept with this clip, or the picture of this id on whatever clip it lies, once the user lets agents see
+ *  it. Whose clip that is no answer tells: they may keep that one to themself. */
+async function shared(by: Place | string | undefined): Promise<Reference> {
+  if (!(await known())) throw No.plain("The project's store did not answer, so it is not known whether you may see the reference. Try again.");
+  if (typeof by === "string") {
+    const ref = references.named(by);
+    if (!ref?.agents) throw No.plain(`No picture "${by}" is open to agents. The user keeps one with a clip in Animation, Reference, and turns on "Agents may see it". A video cannot be named here: with its own clip "reference" is true.`);
+    return ref;
+  }
+  const ref = by && references.of(by);
+  if (!ref) throw new No(`${by ? `No reference video is kept with the clip "${by.clip}", and no picture` : "There is no clip on the stage"}. The user keeps one with a clip in the Studio: workspace Animation, panel Reference, "Keep with this clip".`);
+  if (!ref.agents) throw new No(`The user keeps a reference ${isPicture(ref) ? "picture" : "video"} with this clip and does not let agents see it. They allow it in the Studio: workspace Animation, panel Reference, "Agents may see it".`);
   return ref;
 }
+/** What "reference" names, opened. `holds` refuses what was taken back or changed while the pictures were made. */
+async function besides(o: AgentHost, { reference, round }: Call["args"]) {
+  if (!reference) return undefined;
+  const { clip } = o.snapshot(),
+    by = typeof reference === "string" ? reference : clip ? { item: o.item().id, clip } : undefined,
+    ref = await shared(by),
+    drawn = isPicture(ref),
+    lost = () => {
+      throw new No(`The reference ${drawn ? "picture" : "video"} could not be opened; its file may be missing on this computer.`);
+    };
+  if (round !== undefined && !drawn) throw new No('"round" goes with a reference picture, not with a video, which has one frame for each moment of the clip. Leave "round" out, or "reference".');
+  return {
+    image: drawn ? await references.picture(ref).catch(lost) : undefined,
+    film: drawn ? undefined : await references.film(ref).catch(lost),
+    told: drawn && { beside: { id: references.idOf(ref), name: ref.name } },
+    async holds() {
+      if ((await shared(by)).hash !== ref.hash) throw new No("The user put another reference in place of this one meanwhile. Take the picture again.");
+    },
+  };
+}
+const BESIDE = "the reference picture";
 /** A clip held at one of its frames, for `take` as in lent(). `at.was` is what stood there last, and stands there now: where the
  *  user has gone since is theirs, and the clip is not put back over it. */
 async function heldAt<R>(o: AgentHost, at: { was: string }, clip: Clip, frame: number, stop: AbortSignal | undefined, here: boolean, flat: boolean | undefined, take: Parameters<typeof lent<R>>[5]): Promise<R> {
@@ -498,8 +530,8 @@ async function heldAt<R>(o: AgentHost, at: { was: string }, clip: Clip, frame: n
   if (!applied.includes("clip")) throw No.plain(CHANGED);
   return lent(o, at.was, stop, here, flat, take);
 }
-/** Some moments of the clip on the stage in one picture, each with the frame of its reference video beside it where it was
- *  asked for; and which they are. */
+/** Some moments of the clip on the stage in one picture, and which they are. Where "reference" was asked for, each has the frame of
+ *  the video beside it; a picture has no time, and stands beside the only one or after them all. */
 async function moments(o: AgentHost, a: Call["args"], was: string, sure: boolean, stop?: AbortSignal) {
   const s = o.snapshot(),
     clip = o.clips().find((c) => c.name === s.clip);
@@ -508,10 +540,10 @@ async function moments(o: AgentHost, a: Call["args"], was: string, sure: boolean
     list = a.frames === undefined ? [Math.round((s.t ?? 0) * fps)] : (a.frames as unknown[]);
   if (!Array.isArray(list) || !list.length || list.length > MOMENTS || list.some((f) => count(f) === undefined || !Number.isInteger(f))) throw No.plain(`"frames" is a list of 1 to ${MOMENTS} frames of the clip.`);
   if (Math.max(...(list as number[])) > framesOf(clip)) throw new No(`The clip "${clip.name}" has the frames 0 to ${framesOf(clip)}.`);
-  const ref = a.reference === true ? await shared(s.clip ? { item: o.item().id, clip: s.clip } : undefined) : undefined,
-    film = ref && (await references.film(ref).catch(() => null));
-  if (film === null) throw new No("The reference video of this clip could not be opened; its file may be missing on this computer.");
-  const cells: Cell[] = [],
+  const laid = await besides(o, a),
+    film = laid?.film,
+    image = laid?.image,
+    cells: Cell[] = [],
     told: { frame: number; video?: number | null; spot?: number[] }[] = [],
     at = { was };
   let now: ReturnType<typeof named> | undefined;
@@ -527,26 +559,30 @@ async function moments(o: AgentHost, a: Call["args"], was: string, sure: boolean
       const spot = o.camera.spot,
         of = await film?.at(frame / fps),
         words = `frame ${frame} · ${(frame / fps).toFixed(2)} s`;
-      cells.push(film ? { picture: pair(stage, of === undefined ? null : film.video, { w: film.video.videoWidth, h: film.video.videoHeight }), words: `${words}   |   ${of === undefined ? "the video has no frame here" : `video frame ${of}`}` } : { picture: stage, words });
+      if (film) cells.push({ picture: pair(stage, of === undefined ? null : film.video, { width: film.video.videoWidth, height: film.video.videoHeight }), words: `${words}   |   ${of === undefined ? "the video has no frame here" : `video frame ${of}`}` });
+      else if (image && list.length === 1) cells.push({ picture: pair(stage, image, sizeOf(image)), words: `${words}   |   ${BESIDE}` });
+      else cells.push({ picture: stage, words });
       told.push({ frame, ...(film && { video: of ?? null }), spot });
     }
-    // Taken back while the pictures were made.
-    if (ref && (await shared(ref)).hash !== ref.hash) throw new No("The user put another reference video in place of this one meanwhile. Take the picture again.");
+    if (image && list.length > 1) cells.push({ picture: whole(image, cells[0].picture), words: BESIDE });
+    await laid?.holds();
   } finally {
     film?.end();
   }
   // One place for all, unless the clip brings a camera of its own or the camera went with a hand.
   const [{ spot }] = told,
     one = told.every((m) => beside(m.spot!, spot!) < 1e-3);
-  return { picture: jpeg(sheet(cells)), answer: { ...now, moments: one ? told.map(({ spot: _, ...m }) => m) : told, ...(one && { spot }) } };
+  return { picture: jpeg(sheet(cells)), answer: { ...now, moments: one ? told.map(({ spot: _, ...m }) => m) : told, ...(one && { spot }), ...laid?.told } };
 }
-/** The stage as it stands from up to four sides, measured from the item's own front, in one picture. */
+/** The stage as it stands from up to four sides, measured from the item's own front, in one picture, and the user's reference
+ *  picture after them where it was asked for. */
 async function sides(o: AgentHost, a: Call["args"], was: string, sure: boolean, stop?: AbortSignal) {
   const s = o.snapshot(),
     about = a.camera === "portrait" || isPart(text(a.camera)) ? (a.camera as Part | "portrait") : undefined;
   if (text(a.camera) && !about && a.camera !== "full") throw new No(`There is nothing to go round called "${a.camera}". Take ${["full", "portrait", ...o.parts()].map((c) => `"${c}"`).join(", ")}.`);
   if (s.room) throw No.plain("An effect room is open in this window, with a camera of its own. Name the item to go round.");
-  const cells: Cell[] = [],
+  const laid = await besides(o, a),
+    cells: Cell[] = [],
     told: { degrees: number; from: string; spot: number[] }[] = [],
     // The user's own, which the camera has again afterwards.
     view = viewWords(o, s);
@@ -565,8 +601,10 @@ async function sides(o: AgentHost, a: Call["args"], was: string, sure: boolean, 
     }
     return { ...named(o, sure), ...flatly(o) };
   });
+  if (laid?.image) cells.push({ picture: whole(laid.image, cells[0].picture), words: BESIDE });
+  await laid?.holds();
   await frames(2);
-  return { picture: jpeg(sheet(cells)), answer: { ...now, view: joined(view, second), sides: told } };
+  return { picture: jpeg(sheet(cells)), answer: { ...now, view: joined(view, second), sides: told, ...laid?.told } };
 }
 /** The place of a note as its writer saw it, and what of it is there no more. */
 async function noted(o: AgentHost, id: string, stop?: AbortSignal) {
@@ -734,9 +772,34 @@ async function faults(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
     places: places.map(({ what, side, much, also, since: _, ...p }): Wrong => ({ ...p, side: side ? "right" : "left", what, ...(what === "wrist" ? { degrees: Math.round(much) } : { cm: much }), ...(also.length && { also }) })),
   };
 }
+/** The motions written as text that the rules of the Motion library are asked about, by the names of their clips: those of this
+ *  project, and of the library's, which are sound on the bodies it knows, only what was named. Of a lost one there is no text. */
+function asText(o: AgentHost, names?: readonly string[]) {
+  const ofLibrary = new Set([...BASES, ...POSES, ...SETS, ...SWORDPLAY].map((r) => r.id));
+  return o.clips().flatMap(({ name, written }) => (written && !written.lost && (names ? names.includes(name) && (isOwn(name) || ofLibrary.has(name)) : isOwn(name)) ? [name] : []));
+}
+/** What the rules say of each of these on who stands there: `ruled` were read until then (ms of this page), `unruled` were not. */
+async function rulesOf(o: AgentHost, clips: readonly string[], until: number, stop?: AbortSignal) {
+  const rules: ({ clip: string } & Judged)[] = [],
+    ruled: string[] = [];
+  for (const clip of clips) {
+    let late: ReturnType<typeof setTimeout> | undefined;
+    const over = new Promise<undefined>((done) => (late = setTimeout(done, Math.max(0, until - performance.now())))),
+      said = await Promise.race([o.judged(clip), over]);
+    clearTimeout(late);
+    stop?.throwIfAborted();
+    if (!said) break;
+    ruled.push(clip);
+    // The places of its arms are in the list, without those the user meant.
+    rules.push(...said.flatMap((x) => (x.rule === "arms" ? [] : [{ clip, ...x }])));
+  }
+  return { ruled, ...(rules.length && { rules }), ...(ruled.length < clips.length && { unruled: clips.slice(ruled.length) }) };
+}
 /** So long the picture of the places may take where whoever waits did not say how long they do (ms): less than a call that
  *  waits for this one gives it. */
 const LOOKING = TURN - 2000;
+/** Of that time what the rules leave to the picture (ms). */
+const PICTURED = 8000;
 /** The rows of the check, seen: the arm of each of the first ones close at its worst frame, all in one picture, with its number
  *  in the list and what is wrong over it. `within`: whoever waits does so many seconds from when this page was opened. The rows
  *  are there whatever becomes of this: it gives the places it came to, and `unpictured` why not the others. The clip of the user
@@ -948,7 +1011,7 @@ async function once(o: AgentHost, { does, args }: Call, own: Own, stop?: AbortSi
     case "run":
       return { answer: await run(o, args, own, stop) };
     case "picture": {
-      const many = args.frames !== undefined || args.reference === true,
+      const many = args.frames !== undefined || !!args.reference,
         no = clash(args);
       if (no) throw No.plain(no);
       if (many && args.move !== undefined) throw No.plain('"frames" and "reference" are of a clip: name a "clip" in place of the "move".');
@@ -976,8 +1039,11 @@ async function once(o: AgentHost, { does, args }: Call, own: Own, stop?: AbortSi
       return { answer: await cost(o, text(args.placed), stop) };
     case "faults": {
       const found = await own(() => faults(o, args, stop)),
-        { picture, ...seen } = await placesSeen(o, found.places, count(args.within), stop);
-      return { picture, answer: { ...found, ...seen } };
+        within = count(args.within),
+        ends = within === undefined ? performance.now() + LOOKING : within * 1000,
+        rules = await rulesOf(o, asText(o, args.clips as string[] | undefined), ends - (found.places.length ? PICTURED : 0), stop),
+        { picture, ...seen } = await placesSeen(o, found.places, within, stop);
+      return { picture, answer: { ...found, ...rules, ...seen } };
     }
     case "film":
       return own(() => film(o, args, stop));

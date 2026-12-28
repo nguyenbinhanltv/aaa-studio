@@ -14,6 +14,7 @@ import { whyNotOpened } from "./project/unread";
 import { SaidError, t as words } from "./lang";
 import { SETS, SHELVES, type Row as Listed } from "./motions/given";
 import { isHeld } from "./motions/held";
+import type { Judged } from "./motions/judged";
 import type { Laid, Motions, Solved } from "./motions/onbody";
 import type { Clip } from "./timeline";
 import { STAND_FLOOR } from "./stagekit/palette";
@@ -136,6 +137,8 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
   const filed = new Map<string, Entry | Laid | Lost>(),
     coming = new Map<string, Promise<void>>();
   let motions: Motions | null = null;
+  /** The texts that were worked out here, by their ids: an agent may write one anew under the same id. */
+  const texts = new Map<string, NonNullable<Listed["entry"]>>();
   /** What plays: `playing` is its name, "" at rest. */
   let current: Entry | undefined;
   /** Takes away the floor under the hair and the cloth. */
@@ -234,10 +237,15 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
   const ofLibrary = (r: Listed) => r.entry ?? r.moveset;
   /** The one of this name, in the list or tried. */
   const find = (name: string) => listed().find((r) => r.id === name) ?? ((r) => (r?.id === name ? r : undefined))(more?.tried());
+  /** What that is worked out from: its text, or the motion of its file. */
+  function basis(name: string) {
+    const row = find(name);
+    if (row?.entry) texts.set(name, row.entry);
+    return row && (ofLibrary(row) ?? filed.get(name));
+  }
   /** What plays under a name; undefined where nothing does. */
   function playable(name: string): Entry | undefined {
-    const row = find(name),
-      of = row ? (ofLibrary(row) ?? filed.get(name)) : entries.get(name);
+    const of = find(name) ? basis(name) : entries.get(name);
     if (!of || isLost(of)) return;
     if ("parts" in of) return of;
     const made = motions?.ready(of);
@@ -254,18 +262,26 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
   }
   const lostRow = ({ lost }: Lost) => ({ dur: 0, written: { dead: true, wrong: [], unread: [], lost } });
 
-  /** The list changed while the character stands: files come in, the arms hang anew, and what it plays and has no more gives
-   *  way to the motion it opens in. */
+  /** The list changed while the character stands: files come in, the arms hang anew, a text that was written anew goes on from
+   *  the same time, and what it plays and has no more gives way to the motion it opens in. */
   function follow() {
     if (!mixer || !more) return;
     const wanted = [...listed(), more.tried()].flatMap((r) => (r && !ofLibrary(r) ? [r.id] : []));
     for (const id of wanted) void bring(id);
-    const old = motions?.hang(more.arms());
+    const hung = motions?.hang(more.arms()),
+      old = hung ?? [];
+    for (const [id, was] of texts) {
+      const now = find(id)?.entry;
+      if (!now || now === was) continue;
+      texts.delete(id);
+      const clip = motions?.forget(was);
+      if (clip) old.push(clip);
+    }
     // A chain takes longer than a picture may: it is there before somebody plays it.
     for (const { moveset } of listed()) if (moveset) motions?.prepare(moveset);
     for (const [id, e] of filed) {
       if (wanted.includes(id)) {
-        if (old && isLaid(e)) motions!.prepare(e);
+        if (hung && isLaid(e)) motions!.prepare(e);
         continue;
       }
       // One that did not come is asked for once more when it is given again, and one that nobody kept is gone.
@@ -281,13 +297,13 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
         const to = opens();
         if (to) play(to);
         else rest();
-      } else if (old && still.written) {
+      } else if (still.written && still.parts[0].part.action !== current?.parts[0].part.action) {
         play(playing);
         clock = at;
         pose(0);
       }
     }
-    for (const clip of old ?? []) mixer.uncacheClip(clip);
+    for (const clip of old) mixer.uncacheClip(clip);
     more.heard();
   }
   /** The clip it opens in: its way to stand, where its body takes one. */
@@ -413,6 +429,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     entries.clear();
     filed.clear();
     coming.clear();
+    texts.clear();
     motions?.drop();
     motions = null;
     liftFloor();
@@ -668,6 +685,8 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
         });
       return [...of("base"), ...own, ...of("poses"), ...of("sword"), ...of("project")];
     },
+    /** What the row of a motion would say here that is neither in the list nor tried. */
+    saysOf: (r: Listed) => (mixer ? clipOf(r) : undefined),
     /** One that it tries, which the list leaves out. */
     hidden(name: string): Clip | undefined {
       const r = more?.tried();
@@ -695,9 +714,15 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     },
     /** One of the library or of the project as a file, with what the shelf says of it. */
     fileOf(id: string, said?: Notes["rights"]) {
-      const row = find(id),
-        of = row && (ofLibrary(row) ?? filed.get(id));
+      const of = basis(id);
       return of && motions && !isLost(of) && !("parts" in of) ? motions.file(of, said) : undefined;
+    },
+    /** What the library's rules say of one of the library or of the project on this body, once they have read it: nothing where
+     *  it breaks none, or where the rules read no such clip. */
+    async judged(id: string): Promise<readonly Judged[]> {
+      await this.settled(id);
+      const of = basis(id);
+      return of && motions && !isLost(of) && !("parts" in of) ? motions.judged(of) : [];
     },
     arms: () => motions?.arms(),
     /** The sword in its hand while a motion with one plays: the grey one, or the character's own weapon. */

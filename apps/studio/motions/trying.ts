@@ -23,6 +23,8 @@ export interface Trial {
   from?: From;
 }
 export const trial = signal<Trial | null>(null);
+/** The motion chosen on the library's page (./page.ts), by its id: what is asked there is about it. */
+export const chosenCard = signal<string | null>(null);
 /** What the item tries now. */
 export const triedOn = (item: string) => ((now) => (now?.item === item ? now.row : null))(trial.peek());
 /** Something of the characters' lists is new. */

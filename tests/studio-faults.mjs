@@ -424,13 +424,15 @@ try {
     await checked(p)
     assert.deepEqual(await p.evaluate(() => { const { at, ...found } = window.__studio.motion.faults.found; return found }), { item: 'model:' + vrm, clips: own.length, places: [] }, 'neither the walk nor a base motion has a fault')
     assert.equal(await p.locator(ROWS).count(), 1, 'the line of an empty table')
-    // The same clips with the left hand turned back by 160 degrees, on top of the little each bends it.
+    // The same clips with the left hand turned back by 160 degrees from its forearm, whatever each does with it: who listens has
+    // it bent the other way by more than a fold may lack.
     const bent = await p.evaluate(async () => {
-      const S = window.__studio, bone = (name) => S.rig.bones().find((b) => name.test(b.name)), hand = bone(/leftHand/i), hips = bone(/hips/i)
+      const S = window.__studio, bone = (name) => S.rig.bones().find((b) => name.test(b.name)), hand = bone(/leftHand/i), fore = bone(/leftLowerArm/i), hips = bone(/hips/i), { x, y, z } = hand.position
       const own = hips.updateWorldMatrix
       hips.updateWorldMatrix = function (...how) {
         own.apply(this, how)
-        hand.matrixWorld.multiply(new hand.matrixWorld.constructor().makeRotationZ((160 * Math.PI) / 180))
+        const back = new hand.matrixWorld.constructor().makeRotationZ((160 * Math.PI) / 180).setPosition(x, y, z)
+        hand.matrixWorld.multiplyMatrices(fore.matrixWorld, back)
       }
       const { places } = await S.motion.faults.check()
       delete hips.updateWorldMatrix
