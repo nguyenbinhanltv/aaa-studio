@@ -121,14 +121,15 @@ const KNEELS: Key[] = [
   { t: 0, pose: STOOD },
   // The weight goes to the left foot, and the right one steps back.
   { t: 0.35, pose: { ...STAND, hips: [0.045, -0.045, 0.005], pelvis: [7, -4, -2], chest: [5, 2, 1], head: [12, 1, 1], r: { ...STAND.r, pitch: 20 }, L: hangs([0.2, -0.92, 0.2]), R: hangs([-0.25, -0.92, 0.15]) } },
-  { t: 0.62, pose: { ...STAND, hips: [0.05, -0.12, -0.02], pelvis: [16, -4, -3], chest: [8, 2, 2], head: [8, 1, 1], r: { ankle: [-0.088, 0.17, -0.34], yaw: -8, pitch: 44, knee: [-0.06, 0, 1] }, L: hangs([0.17, -0.84, 0.36]), R: hangs([-0.25, -0.9, 0.2]) } },
+  { t: 0.62, pose: { ...STAND, hips: [0.05, -0.12, -0.02], pelvis: [16, -4, -3], chest: [8, 2, 2], head: [8, 1, 1], r: { ankle: [-0.088, 0.17, -0.34], yaw: -8, pitch: 44, knee: [-0.06, 0, 1] }, L: hangs([0.22, -0.7, 0.52]), R: hangs([-0.25, -0.9, 0.2]) } },
   { t: 0.86, pose: { ...STAND, hips: [0.035, -0.265, -0.09], pelvis: [18, -5, -2], chest: [9, 3, 2], head: [4, 1, 0], l: { ...STAND.l, knee: [-0.02, 0, 1] }, r: { ...KNEEL.r, pitch: 46, knee: [-0.04, -0.2, 1] }, L: leans(-0.08), R: hangs([-0.25, -0.9, 0.24]) } },
   { t: 1.05, pose: { ...STAND, hips: [0.022, -0.39, -0.12], pelvis: [14, -4, -1], chest: [8, 3, 1], head: [3, 1, 0], l: { ...STAND.l, knee: [-0.06, 0, 1] }, r: { ...KNEEL.r, pitch: 58, knee: [-0.03, -0.45, 1] }, L: leans(-0.05), R: hangs([-0.25, -0.9, 0.24]) } },
   { t: 1.27, pose: { ...STAND, hips: [0.012, -0.41, -0.13], down: true, pelvis: [10, -4, -1], chest: [7, 2, 1], head: [3, 1, 0], l: { ...STAND.l, knee: [-0.08, 0, 1] }, r: KNEEL.r, L: leans(-0.02), R: hangs([-0.24, -0.9, 0.22]) } },
+  // The hand leaves the knee before the heel comes up, since the knee comes up where the hand was, and goes down outside of it.
+  { t: 1.39, pose: { ...STAND, hips: [-0.01, -0.41, -0.128], down: true, pelvis: [10, -3, 1], chest: [7, 1.5, -1], head: [3.5, 0.5, 0], l: { ...STAND.l, pitch: 9, knee: [-0.065, 0, 1] }, r: KNEEL.r, L: { ...leans(0), at: [0.14, 0.13, -0.02], rest: undefined, elbow: [0.7, -0.8, -0.4], fingers: [0.25, -0.1, 0.95], palm: [0.2, -0.95, -0.1] }, R: hangs([-0.24, -0.9, 0.22]) } },
   // It lies on the right knee before the left foot leaves the floor.
-  { t: 1.53, pose: { ...STAND, hips: [-0.03, -0.41, -0.125], down: true, pelvis: [10, -2, 3], chest: [7, 1, -3], head: [4, 0, 0], l: { ...STAND.l, pitch: 28, knee: [-0.05, 0, 1] }, r: KNEEL.r, L: leans(-0.02), R: hangs([-0.24, -0.9, 0.22]) } },
-  // The hand lets go of the knee and follows it down.
-  { t: 1.83, pose: { ...STAND, hips: [-0.032, -0.41, -0.125], down: true, pelvis: [12, -1, 3], chest: [7, 0, -3], head: [7, 3, 0], l: { ankle: [0.09, 0.135, -0.24], yaw: 5, pitch: 54, knee: [0.03, -0.1, 1] }, r: KNEEL.r, L: { ...front(1), at: [0.13, 0.24, -0.02], rest: undefined, fingers: [-0.18, -0.75, 0.6], palm: [-0.1, -0.65, -0.75] }, R: hangs([-0.24, -0.9, 0.24]) } },
+  { t: 1.53, pose: { ...STAND, hips: [-0.03, -0.41, -0.125], down: true, pelvis: [10, -2, 3], chest: [7, 1, -3], head: [4, 0, 0], l: { ...STAND.l, pitch: 28, knee: [-0.05, 0, 1] }, r: KNEEL.r, L: hangs([0.48, -0.62, 0.4], -12, 8), R: hangs([-0.24, -0.9, 0.22]) } },
+  { t: 1.83, pose: { ...STAND, hips: [-0.032, -0.41, -0.125], down: true, pelvis: [12, -1, 3], chest: [7, 0, -3], head: [7, 3, 0], l: { ankle: [0.09, 0.135, -0.24], yaw: 5, pitch: 54, knee: [0.03, -0.1, 1] }, r: KNEEL.r, L: hangs([0.38, -0.82, 0.3], -12, 6), R: hangs([-0.24, -0.9, 0.24]) } },
   { t: 2.13, pose: { ...KNEEL, hips: [-0.015, -0.42, -0.135], pelvis: [9, -2, 2], chest: [6, 1, -1], head: [7, 2, 0], L: { ...front(1), at: [0.12, 0.23, 0.09], rest: undefined }, R: hangs([-0.21, -0.87, 0.3]) } },
   // The right hand comes to its thigh, and the head comes up last.
   { t: 2.45, pose: { ...KNEEL, hips: [-0.013, -0.42, -0.145], pelvis: [5, -3, 1], chest: [4, 2, -1], head: [8, 1, 0] } },

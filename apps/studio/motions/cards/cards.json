@@ -34,7 +34,7 @@
       "floor-down-1": {"at": [6,5], "wide": 2, "frames": 177, "of": "de878dfb"},
       "floor-seat-1": {"at": [8,5], "wide": 2, "frames": 432, "of": "eca4a26b"},
       "floor-up-1": {"at": [0,6], "wide": 2, "frames": 174, "of": "ed410c66"},
-      "kneel-down-1": {"at": [2,6], "wide": 2, "frames": 183, "of": "49e0c224"},
+      "kneel-down-1": {"at": [2,6], "wide": 2, "frames": 183, "of": "8dc340b5"},
       "kneeling-1": {"at": [4,6], "wide": 2, "frames": 432, "of": "023f1dde"},
       "nod-1": {"at": [6,6], "wide": 2, "frames": 102, "of": "7d13b53f"},
       "shake-head-1": {"at": [8,6], "wide": 2, "frames": 120, "of": "3c8b3e52"},
