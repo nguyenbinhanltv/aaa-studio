@@ -206,7 +206,7 @@ export function askAgent(o: {
       offWhy(w.copyButton, !said && t("write what it should do first"));
     };
     /** What the person wrote themself, without the sentences of this window. */
-    const own = () => [first, ...offers].reduce((left, e) => left.replace(e, ""), words.value).trim();
+    const own = () => [first, ...offers.map((e) => e.text ?? e.name)].reduce((left, e) => left.replace(e, ""), words.value).trim();
     const take = (example: string) => {
       // In place of nothing or of another example; what the person wrote themself stays before it.
       words.value = [own(), example].filter(Boolean).join(" ");
@@ -220,7 +220,7 @@ export function askAgent(o: {
       name: "ask",
       body: [
         field({ label: t("What should it do?"), control: words }).root,
-        h("div", { class: `flex flex-wrap gap-2 empty:hidden [&>button]:max-w-full ${WRAP}`, role: "group", "aria-label": t("Examples"), data: { hook: "ask-examples" } }, ...offers.map((e, i) => button({ variant: "outline", size: "sm", attrs: { data: { example: String(i) } }, onClick: () => take(e) }, e))),
+        h("div", { class: `flex flex-wrap gap-2 empty:hidden ${WRAP}`, role: "group", "aria-label": t("Examples"), data: { hook: "ask-examples" } }, ...offers.map((e, i) => button({ variant: "outline", size: "sm", attrs: { title: e.text, data: { example: String(i) } }, onClick: () => take(e.text ?? e.name) }, e.name))),
         field({ label: t("What is copied"), control: text }).root,
         notes,
       ],

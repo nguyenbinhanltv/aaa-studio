@@ -70,7 +70,7 @@ const WORDS = {
 /** What is asked for a motion that is missing. */
 const MOTIONS = {
   vi: {
-    figure: '(Người mẫu xám)', hello: '(Giơ tay chào)', named: 'ảnh', own: /chỉ có mã của nó\. Agent viết/, show: 'Cho tôi xem động tác này được viết thế nào. Đừng sửa gì.',
+    figure: '(Người mẫu xám)', hello: '(Giơ tay chào)', named: 'ảnh', short: ['Giống thế này nhưng ngồi', 'Giống thế này nhưng bằng tay kia'], own: /chỉ có mã của nó\. Agent viết/, show: 'Cho tôi xem động tác này được viết thế nào. Đừng sửa gì.',
     words: (s) => ({
       figure: `Viết động tác “${s}” cho người mẫu xám, xem và soát lỗi.`,
       character: `Viết động tác “${s}”. Thử trên người mẫu xám, xem và soát lỗi, rồi đưa cho nhân vật này.`,
@@ -83,7 +83,7 @@ const MOTIONS = {
     picture: { character: 'Viết dáng trong ảnh tham khảo của clip này. Thử trên người mẫu xám, so với ảnh rồi sửa. Sau đó đưa cho nhân vật này, kèm ảnh đó bên cạnh.' },
   },
   en: {
-    figure: '(Grey figure)', hello: '(Hand up in greeting)', named: 'the picture', own: /only its id\. The agent writes/, show: 'Show me how this motion is written. Change nothing.',
+    figure: '(Grey figure)', hello: '(Hand up in greeting)', named: 'the picture', short: ['Like this, but sitting', 'Like this, but with the other hand'], own: /only its id\. The agent writes/, show: 'Show me how this motion is written. Change nothing.',
     words: (s) => ({
       figure: `Write the motion “${s}” for the grey figure, look at it and check it.`,
       character: `Write the motion “${s}”. Try it on the grey figure, look at it and check it, then give it to this character.`,
@@ -127,7 +127,7 @@ try {
   /** The window as it stands, then closed. */
   const read = async (p) => {
     await p.locator(ASK).waitFor()
-    const out = { text: await text(p), examples: await p.locator('[data-example]').allTextContents(), all: await p.locator(ASK).innerText() }
+    const out = { text: await text(p), examples: await p.locator('[data-example]').evaluateAll((l) => l.map((b) => b.title || b.textContent)), all: await p.locator(ASK).innerText() }
     out.hints = await p.locator('[data-hook="ask-hints"]').innerText()
     await p.keyboard.press('Escape')
     await closed(p)
@@ -149,7 +149,7 @@ try {
     const w = WORDS[lang], { keeper } = w
     const p = await page('?project=harbour&ws=animation&item=keeper&clip=HBR_H1&t=0.3333', { lang })
     // The effect's own button; the rows of the notes have one each.
-    const inspector = p.locator('[data-ui="inspector"] [data-cmd="agent.ask"]:not([data-note] *)')
+    const inspector = p.locator('[data-ui="inspector"] [data-cmd="agent.ask"]:visible:not([data-note] *)')
     if (lang === 'vi' || !wants('vi')) for (const n of Object.values(NOTES)) {
       const r = await p.evaluate(async ([url, note]) => (await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note }) })).status, [`/__studio/projects/${P}/notes`, { created: at, updated: at, status: 'new', history: [{ at, status: 'new' }], ...n }])
       assert.equal(r, 200)
@@ -299,6 +299,10 @@ try {
       const card = await press(CARD), like = m.like.figure
       is(card, w, [`motion: hello-1 ${m.hello}`, page_, figure], link('figure', 'motions'), 'write: a card')
       assert.deepEqual(card.examples, [like.sits, like.hand, m.show])
+      await begins(CARD)
+      assert.deepEqual(await p.locator('[data-example]').allTextContents(), [...m.short, m.show])
+      assert.equal(await p.locator(ASK).evaluate((e) => e.scrollHeight - e.clientHeight), 0, 'write: the window of a card scrolls at 1366 x 768')
+      await leaves()
       assert.deepEqual(await ask(p), card, 'write: J')
       await begins(CARD)
       for (const n of [0, 1]) await p.click(`[data-example="${n}"]`)

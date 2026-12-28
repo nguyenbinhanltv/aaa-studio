@@ -124,10 +124,13 @@ export function writeWords(p: AskPlace, words?: string): string | undefined {
   if (p.online) return figure ? t("Write the motion “{text}” for the grey figure.", { text }) : t("Write the motion “{text}” and give it to this character.", { text });
   return figure ? t("Write the motion “{text}” for the grey figure, look at it and check it.", { text }) : t("Write the motion “{text}”. Try it on the grey figure, look at it and check it, then give it to this character.", { text });
 }
+/** One press of an example: what its button says, and the sentence that goes into the box where that is longer. */
+export type Example = { name: string; text?: string };
 /** Another motion like the one chosen. */
-function writeLike(p: AskPlace, but: Variant): string {
+function writeLike(p: AskPlace, but: Variant): Example {
   const at = (p.item?.id === FIGURE_ITEM ? 0 : 1) + (p.online ? 2 : 0);
-  return {
+  const name = { sits: t("Like this, but sitting"), stands: t("Like this, but standing"), hand: t("Like this, but with the other hand") }[but];
+  const text = {
     sits: [
       t("Write one like this motion, but sitting, for the grey figure. Look at it and check it."),
       t("Write one like this motion, but sitting. Check it on the grey figure, then give it to this character."),
@@ -147,14 +150,18 @@ function writeLike(p: AskPlace, but: Variant): string {
       t("Write one like this motion, but with the other hand, and give it to this character."),
     ],
   }[but][at];
+  return { name, text };
 }
 
 /** What people ask of such a place, one press each. Only what the agent can do there: a hosted Studio takes no pictures,
  *  and of a model its user keeps to themself there are none. */
-export function examples(p: AskPlace): string[] {
+export function examples(p: AskPlace): Example[] {
+  if (p.motion?.variants) return [...p.motion.variants.map((but) => writeLike(p, but)), { name: t("Show me how this motion is written. Change nothing.") }];
+  return sentences(p).map((name) => ({ name }));
+}
+function sentences(p: AskPlace): string[] {
   if (p.note) return [t("Answer this note. Change nothing else."), t("Do what this note asks, then answer it."), t("Tell me what this note needs before you change anything.")];
   if (p.faults) return [t("Look at each of these places and tell me which are really wrong. Change nothing yet."), t("Repair these places in the clips they come from, then check the motion again.")];
-  if (p.motion?.variants) return [...p.motion.variants.map((but) => writeLike(p, but)), t("Show me how this motion is written. Change nothing.")];
   // The sentence stands in the box already.
   if (p.page) return [];
   const kept = !!p.item && !p.item.name;
