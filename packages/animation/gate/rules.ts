@@ -16,7 +16,7 @@ import type { Recorded } from "../recorded";
 import { outOf, outOfWall, under } from "../seat";
 import { WRIST } from "../solve";
 import { deepest, hanging, putThing } from "../springs";
-import type { Entry, Source } from "../text";
+import { onItsFeet, type Entry, type Source } from "../text";
 import { jerksOf, type Told } from "../told";
 import { feels } from "../touch";
 
@@ -102,8 +102,8 @@ export function aboutOf({ is, from }: Pick<Entry, "is" | "from">, { frames: _, .
     return { ...all, kind: gait ? (gait.run ? "run" : "walk") : "gesture" };
   }
   const poses = "pose" in is ? [is.pose] : is.keys.map(({ pose }) => pose),
-    // Whoever comes down to the floor has both feet off it for a moment too.
-    flies = runs(poses, ({ l, r }, i) => l.ankle && r.ankle && i > 0).some(([a, b]) => !poses.slice(a, b + 1).some(({ down }) => down));
+    // Whoever comes down to the floor or sits has both feet off it for a moment too.
+    flies = runs(poses, ({ l, r }, i) => l.ankle && r.ankle && i > 0).some(([a, b]) => poses.slice(a, b + 1).every(onItsFeet));
   return { ...all, kind: "pose" in is ? "stand" : flies ? "jump" : "gesture", behind: SIDES.filter((s) => poses.some(({ L, R }) => (s === "left" ? L : R).behind)) };
 }
 /** The same of a recorded motion on another body (transfer.ts). */

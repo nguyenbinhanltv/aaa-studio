@@ -182,4 +182,6 @@ export interface Entry {
   as?: Use;
 }
 
+/** Nothing but its feet carries the body. */
+export const onItsFeet = ({ sits, down, wall }: Pose) => !sits && !down && !wall;
 export const other = (side: Side): Side => (side === "left" ? "right" : "left");

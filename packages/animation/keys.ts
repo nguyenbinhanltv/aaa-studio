@@ -10,7 +10,7 @@ import { SIDES, type Side } from "./human";
 import { standsOn, toesOver } from "./shoe";
 import { givesAll, soleGives } from "./sole";
 import { ankleOf, headroom, shoesOf, stand } from "./solve";
-import { FPS, type Key, type Leg, type Pose, type V3 } from "./text";
+import { FPS, onItsFeet, type Key, type Leg, type Pose, type V3 } from "./text";
 
 /** From one frame to another. */
 export type Span = readonly [from: number, to: number];
@@ -58,7 +58,7 @@ export function play(keys: readonly Key[], body: Body, loop = false): Frame[] {
 
   const breath = loop ? breathOver(n) : null,
     // Whoever sits or leans breathes with the chest alone.
-    free = +!keys.some(({ pose }) => pose.sits || pose.down || pose.wall),
+    free = +keys.every(({ pose }) => onItsFeet(pose)),
     legs = { left: legsOf(keys, at, body, "left", curve, loop), right: legsOf(keys, at, body, "right", curve, loop) },
     hips = three(({ hips }) => hips),
     flight = flies(keys, at, legs),
@@ -145,8 +145,8 @@ function legsOf(keys: readonly Key[], at: readonly number[], body: Body, side: S
       first = from === null ? 0 : from + 1,
       last = to === null ? n : to - 1,
       soon = Math.min(9, Math.max(1, (last - first) / 2)),
-      // From one pose to the next that has the foot lie on the floor it stays there.
-      lies = runs(ups, (key) => own(key.pose).lies).map(([a, b]): Span => [frameOf(ups[a]), frameOf(ups[b])]);
+      // From one pose to the next that has the foot lie on the floor it stays there. One against a wall is as high as the pose says.
+      lies = runs(ups, ({ pose }) => own(pose).lies && !pose.wall).map(([a, b]): Span => [frameOf(ups[a]), frameOf(ups[b])]);
     for (let i = first; i <= last; i++) {
       const toes = pitch[i] - bent(from) * (1 - ease((i - first + 1) / soon)) - bent(to) * (1 - ease((last + 1 - i) / soon)),
         near = (frames: number) => 1 - Math.exp(-frames / 1.5),
@@ -174,7 +174,7 @@ const FALL = 9.81 / FPS ** 2;
 function flies(keys: readonly Key[], at: readonly number[], legs: Record<Side, Legs>) {
   const slopes = new Map<number, number>(),
     ways = runs(keys, ({ pose }) => pose.l.ankle && pose.r.ankle).flatMap(([a, b]) => {
-      if (!a || b === keys.length - 1 || keys.slice(a, b + 1).some(({ pose }) => pose.down)) return [];
+      if (!a || b === keys.length - 1 || !keys.slice(a, b + 1).every(({ pose }) => onItsFeet(pose))) return [];
       const from = Math.max(...SIDES.map((side) => legs[side].stands.filter(([, to]) => to < at[a]).at(-1)?.[1] ?? 0)),
         to = Math.min(...SIDES.map((side) => legs[side].stands.find(([lands]) => lands > at[b])?.[0] ?? Infinity)),
         high = (frame: number) => keys[at.indexOf(frame)].pose.hips[1],

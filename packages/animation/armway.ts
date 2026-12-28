@@ -115,8 +115,9 @@ function armOf(at: readonly number[], on: Standing[], side: Side, keys: Put[], b
       }
       return { now, hand, need: now.room * needs(frame, side, hand) };
     }),
-    // Not beside a hand that lies on something: it leaves from its place.
-    near = (i: number) => Math.min(...lying.flatMap(([a, b]) => [Math.abs(i - at[a]), Math.abs(i - at[b])]), WIDE + 4),
+    // Not beside a hand that lies on something: it leaves from its place. Of a loop that may lie on the other side of the seam.
+    ends = lying.flatMap(([a, b]) => [at[a], at[b]]).flatMap((i) => (breath ? [i - on.length + 1, i, i + on.length - 1] : [i])),
+    near = (i: number) => Math.min(...ends.map((end) => Math.abs(i - end)), WIDE + 4),
     room = roundClosed(free.map(({ need }) => need), !!breath, (list) => softly(list, WIDE)).map((much, i) => much * ease(near(i) / (WIDE + 4)));
   for (const [i, { now, hand }] of free.entries())
     if (!lies.has(i)) reachOut(on[i], side, hanging(on[i], side, hand, room[i]), { elbow: pole(on[i], side, now), wrist: { roll: now.roll, bend: [now.bendUp, now.bendFront] }, closed: now, lift: [now.liftUp, now.liftFront] }, 0);
