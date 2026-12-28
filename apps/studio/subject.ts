@@ -35,6 +35,8 @@ export interface SubjectKind {
   seek(t: number): void;
   /** "Tại chỗ" on or off; every kind is told, so the setting holds when the item changes. */
   inPlace(on: boolean): void;
+  /** What "In place" has taken out by now of a clip that does not go at one speed, metres along x and z. */
+  taken?(): readonly [x: number, z: number] | undefined;
   /** Back to the stance before a clip, nothing left from the last one. */
   settle(): void;
   /** What `now` does not tell of where it stands: which round of a walk it is in, how its hair and cloth hang. What this
@@ -174,6 +176,7 @@ export function subjects(o: { kinds: readonly SubjectKind[]; clocks: readonly ((
     inPlace(on: boolean) {
       for (const k of kinds) k.inPlace(on);
     },
+    taken: () => (clocks.some((c) => !!c()?.now()) ? undefined : current()?.taken?.()),
     settle: () => current()?.settle(),
     keep: () => current()?.keep?.() ?? (() => {}),
     bones: () => o.bones(),
