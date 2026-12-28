@@ -7,7 +7,7 @@ export interface Group {
   name: { en: string; vi: string };
   has: readonly string[];
 }
-export const GROUPS: Record<"poses" | "base", readonly Group[]> = {
+export const GROUPS: Record<"poses" | "base" | "sword", readonly Group[]> = {
   poses: [
     { id: "standing", name: { en: "Standing", vi: "Đứng" }, has: ["akimbo-1", "folded-1", "hands-behind-1", "stretch-1", "bowed-1", "look-back-1"] },
     { id: "low", name: { en: "Sitting and kneeling", vi: "Ngồi và quỳ" }, has: ["chair-1", "chair-2", "chair-3", "floor-1", "hugged-knees-1", "cross-legged-1", "seiza-1", "one-knee-1", "crouch-1"] },
@@ -37,5 +37,10 @@ export const GROUPS: Record<"poses" | "base", readonly Group[]> = {
       id: "people", name: { en: "Among people", vi: "Với người khác" },
       has: ["wave-1", "bow-1", "nod-1", "shake-head-1", "point-out-1", "clap-1", "hooray-1", "talk-1", "talk-2", "listen-1", "shrug-shoulders-1"],
     },
+  ],
+  sword: [
+    { id: "ready", name: { en: "Stance and guard", vi: "Thủ thế và đỡ" }, has: ["sword-ready-1", "sword-guard-1"] },
+    { id: "cuts", name: { en: "Cuts and thrusts", vi: "Chém và đâm" }, has: ["sword-slash-1", "sword-backhand-1", "sword-thrust-1", "sword-heavy-1", "sword-whirl-1"] },
+    { id: "between", name: { en: "Dodging, being hit, winning", vi: "Né, trúng đòn, thắng trận" }, has: ["sword-dodge-1", "sword-hurt-1", "sword-win-1"] },
   ],
 };

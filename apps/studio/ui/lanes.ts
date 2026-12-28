@@ -27,7 +27,7 @@ import { slider } from "./slider";
 import { commands } from "./commands";
 import type { Read } from "./store";
 import { dataTable, int, measure } from "./table";
-import { fpsOf, type Clip } from "../timeline";
+import { cancelsOf, fpsOf, type Clip } from "../timeline";
 
 type MarkKind = "hit" | "swing" | "stop" | "cancel" | "cut" | "note" | "phase" | "lock" | "declared";
 interface Mark {
@@ -71,7 +71,7 @@ function marksOf(clip: Clip, notes: number[], locks: MeasuredLocks | null): Mark
   for (const t of clip.hits ?? []) out.push({ kind: "hit", at: t, detail: "" });
   for (const [from, to] of clip.swings ?? []) out.push({ kind: "swing", at: from, end: to, detail: t("to {to}", { to: s(to) }) });
   for (const [at, long] of clip.stops ?? []) out.push({ kind: "stop", at, end: at + long, detail: `${int(long * 1000)} ms` });
-  if (clip.cancel !== undefined && clip.cancel < clip.dur - 1e-3) out.push({ kind: "cancel", at: clip.cancel, detail: t("the next move can start") });
+  for (const at of cancelsOf(clip)) out.push({ kind: "cancel", at, detail: t("the next move can start") });
   for (const t of clip.cuts ?? []) out.push({ kind: "cut", at: t, detail: "" });
   for (const t of notes) out.push({ kind: "note", at: t, detail: "" });
   (clip.phases ?? []).forEach(([at, name], k) => out.push({ kind: "phase", at, detail: `${k + 1}. ${name}` }));
@@ -198,7 +198,7 @@ export function timelineLanes(
     drawBars();
     const barred = some();
     none.hidden = !c || list.length > 0 || barred;
-    forBars.hidden = !barred || !!placed[0].locked();
+    forBars.hidden = !bars.some((b) => b.own);
     head.hidden = !c;
     forMarks.hidden = !list.length;
     table.root.hidden = !c || !list.length;

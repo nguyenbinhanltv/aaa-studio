@@ -97,15 +97,15 @@ try {
     if (url === '/') {
       const rail = await page.evaluate(() => [...document.querySelectorAll('#studio [data-ui="rail"] [role="tab"]')].filter((b) => b.checkVisibility()).map((b) => ({ id: b.dataset.ui.slice(3), off: b.disabled || b.getAttribute('aria-disabled') === 'true' })))
       const wss = rail.filter((b) => !b.off).map((b) => b.id)
-      assert(wss.length === 6 && !wss.includes('arena'), 'a Phòng tập in a project without a practice room: ' + JSON.stringify(rail))
+      assert(wss.length === 7 && !wss.includes('arena'), 'a Phòng tập in a project without a practice room: ' + JSON.stringify(rail))
       r.workspaces = {}
       for (const ws of wss) {
         await page.evaluate((id) => window.__studio.ui.show('ws:' + id), ws)
         await page.waitForTimeout(400)
         const old = await page.evaluate(() => ['#hud', '#panel'].filter((s) => document.querySelector(s))), l = await fight(page)
         r.workspaces[ws] = { old, ...l }
-        // UX8, UX11, UX12: the workshop's start cards and the two libraries lie over the stage: no camera bar, no Cảnh.
-        assert(l.open || ['charakuru', 'library', 'sfx'].includes(ws), `the Cảnh layer does not open in ${ws}`)
+        // UX8, UX11, UX12: the workshop's start cards and the libraries lie over the stage: no camera bar, no Cảnh.
+        assert(l.open || ['charakuru', 'library', 'sfx', 'motions'].includes(ws), `the Cảnh layer does not open in ${ws}`)
         assert(!old.length && !l.controls.length && !l.words.length, `something of a fight in ${ws}: ` + JSON.stringify(r.workspaces[ws]))
       }
       await page.click('#mute')

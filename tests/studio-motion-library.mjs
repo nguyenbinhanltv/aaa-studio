@@ -1,8 +1,8 @@
 // The page of the workspace Thư viện động tác (docs/planning/motion-library.md, ML8): the cards of the library and of the project's motion files,
 // one of them tried on who stands on the stage, kept or given back. On harbour, a build served by vite preview, a temporary AAA_HOME,
 // headless Chrome with --mute-audio.
-//   node tests/studio-motion-library.mjs <buildDir> [page|try|keys|list|found|written]
-//   page    a card for every entry and as many as the groups say; two pictures, of at most 1.5 MB, asked for when the page opens and not
+//   node tests/studio-motion-library.mjs <buildDir> [page|try|keys|list|set|found|written]
+//   page    a card for every entry and as many as the groups say; three pictures, each of at most 1.5 MB, asked for when the page opens and not
 //           before; at 1366 x 768 at least 12 cards whole, and a scroll of 120 frames has a median frame of at most 17.5 ms. Each tag finds its
 //           motions by its words in both languages, and each base motion is found by its name in both; words that a group does not hold lead
 //           to all of them, words that nothing holds to a request for an agent, with the words in it; a reload keeps the group
@@ -13,6 +13,9 @@
 //   list    what the tab says of a motion, which way it goes, where it ends, a file's maker and licence among it; Use as, up, down and
 //           Take out in the character's list, each one step back with undo; a motion that is tried is saved as a file; a file that comes in
 //           gets its card
+//   set     the sword set: its card leads its shelf, before its ten moves; tried, its chain plays and nothing is written; Keep the set puts
+//           it with all its moves in the character's list and marks their cards, one Undo takes all of them out. No move goes up, down or out
+//           by itself. Previous and Next go through the set and the moves
 //   found   Ctrl+K finds a motion by what it does and opens it on the page; one the character has is there once, as its clip
 //   written one that another program wrote as text for the project has one card, however many characters have it, which says so; the
 //           tab names who wrote it; one that is written, or called another way, while the page is open shows without a reload; one that
@@ -24,7 +27,7 @@ import { buildDir, launch } from './lib/studio-page.mjs'
 import { temporary } from './lib/tmp.mjs'
 import { vrma } from './lib/vrma.mjs'
 
-const PARTS = ['page', 'try', 'keys', 'list', 'found', 'written']
+const PARTS = ['page', 'try', 'keys', 'list', 'set', 'found', 'written']
 const outDir = buildDir(`node tests/studio-motion-library.mjs <buildDir> [${PARTS.join('|')}]`, true)
 const part = process.argv[3], does = (name) => !part || part === name
 if (part && !PARTS.includes(part)) throw Error('unknown part ' + part)
@@ -32,14 +35,16 @@ process.env.STUDIO_NOTES_DIR = temporary('studio-notes-').path
 const say = (...a) => console.log('[studio-motion-library]', ...a), same = assert.deepEqual
 
 const { build } = await import('esbuild')
-const { TAGS: WORDS, GROUPS } = await (async () => {
-  const out = await build({ stdin: { contents: "export { TAGS } from './packages/animation/tags'; export { GROUPS } from './packages/animation/shelf/groups'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error' })
+const { TAGS: WORDS, GROUPS, SWORD_SET } = await (async () => {
+  const out = await build({ stdin: { contents: "export { TAGS } from './packages/animation/tags'; export { GROUPS } from './packages/animation/shelf/groups'; export { SWORD_SET } from './packages/animation/shelf/sword-set'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error' })
   return import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64'))
 })()
 const shelf = (name) => Object.keys(JSON.parse(readFileSync(`packages/animation/shelf/${name}.json`, 'utf8')))
 /** The base motions by their names in both languages, as the grey figure lists them. */
 const NAMES = JSON.parse(readFileSync('apps/api/library.json', 'utf8')).items.find((x) => x.id === 'figure').clips
-const TAGS = JSON.parse(readFileSync('packages/animation/shelf/tags.json', 'utf8')), BASES = shelf('base'), POSES = shelf('poses'), ALL = BASES.length + POSES.length
+const TAGS = JSON.parse(readFileSync('packages/animation/shelf/tags.json', 'utf8')), BASES = shelf('base'), POSES = shelf('poses'), MOVES = shelf('sword')
+/** The set is a card of its shelf, beside its moves. */
+const SET = SWORD_SET.id, SWORD = [SET, ...MOVES], ALL = BASES.length + POSES.length + SWORD.length
 
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14477, strictPort: false }, logLevel: 'error' })
@@ -90,7 +95,7 @@ const fact = (p, name) => p.locator(`${TAB} [data-fact="${name}"]`).textContent(
 try {
   if (does('page')) {
     const id = await made('Các thẻ'), p = await open(id, '')
-    const pictures = () => p.asked.filter((r) => /\/(base|poses)-[^/]+\.webp$/.test(new URL(r.url()).pathname))
+    const pictures = () => p.asked.filter((r) => /\/(base|poses|sword)-[^/]+\.webp$/.test(new URL(r.url()).pathname))
     await p.waitForTimeout(500)
     same([pictures().length, p.asked.some((r) => /\/assets\/page-/.test(r.url()))], [0, false], 'the page is asked for before it opens')
     await p.click('#studio [data-ui="rail"] [data-ui="ws:motions"]')
@@ -98,7 +103,7 @@ try {
 
     // As many as the shelves have, in each group.
     const groups = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('#studio [data-cmd="motions.group"][data-group]')].map((b) => [b.dataset.group, +b.querySelector('small').textContent])))
-    same(groups, { all: ALL, project: 0, poses: POSES.length, base: BASES.length, ...Object.fromEntries(Object.entries(GROUPS).flatMap(([shelf, list]) => list.map((g) => [`${shelf}:${g.id}`, g.has.length]))) })
+    same(groups, { all: ALL, project: 0, poses: POSES.length, sword: SWORD.length, base: BASES.length, ...Object.fromEntries(Object.entries(GROUPS).flatMap(([shelf, list]) => list.map((g) => [`${shelf}:${g.id}`, g.has.length]))) })
     same(await count(p), ALL)
     const seen = await p.evaluate(async (sel) => {
       const grid = document.querySelector('#studio [data-main="motions"] [data-hook="thumb-grid"]'), seen = new Map()
@@ -111,12 +116,12 @@ try {
       grid.scrollTop = 0
       return [...seen]
     }, CARD)
-    same([seen.map(([id]) => id).sort(), seen.filter(([, [picture, name]]) => !picture || !name)], [[...BASES, ...POSES].sort(), []], 'a card without its picture or its name')
+    same([seen.map(([id]) => id).sort(), seen.filter(([, [picture, name]]) => !picture || !name)], [[...BASES, ...POSES, ...SWORD].sort(), []], 'a card without its picture or its name')
     await p.waitForLoadState('networkidle')
     // The grid draws the cards of a new place in the next frame.
     await frames(p)
     const sizes = await Promise.all(pictures().map(async (r) => (await r.body()).length))
-    assert.ok(sizes.length === 2 && sizes.every((n) => n > 20_000 && n <= 1.5e6), 'the pictures: ' + sizes)
+    assert.ok(sizes.length === 3 && sizes.every((n) => n > 20_000 && n <= 1.5e6), 'the pictures: ' + sizes)
     const whole = await p.evaluate((sel) => {
       const g = document.querySelector('#studio [data-main="motions"] [data-hook="thumb-grid"]').getBoundingClientRect()
       return [...document.querySelectorAll(sel)].filter((c) => { const r = c.getBoundingClientRect(); return r.top >= g.top - 0.5 && r.bottom <= g.bottom + 0.5 }).length
@@ -178,7 +183,7 @@ try {
     await p.waitForSelector(CARD)
     same([await count(p), await p.locator('#studio [data-group="poses:low"]').getAttribute('aria-pressed')], [GROUPS.poses.find((g) => g.id === 'low').has.length, 'true'], 'the group after a reload')
     await p.close()
-    say(`page: ${ALL} cards, ${whole} whole at 1366 x 768, pictures of ${sizes.map((n) => Math.round(n / 1000)).join(' and ')} kB, ${scroll} ms a frame while it scrolls, ${Object.keys(WORDS).length} tags and ${NAMES.length} names in two languages`)
+    say(`page: ${ALL} cards, ${whole} whole at 1366 x 768, pictures of ${sizes.map((n) => Math.round(n / 1000)).join(', ')} kB, ${scroll} ms a frame while it scrolls, ${Object.keys(WORDS).length} tags and ${NAMES.length} names in two languages`)
   }
 
   const pose = 'chair-1', other = 'seiza-1', third = 'akimbo-1'
@@ -384,6 +389,83 @@ try {
     same(await count(p), 2)
     await p.close()
     say('list: facts, a file with its maker, saved as a file; order, way to stand and Take out, each undone')
+  }
+
+  if (does('set')) {
+    const id = await made('Bộ kiếm'), p = await open(id)
+    await p.waitForFunction(() => window.__studio.snapshot().item === 'figure' && window.__studio.tl.clip, null, { timeout: 40000 })
+    const kept = () => p.evaluate(() => Object.fromEntries(Object.entries(localStorage).filter(([k]) => k.endsWith('motion_given_v1')).flatMap(([, v]) => Object.entries(JSON.parse(v)))))
+    const own = () => p.locator(OWN + ' li').evaluateAll((l) => l.map((x) => x.dataset.own)), marked = () => p.evaluate((sel) => [...document.querySelectorAll(sel)].filter((c) => !c.querySelector('[data-hook="card-given"]').hidden).map((c) => c.dataset.motion), CARD)
+    await p.click('#studio [data-group="sword"]')
+    const cardsIn = await p.locator(CARD).evaluateAll((l) => l.map((c) => c.dataset.motion))
+    same([cardsIn[0], [...cardsIn].sort()], [SET, [...SWORD].sort()], 'the set leads its shelf')
+    same([await card(p, SET).locator('[data-hook="card-meta"]').textContent(), await card(p, SET).locator('.has-atlas').count()], [`${MOVES.length} chiêu`, 1])
+    // Found by its name in both languages.
+    for (const words of ['kiếm một tay', 'one-handed sword']) {
+      await seek(p, words)
+      assert.ok(await card(p, SET).isVisible(), words)
+    }
+    await seek(p, '')
+    await p.evaluate(() => document.activeElement.blur())
+
+    // Tried: its chain on the bar, and nothing written.
+    await card(p, SET).click()
+    await plays(p, SET)
+    const keep = p.locator('[data-ui="trying"] [data-cmd="clip.keep"]')
+    // The bar is written a frame after the clip changes, and the frame in which the first sword is made is a long one.
+    await p.waitForFunction((id) => document.querySelector('[data-ui="trying"]').dataset.motion === id, SET, { timeout: 5000 })
+    same([await keep.innerText(), await listed(p).then((l) => l.filter((x) => SWORD.includes(x))), await kept(), await unsaved(p)], ['Giữ cả bộ', [], {}, false], 'only tried')
+    await p.waitForSelector(TAB + ' [data-fact="sword"]')
+    same(await fact(p, 'sword'), 'Kiếm xám', 'what it holds while it plays')
+    same([await fact(p, 'does'), await fact(p, 'moves').then((x) => x.split(', ').length), await fact(p, 'author'), await fact(p, 'licence')], ['Ba lần chém liền nhau', MOVES.length, 'AAA Studio', 'CC0-1.0'])
+    const useAs = p.locator(TAB + ' [data-cmd="clip.useAs"]')
+    same([await useAs.isDisabled(), await useAs.getAttribute('title')], [true, 'không dùng cả bộ làm dáng đứng được: hãy dùng Thế thủ kiếm'])
+    // Previous and Next go through what the page shows, the set among it. One move alone is kept as any other motion.
+    same(await p.locator('[data-cmd="clip.tryPrev"]').isDisabled(), true)
+    await p.click('[data-cmd="clip.tryNext"]')
+    await plays(p, cardsIn[1])
+    await p.waitForFunction(() => document.querySelector('[data-ui="trying"] [data-cmd="clip.keep"]').innerText === 'Giữ', null, { timeout: 5000 })
+    await p.click('[data-cmd="clip.tryPrev"]')
+    await plays(p, SET)
+
+    await keep.click()
+    await has(p, SET)
+    same([await p.evaluate(() => window.__studio.tl.clip), Object.values(await kept())], [SET, [{ item: 'figure', set: SET, order: 1000 }]], 'one row, and it plays on')
+    same((await listed(p)).filter((x) => SWORD.includes(x)).slice(0, 2), [SET, SWORD_SET.stance])
+    await p.waitForFunction(([s, n]) => document.querySelectorAll(s).length === n, [OWN + ' li', SWORD.length])
+    same((await own())[0], SET)
+    /** The buttons of a row of the character's list, but its name. */
+    const tools = (x) => p.locator(`${OWN} [data-own="${x}"] button:not([data-cmd="motions.try"])`).count()
+    same([await tools(SET), await tools(MOVES[1]), await p.locator(`${OWN} [data-own="${MOVES[1]}"] button`).getAttribute('title')], [3, 0, 'Nằm trong bộ Kiếm một tay'])
+    same(await p.locator(TAB + ' [data-fact="moves"]').count(), 0, 'they are in the list now')
+    // By its name for an agent, too: nothing goes by itself, and nothing says that it did.
+    same([await run(p, 'clip.takeOut', MOVES[1]), await run(p, 'clip.up', MOVES[1]), await run(p, 'clip.useAs', SET), Object.keys(await kept()).length], [false, false, false, 1])
+    await p.locator(`${OWN} [data-own="${MOVES[1]}"] button`).click()
+    await plays(p, MOVES[1])
+    // The move's own row has a way to stand; the cards of all eleven have their mark.
+    same(await useAs.isDisabled(), false)
+    await run(p, 'motions.grid')
+    await cards(p)
+    same((await marked()).sort(), [...SWORD].sort(), 'the marks')
+    await run(p, 'history.undo')
+    await has(p, SET, false)
+    await p.waitForFunction((sel) => [...document.querySelectorAll(sel)].every((c) => c.querySelector('[data-hook="card-given"]').hidden), CARD, { timeout: 10000 })
+    same([await kept(), (await listed(p)).filter((x) => SWORD.includes(x)), await own()], [{}, [], []], 'one Undo takes all of it out')
+    await run(p, 'history.redo')
+    await has(p, SET)
+    await p.waitForFunction((s) => document.querySelector(s), `${OWN} [data-own="${SET}"] [data-cmd="clip.takeOut"]`)
+    await p.locator(`${OWN} [data-own="${SET}"] [data-cmd="clip.takeOut"]`).click()
+    await has(p, SET, false)
+    same(await kept(), {}, 'and Take out as well')
+    // Nothing is in the hand in a pose without a sword.
+    await run(p, 'motions.grid')
+    await p.click('#studio [data-group="poses"]')
+    await card(p, 'akimbo-1').click()
+    await plays(p, 'akimbo-1')
+    await p.waitForFunction((s) => document.querySelector(s)?.textContent, TAB + ' [data-fact="does"]')
+    same(await p.locator(TAB + ' [data-fact="sword"]').count(), 0)
+    await p.close()
+    say(`set: ${SWORD.length} cards, the chain tried, one row kept with ${MOVES.length} moves, one Undo`)
   }
 
   if (does('found')) {

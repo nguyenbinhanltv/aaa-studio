@@ -16,7 +16,11 @@ export interface Bar {
   frames: number;
   /** Why it stays where it is; empty for one that can be moved. */
   fixed: string;
+  /** It comes with a part of the clip, and is taken out where it lies. */
+  comes?: true;
 }
+/** Why one that comes with a part of the clip stays where it is. */
+export const liesOn = (clip: string) => t("It lies on {clip}: change it there", { clip });
 export interface BarHost {
   /** What they are, for the look and the tests. */
   kind: string;
@@ -31,6 +35,8 @@ export interface BarHost {
   remove(id: string): void;
   /** Why nothing here can be changed; empty when it can. */
   locked(): string;
+  /** Tell the user. */
+  say(words: string): void;
 }
 
 export function barRows(host: BarHost, o: { fps(): number; frames(): number; seek(frame: number): void; /** No bar is left. */ leave(): void }) {
@@ -53,6 +59,7 @@ export function barRows(host: BarHost, o: { fps(): number; frames(): number; see
   }
   function remove(b: Bar) {
     if (host.locked()) return;
+    if (b.comes) return host.say(b.fixed);
     // In a drag it goes from where it was, and an undo brings it back there.
     giveUp();
     const ids = [...now.keys()],
@@ -147,6 +154,10 @@ export function barRows(host: BarHost, o: { fps(): number; frames(): number; see
     draw,
     get count() {
       return now.size;
+    },
+    /** How many can be moved or taken out here. */
+    get own() {
+      return host.locked() ? 0 : [...now.values()].filter((b) => !b.comes).length;
     },
   };
 }

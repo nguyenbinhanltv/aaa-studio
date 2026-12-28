@@ -5,6 +5,7 @@ import type { breathOver } from "./breath";
 import { ease, roundClosed, runs, smoothly, softly } from "./curve";
 import { alike, CLOSED, type Closed } from "./fingers";
 import { SIDES, type Side } from "./human";
+import { wristIn } from "./limb";
 import { armsOn, hanging, hangsFrom, needs, reachOut, type Standing } from "./solve";
 import { held, layOn } from "./touch";
 import type { Arm, Key } from "./text";
@@ -145,4 +146,24 @@ function glide(on: Standing[], side: Side, one: Put, two: Put, from: number, to:
     const { ends, turn, palm } = between(i);
     return { ends: ends.addScaledVector(palm, down(i)), turn, curl: closes(i) + more(i) };
   };
+}
+
+// ---- Out of one motion into another (blend.ts) ------------------------------------------------------------------------------
+/** An arm as it is in some moment of a motion, in the same numbers. The shoulder lies as it lies against the trunk, and the forearm
+ *  is turned so far about itself. */
+export interface ArmIn extends Pick<Numbers, "far" | "out" | "up" | "elbow" | "roll" | "bendUp" | "bendFront"> {
+  shoulder?: T.Quaternion;
+}
+export function armIn(on: Standing, side: Side): ArmIn {
+  const [shoulder, elbow, hand] = (["UpperArm", "LowerArm", "Hand"] as const).map((limb) => on.place(`${side}${limb}`)),
+    line = hand.clone().sub(shoulder).normalize(),
+    out = elbow.clone().sub(shoulder).projectOnPlane(line).normalize(),
+    { wrist } = wristIn(side, [shoulder, elbow, hand], (bone) => on.turn.get(bone)!),
+    { far, out: aside, up, elbow: round, roll, bendUp, bendFront } = read(on, side, fromShoulder(on, side, hand), { out, wrist }),
+    lies = on.turn.get(`${side}Shoulder`);
+  return { far, out: aside, up, elbow: round, roll, bendUp, bendFront, shoulder: lies && on.turn.get(on.top)!.clone().invert().multiply(lies) };
+}
+export function putArm(on: Standing, side: Side, arm: ArmIn) {
+  const hand = AXES[side].front.clone().applyQuaternion(wayTo(side, arm.out, arm.up)).multiplyScalar(arm.far);
+  reachOut(on, side, hanging(on, side, hand, 0), { elbow: pole(on, side, arm), wrist: { roll: arm.roll, bend: [arm.bendUp, arm.bendFront] }, shoulder: arm.shoulder }, 0);
 }

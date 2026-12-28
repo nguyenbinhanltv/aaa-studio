@@ -209,6 +209,8 @@ run node tests/motion-gate.mjs # ML1a: every motion of the library on five bodie
 run node tests/motion-text.mjs # ML9: the texts, numbers and signs of the page for agents who write a motion, on six bodies, and the library as data
 run node tests/motion-joins.mjs # ML12: a motion begins and ends where the loop before and after it goes on, on the same bodies
 run node tests/motion-transfer.mjs # ML4, ML5: recorded motion of ten kinds of skeletons on five bodies, a motion as a file there and back, broken files refused
+run node tests/motion-set.mjs # ML10: a set of moves: its data, presses, blows at any step size, blends and the chain on five bodies
+run node tests/motion-kept.mjs # ML10: a set of moves as one row of a character's list and one step of Undo, and a sentence for each rule and refusal
 run node tests/project-rebase.mjs # U4.5: two windows' edits of one project joined field by field, and what counts as another view
 q node tests/studio-agent.mjs "$HARBOUR" # AX6: a window the user opened to agents: the switch, Esc, silence, the marks of every command; ML9: their reference picture beside the stage, the library's rules in check_motion
 q node tests/studio-agent-camera.mjs "$HARBOUR" # HU6: an agent's pictures from four sides, from the spot of an earlier one and at a note's place; hands and feet on four kinds of skeleton; the user's camera is given back
@@ -217,7 +219,9 @@ q node tests/studio-faults.mjs "$HARBOUR" # MC1, MC2: the motion check, on a fig
 q node tests/studio-base-motions.mjs "$HARBOUR" # ML1b: the base motions on workshop characters and saved VRMs: planted feet read on the page, the row that does not suit a body, the same eyes in a film and a picture, effects over a new version
 q node tests/studio-figure.mjs "$HARBOUR" # ML7: the grey figure on an empty stage, the poses found by what they do, a picture from three sides
 q node tests/studio-motion-library.mjs "$HARBOUR" # ML8: the page of the motions, a pose kept in three presses or by keyboard, the character's own list, Ctrl+K
-q node tests/studio-motions.mjs "$HARBOUR" # ML3: a motion tried on a character, kept, moved, taken out, the way to stand, the arms; two windows, a new version, a file that is gone, a full store
+q node tests/studio-motions.mjs "$HARBOUR" # ML3: a motion tried on a character, kept, moved, taken out, the way to stand, the arms; two windows, a new version, a file that is gone, a full store, a set of moves
+q node tests/studio-sword.mjs "$HARBOUR" # ML10: the sword in the hand: the ten moves, their chain, a weapon of the character's own, files, what the row of a set says of its moves
+q node tests/studio-chain.mjs "$HARBOUR" # ML10: effects and sounds of a cut in the chain, the trail on the grey blade, rows that stay where they lie, eighteen effects at once
 q node tests/studio-give-motion.mjs "$HARBOUR" # ML9: an agent writes a motion through the real MCP server, sees and corrects it, and gives it to a workshop character, while the user looks on; each change undone
 q node tests/clip-versions.mjs "$HARBOUR" # CP3: a clip as it was, over or beside the one it is: one clock, what differs, notes, a file, a VRM
 q node tests/project-windows.mjs "$HARBOUR" # U4.5: closing with unsaved work, the notice in a second window, the question about one field changed twice

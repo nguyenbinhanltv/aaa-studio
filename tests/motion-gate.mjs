@@ -14,7 +14,8 @@
 // touch, and whoever sits, kneels or leans is on seat, floor or wall; each of the five bodies shows the faults its shoes and clothes were made for, when
 // a foot is held at its toe joint and the arms get no room; the numbers and the places of hands, feet, hips and head and
 // the tags are those kept beside the shelf, so a change of the solver that moves an approved motion shows; ids, names, rights and groups are as
-// the library needs them, and the page's cards were drawn from the texts as they are. Rules that come with a later round are named and not counted as passed. A real character is
+// the library needs them, and the page's cards were drawn from the texts as they are. A sword in the hand is asked by rules of its own: where
+// it points in a stance, what it touches, between two frames too, the floor, and whether it goes with its edge in front. A real character is
 // measured only where its file lies; what breaks a rule on it is said and stops nothing, since its clothes and its skin are
 // not the library's.
 import assert from 'node:assert/strict'
@@ -30,7 +31,7 @@ const code = isMainThread
   ? (await build({ entryPoints: ['packages/animation/gate/index.ts'], bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error' })).outputFiles[0].contents
   : workerData.code
 const gate = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
-const { SHELVES, BODIES, BROKEN, LIMITS, LATER } = gate
+const { SHELVES, BODIES, BROKEN, BROKEN_BLADE, LIMITS, BLADE } = gate
 const BASE = SHELVES.base, ALL = Object.values(SHELVES).flat()
 const say = (...a) => console.log('[motion-gate]', ...a)
 const round = (x) => (x === null ? null : Math.round(x * 100) / 100 + 0)
@@ -41,8 +42,8 @@ if (!isMainThread) {
   const body = gate.dressed(file ? await gate.fileRig(readFileSync(file)) : name === 'grey' ? gate.figure() : BODIES[name]())
   const found = {}
   for (const entry of ALL) {
-    const { motion, verdicts } = gate.tried(entry, body)
-    found[entry.id] = { frames: motion.frames.length - 1, verdicts, ...(name === 'figure' && { places: gate.placesOf(motion), tags: gate.tagsOf(motion, body) }) }
+    const { motion, verdicts, blade } = gate.tried(entry, body)
+    found[entry.id] = { frames: motion.frames.length - 1, verdicts: [...verdicts, ...blade], ...(name === 'figure' && { places: gate.placesOf(motion), tags: gate.tagsOf(motion, body) }) }
   }
   parentPort.postMessage({ k: body.k, room: body.room, found })
   process.exit(0)
@@ -55,7 +56,9 @@ const on = (name, file) =>
 
 const bad = []
 const check = (ok, text) => ok || bad.push(text)
-const told = ({ rule, worst, limit, at, side }) => `${rule} ${worst === null ? 'could not be read' : `${+worst.toFixed(3)} ${LIMITS[rule].unit}`} (at most ${limit})${at === undefined ? '' : ` at frame ${at}`}${side ? `, ${side}` : ''}`
+/** The rules for every motion, and those for one with a sword. */
+const ASKED = { ...LIMITS, ...BLADE }
+const told = ({ rule, worst, limit, at, side, part }) => `${rule} ${worst === null ? 'could not be read' : `${+worst.toFixed(3)} ${ASKED[rule].unit}`} (at most ${limit})${at === undefined ? '' : ` at frame ${at}`}${side || part ? `, ${side || part}` : ''}`
 
 // ---- the shelves themselves
 assert.equal(new Set(ALL.map((e) => e.id)).size, ALL.length, 'two entries have one id')
@@ -83,7 +86,7 @@ const real = asked > 0 || existsSync(listed) ? Object.entries(JSON.parse(readFil
 const names = Object.keys(BODIES)
 const threads = await Promise.all([...[...names, 'grey'].map((name) => on(name)), ...real.map(([name, file]) => on(name, file))])
 const made = Object.fromEntries(names.map((name, i) => [name, threads[i]]))
-const rules = Object.keys(LIMITS).filter((r) => r !== 'source')
+const rules = Object.keys(ASKED).filter((r) => r !== 'source')
 const numbers = (verdicts) => Object.fromEntries(verdicts.filter((v) => v.rule !== 'source').map((v) => [v.rule, round(v.worst)]))
 const now = {}, found = {}
 for (const { id } of ALL) {
@@ -103,7 +106,7 @@ function table(name, { k, room, found }) {
   console.log(['', ...rules].map((x, i) => x.padStart(i ? 9 : 18)).join(' '))
   for (const { id } of ALL) {
     const of = numbers(found[id].verdicts)
-    console.log([id, ...rules.map((r) => String(of[r]))].map((x, i) => x.padStart(i ? 9 : 18)).join(' '))
+    console.log([id, ...rules.map((r) => String(of[r] ?? '-'))].map((x, i) => x.padStart(i ? 9 : 18)).join(' '))
   }
 }
 if (process.argv.includes('--table')) for (const [name, thread] of Object.entries(made)) table(name, thread)
@@ -129,17 +132,21 @@ for (const [name, body] of Object.entries(bodies))
   }
 
 // ---- what has to fail
-for (const [what, { rule, on = 'figure', verdicts }] of Object.entries(BROKEN)) {
+for (const [what, { rule, on = 'figure', verdicts }] of Object.entries({ ...BROKEN, ...BROKEN_BLADE })) {
   const v = verdicts(bodies[on]).find((v) => v.rule === rule)
   check(!v.ok, `not found: ${what} (${told(v)})`)
 }
 check(gate.ALLOWED.verdicts(bodies.figure).find((v) => v.rule === 'behind').ok, 'a hand that the text holds behind the back counts as a fault')
-check(Object.keys(LIMITS).every((rule) => Object.values(BROKEN).some((b) => b.rule === rule)), 'a rule has no broken example')
+for (const one of gate.APART) check(one.verdicts(bodies.figure).find((v) => v.rule === 'self').ok, 'a blade over or under the other arm counts as one in it')
+for (const [all, broken] of [[LIMITS, BROKEN], [BLADE, BROKEN_BLADE]]) check(Object.keys(all).every((rule) => Object.values(broken).some((b) => b.rule === rule)), 'a rule has no broken example')
 // Skin and shoes switched off: nobody can say how the feet stand and where the hands are.
 const rig = BODIES.figure()
 rig.root.traverse((o) => { if (/^(body|shoes)$/.test(o.name)) o.visible = false })
 const unread = gate.tried(BASE[0], gate.dressed(rig)).verdicts.filter((v) => ['planted', 'floor', 'clothes'].includes(v.rule))
 check(unread.length === 3 && unread.every((v) => !v.ok && v.worst === null), `a body whose feet and hands cannot be read passes: ${unread.map(told).join('; ')}`)
+rig.root.traverse((o) => { if (o.isMesh) o.visible = false })
+const unseen = gate.tried(SHELVES.sword[0], gate.dressed(rig)).blade.filter((v) => ['self', 'under'].includes(v.rule))
+check(unseen.length === 2 && unseen.every((v) => !v.ok && v.worst === null), `a blade beside a body that cannot be read passes: ${unseen.map(told).join('; ')}`)
 
 // ---- what files bring that these bodies do not have by themselves
 const walk = BASE.find((e) => e.as === 'walk')
@@ -274,6 +281,6 @@ else {
 }
 
 for (const text of bad) say('FAIL', text)
-say(`${BASE.length} motions and ${SHELVES.poses.length} poses on ${names.length} bodies made in code and ${real.length || 'no'} real ${real.length === 1 ? 'one' : 'ones'}, ${Object.keys(BROKEN).length} broken examples. Not checked yet: ${Object.entries(LATER).map(([what, when]) => `${what} (${when})`).join(', ')}`)
+say(`${BASE.length} motions, ${SHELVES.poses.length} poses and ${SHELVES.sword.length} moves with a sword on ${names.length} bodies made in code and ${real.length || 'no'} real ${real.length === 1 ? 'one' : 'ones'}, ${Object.keys(BROKEN).length + Object.keys(BROKEN_BLADE).length} broken examples`)
 if (bad.length) process.exit(1)
 say('ok')

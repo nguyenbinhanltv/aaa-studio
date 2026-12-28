@@ -4,18 +4,22 @@ import { t } from "../lang";
 import type { AudioCapability } from "../../../packages/project-api/audio";
 import { beginsAt } from "../project/laid";
 import { onlyLook } from "../project/shared";
+import { idOfRow } from "../project/starts";
 import { placedSounds as store } from "../sfx/placed";
 import type { SoundHost, SoundPlayer } from "../sfx/player";
 import { soundStart, soundStep } from "../sfx/steps";
+import { toast } from "../toast";
 import type { Bar, BarHost } from "../ui/bars";
 import { part, ways, why, withOwn } from "../ui/chunks";
 import { commands } from "../ui/commands";
 import { history } from "../ui/history";
+import type { playback } from "./playback";
 
 const NONE: readonly Bar[] = [];
 const playerChunk = part(() => import("../sfx/player"));
 
-export function placedSounds(o: SoundHost & { audio: AudioCapability; own(cleanup: () => void): void }) {
+export function placedSounds({ playback: plays, ...more }: Pick<SoundHost, "item" | "clip" | "on"> & { playback: Pick<ReturnType<typeof playback>, "now" | "rate" | "says">; audio: AudioCapability; own(cleanup: () => void): void }) {
+  const o = { ...more, toast, now: () => plays.now(), rate: () => plays.rate(), clipSays: plays.says };
   let player: SoundPlayer | null = null,
     coming: Promise<void> | null = null,
     changed = true,
@@ -36,18 +40,19 @@ export function placedSounds(o: SoundHost & { audio: AudioCapability; own(cleanu
   const rows: BarHost = {
     kind: "sound",
     list: () => player?.rows() ?? NONE,
-    has: (id) => store.all().has(id),
+    has: (row) => store.all().has(idOfRow(row, store.all())),
     move(id, frame) {
       const p = store.all().get(id);
       if (p) soundStep(id, { ...p, ...beginsAt(p.item, frame) }, { label: t("When the sound plays"), mergeKey: soundStart(id) });
     },
     settled: () => history.seal(),
-    open: (id) => void commands.run("time.soundOpen", id),
+    open: (row) => void commands.run("time.soundOpen", idOfRow(row, store.all())),
     remove(id) {
       const p = store.all().get(id);
       if (p) soundStep(id, null, { label: t("{label} taken off the clip", { label: player!.labelOf(p.sound) }) });
     },
     locked: () => onlyLook() ?? "",
+    say: toast,
   };
   return {
     rows,

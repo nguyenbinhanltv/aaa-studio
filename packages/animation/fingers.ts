@@ -15,6 +15,8 @@ const SHAPES: Record<HandShape, Closed> = {
   two: { thumb: 1, index: 0.02, middle: 0.03, ring: 0.9, little: 0.92, apart: 1 },
   thumb: { thumb: -0.35, index: 0.96, middle: 0.97, ring: 0.97, little: 0.96, apart: 0 },
   spread: { thumb: -0.1, index: 0.04, middle: 0.06, ring: 0.08, little: 0.06, apart: 1 },
+  // A hilt lies across the palm, from the second joint of the first finger to the heel of the hand: the outer fingers lie on it and not in it.
+  grip: { thumb: 0.85, index: 0.78, middle: 0.9, ring: 0.88, little: 0.78, apart: 0 },
 };
 export const closedAs = ({ shape, curl = 0.28 }: { shape?: HandShape; curl?: number }): Closed => (shape ? SHAPES[shape] : alike(curl));
 

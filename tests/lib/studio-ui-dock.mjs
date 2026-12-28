@@ -469,7 +469,7 @@ export async function dock({ open, browser, outDir, errors }) {
   })
   say('wide', JSON.stringify(report.wide))
   for (const id of ['timeline', 'performance', 'motion', 'measure']) assert(report.wide[id].words <= 800 && report.wide[id].tables.every((w) => w <= 960), `the dock at 2560 px, ${id}: ` + JSON.stringify(report.wide[id]))
-  assert(report.wide.clip.length === 4 && report.wide.clip.every(([a, b]) => a === b), 'a part of Soi clip goes over two columns: ' + JSON.stringify(report.wide.clip))
+  assert(report.wide.clip.length === 5 && report.wide.clip.every(([a, b]) => a === b), 'a part of Soi clip goes over two columns: ' + JSON.stringify(report.wide.clip))
   await p3.close()
 
   assert.deepEqual(errors, [], 'page errors')

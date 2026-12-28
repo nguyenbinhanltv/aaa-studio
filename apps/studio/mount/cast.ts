@@ -60,7 +60,6 @@ export function stageCast(o: {
   const fighterOf = new Map((practice?.fighters ?? []).map((f) => [f.id, f]));
   const playable = new Map((characters?.vrms ?? []).map((entry) => [entry.id, { entry, fighter: fighterOf.get(entry.id), stand: vrmStand(scene, key, entry) }]));
   const vrmStands = [...playable.values()].map(f=>f.stand)
-  const authored = new Set(vrmStands)
   /** The clip a VRM character stands in: its rig's idle or the clip it opens on (the project's names), for one the project
    *  made or saved the way to stand of the Motion library, else "idle". */
   const restClip = (id: string) => {
@@ -248,11 +247,11 @@ export function stageCast(o: {
       local.ground(dark);
     },
     standing,
-    /** Each frame. The showcase and the project's own characters run on wall time at the fight's rate; the characters
-     *  finished in Xưởng nhân vật and U2.6's GLB clips take the fight's step. */
+    /** Each frame. The characters run on wall time at the fight's rate; U2.6's GLB clips take the fight's step, which has that
+     *  rate in it. */
     tick(raw: number, wall: number, rate: number) {
       avatar.tick(wall, rate);
-      for (const s of vrmStands) s.tick(authored.has(s) ? wall : raw, rate);
+      for (const s of vrmStands) s.tick(wall, rate);
       local.tick(raw, rate);
     },
     showcase: AVATAR,

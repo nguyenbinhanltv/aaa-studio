@@ -222,6 +222,8 @@ export interface Bent {
   closed?: Closed;
   /** The shoulder, over what the arm asks of it: up and to the front, degrees. */
   lift?: Arm["lift"];
+  /** How the shoulder lies against the trunk, where that is known already. */
+  shoulder?: T.Quaternion;
 }
 /** What a text says of that. */
 export function bentAs(side: Side, arm: Arm): Bent {
@@ -246,7 +248,8 @@ export function reachOut(on: Standing, side: Side, ends: T.Vector3, bent: Bent, 
   // It may have been somewhere else before.
   for (const bone of OF_ARM[side]) on.at.delete(bone);
   // An arm that goes up takes its shoulder along.
-  if (body.at.has(`${side}Shoulder`)) {
+  if (bent.shoulder) on.set(`${side}Shoulder`, turn.get(on.top)!.clone().multiply(bent.shoulder));
+  else if (body.at.has(`${side}Shoulder`)) {
     const rests = turn.get(on.top)!,
       level = body.offset.get(upper)!.clone().applyQuaternion(rests).add(on.place(`${side}Shoulder`)).y;
     const [up, front] = bent.lift ?? [0, 0];

@@ -2,6 +2,9 @@
 // One kind per item kind, first match wins: a prop on its spot (a weapon, a local model), a VRM stand (HIYUKI, Tạ Hồi
 // Yến, avatar:*), the boss, the fighter. An attached clip (Soi clip) and an effect's own clip borrow the bar in front.
 import type * as T from "three";
+import { named } from "../../../packages/project-api/words";
+import { clipTitle } from "../motion";
+import { entryOf } from "../motions/given";
 import { subjects, type ArmBone, type Now, type SubjectClock, type SubjectKind } from "../subject";
 import type { ShellHost } from "../project/host";
 import type { Cast } from "./cast";
@@ -122,5 +125,12 @@ export function playback(o: {
     const o = own();
     return o && "vrm" in o ? [...new Set([...(o.vrm?.springBoneManager?.joints ?? [])].map((j) => j.bone.name))] : [];
   };
-  return Object.assign(subjects({ kinds: [modelKind, propKind, standKind, bossKind, fighterKind], clocks: o.clocks, rate: host.rate, bones: o.bones, skins: o.skins, mapped }), { loose });
+  const all = subjects({ kinds: [modelKind, propKind, standKind, bossKind, fighterKind], clocks: o.clocks, rate: host.rate, bones: o.bones, skins: o.skins, mapped });
+  /** What a clip of the subject is called: as its row says, or as the library does where the list has none of it, such as a move of
+   *  a set that is only tried. */
+  function says(name: string) {
+    const entry = entryOf(name);
+    return clipTitle(all.clips().find((c) => c.name === name) ?? { name, ...(entry && { label: named(entry.name) }) });
+  }
+  return Object.assign(all, { loose, says });
 }

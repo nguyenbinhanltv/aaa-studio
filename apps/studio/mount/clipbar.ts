@@ -5,6 +5,7 @@ import type { CharacterBook } from "../characters/registry";
 import { studioInspect } from "../inspect";
 import { t } from "../lang";
 import type { studioMotion } from "../motion";
+import { onlyTried } from "../motions/trying";
 import type { ShellHost } from "../project/host";
 import { isPicture, references } from "../project/references";
 import { onlyLook } from "../project/shared";
@@ -12,7 +13,7 @@ import type { subjects } from "../subject";
 import { timeline } from "../timeline";
 import { commands } from "../ui/commands";
 import type { BarHost } from "../ui/bars";
-import { button } from "../ui/button";
+import { button, offWhy } from "../ui/button";
 import { icon } from "../ui/icons";
 import { timelineLanes } from "../ui/lanes";
 import { effect } from "../ui/store";
@@ -97,7 +98,11 @@ export function clipBar(o: {
   effect(() => {
     if (marks !== (marks = references.marks())) tl.refresh();
   });
-  const add = (cmd: string, says: string) => button({ variant: "outline", size: "sm", cmd, attrs: { class: "w-auto" } }, icon("plus"), says);
+  const add = (cmd: string, says: string) => {
+    const b = button({ variant: "outline", size: "sm", cmd, attrs: { class: "w-auto" } }, icon("plus"), says);
+    effect(() => offWhy(b, onlyTried()));
+    return b;
+  };
   const lanes = timelineLanes(sh.tabs.dock.pane("timeline"), {
     clip: () => tl.current ?? null,
     t: () => {

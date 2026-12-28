@@ -93,11 +93,11 @@ async function visit({ query = '?item=keeper', before, context, at = demoURL(bas
       return named && (box.width < 6 ? 'the dot is ' + box.width + ' px' : named)
     })
   /** Until the mark says `words`, in ms from now. */
-  async function lit(words, why) {
+  async function lit(words, why, most = 4000) {
     const from = Date.now()
     let last
     while ((last = await mark()) !== words) {
-      if (Date.now() - from > 4000) assert.equal(last, words, why)
+      if (Date.now() - from > most) assert.equal(last, words, why)
       await page.waitForTimeout(40)
     }
     return Date.now() - from
@@ -490,8 +490,8 @@ try {
     await page.waitForTimeout(100)
     await v(() => window.__studio.shader.save('k-later'))
     await page.keyboard.press('Control+s')
-    await page.waitForTimeout(1800)
-    same(await mark(), '', 'what was changed while it saved')
+    // Two saves, one after the other, each slower by half a second a request: on a busy computer that took eight seconds.
+    await lit('', 'what was changed while it saved', 20000)
     assert.ok(JSON.parse((await stored()).state.shaders)['k-later'])
     slow = 0
     // The store is away: said, the mark stays, and the next press saves.

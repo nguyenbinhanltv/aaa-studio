@@ -2,7 +2,7 @@
 //   node tools/motion/sheet.mjs <out.jpg>                       the first 24 poses, seen from the front aside
 //   node tools/motion/sheet.mjs <out.jpg> --from 25 --to 40     others of them; a number stays with its entry
 //   node tools/motion/sheet.mjs <out.jpg> --ids wall-1,seiza-1 --views 0,40,90
-// --shelf base|poses   --on figure|stiff|robe|small|coat   --size 300x400   --cols 6   --lang en|vi
+// --shelf base|poses|sword   --on figure|stiff|robe|small|coat   --size 300x400   --cols 6   --lang en|vi
 //   node tools/motion/sheet.mjs --cards                         the pictures of the Studio's page anew, after a text on a shelf changed
 // It needs Chrome, writes only <out.jpg>, or the pictures of the page (apps/studio/motions/cards), and draws no character of a project.
 import { build } from 'esbuild'
@@ -14,6 +14,7 @@ import { parseArgs } from 'node:util'
 import { chromium } from 'playwright-core'
 
 const MOST = 24
+const SHELVES = ['base', 'poses', 'sword']
 const { values: v, positionals } = parseArgs({
   allowPositionals: true,
   options: { cards: { type: 'boolean', default: false }, ...Object.fromEntries(Object.entries({ shelf: 'poses', ids: '', from: '1', to: '', on: 'figure', views: '35', size: '300x400', cols: '6', lang: 'en' }).map(([name, normal]) => [name, { type: 'string', default: normal }])) },
@@ -26,7 +27,7 @@ const wrong =
   (!out && !v.cards && 'where to?') ||
   (![w, h, asked.cols, from, asked.to].every((n) => n > 0) && 'a size is WxH, and --cols, --from and --to are numbers from 1') ||
   (!asked.views.every(Number.isFinite) && '--views takes degrees: 0,40,90') ||
-  (!['base', 'poses'].includes(v.shelf) && '--shelf is base or poses') ||
+  (!SHELVES.includes(v.shelf) && `--shelf is one of ${SHELVES.join(', ')}`) ||
   (!['en', 'vi'].includes(v.lang) && '--lang is en or vi') ||
   ((asked.ids.length || asked.to - from + 1) > MOST && `a sheet has at most ${MOST} entries, or nobody looks at them all`)
 if (wrong) {
@@ -56,7 +57,7 @@ async function cards(tab) {
   const to = fileURLToPath(new URL('../../apps/studio/motions/cards/', import.meta.url))
   mkdirSync(to, { recursive: true })
   const says = []
-  for (const shelf of ['base', 'poses']) {
+  for (const shelf of SHELVES) {
     const { picture, cols, rows, cells } = await tab.evaluate((asked) => window.cards(asked), { shelf, w: 192, h: 288, cols: 10 })
     const bytes = bytesOf(picture)
     if (!picture.startsWith('data:image/webp') || bytes.length > 1.5e6) throw Error(`the cards of ${shelf} are no WebP of at most 1.5 MB`)
