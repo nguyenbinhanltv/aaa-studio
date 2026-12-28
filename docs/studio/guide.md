@@ -126,12 +126,12 @@ Every key is a command of the command table (`apps/studio/ui/commands.ts`, keys 
 | ↓ or → | Next row in the list (in trees, lists and tab rows) | Navigation |
 | ↑ or ← | Previous row in the list (in trees, lists and tab rows) | Navigation |
 | Esc | Close the open guide, note or floating layer (everywhere, even while typing) | Navigation |
-| Ctrl+S | Save the project (everywhere, even while typing; in the Training room too) | Navigation |
+| Ctrl+S | Save the project (everywhere, even while typing; in the Training room and while you take control too) | Navigation |
 | Alt+1 … Alt+8 | Workspace: Character, Character workshop, Animation, Skill VFX, SFX library, VFX library, Training room, Motion library (everywhere, even while typing) | Navigation |
 | Ctrl+\ | Hide or show every panel (everywhere, even while typing) | Navigation |
 | F6 | Go to the next region (everywhere, even while typing) | Navigation |
 | Shift+F6 | Go to the previous region (everywhere, even while typing) | Navigation |
-| M | Mute or unmute (everywhere except while typing; in the Training room too) | Sound |
+| M | Mute or unmute (everywhere except while typing; in the Training room and while you take control too) | Sound |
 | 1 … 3 | Shared stage, Ink wash stage, Old arena | Stage |
 | P | Capture the picture as a PNG (screenshot) | Testing |
 | T | Change the opponent in the fight (while the Training room has control) | Training room |
@@ -171,6 +171,7 @@ Every key is a command of the command table (`apps/studio/ui/commands.ts`, keys 
 | Shift+Q | Blink by itself: on or off | Character workshop |
 | Shift+U | Play or pause the motion | Character workshop |
 | Shift+M | Add a VRMA motion | Character workshop |
+| Esc | Leave control (while you take control of a character) | Animation |
 | J | Ask an agent | Agents |
 <!-- keys:end -->
 
