@@ -4,9 +4,13 @@
 // words: list
 import type { Entry, Gait, Held, Pose } from "../text";
 import { AIR } from "./air";
+import { GOING } from "./going";
+import { GROUND } from "./ground";
+import { PACES } from "./paces";
 import { PEOPLE } from "./people";
 import { SEATS } from "./seats";
-import { OURS, STAND } from "./stand";
+import { OURS, STAND, WALK } from "./stand";
+import { STANDING } from "./standing";
 
 /** One hand on the hip, the weight on the left leg. */
 const EASE: Pose = {
@@ -20,10 +24,6 @@ const EASE: Pose = {
   r: { toe: [-0.17, 0.17], yaw: -22 },
 };
 
-const WALK: Gait = {
-  frames: 64, speed: 1.12, stance: 0.62, front: 0.285, wide: 0.075, strike: -19, off: 58, lift: 0.03,
-  bob: 0.017, low: -0.022, mid: 0.06, sway: 0.02, yaw: 6, list: 3.5, lean: 2, chest: 1, twist: 13, swing: 1,
-};
 const BACK: Gait = {
   frames: 68, speed: 0.86, stance: 0.64, front: 0.22, wide: 0.085, strike: -10, off: 46, lift: 0.025, back: true,
   bob: 0.014, low: -0.03, mid: 0.06, sway: 0.022, yaw: 5, list: 3, lean: 3, chest: 2, twist: 8, swing: 0.6,
@@ -57,9 +57,5 @@ export const LOOPS: readonly (Entry & { is: Held | { gait: Gait } })[] = [
   { id: "tired-1", name: { en: "Tired walk", vi: "Đi mệt mỏi" }, order: 7000, is: { gait: TIRED }, from: OURS },
   { id: "proud-1", name: { en: "Proud walk", vi: "Đi oai vệ" }, order: 8000, is: { gait: PROUD }, from: OURS },
 ];
-export const BASE: readonly Entry[] = [
-  ...LOOPS,
-  ...AIR,
-  ...SEATS,
-  ...PEOPLE,
-];
+/** All of them, each at its place. */
+export const BASE: readonly Entry[] = [LOOPS, AIR, SEATS, PEOPLE, STANDING, GOING, PACES, GROUND].flat().sort((a, b) => a.order - b.order);
