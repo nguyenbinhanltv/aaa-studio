@@ -56,7 +56,7 @@ export function glbOf(root, clips, { gltf = false, asset = {}, skin, pack } = {}
 
 const TICKS = 46186158000, DEG = 180 / Math.PI
 /** A record of a text FBX with what is in it: three.js reads one by its tabs. */
-const record = (head, ...lines) => [`${head} {`, ...lines.flat().map((line) => '\t' + line), '}']
+export const record = (head, ...lines) => [`${head} {`, ...lines.flat().map((line) => '\t' + line), '}']
 const numbers = (name, values) => record(`${name}: *${values.length}`, `a: ${values.join(',')}`)
 const property = (name, kind, ...values) => `P: "${name}", "${kind}", "", "A",${values.join(',')}`
 /** The keys that must stay so that straight lines between them come `near` to all the others. */
