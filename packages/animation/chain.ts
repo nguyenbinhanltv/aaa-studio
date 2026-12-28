@@ -77,7 +77,8 @@ export function chainOf(set: Moveset, body: Body, motionOf: (id: string) => Moti
     leaves: moves.map((part) => {
       const { leaves } = set.moves[part.move!],
         { loop, frames: own } = motionOf(part.motion);
-      return Math.min(part.to, placeIn(part, leaves !== undefined ? Math.round(leaves * FPS) : loop ? 0 : own.length - 1));
+      // Counted from where it begins, as it is played: somebody who walks on guard begins in the middle of a step.
+      return Math.min(part.to, part.from + (leaves !== undefined ? Math.round(leaves * FPS) : loop ? 0 : own.length - 1));
     }),
   };
 }

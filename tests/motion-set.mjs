@@ -241,6 +241,9 @@ for (const [name, make] of Object.entries(BODIES)) {
     check(chained(set, 'attack', 'guard', 'heavy') === '-,slash,guard,heavy,- true true', `a chain with a guard: ${chained(set, 'attack', 'guard', 'heavy')}`)
     check(chained(set, 'win') === '-,win true true', `a chain that ends in a pose: ${chained(set, 'win')}`)
     check(chained(set, 'attack', 'hurt', 'attack') === '-,slash,hurt,slash,- true true', `a chain that is broken off: ${chained(set, 'attack', 'hurt', 'attack')}`)
+    const goes = JSON.parse(JSON.stringify(SWORD_SET))
+    goes.moves.guard.motion = 'walk-1'
+    check(chained(goes, 'attack', 'guard', 'heavy') === '-,slash,guard,heavy,- true true', `a chain with a guard that walks: ${chained(goes, 'attack', 'guard', 'heavy')}`)
     check(chained(less, 'attack', 'attack') === '-,slash,backhand,- true true', `a chain of moves without times: ${chained(less, 'attack', 'attack')}`)
     check(chained(less, 'heavy', 'attack') === '-,slash,- true true', `a chain with a press that does nothing: ${chained(less, 'heavy', 'attack')}`)
   }
