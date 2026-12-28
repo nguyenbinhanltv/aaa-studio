@@ -21,7 +21,8 @@ const { BASE, POSES, GROUPS, STAND, TAGS, FPS, timesOf, tags } = await import('d
 
 /** A pose with every part of it: a trunk that a shelf says nothing of is straight, and not as in standing. */
 const full = (pose) => ({ hips: pose.hips, pelvis: [0, 0, 0], chest: [0, 0, 0], head: [0, 0, 0], ...pose })
-const textOf = (is) => ('gait' in is ? is : 'keys' in is ? { keys: is.keys.map(({ t, pose }) => ({ t, pose: full(pose) })) } : { ...is, pose: full(is.pose) })
+const held = (is) => ({ ...is, pose: full(is.pose) })
+const textOf = (is) => ('gait' in is ? is : 'keys' in is ? { ...is, keys: is.keys.map((key) => ({ ...key, pose: full(key.pose) })) } : 'stand' in is ? { ...is, stand: held(is.stand) } : held(is))
 const does = (id, lang) => tags[id].map((tag) => TAGS[tag][lang]).join(', ')
 const motions = Object.entries({ base: BASE, poses: POSES }).flatMap(([shelf, entries]) =>
   entries.toSorted((a, b) => a.order - b.order).map(({ id, name, is }) => {

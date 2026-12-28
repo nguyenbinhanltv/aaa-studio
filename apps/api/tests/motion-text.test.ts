@@ -15,8 +15,12 @@ test('every motion of the library passes the form, and is the same after it was 
     assert.deepEqual(whole(MotionText.parse(short)), whole(is), id)
     assert.ok(JSON.stringify(short).length <= JSON.stringify(whole(is)).length, id)
   }
+  // Short is what stands beside standing: of the steps out of it nothing but the walk.
+  const { text } = all.find((m) => m.id === 'start-1')!
+  assert.deepEqual(brief(text), { stand: { pose: {}, sway: 1 }, start: WALK })
 })
 
+const { gait: WALK } = libraryMotions().find((m) => m.id === 'walk-1')!.text as Extract<MotionText, { gait: unknown }>
 /** A hand that comes after the other one. */
 const WAITS = [{ from: 'otherHand' }, { rest: 'arm' }, { rest: 'hand' }, { from: 'otherHand', rest: 'hand' }]
 
@@ -31,9 +35,9 @@ test('what is wrong with a text is said in words', () => {
   }
   const L = { at: [0.2, 0.9, 0.2] }, pose = { head: [10, 0, 0] }
   for (const [text, why] of [
-    [{}, /Give "pose", "keys" or "gait", one of the three/],
+    [{}, /Give "pose", "keys", "gait" or "stand", one of the four/],
     [{ poses: {} }, /There is no "poses": the name is "pose"/],
-    [{ pose, keys: [{ t: 0, pose }, { t: 1, pose }] }, /one of the three/],
+    [{ pose, keys: [{ t: 0, pose }, { t: 1, pose }] }, /one of the four/],
     [{ keys: [{ t: 0, pose }, { t: 1, pose }], sway: 1 }, /"sway" goes with "pose"/],
     [{ pose: { head: [200, 0, 0] } }, /pose\.head\.0/],
     [{ pose: { head: 'up' } }, /pose\.head/],
@@ -50,9 +54,33 @@ test('what is wrong with a text is said in words', () => {
     [{ keys: [{ t: 0.5, pose }, { t: 1, pose }] }, /The first key is at 0/],
     [{ keys: [{ t: 0, pose }, { t: 1, pose }, { t: 0.5, pose }] }, /Key 3 is not after key 2: keys are at least 1\/60 s apart/],
     [{ keys: [{ t: 0, pose }, { t: 31, pose }] }, /At most 30 s/],
-    [{ gait: { frames: 41 } }, /gait/],
+    [{ keys: Array.from({ length: 81 }, (_, i) => ({ t: i / 10, pose })) }, /keys/],
+    // A loop, a motion that goes somewhere, a hand behind the back.
+    [{ pose, loop: true }, /"loop" goes with "keys"/],
+    [{ pose, goes: [0, 1] }, /"goes" goes with "keys"/],
+    [{ keys: [{ t: 0, pose: {} }, { t: 1, pose }], loop: true }, /keys\.1\.pose.*With "loop" the last pose is the first one again/],
+    [{ keys: [{ t: 0, pose }, { t: 1, pose }], loop: true, goes: [0, 1] }, /"goes" is of a motion that ends somewhere else/],
+    [{ keys: [{ t: 0, pose }, { t: 1, pose }], goes: [0, 0] }, /It goes nowhere: leave "goes" out/],
+    [{ keys: [{ t: 0, pose }, { t: 1, pose }], goes: [0.5, 0] }, /keys\.1\.pose.*all of it ends 0\.5 to its left and 0 ahead, so the last pose stands there/],
+    [{ pose: { L: { ...L, behind: 'near' } } }, /"behind": "near" goes with "from": "hips"/],
+    // A way of going, and steps between it and a stand.
+    [{ gait: { ...WALK, frames: 41 } }, /"frames" is an even number/],
+    [{ gait: { ...WALK, stance: 0.3 } }, /has a foot on the floor all the time: "stance" at least 0\.5, or "run"/],
+    [{ gait: { ...WALK, aside: 'left', back: true } }, /"aside" and "back" do not go together/],
+    [{ pose, turn: 90 }, /"start", "stop" and "turn" go with "stand"/],
+    [{ stand: { pose: {} } }, /"stand" goes with "start", "stop" or "turn", one of the three/],
+    [{ stand: { pose: {} }, turn: 90, start: WALK }, /one of the three/],
+    [{ stand: { pose: {} }, turn: 0 }, /It turns nowhere: 1 to 180 degrees/],
+    [{ stand: { pose: {} }, turn: 270 }, /turn/],
+    [{ stand: { pose: { L } }, turn: 90 }, /stand\.pose.*both arms hang/],
+    [{ stand: { pose: { sits: true } }, turn: 90 }, /stand\.pose.*in a plain stand/],
+    [{ stand: { pose: {} }, start: { ...WALK, run: true } }, /start.*These steps are of a walk ahead/],
+    [{ stand: { pose: {} }, stop: { ...WALK, speed: 0 } }, /stop.*"speed" at least 0\.1/],
   ] as const)
     assert.match(says(text), why, JSON.stringify(text))
+  // What stands on the shelves, written by somebody else.
+  for (const text of [{ keys: [{ t: 0, pose: {} }, { t: 1, pose }, { t: 2, pose: { hips: [0, -0.012, 0] } }], loop: true }, { keys: [{ t: 0, pose: {} }, { t: 1, pose: { hips: [0.5, -0.012, 0] } }], goes: [0.5, 0] }, { pose: { L: { ...L, from: 'hips', behind: 'near' } } }, { gait: { ...WALK, aside: 'right', surge: 0.02, bent: 0.5, loose: 10, hands: { roll: 20, bend: [0, 0] } } }, { stand: { pose: { hips: [0, -0.02, 0] } }, turn: -120 }])
+    assert.equal(says(text), '', JSON.stringify(text))
   // One hand may wait for the other, whichever it is.
   for (const one of WAITS) for (const [a, b] of [['L', 'R'], ['R', 'L']]) assert.equal(says({ pose: { [a]: { ...L, ...one }, [b]: { ...L, rest: 'trunk' } } }), '', `${a} ${JSON.stringify(one)}`)
 })

@@ -430,29 +430,15 @@ Gives a character, or the grey figure ("figure"), a motion as a clip of its own:
 | `text.keys` | list |  |
 | `text.keys.t`, needed | number |  |
 | `text.keys.pose`, needed | any |  |
-| `text.gait` | object |  |
-| `text.gait.frames`, needed | integer |  |
-| `text.gait.speed`, needed | number |  |
-| `text.gait.stance`, needed | number |  |
-| `text.gait.front`, needed | number |  |
-| `text.gait.wide`, needed | number |  |
-| `text.gait.strike`, needed | number |  |
-| `text.gait.off`, needed | number |  |
-| `text.gait.lift`, needed | number |  |
-| `text.gait.bob`, needed | number |  |
-| `text.gait.low`, needed | number |  |
-| `text.gait.mid`, needed | number |  |
-| `text.gait.sway`, needed | number |  |
-| `text.gait.yaw`, needed | number |  |
-| `text.gait.list`, needed | number |  |
-| `text.gait.lean`, needed | number |  |
-| `text.gait.chest`, needed | number |  |
-| `text.gait.twist`, needed | number |  |
-| `text.gait.swing`, needed | number |  |
-| `text.gait.run` | boolean |  |
-| `text.gait.nod` | number |  |
-| `text.gait.back` | boolean |  |
-| `text.gait.hang` | boolean |  |
+| `text.loop` | boolean |  |
+| `text.goes` | list |  |
+| `text.gait` | any |  |
+| `text.stand` | object |  |
+| `text.stand.pose`, needed | any |  |
+| `text.stand.sway` | number |  |
+| `text.start` | any |  |
+| `text.stop` | any |  |
+| `text.turn` | number |  |
 | `name` | string | What the user calls it. |
 | `reference` | string | The "id" of the reference picture the text was written after. |
 | `rights` | object | Of a file: who made it, where it is from, and its licence, as you were told or the file says; "not stated" when you do not know. |

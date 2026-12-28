@@ -16,6 +16,7 @@ const number = (least: number, most = -least) => z.number().min(Math.min(least, 
 const three = (most: number) => z.tuple([number(most), number(most), number(most)])
 /** A direction, of any length but none. */
 const way = three(1000).refine((v) => Math.hypot(...v) > 1e-6, 'A direction of zeros points nowhere')
+const Wrist = z.strictObject({ roll: number(80), bend: z.tuple([number(80), number(40)]) })
 
 const Arm = z
   .strictObject({
@@ -25,15 +26,16 @@ const Arm = z
     elbow: way.optional(),
     fingers: way.optional(),
     palm: way.optional(),
-    wrist: z.strictObject({ roll: number(80), bend: z.tuple([number(80), number(40)]) }).optional(),
+    wrist: Wrist.optional(),
     curl: number(0, 1).optional(),
     shape: z.enum(['point', 'two', 'thumb', 'spread']).optional(),
     lift: z.tuple([number(45), number(45)]).optional(),
-    behind: z.literal(true).optional(),
+    behind: z.union([z.literal(true), z.literal('near')]).optional(),
   })
-  .superRefine(({ at, from, fingers, palm, wrist }, c) => {
+  .superRefine(({ at, from, fingers, palm, wrist, behind }, c) => {
     if (wrist && (fingers || palm)) c.addIssue('"wrist" takes the place of "fingers" and "palm": give one or the other')
     if (from === 'shoulder' && at.some((x) => Math.abs(x) > REACH)) c.addIssue({ code: 'custom', path: ['at'], message: `From the shoulder "at" is in lengths of the arm: each at most ${REACH}` })
+    if (behind === 'near' && from !== 'hips') c.addIssue('"behind": "near" goes with "from": "hips": how far the wrist is behind what the body wears there')
   })
   .meta({ id: 'MotionArm', description: 'Where a wrist is, seen from "from", and which way the elbow, the fingers and the palm point.' })
 /** How far a hand can be from its shoulder, in lengths of the arm; more would only be cut. */
@@ -45,7 +47,7 @@ const Leg = z
     lies: z.literal(true).optional(),
     yaw: number(180).optional(),
     pitch: number(-90, 180).optional(),
-    tip: number(60).optional(),
+    tip: number(90).optional(),
     toes: number(90).optional(),
     knee: way.optional(),
   })
@@ -73,7 +75,7 @@ const frameOf = (t: number) => Math.round(t * FPS)
 const Keys = z
   .array(z.strictObject({ t: z.number().min(0).max(LONGEST, `At most ${LONGEST} s`), pose: Pose }))
   .min(2)
-  .max(60)
+  .max(80)
   .superRefine((keys, c) => {
     const no = (i: number, message: string) => c.addIssue({ code: 'custom', path: [i, 't'], message })
     if (keys[0] && frameOf(keys[0].t)) no(0, 'The first key is at 0')
@@ -103,27 +105,76 @@ const Gait = z.strictObject({
   nod: number(60).optional(),
   back: z.literal(true).optional(),
   hang: z.literal(true).optional(),
+  surge: number(0, 0.3).optional(),
+  aside: z.enum(['left', 'right']).optional(),
+  bent: number(0, 3).optional(),
+  loose: number(0, 60).optional(),
+  hands: Wrist.optional(),
 })
+  .refine(({ aside, back }) => !(aside && back), 'Sideways or backwards: "aside" and "back" do not go together')
+  .refine(({ stance, run }) => run || stance >= 0.5, 'Whoever walks has a foot on the floor all the time: "stance" at least 0.5, or "run"')
+  .meta({ id: 'MotionGait', description: 'A way of going: one cycle of two steps, which goes on and on.' })
 
-const Held = z.strictObject({ pose: Pose, sway: number(0, 3).optional() }), Moving = z.strictObject({ keys: Keys }), Going = z.strictObject({ gait: Gait })
-/** A motion as whoever writes it says it: a part of a pose that is left out is as in standing. One form and not three, so that what
+const Held = z.strictObject({ pose: Pose, sway: number(0, 3).optional() })
+const Moving = z.strictObject({
+  keys: Keys,
+  loop: z.literal(true).optional(),
+  goes: z.tuple([number(3), number(3)]).refine((v) => Math.hypot(...v) >= 0.01, 'It goes nowhere: leave "goes" out').optional(),
+})
+const Going = z.strictObject({ gait: Gait })
+/** Steps between a stand and a walk, or round on the spot. */
+const Paces = z.strictObject({ stand: Held, start: Gait.optional(), stop: Gait.optional(), turn: number(180).optional() })
+
+/** What a motion by its keys says of its end: a loop is where it began again, and one that goes somewhere has gone there. */
+function ends({ keys, loop, goes }: z.output<typeof Moving>, c: z.RefinementCtx) {
+  const last = keys.length - 1, [a, b] = [keys[0], keys[last]].map(({ pose }) => ({ ...library().stand, ...pose }))
+  const no = (message: string) => c.addIssue({ code: 'custom', path: ['keys', last, 'pose'], message })
+  if (loop && goes) c.addIssue('"goes" is of a motion that ends somewhere else, and one with "loop" ends where it began')
+  else if (loop && !isDeepStrictEqual(a, b)) no('With "loop" the last pose is the first one again')
+  // Where it is by then is read off the hips (packages/animation/clip.ts, wayOf): what they lack there would be a jump.
+  else if (goes && Math.hypot(b.hips[0] - a.hips[0] - goes[0], b.hips[2] - a.hips[2] - goes[1]) > 0.1 * Math.hypot(...goes))
+    no(`"goes" says that all of it ends ${goes[0]} to its left and ${goes[1]} ahead, so the last pose stands there: its "hips", "l" and "r" as far from the first one's`)
+}
+/** What steps are made of (packages/animation/paces.ts): a plain stand, whose arms hang and whose feet both stand, and a walk ahead. */
+function steps({ stand, start, stop, turn }: z.output<typeof Paces>, c: z.RefinementCtx) {
+  const { L, R, l, r, sits, down, wall } = { ...library().stand, ...stand.pose }, gait = start ?? stop
+  if ([start, stop, turn].filter((x) => x !== undefined).length !== 1) c.addIssue('"stand" goes with "start", "stop" or "turn", one of the three')
+  if (sits || down || wall || [L, R].some((arm) => arm.from !== 'shoulder' || arm.rest || !arm.elbow || !arm.wrist || arm.curl === undefined) || [l, r].some((leg) => !leg.toe || leg.yaw === undefined))
+    c.addIssue({ code: 'custom', path: ['stand', 'pose'], message: 'Steps begin or end in a plain stand: both arms hang ("from": "shoulder", with "elbow", "wrist" and "curl") and both feet stand ("toe" and "yaw")' })
+  if (gait && (gait.run || gait.back || gait.aside || gait.stance > 0.75 || gait.frames < 40 || gait.frames > 120 || gait.speed < 0.1))
+    c.addIssue({ code: 'custom', path: [start ? 'start' : 'stop'], message: 'These steps are of a walk ahead: "stance" 0.5 to 0.75, "frames" 40 to 120, "speed" at least 0.1, without "run", "back" and "aside"' })
+  if (turn !== undefined && Math.abs(turn) < 1) c.addIssue({ code: 'custom', path: ['turn'], message: 'It turns nowhere: 1 to 180 degrees, + to its left' })
+}
+/** A motion as whoever writes it says it: a part of a pose that is left out is as in standing. One form and not four, so that what
  *  is wrong is said of the one that was meant. */
 export const MotionText = z
-  .strictObject({ ...Held.partial().shape, ...Moving.partial().shape, ...Going.partial().shape })
-  .superRefine(({ pose, sway, keys, gait }, c) => {
-    if ([pose, keys, gait].filter(Boolean).length !== 1) c.addIssue('Give "pose", "keys" or "gait", one of the three')
+  .strictObject({ ...Held.partial().shape, ...Moving.partial().shape, ...Going.partial().shape, ...Paces.partial().shape })
+  .superRefine((text, c) => {
+    const { pose, sway, keys, loop, goes, gait, stand, start, stop, turn } = text
+    if ([pose, keys, gait, stand].filter(Boolean).length !== 1) c.addIssue('Give "pose", "keys", "gait" or "stand", one of the four')
     else if (sway !== undefined && !pose) c.addIssue('"sway" goes with "pose"')
+    else if ((loop || goes) && !keys) c.addIssue(`"${loop ? 'loop' : 'goes'}" goes with "keys"`)
+    else if ((start ?? stop ?? turn) !== undefined && !stand) c.addIssue('"start", "stop" and "turn" go with "stand"')
+    else if (keys) ends({ ...text, keys }, c)
+    else if (stand) steps({ ...text, stand }, c)
   })
-  .transform((text) => text as z.output<typeof Held> | z.output<typeof Moving> | z.output<typeof Going>)
+  .transform((text) => text as TextOf<Said>)
 export type MotionText = z.output<typeof MotionText>
 
 // ---- Whole and brief -----------------------------------------------------------------------------------------------------
 type Said = z.output<typeof Pose>
+type Stood<P> = { pose: P; sway?: number }
+type Walk = z.output<typeof Gait>
+type TextOf<P> =
+  | Stood<P>
+  | (Omit<z.output<typeof Moving>, 'keys'> & { keys: { t: number; pose: P }[] })
+  | { gait: Walk }
+  | ({ stand: Stood<P> } & ({ start: Walk } | { stop: Walk } | { turn: number }))
 type Part = keyof typeof PARTS
 type WholePose = Said & Required<Pick<Said, Part>>
 /** A motion with every part of its poses, as the document keeps it: what standing looks like may change one day, and nothing that
  *  was written moves with it. */
-export type WholeText = { pose: WholePose; sway?: number } | { keys: { t: number; pose: WholePose }[] } | { gait: z.output<typeof Gait> }
+export type WholeText = TextOf<WholePose>
 
 /** A motion of the library, as tools/motion/texts.mjs writes it. */
 export interface LibraryMotion {
@@ -146,8 +197,8 @@ const library = () => (read ??= JSON.parse(readFileSync(new URL('motion-library.
 /** The motions of the library, those every character has first. */
 export const libraryMotions = (): readonly LibraryMotion[] => library().motions
 
-const posed = <P extends Said, Q>(text: { pose: P; sway?: number } | { keys: { t: number; pose: P }[] } | { gait: z.output<typeof Gait> }, one: (pose: P) => Q) =>
-  'gait' in text ? text : 'keys' in text ? { keys: text.keys.map(({ t, pose }) => ({ t, pose: one(pose) })) } : { ...text, pose: one(text.pose) }
+const posed = <P extends Said, Q>(text: TextOf<P>, one: (pose: P) => Q): TextOf<Q> =>
+  'gait' in text ? text : 'keys' in text ? { ...text, keys: text.keys.map(({ t, pose }) => ({ t, pose: one(pose) })) } : 'stand' in text ? { ...text, stand: { ...text.stand, pose: one(text.stand.pose) } } : { ...text, pose: one(text.pose) }
 /** With each part that was left out, as it is in standing. */
 export const whole = (text: MotionText): WholeText => posed(text, (pose): WholePose => ({ ...library().stand, ...pose }))
 /** Without the parts that are as in standing: to be read, and to be sent again. */
@@ -156,4 +207,10 @@ export const brief = (text: WholeText): MotionText => {
   return posed(text, (pose): Said => Object.fromEntries(Object.entries(pose).filter(([part, is]) => !isDeepStrictEqual(is, stand[part as Part]))))
 }
 /** How many frames it has, on every body. */
-export const framesOf = (text: MotionText) => ('gait' in text ? text.gait.frames : 'keys' in text ? frameOf(text.keys.at(-1)!.t) : HELD)
+export function framesOf(text: MotionText) {
+  if ('gait' in text) return text.gait.frames
+  if ('keys' in text) return frameOf(text.keys.at(-1)!.t)
+  if (!('stand' in text)) return HELD
+  // As packages/animation/paces.ts has them: the first step of a walk and half of its cycle, the last one, and two or four round.
+  return 'start' in text ? 38 + text.start.frames / 2 : 'stop' in text ? 58 : 29 + 40 * Math.ceil(Math.abs(text.turn) / 100)
+}
