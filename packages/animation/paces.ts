@@ -363,8 +363,10 @@ function turning(turn: number, stood: Pose, body: Body, n: number, stands: Recor
     // The head goes first, the chest after it, and the arms stay behind.
     [looks, chest, dips] = [bump([0, 0], [13, 34], [last - 8, 20], [last + 6, 0], [n, 0]), bump([0, 0], [16, 13], [last - 6, 9], [last + 8, -2], [n, 0]), bump([0, 0], [12, -0.01], [last, -0.008], [n - 3, 0])],
     drags = (i: number) => (round(i + 1) - round(i - 5)) / 6,
-    // Off the thighs that come up for each step.
+    // Off the thighs; and while a foot is in the air its arm goes back a little, as in a walk.
     open = bump([0, 0], [9, 0.02], [last - 4, 0.02], [last + 10, 0]),
+    swings = (side: Side) => bump([0, 0], ...stands[side].slice(1).flatMap(([from], s) => [[stands[side][s][1] - 10, 0], [stands[side][s][1] + 3, 1], [from + 6, 0]] as const), [n, 0]),
+    back = { left: swings("left"), right: swings("right") },
     feet = { left: foot("left"), right: foot("right") };
   return {
     feet,
@@ -379,14 +381,18 @@ function turning(turn: number, stood: Pose, body: Body, n: number, stands: Recor
         [left, right] = [toes("left", i), toes("right", i)],
         hips = turned(stood.hips, yaw),
         drag = drags(i),
-        arm = (is: Arm, sg: number): Arm => ({ ...is, at: plus(is.at, [sg * (open(i) + 0.012 * Math.abs(drag)), 0.006 * Math.abs(drag), -sg * 0.03 * drag]), elbow: turned(is.elbow!, yaw) });
+        arm = (is: Arm, side: Side): Arm => {
+          const sg = side === "left" ? 1 : -1,
+            steps = back[side](i);
+          return { ...is, at: plus(is.at, [sg * (open(i) + 0.03 * steps + 0.012 * Math.abs(drag)), 0.006 * Math.abs(drag), sg * 0.03 * drag - 0.18 * steps]), elbow: turned(is.elbow!, yaw) };
+        };
       return {
         hips: plus(hips, [0.28 * much * (left[0] - right[0]), dips(i), 0.28 * much * (left[1] - right[1])]),
         pelvis: plus(pelvis, [1.5 * Math.sin(Math.PI * Math.min(1, i / n)), yaw, -1.5 * much]),
         chest: plus(breast, [0, way * chest(i), 2 * much]),
         head: plus(head, [0, way * looks(i), 0]),
-        L: arm(stood.L, 1),
-        R: arm(stood.R, -1),
+        L: arm(stood.L, "left"),
+        R: arm(stood.R, "right"),
         knees: { left: turned([0.12, 0, 1], yaw), right: turned([-0.12, 0, 1], yaw) },
       };
     },
