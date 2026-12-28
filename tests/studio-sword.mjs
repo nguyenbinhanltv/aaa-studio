@@ -38,7 +38,7 @@ const P = 'harbour', FPS = 60
 /** The package itself. */
 const from = (list) => list.map(([file, names]) => `export { ${names} } from './packages/animation/${file}'`).join('\n')
 const out = await build({
-  stdin: { resolveDir: process.cwd(), contents: from([['gate/set', 'BODIES, chainOf, dressed, library, SWORD_SET, swingsOf'], ['shelf/sword', 'SWORDPLAY'], ['weapon', 'bladeOf, inHand, noteOf, SWORD'], ['body', 'carry'], ['file', 'fileOf, openMotion'], ['recorded', 'recordingOf']]) },
+  stdin: { resolveDir: process.cwd(), contents: from([['gate/set', 'BODIES, chainOf, dressed, library, SWORD_SET'], ['shelf/sword', 'SWORDPLAY'], ['weapon', 'bladeOf, inHand, noteOf, SWORD'], ['body', 'carry'], ['file', 'fileOf, openMotion'], ['recorded', 'recordingOf']]) },
   bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error',
 })
 const pack = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64'))
@@ -95,13 +95,25 @@ const shelve = async (name, bytes) => {
   return json.id
 }
 const browser = await launch(), errors = []
-const open = async (item, query = '') => {
+const open = async (item, ws = 'animation') => {
   const p = await browser.newPage({ viewport: { width: 1366, height: 768 }, acceptDownloads: true })
   p.on('pageerror', (e) => errors.push(e.message))
   await p.addInitScript(() => {
     window.__THREE_DEVTOOLS__ = new EventTarget()
     window.scenes = []
     window.__THREE_DEVTOOLS__.addEventListener('observe', (e) => e.detail.isScene && window.scenes.push(e.detail))
+    // Only what looks at motions asks for the page's idle time, and as long as something waits it asks again.
+    const idle = window.requestIdleCallback.bind(window)
+    window.looks = { waiting: 0, longest: 0 }
+    window.requestIdleCallback = (run, options) => {
+      window.looks.waiting++
+      return idle((left) => {
+        const from = performance.now()
+        window.looks.waiting--
+        run(left)
+        window.looks.longest = Math.max(window.looks.longest, performance.now() - from)
+      }, options)
+    }
     /** The stand of an item, by the name of its node; all that is seen of a sword of the Studio on it. */
     window.standOf = (item = window.__studio.state().item) => window.scenes.map((s) => s.getObjectByName('studio_' + item)).find(Boolean)
     window.sword = (item) => {
@@ -126,7 +138,7 @@ const open = async (item, query = '') => {
       return [e[12], e[14]]
     }
   })
-  await p.goto(demoURL(`${base}?ws=animation&item=${item}${query}`))
+  await p.goto(demoURL(`${base}?ws=${ws}&item=${item}`))
   await p.waitForFunction(() => window.__studio?.ready && document.querySelector('canvas[data-ready]'), null, { timeout: 60000 })
   await p.evaluate(() => window.__studio.ready)
   await p.waitForFunction((item) => window.__studio.state().item === item && window.__studio.tl.clip, item, { timeout: 40000 })
@@ -362,30 +374,23 @@ try {
   }
 
   if (does('said')) {
-    const saidOf = (p, clip) => p.evaluate((c) => window.__studio.characters.saved.stand(window.__studio.state().item).hidden(c)?.written.wrong ?? [], clip)
-    const p = await open(await upload('wide.vrm', bodyVRM(wide, { name: 'Wide' })))
-    await tries(p, SET)
-    const says = () => p.waitForFunction((c) => window.__studio.characters.saved.stand(window.__studio.state().item).hidden(c).written.wrong.length, SET, { timeout: 90000 })
-    await says()
-    const bad = await saidOf(p, SET), names = SWORDPLAY.map(({ name }) => name.vi)
-    assert.ok(bad.length === 1 && names.some((name) => bad[0].startsWith(`Ở chiêu ${name}: `)), 'what the chain says of a body with a wide trunk: ' + bad)
-    await p.close()
-
-    // What waits is looked at in its order. A file that sinks into the floor is told so after all that waited before it; at the second
-    // one each move of the set has been worked out and looked at.
-    const q = await open(BODY)
-    await tries(q, SET)
-    for (const by of [0.3, 0.35]) {
-      const sunk = pack.library(body)(SWORD_SET.moves.slash.motion)
-      for (const { at } of sunk.frames) at.get('hips').y -= by
-      const id = await shelve('Lún ' + by, pack.fileOf(pack.recordingOf(sunk, body), { rights: { scope: 'private', author: 'test', source: 'test', licence: 'CC0-1.0' } }))
-      await tries(q, id)
-      await q.waitForFunction((c) => window.__studio.characters.saved.stand(window.__studio.state().item).hidden(c)?.written.wrong.length, id, { timeout: 90000 })
+    /** What the page of motions says of the chain on a body, once each of its moves has been worked out and looked at. */
+    const saidOn = async (item) => {
+      const p = await open(item, 'motions'), from = Date.now()
+      await run(p, 'motions.try', { id: SET })
+      await plays(p, SET)
+      await p.waitForFunction(() => !window.looks.waiting, null, { timeout: 120000 })
+      const took = Date.now() - from, facts = p.locator('[data-hook="motion-facts"]')
+      assert.equal(await facts.locator('[data-fact="sword"]').innerText(), 'Kiếm xám', 'the page speaks of the chain')
+      await p.waitForTimeout(300)
+      const is = { took, wrong: await facts.locator('[data-fact="wrong"]').allInnerTexts(), longest: await p.evaluate(() => window.looks.longest) }
+      await p.close()
+      return is
     }
-    await tries(q, SET)
-    same(await saidOf(q, SET), [], 'what the chain says of a body that takes all its moves')
-    await q.close()
-    say(`said: "${bad[0]}" on a wide trunk, nothing on the sample once all ten moves were looked at`)
+    const bad = await saidOn(await upload('wide.vrm', bodyVRM(wide, { name: 'Wide' }))), good = await saidOn('figure'), names = SWORDPLAY.map(({ name }) => name.vi)
+    assert.ok(bad.wrong.length === 1 && names.some((name) => bad.wrong[0].startsWith(`Không hợp cơ thể này: Ở chiêu ${name}: `)), 'what the chain says of a body with a wide trunk: ' + bad.wrong)
+    same(good.wrong, [], 'what the chain says of the grey figure, which takes all its moves')
+    say(`said: "${bad.wrong[0]}" on a wide trunk, nothing on the grey figure; all ten moves looked at after ${(good.took / 1000).toFixed(1)} s, no more than ${good.longest.toFixed(0)} ms at a time`)
   }
   same(errors, [])
 } finally {
