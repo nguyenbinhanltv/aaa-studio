@@ -409,6 +409,8 @@ export class Player {
   /** How many seconds a motion takes at least to be laid over what plays now, for feet, hands and blade to stay even. An arm goes round
    *  its shoulder and a body that turns round its middle: such a step changes its way too, so it is measured and not reckoned. */
   private needs(layer: Layer, about: number): number {
+    // Nothing changes at all, and a share of no time is no number.
+    if (!about) return 0;
     const { body } = this,
       { k } = body,
       sword = this.top.motion.sword,

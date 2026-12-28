@@ -24,6 +24,8 @@ const show = process.argv.includes('--table') ? (...a) => console.log(...a) : ()
 const bad = []
 const check = (ok, text) => ok || bad.push(text)
 const near = (a, b, by = 1e-6) => Math.abs(a - b) <= by
+/** Metres between two bodies at their worst joint. */
+const apart = (a, b) => Math.max(...Array.from(a.at, ([bone, at]) => at.distanceTo(b.at.get(bone))))
 /** Degrees between two turns. */
 const turned = (a, b) => (360 / Math.PI) * Math.acos(Math.min(1, Math.abs(a.dot(b))))
 
@@ -130,6 +132,18 @@ check(plays([[from, 'press', 'attack'], [from + 0.1, 'press', 'hurt']], 3).hits.
   p.go({ x: NaN, z: 0 }); p.stepTo(2)
   check(p.now.does === 'stance' && Number.isFinite(p.now.at.x), 'a stick that says NaN is taken for a way')
 }
+{
+  // a guard that is the stance itself, to the last bit: nothing changes, and that takes no time
+  const still = JSON.parse(JSON.stringify(SWORD_SET)), { frames, ...stand } = onFigure('stand-1')
+  still.stance = still.moves.guard.motion = 'stand-1'
+  for (let f = 0; f < 10; f++) {
+    const same = { ...stand, frames: frames.map(() => frames[f]) }, p = new Player(still, figure, (id) => (id === still.stance ? same : onFigure(id)))
+    p.press('guard', 0.1); p.release('guard', 0.5)
+    let far = Infinity
+    try { p.stepTo(0.3); far = apart(p.frame(), same.frames[0]); p.stepTo(1) } catch (error) { far = error.message }
+    check(far < 1e-6 && p.now.does === 'stance', `a guard that is frame ${f} of the stance: ${far}, then ${p.now.does}`)
+  }
+}
 
 // ---- each blow once, whatever the steps are
 const FIGHT = [[0.1, 'press', 'attack'], [0.4, 'press', 'attack'], [0.8, 'press', 'attack'], [1.4, 'press', 'heavy'], [2.4, 'press', 'skill'], [3.4, 'go', { x: 0, z: 1 }], [3.6, 'press', 'attack'], [4.6, 'go', { x: 1, z: 0, run: true }], [5.5, 'press', 'dodge']]
@@ -140,8 +154,6 @@ const blows = ({ hits }) => hits.map((h) => `${h.move} ${h.blow} ${h.at.toFixed(
 const strikes = fights[60].began.filter((move) => known(set.moves[move].motion).hits?.length)
 check(fights[60].hits.map((h) => h.move).join() === strikes.join(), `blows ${blows(fights[60])} of ${fights[60].began}`)
 check(strikes.length >= 5, `the fight has only ${strikes.length} blows`)
-/** Metres between two bodies at their worst joint. */
-const apart = (a, b) => Math.max(...Array.from(a.at, ([bone, at]) => at.distanceTo(b.at.get(bone))))
 for (const [name, fight] of Object.entries(fights)) {
   check(blows(fight) === blows(fights[60]), `with ${name} steps a second: ${blows(fight)}`)
   check(fight.began.join() === fights[60].began.join(), `with ${name} steps a second it plays ${fight.began}`)
