@@ -200,17 +200,17 @@ export function sceneEffects(o: SceneHost) {
         name = stage.now?.()?.name || (here === item ? clip : ""),
         shows = o.on(),
         other = here !== item || name !== clip,
-        its = stage.clip?.() ?? (other ? null : bar);
-      // The row of the clip says something new.
-      if (its !== bar) (bar = its), places.clear(), (rows = null), (changed = true);
-      if (changed || other || shows !== on) {
-        if (other) places.clear();
+        its = stage.clip?.() ?? (other ? null : bar),
+        // Its row says something new.
+        says = its !== bar;
+      if (changed || other || says || shows !== on) {
+        if (other || says) (bar = its), places.clear();
         [item, clip, on, changed] = [here, name, shows, false];
         turn++;
         wanted = on ? [...placements()].flatMap(([id, p]) => (plays(p) && known(p.effect) ? [id] : [])) : [];
         for (const id of wanted) if (live.has(id)) live.get(id)!.used = turn;
         void next();
-        if (other) tell();
+        if (other || says) tell();
       }
       for (const id of wanted) live.get(id)?.p.tick(raw);
     },

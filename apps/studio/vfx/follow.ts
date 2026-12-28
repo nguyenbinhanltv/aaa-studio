@@ -76,6 +76,10 @@ export function followOf(e: VendorEntry): Follow | null {
 
 /** At most this many moments of a clip are read; a longer clip is read more coarsely. */
 const MOST = 1200;
+/** A blade that is named is read so many times a second again while it swings: in the fastest frame of a cut the elbow bends
+ *  too, and between two frames the blade is 3 cm beside the way from one to the other. Of one that is only guessed (a
+ *  forearm, the farthest corner of what is held) nobody knows a centimetre. */
+const FINE = 240;
 /** How many clips' readings are kept. */
 const KEPT = 8;
 /** The most swings of a clip that get a trail of their own; how many of those show at once, and how many volleys or dust
@@ -109,7 +113,7 @@ interface Reading {
   floor: number;
   dt: number;
   n: number;
-  blades: { grip: Float32Array; tip: Float32Array }[];
+  blades: Row[];
   hand: Float32Array;
   /** Which way each foot points, x and z of a unit vector, and its length. */
   toes: [Float32Array, Float32Array] | null;
@@ -120,6 +124,11 @@ interface Reading {
 
 const v = new T.Vector3(),
   w = new T.Vector3();
+/** Where a blade is at each reading. */
+interface Row {
+  grip: Float32Array;
+  tip: Float32Array;
+}
 /** The place at second `t` of a row of places read every `dt`. */
 function along(row: Float32Array, dt: number, t: number, out: T.Vector3) {
   const last = row.length / 3 - 1,
@@ -131,7 +140,7 @@ function along(row: Float32Array, dt: number, t: number, out: T.Vector3) {
 }
 /** The blade between two readings turns about its grip: a straight line from point to point would draw it in at the fastest of
  *  a swing, 4 cm on a sword. */
-function bladeAt({ grip, tip }: Reading["blades"][number], dt: number, t: number, from: T.Vector3, to: T.Vector3) {
+function bladeAt({ grip, tip }: Row, dt: number, t: number, from: T.Vector3, to: T.Vector3) {
   const last = grip.length / 3 - 1,
     f = Math.min(last, Math.max(0, t / dt)),
     i = Math.min(Math.max(0, last - 1), Math.floor(f)),
@@ -142,6 +151,12 @@ function bladeAt({ grip, tip }: Reading["blades"][number], dt: number, t: number
   const long = T.MathUtils.lerp(to.length(), w.length(), k);
   to.normalize().lerp(w.normalize(), k).setLength(long);
   return to.add(along(grip, dt, t, from));
+}
+
+/** Where the blade of a swing is, from the finer reading while it swings. */
+function swungAt(r: Reading, { from, to, blade, fine }: Swing, t: number, grip: T.Vector3, tip: T.Vector3) {
+  if (!fine || t < from || t > to) return bladeAt(r.blades[blade], r.dt, t, grip, tip);
+  return bladeAt(fine, (to - from) / (fine.grip.length / 3 - 1), t - from, grip, tip);
 }
 
 /** What the subject strikes with, each read in the world as it stands: the blade its clip names; else the fight's own weapon
@@ -194,10 +209,10 @@ function read(host: PlaceHost, clip: Clip, at: number, bone?: string): Reading {
     out: Reading = { clip, floor: host.at().y, dt, n, blades: strikes.map(() => ({ grip: row(), tip: row() })), hand: row(), toes: feet && [row(), row()], foot: 0, samples: [], swings: [] },
     a = new T.Vector3(),
     b = new T.Vector3();
+  const stand = (t: number) => (host.seek!(t), top?.updateMatrixWorld(true));
   for (let i = 0; i < n; i++) {
     // The last moment of a loop is its first.
-    host.seek!(Math.min(i * dt, clip.dur - 1e-4));
-    top?.updateMatrixWorld(true);
+    stand(Math.min(i * dt, clip.dur - 1e-4));
     strikes.forEach((s, k) => {
       s(a, b);
       a.toArray(out.blades[k].grip, i * 3);
@@ -219,9 +234,18 @@ function read(host: PlaceHost, clip: Clip, at: number, bone?: string): Reading {
     });
     out.samples.push({ t: i * dt, root: host.at().toArray(), feet: lowest });
   }
-  host.seek!(at);
-  top?.updateMatrixWorld(true);
   out.swings = swingsOf(out);
+  for (const s of clip.blade ? out.swings : []) {
+    const m = Math.ceil((s.to - s.from) * FINE) + 1;
+    s.fine = { grip: new Float32Array(m * 3), tip: new Float32Array(m * 3) };
+    for (let i = 0; i < m; i++) {
+      stand(Math.min(s.from + (i * (s.to - s.from)) / (m - 1), clip.dur - 1e-4));
+      strikes[s.blade](a, b);
+      a.toArray(s.fine.grip, i * 3);
+      b.toArray(s.fine.tip, i * 3);
+    }
+  }
+  stand(at);
   return out;
 }
 
@@ -230,6 +254,7 @@ interface Swing {
   to: number;
   blow: number;
   blade: number;
+  fine?: Row;
 }
 /** Of what comes in the clip, each at its second, that in the spans: with the second its span begins at, and as the how many-th
  *  of that span. An effect on a cut is the same each time the cut comes. */
@@ -311,9 +336,8 @@ function bladePlan(r: Reading, spans: Spans, preset: number, size: number, at: (
   return (tweak, seconds) =>
     swings.map(({ is: s, opens, nth }) => {
       const stroke = strokes[nth % strokes.length],
-        blade = r.blades[s.blade],
-        on = (t: number, share: number) => bladeAt(blade, r.dt, t, grip, tip).sub(grip).multiplyScalar(share).add(grip);
-      const long = bladeAt(blade, r.dt, s.blow, grip, tip).distanceTo(grip),
+        on = (t: number, share: number) => swungAt(r, s, t, grip, tip).sub(grip).multiplyScalar(share).add(grip);
+      const long = swungAt(r, s, s.blow, grip, tip).distanceTo(grip),
         k = (long / BLADE) * size * (tweak.scale ?? 1),
         // The blow falls when the clip's does; the swing itself may not begin before the effect does.
         begins = Math.min(s.blow - stroke.blow * seconds, s.from - 0.02 * seconds),
@@ -660,11 +684,13 @@ export function follower(entry: VendorEntry, host: PlaceHost, anchor: Anchor, wi
     /** The blade at a second of the clip: that of the swing it is in, or of the next. */
     blade: ((t, grip, tip) => {
       const r = reading,
-        b = r?.blades[(r.swings.find((s) => s.to >= t) ?? r.swings.at(-1))?.blade ?? 0];
-      if (!r || !b) return false;
+        s = r?.swings.find((s) => s.to >= t) ?? r?.swings.at(-1);
+      if (!r?.blades.length) return false;
       let ends = -Infinity;
       for (const [from, to] of within() ?? ALL) if (from <= t) ends = to;
-      bladeAt(b, r.dt, t < ends + FADES ? Math.min(t, ends) : t, grip, tip);
+      const at = t < ends + FADES ? Math.min(t, ends) : t;
+      if (s) swungAt(r, s, at, grip, tip);
+      else bladeAt(r.blades[0], r.dt, at, grip, tip);
       if (t >= ends + FADES) tip.sub(grip).setLength(HAIR).add(grip);
       return true;
     }) as Blade,
