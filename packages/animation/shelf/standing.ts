@@ -1,6 +1,6 @@
 // More ways to stand, each a loop.
 // words: list
-import type { Entry, Key, V3 } from "../text";
+import type { Arm, Entry, Key, Pose, V3 } from "../text";
 import { OURS, STAND } from "./stand";
 
 /** The eyes go first, the chest comes after them and the hips hardly at all; the weight goes over to the side away from there. */
@@ -23,6 +23,103 @@ const ABOUT: Key[] = [
   looks(6.2, [2, 2, 0], [-1.5, 3, 0], 0),
 ];
 
+/** On guard: a little aside, the knees soft, both hands open and ready before the chest. `on`: how far the weight is over the front
+ *  foot, `down`: how much deeper the knees give, `chest` and `eyes`: which way they look, `up`: how high each hand is over its place. */
+const guards = (t: number, on: number, down: number, chest: number, eyes: V3, up: readonly [L: number, R: number]): Key => {
+  const hand = (sg: number, at: V3): Arm => ({ from: "chest", at, elbow: [sg * 0.55, -0.9, -0.1], fingers: [0.25 - sg * 0.2, 0.62, 0.72], palm: [0.12 - sg * 0.6, -0.5, 0.6], curl: 0.26 });
+  return {
+    t,
+    pose: {
+      hips: [0.35 * on, -0.095 - down, on],
+      pelvis: [5 + 70 * on, -26 + 40 * on, 0],
+      chest: [7 - 45 * on, 6 + chest, 0],
+      head: [eyes[0] - 8, 20 - chest - 40 * on + eyes[1], eyes[2]],
+      L: hand(1, [0.27, 0.12 + up[0], 0.33]),
+      R: hand(-1, [-0.03, 0.03 + up[1], 0.27]),
+      l: { toe: [0.12, 0.29], yaw: 2 },
+      // The heel behind comes up as the weight goes forward.
+      r: { toe: [-0.17, -0.14], yaw: -46, pitch: 9 + 260 * on, knee: [-0.45, 0, 0.9] },
+    },
+  };
+};
+const GUARD: Key[] = [
+  guards(0, 0, 0, 0, [0, 0, 0], [0, 0]),
+  guards(0.75, 0.034, 0.01, 2, [0, 9, 0], [0.014, 0.004]),
+  guards(1.45, 0.042, 0.016, 8, [1, 31, 1], [0.02, 0.016]),
+  guards(2.2, 0.016, 0.004, 7, [0, 27, 1], [0.002, 0.022]),
+  guards(2.9, -0.02, -0.004, -1, [0, -5, 0], [-0.014, 0.004]),
+  guards(3.55, -0.032, 0.004, -8, [1, -30, -1], [-0.01, -0.014]),
+  // Something moved: down into the knees at once, the hands up, and slowly out of it again.
+  guards(3.85, -0.016, 0.042, -6, [3, -24, 0], [0.04, 0.036]),
+  guards(4.8, 0, 0, 0, [0, 0, 0], [0, 0]),
+];
+
+/** Tired on its feet: the back round, the arms dead, the breath all through it. `air`: how full the lungs are, `lean`: which leg
+ *  carries it, 1 the left one. */
+const wearies = (t: number, air: number, lean: number, head: V3): Key => {
+  const [tucked, bowed] = [-3 - air, 26 - 9 * air],
+    // Both arms hang straight down, whatever the back does.
+    ahead = 0.96 * Math.sin(((tucked + bowed + 5) * Math.PI) / 180),
+    aside = 0.19 + 0.02 * air,
+    hangs = (sg: number): Arm => ({
+      from: "shoulder", at: [sg * aside, -Math.sqrt(0.97 ** 2 - aside ** 2 - ahead ** 2), ahead], elbow: [sg * 0.28, -0.05, -0.95],
+      wrist: { roll: 4 + 4 * air, bend: [-10 - 3 * air, 0] }, curl: 0.34, lift: [-6 + 9 * air, 8 - 7 * air],
+    });
+  return {
+    t,
+    pose: {
+      hips: [0.062 * lean, -0.03 + 0.008 * air, -0.014],
+      pelvis: [tucked, -5 * lean, -6.5 * lean],
+      chest: [bowed, 5 * lean, 8.5 * lean],
+      head,
+      L: hangs(1),
+      R: hangs(-1),
+      l: { toe: [0.13, 0.08], yaw: 15 },
+      r: { toe: [-0.13, 0.15], yaw: -21 },
+    },
+  };
+};
+const WEARY: Key[] = [
+  wearies(0, -0.4, -0.75, [15, -4, 3]),
+  wearies(0.6, 0.6, -0.85, [9, -5, 3]),
+  wearies(1.75, -0.9, -0.7, [20, -3, 2]),
+  wearies(3, 0.6, 0, [9, 2, 0]),
+  wearies(4.15, -0.8, 0.75, [18, 6, -4]),
+  // A deep one, the head up with it, and all of it falls together again.
+  wearies(5.35, 1.6, 0.6, [-4, 4, -2]),
+  wearies(6.15, -1, 0.05, [21, -2, 0]),
+  wearies(7.2, -0.4, -0.75, [15, -4, 3]),
+];
+
+/** One hand in the other behind the back. */
+const BEHIND: Pick<Pose, "L" | "R"> = {
+  L: { from: "hips", at: [0.065, 0.075, -0.165], elbow: [0.8, 0, -0.65], fingers: [-0.86, -0.5, 0], palm: [0.1, 0, -1], curl: 0.3, behind: true },
+  R: { from: "hips", at: [-0.055, 0.105, -0.195], elbow: [-0.8, 0, -0.65], fingers: [0.86, -0.5, 0], palm: [-0.1, 0, -1], curl: 0.35, behind: true },
+};
+/** Upright and in no hurry. `on`: the weight before or behind the middle, `over`: to which leg, `tips`: how far the heels are up. */
+const waits = (t: number, on: number, over: number, chest: V3, head: V3, tips = 0): Key => ({
+  t,
+  pose: {
+    hips: [over, -0.008 + 0.0022 * tips, 0.002 + on], pelvis: [-45 * on, chest[1] * 0.25, -90 * over], chest, head, ...BEHIND,
+    l: { toe: [0.115, 0.13], yaw: 15, pitch: tips }, r: { toe: [-0.115, 0.11], yaw: -17, pitch: tips },
+  },
+});
+const HANDS_BACK: Key[] = [
+  waits(0, 0, 0.012, [-5, 0, -1], [3, 0, 0]),
+  waits(0.85, 0.008, 0.004, [-5.5, 1, 0], [2, 10, 0]),
+  waits(1.6, 0.008, -0.016, [-5, 7, 1], [0, 30, 2]),
+  waits(2.8, -0.004, -0.028, [-5, 9, 2], [3, 32, 3]),
+  waits(3.7, -0.016, -0.014, [-7, 1, 1], [6, 1, 0]),
+  // Up on the toes for a moment, and slowly down.
+  waits(4.4, 0.026, 0, [-6, -1, 0], [3, -5, 0], 13),
+  waits(5.3, 0.004, 0.018, [-5, -5, -1], [2, -17, -1]),
+  waits(6.2, -0.004, 0.026, [-5, -5, -2], [3, -18, -2]),
+  waits(7.2, 0, 0.012, [-5, 0, -1], [3, 0, 0]),
+];
+
 export const STANDING: readonly Entry[] = [
+  { id: "guard-1", name: { en: "On guard", vi: "Đứng cảnh giác" }, order: 15000, is: { keys: GUARD, loop: true }, from: OURS },
+  { id: "weary-1", name: { en: "Standing tired", vi: "Đứng mệt mỏi" }, order: 16000, is: { keys: WEARY, loop: true }, from: OURS },
+  { id: "hands-back-1", name: { en: "Standing, hands behind the back", vi: "Đứng chắp tay sau lưng" }, order: 17000, is: { keys: HANDS_BACK, loop: true }, from: OURS },
   { id: "look-about-1", name: { en: "Looking about", vi: "Nhìn quanh" }, order: 18000, is: { keys: ABOUT, loop: true }, from: OURS },
 ];
