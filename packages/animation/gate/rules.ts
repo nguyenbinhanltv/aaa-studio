@@ -102,7 +102,8 @@ export function aboutOf({ is, from }: Pick<Entry, "is" | "from">, { frames: _, .
     return { ...all, kind: gait ? (gait.run ? "run" : "walk") : "gesture" };
   }
   const poses = "pose" in is ? [is.pose] : is.keys.map(({ pose }) => pose),
-    flies = poses.some(({ l, r }, i) => l.ankle && r.ankle && i > 0);
+    // Whoever comes down to the floor has both feet off it for a moment too.
+    flies = runs(poses, ({ l, r }, i) => l.ankle && r.ankle && i > 0).some(([a, b]) => !poses.slice(a, b + 1).some(({ down }) => down));
   return { ...all, kind: "pose" in is ? "stand" : flies ? "jump" : "gesture", behind: SIDES.filter((s) => poses.some(({ L, R }) => (s === "left" ? L : R).behind)) };
 }
 /** The same of a recorded motion on another body (transfer.ts). */
