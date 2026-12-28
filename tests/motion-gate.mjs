@@ -96,6 +96,7 @@ for (const { id } of ALL) {
     if (made[name]) now[id].gate[name] = numbers(all[id].verdicts)
   }
   check(tags.length, `${id} has no tag, so no search by what it does finds it`)
+  check(!tags.includes('bows') || !tags.some((tag) => ['air', 'sits'].includes(tag)), `${id} is found as a bow: ${tags.join(', ')}`)
 }
 function table(name, { k, room, found }) {
   console.log(`\n${name}: leg ${(k * 0.767).toFixed(2)} m, arms out ${Math.round(room * 100)} cm`)
