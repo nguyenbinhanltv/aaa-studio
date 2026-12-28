@@ -1,6 +1,6 @@
 // A set of moves (docs/planning/motion-library.md, "Movesets, and playing them"), in Node: no browser, no build, no model file. The
 // package is bundled in memory by esbuild.
-//   node tests/motion-set.mjs            the check, under a minute
+//   node tests/motion-set.mjs            the check, about a minute
 //   node tests/motion-set.mjs --table    shows the worst numbers of every body
 // Proves, on the one-handed sword: the set is plain JSON and what is wrong in one is refused with a code and its place; a press 0.18
 // s early is kept and one 0.3 s early is not, one press gives one move and never two; each blow lands once at 30, 60 and 120 steps a
@@ -12,6 +12,10 @@
 // For the Studio: the chain worked out in steps is the chain in one go, it is as long on every body as the file beside the set says and
 // ends with nothing but the stance; a sword goes through a file and comes back within 1 mm and 0.1 degrees, and what the file says of it is
 // what is read off a character that plays; one frame put on the bones is the clip at that moment; after a warm-up no press solves anything.
+// A run is what somebody played, kept as what he pressed and when: played in pictures of 5 to 100 ms or in even ones, its clip has the
+// same moves, the same blows within a frame, each part where the machine has it, and ends where the run ended; a guard held longer than
+// its loop, hurt and win in it, nothing pressed, less than a frame, a minute that begins in the middle of a swing; ten minutes are
+// wound to their last one in one call, and the time that takes is written down.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { build } from 'esbuild'
@@ -393,6 +397,13 @@ let longest = ''
   {
     const quick = plays([[0.5, 'press', 'attack'], [0.504, 'press', 'hurt']], 2), { parts, leaves } = keeps('a cut broken off at once', { ...quick, run: quick.player.run, began: quick.player.laid.filter(({ move }) => move) }, figure, onFigure)
     check(quick.began.join() === 'slash,hurt' && parts.map(({ move }) => move ?? '-').join() === '-,hurt,-' && leaves.length === 1, `a cut that was never seen: ${parts.map(({ move }) => move ?? '-')}`)
+  }
+
+  // a minute that begins in the middle of a swing
+  {
+    const at = 46, { hits: [blow] } = known('sword-heavy-1'), leaves = Math.round(set.moves.heavy.leaves * FPS)
+    const { parts, motion, swings, leaves: left } = keeps('a minute from the middle of a cut', atControls(figure, onFigure, [[0.49, 'press', 'heavy'], [1.6, 'keys', 1, 1, false], [3, 'keys', 0, 0, false]], 60.5 + at / FPS, () => 1 / FPS), figure, onFigure)
+    check(JSON.stringify(parts[0]) === JSON.stringify({ motion: 'sword-heavy-1', move: 'heavy', from: 0, to: parts[1].from, at }) && motion.hits.join() === String(blow - at) && left.join() === String(leaves - at) && swings.length === 1 && swings[0][0] === 0, `a minute from frame ${at} of a cut: ${marks({ motion, parts: parts.slice(0, 2), swings, leaves: left })}`)
   }
 
   // a camera that turns slowly is no new way in every picture, and what is kept goes through JSON and onto another body

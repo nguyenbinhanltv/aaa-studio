@@ -42,8 +42,8 @@ const LONGEST = 60 * FPS,
   WINDS = 0.25;
 
 /** Which motion lies where in so many frames from the second `start` on, out of all that a machine has laid (`Player.laid`). A motion is
- *  moved to the nearest whole frame, so its first one is always found and its blow is where the chain says that it lands. One that
- *  was never seen for a frame is left out. */
+ *  moved to the nearest whole frame, so what lies on its first one is always found, and what lies on its blow where the chain says that
+ *  it lands. One that was never seen for a frame is left out. */
 export function partsOf(laid: readonly Laid[], start: number, frames: number, motionOf: (id: string) => Motion): Part[] {
   const begins = ({ at }: Laid) => Math.round((at - start) * FPS),
     parts = laid.flatMap(({ motion, move, frame }, i): Part[] => {

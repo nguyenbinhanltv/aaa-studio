@@ -531,7 +531,8 @@ export class Player {
     }
     return now;
   }
-  /** The body as it stands now, in the axes of the floor. */
+  /** The body as it stands now, in the axes of the floor. This and `now` each work the posture out: together a tenth of a millisecond
+   *  in a blend, a fiftieth without one, so they share nothing. A step that lays a motion takes some milliseconds, once. */
   frame(): Frame {
     const [only, more] = this.layers,
       frame = this.frameOf(only);
