@@ -56,7 +56,7 @@ const feet = (left: number, right: number, l: number, r = l): Pick<Pose, "l" | "
 const ROLLS: { l: Leg; r: Leg } = { l: { ...STAND.l, pitch: 41, knee: [-0.62, 0, 0.8] }, r: { ankle: [-0.085, 0.085, -0.06], yaw: 62, pitch: 12, tip: 44, knee: SEAT.r.knee } };
 
 /** Deep on the toes, the right hand on the floor. */
-const SQUAT: Pose = { ...STAND, hips: [-0.188, -0.69, -0.175], pelvis: [26, -39, 20], chest: [20, -8, 17], head: [-6, -11, -13], ...feet(42, 46, -0.38, -0.58), L: thigh(), R: PROP };
+const SQUAT: Pose = { ...STAND, hips: [-0.188, -0.69, -0.175], pelvis: [26, -39, 20], chest: [20, -8, 17], head: [-6, -11, -13], ...feet(47, 40, -0.38, -0.58), L: thigh(), R: PROP };
 /** On its left foot and that hand, the right foot over its edge. */
 const TIPPED: Pose = { ...SQUAT, hips: [-0.2, -0.697, -0.19], pelvis: [21, -40, 20], chest: [21, -4, 21], head: [-7, -6, -14], ...ROLLS };
 
@@ -65,9 +65,9 @@ const SITS: Key[] = [
   // The eyes look for the place on the floor first.
   { t: 0.35, pose: { ...STAND, hips: [-0.005, -0.06, -0.045], pelvis: [12, -11, 0], chest: [6, -5, 1], head: [12, -15, 0], ...feet(0, 0, -0.08), L: hangs([0.12, -0.86, 0.34], -10, 4, 0.24), R: hangs([-0.32, -0.88, 0.04], -14, 8, 0.2) } },
   { t: 0.62, pose: { ...STAND, hips: [-0.022, -0.235, -0.089], pelvis: [22, -18, 2], chest: [11, -8, 3], head: [7, -18, -1], ...feet(6, 8, -0.27, -0.19), L: { ...thigh(), at: [0.05, 0.19, -0.1], rest: undefined }, R: hangs([-0.374, -0.866, 0], -14, 8, 0.2) } },
-  { t: 0.75, pose: { ...STAND, hips: [-0.03, -0.32, -0.11], pelvis: [27, -22, 3], chest: [13, -9, 4], head: [5, -20, -1], ...feet(13, 17, -0.36, -0.24), L: thigh(), R: hangs([-0.4, -0.86, -0.02], -14, 30, 0.14) } },
-  { t: 1.05, pose: { ...STAND, hips: [-0.075, -0.52, -0.14], pelvis: [29, -30, 8], chest: [17, -11, 11], head: [-1, -17, -6], ...feet(30, 34, -0.54, -0.42), L: thigh(), R: reaching(-0.45, 0.22, -0.2) } },
-  { t: 1.24, pose: { ...STAND, hips: [-0.13, -0.615, -0.16], pelvis: [30, -36, 13], chest: [20, -10, 15], head: [-4, -14, -10], ...feet(37, 41, -0.4, -0.55), L: thigh(), R: reaching(-0.455, 0.12, -0.21) } },
+  { t: 0.75, pose: { ...STAND, hips: [-0.03, -0.32, -0.11], pelvis: [27, -22, 3], chest: [13, -9, 4], head: [5, -20, -1], ...feet(13, 17, -0.36, -0.24), L: thigh(-0.08), R: hangs([-0.4, -0.86, -0.02], -14, 30, 0.14) } },
+  { t: 1.05, pose: { ...STAND, hips: [-0.075, -0.52, -0.14], pelvis: [29, -30, 8], chest: [17, -11, 11], head: [-1, -17, -6], ...feet(30, 34, -0.54, -0.42), L: thigh(-0.08), R: reaching(-0.45, 0.22, -0.2) } },
+  { t: 1.24, pose: { ...STAND, hips: [-0.13, -0.615, -0.16], pelvis: [30, -36, 13], chest: [20, -10, 15], head: [-4, -14, -10], ...feet(42, 36, -0.4, -0.55), L: thigh(-0.08), R: reaching(-0.455, 0.12, -0.21) } },
   // The hand is on the floor before a foot leaves it.
   { t: 1.42, pose: SQUAT },
   { t: 1.6, pose: TIPPED },
@@ -87,8 +87,8 @@ const RISES: Key[] = [
   { t: 0.84, pose: { ...TIPPED, hips: [-0.2, -0.695, -0.19], pelvis: [21, -40, 20.5], chest: [21, -4, 17], head: [-5, -8, -13], L: thigh(-0.08) } },
   // Both feet are under the body, and the weight comes forward over them before the hand lets go. The other one leans on the knee.
   { t: 1.08, pose: { ...SQUAT, hips: [-0.194, -0.685, -0.175], pelvis: [29, -37, 21.5], chest: [23, -8, 16], head: [-8, -10, -12], L: thigh(-0.05) } },
-  { t: 1.3, pose: { ...SQUAT, hips: [-0.165, -0.68, -0.155], pelvis: [36, -33, 19], chest: [23, -9, 19], head: [-11, -8, -13], ...feet(38, 42, -0.38, -0.56), L: thigh(-0.02) } },
-  { t: 1.5, pose: { ...STAND, hips: [-0.085, -0.53, -0.115], pelvis: [38, -25, 9], chest: [19, -8, 9], head: [-12, -6, -6], ...feet(29, 34, -0.4, -0.36), L: thigh(-0.04), R: reaching(-0.4, 0.2, -0.02) } },
+  { t: 1.3, pose: { ...SQUAT, hips: [-0.165, -0.68, -0.155], pelvis: [36, -33, 19], chest: [23, -9, 19], head: [-11, -8, -13], ...feet(43, 36, -0.38, -0.56), L: thigh(-0.02) } },
+  { t: 1.5, pose: { ...STAND, hips: [-0.085, -0.53, -0.115], pelvis: [35, -25, 9], chest: [19, -8, 9], head: [-12, -6, -6], ...feet(29, 34, -0.4, -0.36), L: thigh(-0.04), R: reaching(-0.4, 0.2, -0.02) } },
   { t: 1.8, pose: { ...STAND, hips: [-0.04, -0.3, -0.09], pelvis: [34, -17, 3], chest: [15, -5, 4], head: [-11, -3, -2], ...feet(11, 15, -0.24), L: thigh(), R: hangs([-0.3, -0.88, 0.14], -12, 14, 0.2) } },
   { t: 2.25, pose: { ...STAND, hips: [-0.004, -0.075, -0.028], pelvis: [13, -8, 0], chest: [8, -1, 0], head: [2, 0, 0], ...feet(0, 0, 0.02, -0.09), L: hangs([0.17, -0.88, 0.22], -12, 6, 0.24), R: hangs([-0.23, -0.92, 0.12], -12, 6, 0.2) } },
   { t: 2.9, pose: STOOD },

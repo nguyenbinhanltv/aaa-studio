@@ -9,7 +9,7 @@
 // cards, read on the clip as it plays; the
 // arithmetic the rules read the skin by is what three.js draws, within 0.1 mm; a broken example of each rule fails that
 // rule, and what cannot be read fails too; a character is read alike when it was turned and moved, when its clothes took the
-// place of its skin, when they have few faces, and when it holds something; what a text may say though
+// place of its skin, when they have few faces, when it has no toe bones, and when it holds something; what a text may say though
 // no entry says it yet is solved right, and one that nobody can solve says why; hands lie on the skin and the clothes they should
 // touch, and whoever sits, kneels or leans is on seat, floor or wall; each of the five bodies shows the faults its shoes and clothes were made for, when
 // a foot is held at its toe joint and the arms get no room; the numbers and the places of hands, feet, hips and head and
@@ -146,7 +146,7 @@ const walk = BASE.find((e) => e.as === 'walk')
 const sits = BASE.find((e) => e.id === 'sit-down-1')
 const same = (what, odd, plain, off) => check(Object.entries(plain).every(([k, x]) => Math.abs(odd[k] - x) <= off), `${what}: ${JSON.stringify(odd)}, else ${JSON.stringify(plain)}`)
 const readOf = (body) => ({ leg: body.k, room: body.room, heel: Math.min(...body.soles.left.map((s) => s.at.z)), tip: Math.max(...body.soles.left.map((s) => s.at.z)) })
-const passes = (what, body) => { for (const e of [walk, sits]) for (const v of gate.tried(e, body).verdicts) check(v.ok, `${e.id} of ${what}: ${told(v)}`) }
+const passes = (what, body, entries = [walk, sits]) => { for (const e of entries) for (const v of gate.tried(e, body).verdicts) check(v.ok, `${e.id} of ${what}: ${told(v)}`) }
 for (const name of ['stiff', 'coat']) {
   const body = gate.dressed(gate.ODD.moved(BODIES[name]()))
   same(`${name}, turned and moved before it is read`, readOf(body), readOf(bodies[name]), 1e-6)
@@ -162,6 +162,8 @@ const coarse = gate.dressed(gate.coarse())
 // Straight from ring to ring it is narrower than the fine one.
 check(coarse.room > 0.06, `the arms beside a coat of large faces hang out ${coarse.room} m, ${bodies.coat.room} m beside the fine one`)
 passes('a coat of large faces', coarse)
+// Many files have no toe bones. Then the foot is one piece, and its heel comes up higher where somebody squats.
+for (const name of ['small', 'coat']) passes(`${name}, without toe bones`, gate.dressed(gate.ODD.toeless(BODIES[name]())), [walk, sits, ...BASE.filter((e) => /^floor-(down|up)/.test(e.id))])
 
 // ---- what a text may say though none of the shelves says it yet
 const poseOf = (id) => ALL.find((e) => e.id === id).is.pose
