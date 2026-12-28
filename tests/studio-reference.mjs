@@ -785,6 +785,7 @@ try {
     await agents.click()
     await until({ agents: true })
     await settled()
+    const place = (r) => r.item + ' ' + r.clip, had = (await kept()).map(place)
     await v(() => window.__studio.choose('figure'))
     await page.waitForFunction(() => window.__studio.state().item === 'figure')
     await until({ loaded: false })
@@ -792,7 +793,7 @@ try {
     await page.waitForFunction((id) => window.__studio.tl.list().some((c) => c.name === id), OWN, { timeout: 30000 })
     await v((id) => window.__studio.commands.run('clip.play', id), OWN)
     await until({ loaded: true, picture: true, name: 'cao.jpg', kept: true, agents: false })
-    same([await marked(), (await kept()).map((r) => [r.item === 'figure' ? r.clip : r.item === item, r.agents]).sort()], [[OWN], [[OWN, false], [true, true]].sort()], 'picture: beside the motion that was written after it')
+    same([await marked(), (await kept()).filter((r) => !had.includes(place(r))).map((r) => [place(r), r.agents]), (await keptHere()).map((r) => r.agents)], [[OWN], [['figure ' + OWN, false]], [true]], 'picture: beside the motion that was written after it')
     if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'picture-figure.png') })
     say('picture: beside the motion that an agent wrote after it')
 
