@@ -96,7 +96,8 @@ const apart = (a, b, bone, further) =>
     return Math.hypot(at.x - left - x, at.y - y, at.z - ahead - z)
   }))
 /** A stop ends where the shoe that landed takes it: written for a longer foot it goes on for longer, but its recording goes as far as it
- *  went on the figure, by the leg. That much lies between the two in each frame, and hips and head are compared without it. */
+ *  went on the figure, by the leg. That much lies between the two in each frame, and hips and head are compared without it. Nothing else
+ *  has a way that depends on the shoe. */
 const furtherOn = (body, motion, text) => motion.way?.map((far, i) => [0, 1].map((c) => (far[c] * body.k) / figure.k - text.way[i][c]))
 for (const { id } of BASE) {
   const { motion, recorded } = on('figure', id)
@@ -105,7 +106,7 @@ for (const { id } of BASE) {
     for (const v of verdicts) check(v.ok, `${id} of the figure on ${name}: ${told(v)}`)
     check(here.frames.length === motion.frames.length, `${id} has ${here.frames.length - 1} frames on ${name}, ${motion.frames.length - 1} on the figure`)
     const text = gate.motionOf(entry(id).is, body)
-    const further = furtherOn(body, motion, text), [hips, head] = ['hips', 'head'].map((bone) => apart(here, text, bone, further))
+    const further = 'stop' in entry(id).is ? furtherOn(body, motion, text) : undefined, [hips, head] = ['hips', 'head'].map((bone) => apart(here, text, bone, further))
     const [hands, feet] = ['Hand', 'Foot'].map((limb) => Math.max(...['left', 'right'].map((side) => apart(here, text, side + limb))))
     show(id.padEnd(11), name.padEnd(7), `hips ${hips.toFixed(1)} head ${head.toFixed(1)} hands ${hands.toFixed(1)} feet ${feet.toFixed(1)} cm beside the text`)
     // The clothes of each body hold the arms out, and wide shoes stand wider.
@@ -145,8 +146,8 @@ for (const name of ['stiff', 'small', 'coat']) {
 // ---- a motion as a file
 const { recorded } = on('figure', 'walk-1')
 const notes = { rights: { scope: 'local-test', author: 'Nguyễn An', source: 'https://example.com/walk', licence: 'CC BY 4.0' }, of: { clip: 'walk', sha256: 'a1'.repeat(32) }, inPlace: true, sword: { hand: 'right', at: [0.05, -0.02, 0.01], turn: [0, 0.6, 0, 0.8], drawn: [[3, 40]] } }
-const says = ({ loop, speed, stands, rests, hilts, own }) => ({ loop, speed, stands, rests, hilts, own })
-for (const id of ['walk-1', 'jump-1', 'seated-1']) {
+const says = ({ loop, speed, aside, stands, down, rests, hilts, own }) => ({ loop, speed, aside, stands, down, rests, hilts, own })
+for (const id of ['walk-1', 'jump-1', 'seated-1', 'side-left-1', 'kneeling-1']) {
   const { motion, recorded } = on('figure', id), file = gate.fileOf(recorded, notes), opened = gate.openMotion(file)
   if (opened.refused) { check(false, `${id}: its own file is refused, ${opened.refused}`); continue }
   const seconds = (recorded.frames.length - 1) / 60, turns = gate.turnsApart(opened.recorded.frames, recorded.frames), others = gate.turnsApart(await gate.readByOthers(file), recorded.frames)
@@ -161,6 +162,20 @@ for (const id of ['walk-1', 'jump-1', 'seated-1']) {
   check(!straight.refused && gate.turnsApart(straight.recorded.frames, motion.frames).much < 0.3, `${id}: straight from its body it comes back another way`)
   assert.deepEqual([straight.recorded.stands, straight.recorded.rests], [motion.stands, motion.rests])
   for (const v of gate.given(opened.recorded, bodies.coat).verdicts) check(v.ok, `${id} from its file on coat: ${told(v)}`)
+}
+// Whatever a motion of the library ends with, also with the frame in which a foot lands, it is given from the file the Studio writes of it.
+for (const { id, is } of BASE) {
+  const opened = gate.openMotion(gate.fileOf(gate.recordingOf(gate.motionOf(is, figure), figure), notes))
+  if (opened.refused) { check(false, `${id}: its file is refused, ${opened.refused}`); continue }
+  let verdicts = []
+  try { verdicts = gate.given(opened.recorded, bodies.coat).verdicts } catch (error) { check(false, `${id} from its file cannot be given: ${error.message}`) }
+  for (const v of verdicts) check(v.ok, `${id} straight from its body, from its file on coat: ${told(v)}`)
+}
+// Knees that come down in the last frame of a loop stay down over its seam.
+{
+  const { recorded } = on('figure', 'kneeling-1'), n = recorded.frames.length - 1
+  for (const down of [[[n, n]], [[0, 10], [n, n]], [[0, n - 40], [n, n]]])
+    try { for (const v of gate.given({ ...recorded, down }, bodies.coat).verdicts) check(v.ok, `kneeling-1, down in ${JSON.stringify(down)}: ${told(v)}`) } catch (error) { check(false, `kneeling-1, down in ${JSON.stringify(down)}, cannot be given: ${error.message}`) }
 }
 assert.deepEqual(gate.SCOPES.flatMap((a) => gate.SCOPES.map((b) => gate.stricter(a, b))), ['private', 'private', 'private', 'private', 'local-test', 'local-test', 'private', 'local-test', 'redistributable'])
 

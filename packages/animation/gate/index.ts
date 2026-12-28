@@ -18,7 +18,7 @@ import { aboutOf, judge, LATER, LIMITS, play, type About, type Rule, type Verdic
 
 /** The shelves, by the name of the file that keeps their numbers. */
 export const SHELVES = { base: BASE, poses: POSES };
-export { BODIES, coarse, figure, GROUPS, ODD, fileRig, LATER, LIMITS, TAGS, tagsOf };
+export { BODIES, coarse, figure, GROUPS, motionOf, ODD, fileRig, LATER, LIMITS, TAGS, tagsOf };
 
 /** A character read and dressed, as the Studio does it when one comes on stage. */
 export function dressed(rig: Rig): Body {

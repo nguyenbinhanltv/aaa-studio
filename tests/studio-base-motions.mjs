@@ -22,7 +22,7 @@
 //   works     a link to a frame, a note on a frame, the search box, Ctrl+K, clay, a part put away, an agent's list, frame,
 //             picture and faults; the view a project opens on, also one saved before there were these motions
 //   eyes      blinks and looks come from the frame alone: held, gone past and played, in a film and in a picture. What the Rig
-//             tab sets on the face stays while it is set. A run has none
+//             tab sets on the face stays while it is set. A run has none, and a longer loop has them spread over it
 //   hair      hair that would hang through the floor lies on it
 //   versions  a character finished in the workshop stands too. An effect on frame 20 of Run is there after a reload and plays
 //             at the same moment on another body, and on its next version, which has longer legs
@@ -238,7 +238,10 @@ try {
         // The camera and the stage's floor go with all of it, and stay with In place. How the hips sway is the same in both.
         assert.ok(far(spot.root) < 1e-6 && free.root.every((p, f) => apart(p, free.root[0].map((x, i) => x + taken[f][i])) < 1e-6), `${when}: the camera does not go with it`)
         assert.ok(free.hips.every((p, f) => apart(p, spot.hips[f].map((x, i) => x + taken[f][i])) < 1e-6) && (!way || far(spot.hips) > 0.002), `${when}: In place takes the sway of the hips`)
-        told[clip] = [k.slide, s.slide, ...end.map((x) => +x.toFixed(2))]
+        // Else it would still go a part of its way there, and slide back in the last frame.
+        const strays = far(spot.hips)
+        if (way) assert.ok(strays < 0.12, `${when}: in place the hips still go ${strays.toFixed(3)} m`)
+        told[clip] = [k.slide, s.slide, +(strays * 100).toFixed(1), ...end.map((x) => +x.toFixed(2))]
       }
       if (body === 'sample') {
         // When each foot stands, under the bar and in the timeline.
@@ -248,7 +251,7 @@ try {
         const marks = await p.evaluate(() => [...document.querySelectorAll('#studio [data-tick="foot"]')].map((m) => [m.dataset.foot, m.title.split(' · ')[0], m.getBoundingClientRect().width > 5]))
         same(marks, [['0', 'Chân trái chạm đất', true], ['1', 'Chân phải chạm đất', true], ['1', 'Chân phải chạm đất', true]], 'the lines under the bar: the right foot stands over the seam')
       }
-      say(`feet, ${body} (mm with In place off, on; metres to its left, ahead):`, JSON.stringify(told))
+      say(`feet, ${body} (mm with In place off, on; cm the hips go in place; metres to its left, ahead):`, JSON.stringify(told))
       await p.close()
     }
   }
@@ -286,7 +289,7 @@ try {
       return { at, dur: row.dur, floor: [[mid.x - 2.4 * x, mid.x + 2.4 * x], [mid.z - 2.4 * y, mid.z + 2.4 * y]], slides, travel, clip: S.tl.clip }
     }, [clip, still])
     const told = {}
-    for (const id of [WALK, 'side-left-1', 'start-1', 'hop-1', 'turn-left-1']) {
+    for (const id of [WALK, 'back-1', 'side-left-1', 'start-1', 'hop-1', 'hop-back-1', 'turn-left-1']) {
       const e = SHELF.find((e) => e.id === id), free = await reads(id, false), spot = await reads(id, true), gone = ({ at }, what) => [0, 2].map((i) => at.at(-1)[what][i] - at[0][what][i]), way = gone(free, 'root'), far = Math.hypot(...way), rounds = 'gait' in e.is ? 3 : 1
       assert.ok(wayOf(e) ? far > 0.1 : far === 0, `${id} goes ${way}`)
       // The camera and the floor of the stage, which follows in steps of a quarter of a metre.
@@ -581,6 +584,16 @@ try {
     await p.evaluate((c) => window.__studio.tl.pick(c), RUN)
     same(await p.evaluate(() => { const out = new Set(); for (let f = 0; f < 40; f++) window.__studio.tl.seek(f / 60), out.add(window.__read.eyes().shut); return [...out] }), [0], 'a run is too short to blink in')
     await p.close()
+
+    // A loop by keys that goes on for longer is as alive, and none of it is cut off at the seam.
+    const kneels = await open(`ws=animation&item=${item}&clip=kneeling-1&t=0.1`)
+    await standing(kneels, item)
+    await plays(kneels, 'kneeling-1')
+    const knelt = await kneels.evaluate(() => { const S = window.__studio, n = Math.round(S.tl.list().find((c) => c.name === 'kneeling-1').dur * 60); return Array.from({ length: n }, (_, f) => (S.tl.seek(f / 60), window.__read.eyes())) }), falls = knelt.flatMap((e, f) => (e.shut && !knelt[f - 1]?.shut ? [f] : []))
+    assert.ok(falls.length === 3 && falls.every((f) => knelt.slice(f, f + 12).some((e) => e.shut === 1) && knelt[f + 24].shut === 0), `kneeling it blinks at ${falls}`)
+    assert.ok(knelt.some((e) => e.left > 1) && knelt.some((e) => e.left < -1), 'kneeling it looks to both sides')
+    same([knelt[0], knelt.at(-1)].map(({ shut, up, left }) => [shut, up, left]), [[0, 0, 0], [0, 0, 0]], 'and begins and ends looking ahead')
+    await kneels.close()
 
     // A film and a picture of one frame: the picture of half a blink is that frame of the film and none beside it.
     const { page, close } = await F.open(`ws=animation&item=${item}&clip=${STAND}&t=0.1&shot=portrait`)
