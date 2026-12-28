@@ -127,6 +127,8 @@ export interface Gait {
   bent?: number;
   /** How far the hands trail behind the swing of a loose wrist, degrees. */
   loose?: number;
+  /** How the hands are held, over the way they hang by themselves. */
+  hands?: Wrist;
 }
 
 /** A pose held as a loop that breathes. `sway`: how much the weight goes over from one leg to the other, 1 as in standing. */

@@ -153,7 +153,7 @@ export function gaitOf(g: Gait, body: Body): (phase: number) => Pose {
           curl: 0.62,
         };
       const hangs = g.hang ? 1 : 0,
-        { bent = 0, loose = 0 } = g,
+        { bent = 0, loose = 0, hands: { roll, bend } = { roll: 0, bend: [0, 0] } } = g,
         // Out of the way of a leg that goes to the side.
         open = way ? sg * 0.035 * (1 + apart(ph, 0.02)) : 0,
         // The hand comes after its arm.
@@ -163,7 +163,7 @@ export function gaitOf(g: Gait, body: Body): (phase: number) => Pose {
         from: "shoulder",
         at: [sg * to(0.224 - 0.046 * f, 0.2 - 0.05 * f) + open, to(-0.94 + 0.03 * f * f, -0.6 + 0.08 * f), to(0.09 + 0.236 * swing + 0.03 * f + 0.15 * hangs, 0.4 + 0.2 * swing)],
         elbow: [sg * to(0.35, 0.5), to(-0.12, -0.7), to(-1, -0.75)],
-        wrist: { roll: to(-14 + 6 * f, -6), bend: [to(-4 - 8 * f, 6), late] },
+        wrist: { roll: to(-14 + 6 * f, -6) + roll, bend: [to(-4 - 8 * f, 6) + bend[0], late + bend[1]] },
         curl: to(0.26, 0.22),
       };
     };
