@@ -1,7 +1,6 @@
 // What an agent changes in a project (changes.ts): only when the user lets it, one thing at a time, on the newest
 // document, each set undone again; and what its key never opens.
 import '../../../tests/lib/tmp.mjs'
-import { vrma } from '../../../tests/lib/vrma.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempDisposableSync, readFileSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
@@ -15,9 +14,11 @@ import { demoId } from '../editor.ts'
 import { idOf } from '../reference-kinds.ts'
 import { changeReference, references, takeReference } from '../references.ts'
 import { start } from '../server.ts'
-import { glb as glbOf } from '../../../tests/lib/clip-glb.mjs'
 
-const { png } = (await import(new URL('../../../tests/lib/avatar-sample.mjs', import.meta.url).href)) as { png(w: number, h: number): Buffer }
+const lib = (name: string) => import(new URL(`../../../tests/lib/${name}.mjs`, import.meta.url).href)
+const { png } = (await lib('avatar-sample')) as { png(w: number, h: number): Buffer }
+const { vrma } = (await lib('vrma')) as { vrma(of?: { seconds?: number }): Buffer }
+const { glb: glbOf } = (await lib('clip-glb')) as { glb(json: object, bin: Buffer): Buffer }
 const glb = readFileSync(new URL('../../../tests/fixtures/projects/minimal/content/triangle.glb', import.meta.url))
 const skill = { schema: 'vesper-skill-preset', version: 1, source: 'game:crane:drop', seed: 7, ramp: [[0, 1], [1, 1]], layers: { shake: { on: true, gain: 0.5 } } }
 
