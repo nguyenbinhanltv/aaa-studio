@@ -2,7 +2,7 @@
 // begin at that frame of each part that shows the cut. On harbour, a build served by vite preview, a temporary AAA_HOME, headless
 // Chrome with --mute-audio; the body is made from packages/avatar/sample-vrm.mjs. Every frame of the chain is read from
 // packages/animation/shelf/sword-set.json, so other numbers there need none here.
-//   node tests/studio-chain.mjs <buildDir> [starts|blade|effects|sounds|six]
+//   node tests/studio-chain.mjs <buildDir> [starts|blade|effects|place|over|sounds|six]
 //   starts   in Node: each frame of each cut is found in the chain where its part shows it, once, and none where the cut was
 //            left before; the stance, which stands twice, twice; on its own clip and on every clip as before; a row is one start
 //   blade    in Node: the chain worked out on the grey figure with the grey sword in its hand: a trail laid on the first cut goes
@@ -11,6 +11,10 @@
 //            the clip going at that speed, while the set is only tried and once it is kept; moved on the cut it is moved in the chain; its row there stays where
 //            it is, Delete says why and takes nothing out, Enter opens it; one on the chain itself is moved as ever; every
 //            moment from which a cut may be left has its mark
+//   place    a spark that nobody gave a place stands at the tip of the blade on its cut, also when another effect was moved while a
+//            clip without a sword played
+//   over     with Loop off, once the clip has run out: a spark at the tip of the blade stays at the tip, and the trail of the last
+//            cut goes on for as long as on the cut alone
 //   sounds   the same for a sound, by the clock of the mixer; one on the stance sounds each time the stance comes
 //   six      six effects on each of the three cuts: all eighteen are built, and what a picture of that costs is said
 // No page error, no request off this machine.
@@ -20,7 +24,7 @@ import { readFileSync } from 'node:fs'
 import { demoURL } from './lib/demo-url.mjs'
 import { buildDir, launch } from './lib/studio-page.mjs'
 
-const PARTS = ['starts', 'blade', 'effects', 'sounds', 'six']
+const PARTS = ['starts', 'blade', 'effects', 'place', 'over', 'sounds', 'six']
 const outDir = buildDir(`node tests/studio-chain.mjs <buildDir> [${PARTS.join('|')}]`, true)
 const part = process.argv[3], does = (name) => !part || part === name
 if (part && !PARTS.includes(part)) throw Error('unknown part ' + part)
@@ -104,7 +108,7 @@ if (does('starts') || does('blade')) {
   }
 }
 
-if (['effects', 'sounds', 'six'].some(does)) {
+if (['effects', 'place', 'over', 'sounds', 'six'].some(does)) {
   const { localEditor } = await import('../apps/api/editor.ts')
   const { sampleVRM } = await import('../packages/avatar/sample-vrm.mjs')
   const { state, revision } = await localEditor()
@@ -122,6 +126,7 @@ if (['effects', 'sounds', 'six'].some(does)) {
     page.on('pageerror', (e) => errors.push(e.message))
     page.on('request', (r) => /^https?:/.test(r.url()) && !r.url().startsWith(base) && errors.push('asked for ' + r.url()))
     await page.addInitScript(ears)
+    await page.addInitScript(eyes)
     await page.goto(demoURL(`${base}?ws=animation&item=${BODY}`))
     await page.waitForFunction(() => window.__studio?.ready && document.querySelector('canvas[data-ready]'), null, { timeout: 60000 })
     await page.evaluate(() => window.__studio.ready)
@@ -173,6 +178,16 @@ if (['effects', 'sounds', 'six'].some(does)) {
     assert(Math.abs(goes / speed - 1) < 0.1, `the clip goes at ${goes.toFixed(3)} of its speed, not at ${speed}`)
     return { starts, clock, seen, begun }
   }
+  /** Play the clip once with Loop off, and for so many seconds more: what each picture shows (eyes). */
+  const once = (p, from, more) => p.evaluate(async ([from, more]) => {
+    const s = window.__studio, out = [], { dur } = s.now()
+    if (s.snapshot().loop) s.commands.run('play.loop')
+    s.tl.seek(from)
+    s.tl.stop(false)
+    for (const end = performance.now() + 1000 * (dur - from + more); performance.now() < end; ) out.push(await window.__look())
+    s.commands.run('play.loop')
+    return out
+  }, [from, more])
   const middle = (list) => [...list].sort((a, b) => a - b)[list.length >> 1]
   try {
     if (does('effects')) {
@@ -248,6 +263,47 @@ if (['effects', 'sounds', 'six'].some(does)) {
       same(await rows(p, 'effect'), [], 'effects: the rows of another clip')
       await p.context().close()
       say('effects')
+    }
+
+    if (does('place')) {
+      const SPARK = 'dddd0001', OTHER = 'dddd0002', CLASH = 'eteru-weapon-clash'
+      const p = await open({ [OTHER]: on(CLASH, 'walk', 0, { anchor: 'pos' }), [SPARK]: on(CLASH, CUT, 10) })
+      const far = async () => (await into(p, SPARK, 12), (await p.evaluate(() => window.__look())).effects[SPARK].grip)
+      await keeps(p, CUT)
+      await shows(p, CUT)
+      const first = await far()
+      await shows(p, 'walk')
+      await bar(p, OTHER).focus()
+      await p.keyboard.press('ArrowRight')
+      same((await placed(p, OTHER)).frame, 1, 'place: the other one was not moved')
+      await shows(p, CUT)
+      const then = await far()
+      say(`place: the spark is ${first.toFixed(2)} m from the grip, and ${then.toFixed(2)} m once another was moved on walk`)
+      assert(first > 0.5 && Math.abs(then - first) < 0.01, 'place: the spark is not at the tip of the blade')
+      // Its card in the library is for the one that plays, not for the first of the project.
+      await keeps(p, SET)
+      await shows(p, SET)
+      await run(p, 'ws.show', 'library')
+      await p.waitForFunction(() => window.__studio.vfx.library())
+      await run(p, 'lib.pick', CLASH)
+      same(await p.evaluate(() => window.__studio.vfx.library().placed()?.placement ?? null), SPARK, 'place: the card of the spark in the library')
+      await p.context().close()
+    }
+
+    if (does('over')) {
+      const TIP = 'cccc0001', TRAIL = 'cccc0002', { motion: THRUST, from } = cuts[2]
+      const p = await open({ [TIP]: on('eteru-weapon-clash', THRUST, 55, { anchor: 'tip' }), [TRAIL]: on('eteru-spear-wedge-iron', THRUST, 0, { anchor: 'clip' }) })
+      await tries(p, THRUST)
+      const seen = (await once(p, 50 / FPS, 1)).filter((x) => x.effects[TIP].shown), ends = [false, true].map((over) => seen.filter((x) => x.over === over).map((x) => x.effects[TIP].grip))
+      say(`over: the spark is ${ends.map((far) => `${Math.min(...far).toFixed(2)} to ${Math.max(...far).toFixed(2)} m`).join(' from the grip while the cut plays, ')} once it has run out`)
+      assert(ends.every((far) => far.length > 2 && far.every((x) => x > 0.5)), 'over: the spark leaves the tip of the blade when the cut has run out')
+      // The last second of the clip, counted on after its end, at which something of the trail is drawn.
+      const goes = async () => Math.max(...(await once(p, 0, 2.2)).filter((x) => x.effects[TRAIL].draws).map((x) => x.effects[TRAIL].seconds)), alone = await goes()
+      await tries(p, SET)
+      const chained = (await goes()) - from / FPS
+      say(`over: the trail of ${THRUST} is drawn until ${alone.toFixed(2)} s on the cut and ${chained.toFixed(2)} s after its part began in the chain`)
+      assert(alone > 1.5 && chained > alone - 0.15, 'over: the trail of the last cut goes when the chain has run out')
+      await p.context().close()
     }
 
     if (does('sounds')) {
@@ -328,6 +384,25 @@ if (['effects', 'sounds', 'six'].some(does)) {
       const none = await cost()
       say(`six: ${many.most} of 18 are drawn at once; ${many.script.toFixed(2)} ms of script a picture (${many.pictures} pictures), ${none.script.toFixed(2)} ms with none of them (${none.pictures} pictures)`)
       assert(many.most >= 6, 'six: they are not drawn')
+      // An effect's own clip on the bar is none of the character's, whose list is long: it is not gone through in each picture to
+      // find that out. Each time it is, what the character was given is read.
+      const reads = () => p.evaluate(async () => {
+        const { getItem } = Storage.prototype
+        let n = 0
+        Storage.prototype.getItem = function (key) { return key.includes('motion_given') && n++, getItem.call(this, key) }
+        for (let i = 0; i < 60; i++) await window.__look()
+        Storage.prototype.getItem = getItem
+        return n / 60
+      })
+      await run(p, 'ws.show', 'library')
+      await p.waitForFunction(() => window.__studio.vfx.library())
+      await drawn(p)
+      const grid = await reads()
+      await run(p, 'lib.room', 'fireball')
+      await p.waitForFunction(() => window.__studio.now().name.includes('fireball'))
+      const room = await reads()
+      say(`six: what the character was given is read ${grid.toFixed(1)} times a picture beside the library, ${room.toFixed(1)} times with an effect alone on the stage`)
+      assert(room <= grid * 1.1, 'six: the clips of the character are gone through in each picture of a room')
       await p.context().close()
     }
     same(errors, [], 'no page error, nothing asked off this machine')
@@ -363,4 +438,24 @@ function ears() {
   }
   const each = () => (after.port2.postMessage(0), requestAnimationFrame(each))
   requestAnimationFrame(each)
+}
+
+/** `__look()`: after the next picture, whether the clip has run out, and of each placed effect whether it shows, how much of it is
+ *  drawn and how far it stands from the grip of the grey sword. */
+function eyes() {
+  const scenes = []
+  window.__THREE_DEVTOOLS__ = new EventTarget()
+  window.__THREE_DEVTOOLS__.addEventListener('observe', (e) => e.detail.isScene && scenes.push(e.detail))
+  const find = (is) => { const out = []; for (const s of scenes) s.traverse((o) => is(o) && out.push(o)); return out }
+  const at = ({ matrixWorld: { elements } }) => elements.slice(12, 15)
+  window.__look = async () => {
+    await new Promise((r) => requestAnimationFrame(() => setTimeout(r)))
+    const S = window.__studio, [sword] = find((o) => o.name === 'sword' && o.children.length), stands = find((o) => o.name === 'vfx.placed')
+    const effects = S.vfx.placed().map(({ id, seconds, draws }) => {
+      const back = S.vfx.without(id), stand = stands.find((s) => !s.parent)
+      back()
+      return [id, { shown: seconds !== null, seconds, draws, ...(sword && stand && { grip: Math.hypot(...at(stand.children[0]).map((x, i) => x - at(sword)[i])) }) }]
+    })
+    return { over: S.now().t === undefined, effects: Object.fromEntries(effects) }
+  }
 }

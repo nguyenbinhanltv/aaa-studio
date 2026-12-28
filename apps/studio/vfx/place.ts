@@ -215,8 +215,10 @@ export function placeEffect(entry: VendorEntry, build: Build, host: PlaceHost, a
     let from: number | null = null;
     for (const start of all) if (t >= start - 1e-4) from = start;
     if (from === null) return null;
-    const seconds = Math.max(0, t - from);
-    return !now && last !== null && seconds > src.duration ? null : seconds;
+    const seconds = Math.max(0, t - from),
+      // Of what follows a part of the clip the seconds are those of the clip, and it may have begun at its very end.
+      since = following && all === START ? over : seconds;
+    return !now && last !== null && since > src.duration ? null : seconds;
   }
   const pose = (seconds: number) => {
     where(here);

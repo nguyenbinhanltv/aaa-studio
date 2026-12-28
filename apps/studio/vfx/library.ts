@@ -848,7 +848,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     if (!c || !("fx" in c)) return null;
     const mine = [...placements()].filter(([, p]) => p.effect === c.id && p.item === ctx.item()),
       clip = ctx.scene?.now().clip;
-    return (mine.find(([id]) => id === chosen) ?? mine.find(([, p]) => !p.clip || p.clip === clip) ?? mine[0])?.[0] ?? null;
+    return (mine.find(([id]) => id === chosen) ?? mine.find(([, p]) => !p.clip || p.clip === clip || !!ctx.scene?.comesOn(p)) ?? mine[0])?.[0] ?? null;
   }
   /** The controls are for `id` from now on, and say what it has. */
   function take(id: string | null) {
