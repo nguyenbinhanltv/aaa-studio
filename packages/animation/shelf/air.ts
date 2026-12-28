@@ -45,18 +45,20 @@ const HOP: Key[] = [
   { t: 1.75, pose: gone(STOOD, HOPS) },
 ];
 
-/** Back, with the eyes on what is in front. It lands with the feet behind it, so that they can stop it. */
+/** Back, with the eyes on what is in front and the arms ahead against the way it goes. It lands with the feet behind it, so that they can
+ *  stop it, the right one first. */
 const BACKS: Way = [0, -0.42];
 const BACK: Key[] = [
   { t: 0, pose: STOOD },
-  { t: 0.3, pose: { ...STAND, hips: [0, -0.15, -0.03], pelvis: [20, -4, 0], chest: [11, 3, 0], head: [-22, 2, 0], ...both([0.3, -0.86, -0.2], [0.45, 0, -1], -6) } },
-  { t: 0.41, pose: { ...STAND, hips: [0, -0.08, -0.075], pelvis: [15, -3, 0], chest: [9, 2, 0], head: [-17, 1, 0], ...heels(10), ...both([0.34, -0.88, 0.2], [0.5, -0.2, -1], -2) } },
-  { t: 0.5, pose: { ...STAND, hips: [0, -0.02, -0.125], pelvis: [10, -2, 0], chest: [8, 2, 0], head: [-12, 1, 0], ...heels(36), ...both([0.42, -0.62, 0.5], [0.7, -0.5, -0.6], 4) } },
-  { t: 0.65, pose: { ...STAND, hips: [0, 0.1, -0.25], pelvis: [14, -3, 1], chest: [10, 4, 0], head: [-18, 0, -1], L: arm([0.46, -0.52, 0.52], [0.8, -0.5, -0.5], 6), R: arm([-0.52, -0.4, 0.58], [-0.8, -0.5, -0.5], 6), l: { ankle: [0.1, 0.23, -0.16], yaw: left, pitch: 28, knee: [0.14, 0.1, 1] }, r: { ankle: [-0.104, 0.22, -0.26], yaw: right, pitch: 34, knee: [-0.14, 0.1, 1] } } },
-  { t: 0.8, pose: gone({ ...STAND, hips: [0, -0.03, 0.065], pelvis: [16, -3, 1], chest: [11, 4, 0], head: [-20, 0, -1], ...heels(24), L: arm([0.44, -0.58, 0.52], [0.7, -0.5, -0.6], 4), R: arm([-0.5, -0.48, 0.58], [-0.7, -0.5, -0.6], 4) }, BACKS) },
-  { t: 0.96, pose: gone({ ...STAND, hips: [0, -0.16, -0.01], pelvis: [23, -2, 0], chest: [13, 1, 0], head: [-26, 1, 0], ...both([0.38, -0.7, 0.5], [0.6, -0.2, -0.9], 0) }, BACKS) },
-  { t: 1.26, pose: gone({ ...STAND, hips: [0, -0.05, -0.012], pelvis: [6, -4, 0], chest: [3, 2, 0], head: [-5, 2, 0], ...both([0.25, -0.93, 0.18], [0.55, -0.1, -0.85], -5) }, BACKS) },
-  { t: 1.61, pose: gone(STOOD, BACKS) },
+  { t: 0.3, pose: { ...STAND, hips: [0, -0.16, -0.03], pelvis: [21, -4, 0], chest: [12, 3, 0], head: [-24, 2, 0], L: arm([0.25, -0.88, -0.2], [0.45, 0, -1], -6), R: arm([-0.25, -0.85, -0.28], [-0.45, 0, -1], -6) } },
+  { t: 0.41, pose: { ...STAND, hips: [0, -0.08, -0.075], pelvis: [15, -3, 0], chest: [9, 2, 0], head: [-17, 1, 0], ...heels(10), L: arm([0.25, -0.9, 0.2], [0.5, -0.2, -1], -2), R: arm([-0.25, -0.88, 0.26], [-0.5, -0.2, -1], -2) } },
+  { t: 0.5, pose: { ...STAND, hips: [0, -0.02, -0.125], pelvis: [10, -2, 0], chest: [9, 1, 0], head: [-13, 1, 0], ...heels(36), L: arm([0.29, -0.62, 0.6], [0.5, -0.7, -0.6], 4), R: arm([-0.29, -0.5, 0.68], [-0.5, -0.7, -0.6], 4) } },
+  { t: 0.65, pose: { ...STAND, hips: [0, 0.1, -0.25], pelvis: [15, -5, 1], chest: [12, 7, -1], head: [-21, 0, -1], L: arm([0.33, -0.46, 0.62], [0.55, -0.7, -0.5], 6), R: arm([-0.32, -0.26, 0.74], [-0.55, -0.7, -0.45], 9), l: { ankle: [0.1, 0.25, -0.15], yaw: left, pitch: 26, knee: [0.1, 0.1, 1] }, r: { ankle: [-0.104, 0.24, -0.27], yaw: right, pitch: 34, knee: [-0.1, 0.1, 1] } } },
+  { t: 0.79, pose: gone({ ...STAND, hips: [-0.004, -0.025, 0.07], pelvis: [17, -4, 1], chest: [13, 6, -1], head: [-24, 0, -1], l: { ankle: [0.088, 0.16, 0.05], yaw: left, pitch: 22 }, r: { ...STAND.r, pitch: 26 }, L: arm([0.33, -0.54, 0.58], [0.55, -0.6, -0.6], 4), R: arm([-0.33, -0.38, 0.66], [-0.55, -0.6, -0.55], 6) }, BACKS) },
+  { t: 0.83, pose: gone({ ...STAND, hips: [-0.004, -0.06, 0.05], pelvis: [19, -4, 1], chest: [14, 5, 0], head: [-26, 0, -1], l: { ...STAND.l, pitch: 17 }, r: { ...STAND.r, pitch: 19 }, L: arm([0.32, -0.62, 0.54], [0.55, -0.5, -0.7], 2), R: arm([-0.32, -0.5, 0.6], [-0.55, -0.5, -0.65], 4) }, BACKS) },
+  { t: 0.98, pose: gone({ ...STAND, hips: [-0.004, -0.17, -0.012], pelvis: [25, -3, 0], chest: [15, 2, 0], head: [-30, 1, 0], L: arm([0.3, -0.84, 0.36], [0.55, -0.2, -0.9], -2), R: arm([-0.3, -0.78, 0.44], [-0.55, -0.2, -0.9], 0) }, BACKS) },
+  { t: 1.28, pose: gone({ ...STAND, hips: [0, -0.045, -0.014], pelvis: [5, -5, 0], chest: [2, 3, 0], head: [-4, 2, 0], L: arm([0.215, -0.945, 0.12], [0.55, -0.1, -0.85], -6), R: arm([-0.215, -0.94, 0.1], [-0.55, -0.1, -0.85], -6) }, BACKS) },
+  { t: 1.64, pose: gone(STOOD, BACKS) },
 ];
 
 /** To the left: the right leg pushes, the left one reaches, and for a moment neither stands. */
