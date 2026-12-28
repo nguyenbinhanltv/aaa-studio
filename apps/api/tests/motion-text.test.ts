@@ -2,7 +2,7 @@
 // short and read whole again as the same; and what is wrong with a text is said so that it can be put right.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { brief, framesOf, libraryMotions, MotionText, whole } from '../motion-text.ts'
+import { brief, framesOf, hitsOf, libraryMotions, librarySets, MotionText, whole } from '../motion-text.ts'
 import { read } from '../form.ts'
 
 test('every motion of the library passes the form, and is the same after it was told short', () => {
@@ -15,6 +15,12 @@ test('every motion of the library passes the form, and is the same after it was 
     assert.deepEqual(whole(MotionText.parse(short)), whole(is), id)
     assert.ok(JSON.stringify(short).length <= JSON.stringify(whole(is)).length, id)
   }
+  // A sword, a closed hand and the frames of the blows stay with it.
+  const slash = brief(all.find((m) => m.id === 'sword-slash-1')!.text)
+  assert.ok('keys' in slash && slash.sword === 'right' && slash.keys.some((k) => k.pose.R?.shape === 'grip'))
+  assert.deepEqual(hitsOf(slash), [18])
+  // Each move of a set is a motion of its own.
+  for (const { moves, hits } of librarySets()) assert.deepEqual([moves.filter((id) => !all.some((m) => m.id === id)), moves.length, hits.length], [[], 10, 3])
   // Short is what stands beside standing: of the steps out of it nothing but the walk.
   const { text } = all.find((m) => m.id === 'start-1')!
   assert.deepEqual(brief(text), { stand: { pose: {}, sway: 1 }, start: WALK })
@@ -66,6 +72,13 @@ test('what is wrong with a text is said in words', () => {
     [{ keys: [{ t: 0, pose }, { t: 1, pose }], goes: [0, 0] }, /It goes nowhere: leave "goes" out/],
     [{ keys: [{ t: 0, pose }, { t: 1, pose }], goes: [0.5, 0] }, /keys\.1\.pose.*all of it ends 0\.5 to its left and 0 ahead, so the last pose stands there/],
     [{ pose: { L: { ...L, behind: 'near' } } }, /"behind": "near" goes with "from": "hips"/],
+    // A sword and the blows.
+    [{ pose, sword: 'both' }, /sword.*left.*right/s],
+    [{ gait: WALK, sword: 'right' }, /"sword" goes with "pose" or "keys"/],
+    [{ stand: { pose: {}, sword: 'right' }, turn: 90 }, /There is no "sword" in "stand"/],
+    [{ pose, hit: true }, /There is no "hit"/],
+    [{ keys: [{ t: 0, pose }, { t: 1, pose, hit: 0.5 }] }, /keys\.1\.hit/],
+    [{ pose: { R: { ...L, shape: 'grab' } } }, /pose\.R\.shape.*grip/s],
     // A way of going, and steps between it and a stand.
     [{ gait: { ...WALK, frames: 41 } }, /"frames" is an even number/],
     [{ gait: { ...WALK, stance: 0.3 } }, /has a foot on the floor all the time: "stance" at least 0\.5, or "run"/],
@@ -84,7 +97,7 @@ test('what is wrong with a text is said in words', () => {
   ] as const)
     assert.match(says(text), why, JSON.stringify(text))
   // What stands on the shelves, written by somebody else.
-  for (const text of [{ keys: [{ t: 0, pose: {} }, { t: 1, pose }, { t: 2, pose: { hips: [0, -0.012, 0] } }], loop: true }, { keys: [{ t: 0, pose: {} }, { t: 1, pose: { hips: [0.5, -0.012, 0] } }], goes: [0.5, 0] }, { pose: { L: { ...L, from: 'hips', behind: 'near' } } }, { gait: { ...WALK, aside: 'right', surge: 0.02, bent: 0.5, loose: 10, hands: { roll: 20, bend: [0, 0] } } }, { stand: { pose: { hips: [0, -0.02, 0], L: HANGS } }, turn: -120 }])
+  for (const text of [{ keys: [{ t: 0, pose: {} }, { t: 1, pose }, { t: 2, pose: { hips: [0, -0.012, 0] } }], loop: true }, { keys: [{ t: 0, pose: {} }, { t: 1, pose: { hips: [0.5, -0.012, 0] } }], goes: [0.5, 0] }, { pose: { L: { ...L, from: 'hips', behind: 'near' } } }, { gait: { ...WALK, aside: 'right', surge: 0.02, bent: 0.5, loose: 10, hands: { roll: 20, bend: [0, 0] } } }, { stand: { pose: { hips: [0, -0.02, 0], L: HANGS } }, turn: -120 }, { pose: { R: { ...L, shape: 'grip' } }, sword: 'right' }, { keys: [{ t: 0, pose }, { t: 0.5, pose, hit: true }, { t: 1, pose }], sword: 'left' }])
     assert.equal(says(text), '', JSON.stringify(text))
   // One hand may wait for the other, whichever it is.
   for (const one of WAITS) for (const [a, b] of [['L', 'R'], ['R', 'L']]) assert.equal(says({ pose: { [a]: { ...L, ...one }, [b]: { ...L, rest: 'trunk' } } }), '', `${a} ${JSON.stringify(one)}`)

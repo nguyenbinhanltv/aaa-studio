@@ -1,9 +1,11 @@
 // What the types of a text cannot say, and what would otherwise end in a body that is nowhere: why nobody can solve it.
 import { frameOf } from "./keys";
+import { SIDES } from "./human";
 import { onItsFeet, type Arm, type Gait, type Key, type Leg, type Paces, type Pose, type Text } from "./text";
 
 /** Null for a text that can be solved. */
 export function amiss(text: Text): string | null {
+  if ("sword" in text && text.sword !== undefined && !SIDES.includes(text.sword)) return "a sword is in the left hand or in the right one";
   if ("keys" in text) return ofKeys(text.keys);
   if ("stand" in text) return ofPaces(text);
   return "gait" in text ? ofGait(text.gait) : null;

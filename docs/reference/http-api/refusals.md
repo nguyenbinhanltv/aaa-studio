@@ -140,6 +140,7 @@ Any call of [the API](../http-api.md) may be refused because of who asks and how
 | `UNKNOWN_MOTION` | 422 | There is no such motion. | List the contents for the library's, read the settings for those of this project. |
 | `UNKNOWN_PICTURE` | 422 | No picture of this id is open to agents. | The user keeps one with a clip in Animation, Reference, and turns on "Agents may see it". A film cannot be named here. |
 | `UNKNOWN_PRESET` | 422 | There is no preset of that name to delete. | Read the settings of the project for the names. |
+| `UNKNOWN_SET` | 422 | There is no such set of moves. | List the contents: in "motions" a set has "moves". One motion alone is given as "motion". |
 | `UNKNOWN_SOUND` | 422 | The project has no such sound, or the sound has no level of its own. | List the sounds. Any of them can be put on a clip; only one with "level" can be made louder or softer everywhere. |
 | `VERSION_CONFLICT` | 409 | This is not the next version, or its number is taken. | Publish the number after the last one. |
 | `WRITER_BUSY` | 409 | Another program holds the store: it has one writer at a time. | Go through the local API when it is running. A backup or an import ends by itself. |

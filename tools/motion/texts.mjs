@@ -1,5 +1,5 @@
 // The Motion library as data, for what knows no solver: the local API, the agents' tools and a hosted Studio read each motion's
-// names, its length and its text from apps/api/motion-library.json. The shelves (packages/animation/shelf) stay the source.
+// names, its length and its text from apps/api/motion-library.json, and which motions come with a set of moves. The shelves (packages/animation/shelf) stay the source.
 //   node tools/motion/texts.mjs           compare: exit 1 and name what differs
 //   node tools/motion/texts.mjs --write   write the file, after a motion came to a shelf
 // It bundles the shelves in memory and needs no browser. tests/motion-gate.mjs writes the tags first (tags.json).
@@ -11,30 +11,38 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url)), FILE = ROOT + 'a
 const entry = `
 export { BASE } from './shelf/base'
 export { POSES } from './shelf/poses'
+export { SWORDPLAY } from './shelf/sword'
+export { SWORD_SET } from './shelf/sword-set'
+export { default as chained } from './shelf/sword-set.json'
 export { GROUPS } from './shelf/groups'
 export { STAND } from './shelf/stand'
 export { TAGS } from './tags'
 export { FPS, timesOf } from './clip'
 export { default as tags } from './shelf/tags.json'`
 const { outputFiles } = await build({ stdin: { contents: entry, resolveDir: ROOT + 'packages/animation' }, bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error' })
-const { BASE, POSES, GROUPS, STAND, TAGS, FPS, timesOf, tags } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const { BASE, POSES, SWORDPLAY, SWORD_SET, chained, GROUPS, STAND, TAGS, FPS, timesOf, tags } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 /** A pose with every part of it: a trunk that a shelf says nothing of is straight, and not as in standing. */
 const full = (pose) => ({ hips: pose.hips, pelvis: [0, 0, 0], chest: [0, 0, 0], head: [0, 0, 0], ...pose })
 const held = (is) => ({ ...is, pose: full(is.pose) })
 const textOf = (is) => ('gait' in is ? is : 'keys' in is ? { ...is, keys: is.keys.map((key) => ({ ...key, pose: full(key.pose) })) } : 'stand' in is ? { ...is, stand: held(is.stand) } : held(is))
 const does = (id, lang) => tags[id].map((tag) => TAGS[tag][lang]).join(', ')
-const motions = Object.entries({ base: BASE, poses: POSES }).flatMap(([shelf, entries]) =>
+const motions = Object.entries({ base: BASE, poses: POSES, sword: SWORDPLAY }).flatMap(([shelf, entries]) =>
   entries.toSorted((a, b) => a.order - b.order).map(({ id, name, is }) => {
     const group = GROUPS[shelf].find((g) => g.has.includes(id)).name
     return { id, name: name.en, nameVi: name.vi, group: group.en, groupVi: group.vi, about: does(id, 'en'), aboutVi: does(id, 'vi'), fps: FPS, frames: timesOf(is).frames, ...(shelf === 'base' && { base: true }), text: textOf(is) }
   }),
 )
-const now = `{\n"stand": ${JSON.stringify(full(STAND))},\n"motions": [\n${motions.map((m) => JSON.stringify(m)).join(',\n')}\n]\n}\n`
+/** A set of moves, whose clip is its chain. */
+const sets = [SWORD_SET].map(({ id, name, stance, moves }) => {
+  const come = [...new Set([stance, ...Object.values(moves).map(({ motion }) => motion)])]
+  return { id, name: name.en, nameVi: name.vi, group: 'Movesets', groupVi: 'Bộ chiêu', about: `a set of ${come.length} moves; its clip plays three attacks in a row`, aboutVi: `một bộ ${come.length} chiêu; clip của nó phát ba lần chém liền nhau`, fps: FPS, frames: chained.frames, moves: come, hits: chained.hits }
+})
+const now = `{\n"stand": ${JSON.stringify(full(STAND))},\n"motions": [\n${motions.map((m) => JSON.stringify(m)).join(',\n')}\n],\n"sets": [\n${sets.map((s) => JSON.stringify(s)).join(',\n')}\n]\n}\n`
 
 if (process.argv.includes('--write')) {
   writeFileSync(FILE, now)
-  console.log(`[motion-texts] ${motions.length} motions, ${Math.round(now.length / 1000)} kB`)
+  console.log(`[motion-texts] ${motions.length} motions, ${sets.length} set, ${Math.round(now.length / 1000)} kB`)
 } else {
   const was = readFileSync(FILE, 'utf8').replaceAll('\r\n', '\n').split('\n'), lines = now.split('\n')
   const odd = [...new Set([...lines.filter((l) => !was.includes(l)), ...was.filter((l) => !lines.includes(l))].map((l) => /^\{"id":"([^"]+)"/.exec(l)?.[1] ?? l.slice(0, 60)))]

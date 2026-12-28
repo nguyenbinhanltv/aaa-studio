@@ -258,7 +258,7 @@ function rulesTold({ checked, rules = [], ruled = [], unruled = [] }: Said['answ
   if (!ruled.length && !unruled.length) return `Only the arms were checked: ${REST}`
   const broken = rules.filter((r: { unread?: true }) => !r.unread).length, unread = rules.length - broken
   return [
-    ruled.length && `${ruled.length === 1 ? 'The motion written as text was' : `The ${ruled.length} motions written as text were`} also read for the feet, the floor, the seat, the loop, the legs, the wrists and the clothes: ${broken ? `${broken} ${broken === 1 ? 'rule is' : 'rules are'} broken, under "rules". Look at each: take_picture with its clip and its "frame", and for a foot the camera "feet". It is not done while one stands there` : 'no rule is broken'}.`,
+    ruled.length && `${ruled.length === 1 ? 'The motion written as text was' : `The ${ruled.length} motions written as text were`} also read for the feet, the floor, the seat, the loop, the legs, the wrists, the clothes and the sword: ${broken ? `${broken} ${broken === 1 ? 'rule is' : 'rules are'} broken, under "rules". Look at each: take_picture with its clip and its "frame", and for a foot the camera "feet". It is not done while one stands there` : 'no rule is broken'}.`,
     unread && `${unread === 1 ? 'One could' : `${unread} could`} not be looked at: "unread" under "rules".`,
     rules.length > MOST_RULES && `The first ${MOST_RULES} are listed.`,
     unruled.length && `There was no time to read ${unruled.slice(0, 10).join(', ')}${unruled.length > 10 ? ` and ${unruled.length - 10} more` : ''}: name them as "clips".`,
@@ -565,7 +565,8 @@ export const WINDOW: Tool[] = [
         .array(
           z.object({
             clip: z.string(),
-            rule: z.string().describe('planted, floor, loop, clothes, legs, wrist, behind, even, touch, seat or drape; all: no rule could look.'),
+            move: z.string().optional().describe('The move that breaks it, of a set.'),
+            rule: z.string().describe('planted, floor, loop, clothes, legs, wrist, behind, even, touch, seat, drape; of a sword front, self, under, leads; all: no rule could look.'),
             says: z.string().describe('What is wrong, in a few words.'),
             frame: z.number().int().optional().describe('Where it is worst.'),
             side: z.enum(['left', 'right']).optional(),

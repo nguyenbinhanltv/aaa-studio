@@ -203,7 +203,7 @@ Answers: `project`, `agents`, `note`, `levels`, `skillPresets`, `shaderPresets`,
 - `placed`: The effects placed on items: which, on what, from which frame of which clip, and where. place_effect takes the id as "placed".
 - `sounds`: The sounds placed on clips, so for place_sound.
 - `effects`: The effects that have colours or numbers of their own here: adjust_effect.
-- `motions`: The motions given to characters, beside those that every character has: give_motion. The id is the clip's name. "library", "file" or "text".
+- `motions`: The motions given to characters, beside those that every character has: give_motion. The id is the clip's name. "library", "set", "file" or "text".
 - `motion.text`: What a pose leaves out is as in standing.
 - `preset.leftOut`: So many values are held on a model the user keeps to themself, or do not say on which. Save this under another name: under its own they are lost.
 - `inbox.folder`: Put a .glb or .vrm file here for add_model, a .vrma, .fbx, .glb or .gltf for give_motion. A hosted Studio has none.
@@ -418,18 +418,21 @@ Answers: `project`, `saved`, `revision`, `changes`.
 
 ### give_motion
 
-Gives a character, or the grey figure ("figure"), a motion as a clip of its own: one of the library, a file, or a "text" you write in key poses; or takes it off. How a text is written is on the page docs/studio/agents/poses.md: read it first. Write on the figure, then take_picture and check_motion, and give the same "motion" to the character. Never a sexual pose, and nothing taken over in bulk from a gallery. Only where the user lets agents edit.
+Gives a character, or the grey figure ("figure"), a motion as a clip of its own: one of the library, a set of moves, a file, or a "text" you write in key poses; or takes it off. How a text is written is on the page docs/studio/agents/poses.md: read it first. Write on the figure, then take_picture and check_motion, and give the same "motion" to the character. Never a sexual pose, and nothing taken over in bulk from a gallery. Only where the user lets agents edit.
 
 | Takes | Form | Meaning |
 |---|---|---|
 | `item`, needed | string | "figure", or the id of a character. |
 | `motion` | string | The id of a motion ("motions" of list_contents, or "own-…" of a text), or a motion file in the inbox. With "text": the own one it corrects. |
+| `set` | string | In its place: the id of a set of moves. |
 | `text` | object | One pose or key poses. docs/studio/agents/poses.md says how a text is written. |
 | `text.pose` | any |  |
 | `text.sway` | number |  |
+| `text.sword` | "left", "right" |  |
 | `text.keys` | list |  |
 | `text.keys.t`, needed | number |  |
 | `text.keys.pose`, needed | any |  |
+| `text.keys.hit` | boolean |  |
 | `text.loop` | boolean |  |
 | `text.goes` | list |  |
 | `text.gait` | any |  |
@@ -445,7 +448,7 @@ Gives a character, or the grey figure ("figure"), a motion as a clip of its own:
 | `rights.author`, needed | string |  |
 | `rights.source`, needed | string |  |
 | `rights.licence`, needed | string |  |
-| `remove` | boolean | Takes "motion" off "item". |
+| `remove` | boolean | Takes it off "item". |
 | `try` | boolean | Dry run. |
 | `project` | string | Left out: the one studio_start names. |
 
@@ -828,7 +831,8 @@ Answers: `checked`, `places`, `more`, `meant`, `pictured`, `rules`, `ruled`, `un
 - `meant`: So many places are not in the list: the user marked them as meant.
 - `pictured`: So many of the places, from the first, are in the picture: each arm close at its worst frame, with its number, clip, frame, side and degrees or cm over it.
 - `rules`: What the rules of the Motion library find wrong in the motions under "ruled", clip by clip, the worst first. Their arms are under "places".
-- `rules.rule`: planted, floor, loop, clothes, legs, wrist, behind, even, touch, seat or drape; all: no rule could look.
+- `rules.move`: The move that breaks it, of a set.
+- `rules.rule`: planted, floor, loop, clothes, legs, wrist, behind, even, touch, seat, drape; of a sword front, self, under, leads; all: no rule could look.
 - `rules.says`: What is wrong, in a few words.
 - `rules.frame`: Where it is worst.
 - `rules.limit`: So much is still right.

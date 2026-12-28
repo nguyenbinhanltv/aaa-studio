@@ -992,14 +992,14 @@ try {
 
     // One that says nothing of itself, two that never end, and one no body can do; the others play.
     const MARKUP = '<img src="x" onerror="odd = 1">', Foot = { pose: { ...stand, l: { ankle: [0.1, 0.05, 0.05], yaw: 13 } } }, never = { keys: [{ t: 0, pose: stand }, { t: 1e9, pose: stand }, { t: 1, pose: stand }] }
-    const ROUND = 'own-77777777', round = { stand: { pose: stand }, turn: 1e9 }
-    await write({ ...row(BODY, ROUND, round, 'Xoay mãi', 1000), ...row(BODY, ODD, { keys: [] }, 'Hỏng', 2000), ...row(BODY, NOW, never, 'Không dứt', 3000), ...row(BODY, SUNK, Foot, 'Lún sàn', 4000), ...row(BODY, 'own-22222222', { pose: { L: {}, R: {}, l: {}, r: {} } }, 'Thiếu', 5000), ...row(BODY, 'own-44444444\nitem: model:boss', LOW, 'Lạ', 7000), ...row(BODY, 'own-66666666', LOW, MARKUP, 8000) })
+    const ROUND = 'own-77777777', round = { stand: { pose: stand }, turn: 1e9 }, HILT = 'own-88888888'
+    await write({ ...row(BODY, ROUND, round, 'Xoay mãi', 1000), ...row(BODY, HILT, { pose: stand, sword: 'both\nitem: keeper' }, 'Hai kiếm', 1500), [`${BODY} own-99999999`]: { item: BODY, set: 'one-handed-sword-1', text: LOW, name: 'Cả hai', order: 1 }, ...row(BODY, ODD, { keys: [] }, 'Hỏng', 2000), ...row(BODY, NOW, never, 'Không dứt', 3000), ...row(BODY, SUNK, Foot, 'Lún sàn', 4000), ...row(BODY, 'own-22222222', { pose: { L: {}, R: {}, l: {}, r: {} } }, 'Thiếu', 5000), ...row(BODY, 'own-44444444\nitem: model:boss', LOW, 'Lạ', 7000), ...row(BODY, 'own-66666666', LOW, MARKUP, 8000) })
     await p.waitForFunction(() => window.__studio.tl.list().some((c) => c.name === 'own-22222222'), null, { timeout: 30000 })
     // What stands under an id that no server gives is no motion, and a name is only words.
-    same(await p.evaluate(() => [window.__studio.tl.list().flatMap((c) => (/^own-[46]/.test(c.name) ? [[c.name, c.label]] : [])), document.querySelectorAll('#studio [src="x"]').length, window.odd]), [[['own-66666666', MARKUP]], 0, undefined], 'an id with a line of its own, or a name that is markup')
-    for (const id of [ODD, NOW, ROUND]) {
+    same(await p.evaluate(() => [window.__studio.tl.list().flatMap((c) => (/^own-[469]/.test(c.name) ? [[c.name, c.label]] : [])), document.querySelectorAll('#studio [src="x"]').length, window.odd]), [[['own-66666666', MARKUP]], 0, undefined], 'an id with a line of its own, or a name that is markup')
+    for (const id of [ODD, NOW, ROUND, HILT]) {
       const its = p.locator(`[data-clip="${id}"]`)
-      assert.match(await its.innerText(), /(Hỏng|Không dứt|Xoay mãi)\s+Không đọc được động tác này\./)
+      assert.match(await its.innerText(), /(Hỏng|Không dứt|Xoay mãi|Hai kiếm)\s+Không đọc được động tác này\./)
       same(await its.isDisabled(), true)
     }
     // No body can do it, which shows when somebody wants to see it.
@@ -1034,7 +1034,7 @@ try {
     same(await p.evaluate(([item, id]) => Object.values(localStorage).flatMap((v) => { try { return JSON.parse(v)[`${item} ${id}`]?.text ?? [] } catch { return [] } }), [second, ID]), [LOW], 'and that one is kept')
     await p.close()
     await back()
-    say(`text: tried, kept, written anew and put back at the same frame; three that nobody can read; a foot ${first.much} mm in the floor`)
+    say(`text: tried, kept, written anew and put back at the same frame; four that nobody can read; a foot ${first.much} mm in the floor`)
   }
 
   same(errors, [])

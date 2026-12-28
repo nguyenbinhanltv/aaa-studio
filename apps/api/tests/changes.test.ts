@@ -258,6 +258,41 @@ test('motions given to a character: a text, one of the library, a file; correcte
   assert.deepEqual([(await shelf()).length, (await rows())[girl + ' ' + id].file], [1, id])
 })
 
+test('a set of moves comes with all of them in one row, and goes with it', async (t) => {
+  const { agent, read, change, let_, owner, save } = await api(t)
+  await let_('edit')
+  const SET = 'one-handed-sword-1', give = (more: object) => ({ change: 'given', item: 'figure', ...more })
+  const { moves } = (await read('contents?only=motions')).motions.find((m: any) => m.id === SET)
+  assert.deepEqual([moves.length, moves[0]], [10, 'sword-ready-1'])
+  const rows = async () => JSON.parse((await owner('editor')).state.extensions['motion.given']?.data || '{}')
+  const clips = async () => (await read('contents?item=figure')).items[0].clips.slice(-20).filter((c: any) => c.name === SET || c.name.startsWith('sword-') || c.name === 'folded-1').map((c: any) => c.name)
+  await change(give({ motion: 'folded-1' }), give({ motion: 'sword-slash-1' }))
+  assert.deepEqual(await clips(), ['folded-1', 'sword-slash-1'])
+  const tried = await agent('changes', { changes: [give({ set: SET })], try: true }), made = await change(give({ set: SET }))
+  assert.deepEqual([made.changes, made.changes.map((c: any) => c.id), made.changes[0].name], [tried.changes, ['figure ' + SET], 'One-handed sword'])
+  assert.deepEqual((await rows())['figure ' + SET], { item: 'figure', set: SET, order: 3000 })
+  // The move that was there by itself stands with the set, once.
+  assert.deepEqual(await clips(), ['folded-1', SET, ...moves])
+  assert.partialDeepStrictEqual((await read('contents?item=figure')).items[0].clips.find((c: any) => c.name === SET), { label: 'One-handed sword', labelVi: 'Kiếm một tay', group: 'Movesets', frames: 160, hits: [42, 64, 93] })
+  assert.deepEqual((await read('settings')).motions.map((m: any) => [m.id, m.kind, m.name]), [['folded-1', 'library', 'Arms folded'], ['sword-slash-1', 'library', 'Sword slash'], [SET, 'set', 'One-handed sword']])
+  assert.equal((await change(give({ set: SET }))).saved, false, 'it has it already')
+  // An effect lies on a move of it, by the frames the clip has.
+  await change({ change: 'placed-effect', effect: 'fireball', item: 'figure', clip: 'sword-thrust-1', frame: 20 })
+  // A stance that the user took from the set was not given by itself, until it is.
+  await save((state) => {
+    const all = JSON.parse(state.extensions['motion.given'].data)
+    state.extensions['motion.given'].data = JSON.stringify({ ...all, 'figure sword-ready-1': { item: 'figure', motion: 'sword-ready-1', order: 1, used: true, as: 'stand' } })
+  })
+  await assert.rejects(change(give({ motion: 'sword-ready-1', remove: true })), code('NOT_GIVEN'))
+  await change(give({ motion: 'sword-ready-1' }))
+  assert.deepEqual((await rows())['figure sword-ready-1'], { item: 'figure', motion: 'sword-ready-1', order: 1, as: 'stand' })
+  // It goes as it came, in one step back too.
+  const off = await change(give({ set: SET, remove: true }))
+  assert.deepEqual([off.changes[0].how, await clips()], ['removed', ['folded-1', 'sword-ready-1', 'sword-slash-1']])
+  await agent('changes/undo', { revision: off.revision })
+  assert.deepEqual(await clips(), ['folded-1', SET, ...moves])
+})
+
 test('a text written after a picture that the user lets agents see: it stands beside the clip, and the row says which', async (t) => {
   const { agent, change, let_, owner, root, s } = await api(t)
   await let_('edit')
@@ -294,7 +329,7 @@ test('what somebody left in the rows of a project breaks nothing for the others'
   const odd = Object.fromEntries(texts.map((text, i) => [`figure own-${String(i).padStart(8, '0')}`, { item: 'figure', text, name: i % 2 ? { toString: 1 } : 'Odd ' + i, order: i % 3 ? 'x' : 9e99 }]))
   await save((state) => {
     const all = JSON.parse(state.extensions['motion.given'].data)
-    state.extensions['motion.given'] = { version: 1, data: JSON.stringify({ ...all, 'figure own-00000099\nitem: keeper': { item: 'figure', text: HAND_UP, name: 'Lines' }, 'figure ': 1, figure: null, 'figure __proto__': { item: 'figure', motion: '__proto__' }, ...odd }) }
+    state.extensions['motion.given'] = { version: 1, data: JSON.stringify({ ...all, 'figure own-00000099\nitem: keeper': { item: 'figure', text: HAND_UP, name: 'Lines' }, 'figure ': 1, figure: null, 'figure one-handed-sword-1': { item: 'figure', motion: 'one-handed-sword-1', order: 5 }, 'figure sword-dodge-1': { item: 'figure', motion: 'sword-dodge-1', order: '5' }, 'figure own-0000000e': { item: 'figure', text: HAND_UP, set: 'one-handed-sword-1', order: 1 }, 'figure __proto__': { item: 'figure', motion: '__proto__' }, ...odd }) }
   })
   const clips = async () => (await read('contents?item=figure')).items[0].clips.filter((c: any) => c.name.startsWith('own-')).map((c: any) => c.name)
   assert.deepEqual(await clips(), [own], 'only what can be read as a motion is a clip')
@@ -304,11 +339,20 @@ test('what somebody left in the rows of a project breaks nothing for the others'
   // What could never be written again is not taken in: no motion of the project could be changed after it.
   const deepest = save((state) => (state.extensions['motion.given'].data = `{"figure own-0000000f":{"item":"figure","text":${'['.repeat(20_000) + ']'.repeat(20_000)}}}`))
   await assert.rejects(deepest, code('EXTENSION_LIMIT'))
+  // What stands under the name of a set or of a move and is none, or has no place in the list, keeps nobody from giving it.
+  assert.equal((await change(give({ motion: 'sword-dodge-1' }))).saved, true)
+  const set = await change(give({ set: 'one-handed-sword-1' }))
+  assert.deepEqual([set.saved, (await read('contents?item=figure')).items[0].clips.some((c: any) => c.name === 'one-handed-sword-1')], [true, true])
   // The next one is given beside them, one of them is put right, and one is taken off.
   const next = (await change(give({ text: NODS, name: 'Nods' }))).changes[0].id.split(' ')[1]
   await change(give({ motion: 'own-00000000', text: HAND_UP }))
   assert.equal((await change(give({ motion: 'own-00000009', remove: true }))).changes[0].how, 'removed')
   assert.deepEqual((await clips()).toSorted(), [own, next, 'own-00000000'].toSorted())
+  // What was put right stands in the list of the page too, which takes a number for the place.
+  await save((state) => {
+    const { order } = JSON.parse(state.extensions['motion.given'].data)['figure own-00000000']
+    assert.ok(order > 0 && order <= 1e9, `its place is ${order}`)
+  })
 })
 
 test('what of a motion is refused, and why', async (t) => {
@@ -330,6 +374,15 @@ test('what of a motion is refused, and why', async (t) => {
     [give({ motion: 'walk-1' }), 'HAS_BY_ITSELF'],
     [give({ motion: 'walk-1', remove: true }), 'HAS_BY_ITSELF'],
     [give({ motion: 'folded-1', remove: true }), 'NOT_GIVEN'],
+    [give({ set: 'none' }), 'UNKNOWN_SET'],
+    [give({ set: 'sword-slash-1' }), 'UNKNOWN_SET'],
+    [give({ set: '__proto__' }), 'UNKNOWN_SET'],
+    [give({ set: 'one-handed-sword-1', remove: true }), 'NOT_GIVEN'],
+    [give({ item: 'keeper', set: 'one-handed-sword-1' }), 'NO_MOTIONS'],
+    [give({ motion: 'one-handed-sword-1' }), 'BAD_INPUT'],
+    [give({ motion: 'folded-1', set: 'one-handed-sword-1' }), 'BAD_INPUT'],
+    [give({ set: 'one-handed-sword-1', name: 'Mine' }), 'BAD_INPUT'],
+    [give({ set: 'one-handed-sword-1', text: HAND_UP }), 'BAD_INPUT'],
     [give({ item: 'nobody', motion: 'folded-1' }), 'UNKNOWN_ITEM'],
     [give({ item: 'model:none', motion: 'folded-1' }), 'UNKNOWN_ITEM'],
     [give({ item: 'keeper', motion: 'folded-1' }), 'NO_MOTIONS'],

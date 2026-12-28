@@ -171,16 +171,17 @@ export const CHANGING: Tool[] = [
   tool({
     name: 'give_motion',
     title: 'Give a character a motion',
-    description: 'Gives a character, or the grey figure ("figure"), a motion as a clip of its own: one of the library, a file, or a "text" you write in key poses; or takes it off. How a text is written is on the page docs/studio/agents/poses.md: read it first. Write on the figure, then take_picture and check_motion, and give the same "motion" to the character. Never a sexual pose, and nothing taken over in bulk from a gallery.' + ONLY,
+    description: 'Gives a character, or the grey figure ("figure"), a motion as a clip of its own: one of the library, a set of moves, a file, or a "text" you write in key poses; or takes it off. How a text is written is on the page docs/studio/agents/poses.md: read it first. Write on the figure, then take_picture and check_motion, and give the same "motion" to the character. Never a sexual pose, and nothing taken over in bulk from a gallery.' + ONLY,
     input: z
       .object({
         item: GIVING.item,
         motion: GIVING.motion.describe('The id of a motion ("motions" of list_contents, or "own-…" of a text), or a motion file in the inbox. With "text": the own one it corrects.'),
+        set: GIVING.set.describe('In its place: the id of a set of moves.'),
         text: GIVING.text.meta({ sameAs: 'One pose or key poses, as the page says.' }),
         name: GIVING.name.describe('What the user calls it.'),
         reference: GIVING.reference.describe('The "id" of the reference picture the text was written after.'),
         rights: GIVING.rights.meta({ sameAs: 'Of a file: author, source, licence, as for add_model.' }),
-        remove: GIVING.remove.describe('Takes "motion" off "item".'),
+        remove: GIVING.remove.describe('Takes it off "item".'),
         try: test,
         project,
       })
@@ -201,7 +202,7 @@ export const CHANGING: Tool[] = [
       const kept = privately(await ask('contents', id))(c.item)
       // Where nothing changed the item has it already.
       const has = async () => (await ask('changes.read', id)).motions.filter((m) => m.item === c.item && (m.id === c.motion || (m.kind !== 'library' && m.name === name)))
-      const clip = r.changes[0]?.id?.split(' ')[1] ?? (c.motion && (OWN_ID.test(c.motion) || !isMotionFile(c.motion)) ? c.motion : (await has())[0]?.id)
+      const clip = r.changes[0]?.id?.split(' ')[1] ?? c.set ?? (c.motion && (OWN_ID.test(c.motion) || !isMotionFile(c.motion)) ? c.motion : (await has())[0]?.id)
       return {
         ...r,
         ...(clip && { clip }),

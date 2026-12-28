@@ -190,7 +190,7 @@ export const Contents = z
     sounds: z.array(z.strictObject({ id: z.string(), ...says, ...grouped, level: z.string().optional().describe('The name under which the project saves its level, in the part "cue-levels".') })),
     effects: z.array(z.strictObject({ id: z.string(), ...says, ...grouped, from: z.string(), seconds: z.number(), placeable: z.literal(true).optional().describe('It can stand in the scene, on a character.'), size: z.array(z.number()).length(2).optional().describe('How wide and high it is there for most of its time, in metres at scale 1.'), largest: z.array(z.number()).length(2).optional().describe('The same at its largest, where that is much more.'), follows: z.literal(true).optional().describe('It can go with a move: along its swings, steps or throws.'), colors: z.array(z.string()).length(3).optional().describe('Its colours as made. An effect that has them can have colours and numbers of its own in a project.'), fixed: z.array(z.string()).optional().describe('Of those, the ones that change nothing in it: "turbulence", or "colors.0" for the first colour.') })).describe('The VFX library.'),
     motions: z
-      .array(z.strictObject({ id: z.string(), ...says, ...grouped, ...about, fps: z.number(), frames: count, seconds: z.number(), base: z.literal(true).optional().describe('Every character has it by itself; the others it is given (the change "given").') }))
+      .array(z.strictObject({ id: z.string(), ...says, ...grouped, ...about, fps: z.number(), frames: count, seconds: z.number(), base: z.literal(true).optional().describe('Every character has it by itself; the others it is given (the change "given").'), moves: z.array(z.string()).optional().describe('Of a set of moves: the motions that come with it. It is given as "set", and its clip plays three attacks in a row.') }))
       .describe('The Motion library, for the grey figure ("figure"), the workshop\'s characters and saved models that are a VRM. The clip is called as the id. The settings give the text of one of them, with "motion".'),
     models: z.array(owned).describe('Saved models: on the stage, the item "model:<id>". One with only a name is private.'),
     characters: z.array(owned).describe('Characters finished in the workshop: on the stage, the item "avatar:<id>". One with only a name is private.'),
@@ -717,7 +717,7 @@ export const STORE = {
       placedEffects: z.record(z.string(), z.union([Placed, z.unknown()])).describe('The effects placed on items, by their ids.'),
       placedSounds: z.record(z.string(), z.union([PlacedSound, z.unknown()])).describe('The sounds placed on clips, by their ids.'),
       effects: z.record(z.string(), z.union([EffectSettings, z.unknown()])).describe('The effects that have colours or numbers of their own here, by their ids.'),
-      motions: z.array(z.strictObject({ item: z.string(), id: z.string(), name: z.string().optional().describe('Left out for an item the user keeps to themself.'), kind: z.enum(['library', 'file', 'text']) })).describe('The motions given to characters, beside those that every character has. The clip is called as the id.'),
+      motions: z.array(z.strictObject({ item: z.string(), id: z.string(), name: z.string().optional().describe('Left out for an item the user keeps to themself.'), kind: z.enum(['library', 'set', 'file', 'text']) })).describe('The motions given to characters, beside those that every character has; the moves of a set come with it and are not named. The clip is called as the id.'),
       motion: z.strictObject({ id: z.string(), name: z.string().optional(), text: z.unknown().describe('As the change "given" takes it: what a pose leaves out is as in standing.') }).optional().describe('The one that was asked for.'),
       inbox: z.strictObject({
         folder: z.string().describe('Where a model is put for the change "model", and a .vrma for "given".'),
@@ -740,7 +740,7 @@ export const STORE = {
     once: true,
     body: changesInput,
     answer: Changed,
-    errors: ['NOT_EDITABLE', 'UNKNOWN_SOUND', 'UNKNOWN_MODEL', 'UNKNOWN_PRESET', 'UNKNOWN_EFFECT', 'UNKNOWN_ITEM', 'NOT_PLACED', 'NO_SUCH_FRAME', 'TOO_MANY_PLACED', 'NO_SUCH_PASSAGE', 'NOT_IN_INBOX', 'INVALID_GLB', 'EXTERNAL_URI', 'UNKNOWN_MOTION', 'HAS_BY_ITSELF', 'NO_MOTIONS', 'NOT_GIVEN', 'UNKNOWN_PICTURE', 'NOT_A_MOTION', 'EXTENSION_LIMIT', 'NEWER_PART', 'BAD_EXTENSION', 'WRITER_BUSY'],
+    errors: ['NOT_EDITABLE', 'UNKNOWN_SOUND', 'UNKNOWN_MODEL', 'UNKNOWN_PRESET', 'UNKNOWN_EFFECT', 'UNKNOWN_ITEM', 'NOT_PLACED', 'NO_SUCH_FRAME', 'TOO_MANY_PLACED', 'NO_SUCH_PASSAGE', 'NOT_IN_INBOX', 'INVALID_GLB', 'EXTERNAL_URI', 'UNKNOWN_MOTION', 'UNKNOWN_SET', 'HAS_BY_ITSELF', 'NO_MOTIONS', 'NOT_GIVEN', 'UNKNOWN_PICTURE', 'NOT_A_MOTION', 'EXTENSION_LIMIT', 'NEWER_PART', 'BAD_EXTENSION', 'WRITER_BUSY'],
     example: { body: { changes: [{ change: 'level', sound: 'slot:clang', level: 0.6 }] }, answer: { project: GAME, revision: 12, saved: true, changes: [softer] } },
   }),
   'changes.undo': route({

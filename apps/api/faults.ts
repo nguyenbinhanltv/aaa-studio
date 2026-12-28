@@ -91,6 +91,7 @@ const FAULTS = {
   TOO_MANY_PLACED: [422, 'Six effects or 24 sounds are on this clip already, or the project holds 200 placed effects or 400 placed sounds.', 'Take one out first, or place it on another clip.'],
   NO_SUCH_PASSAGE: [409, 'The note does not hold these words exactly once.', 'Read the settings of the project again and copy the passage as it stands, long enough to be the only one.'],
   UNKNOWN_MOTION: [422, 'There is no such motion.', 'List the contents for the library\'s, read the settings for those of this project.'],
+  UNKNOWN_SET: [422, 'There is no such set of moves.', 'List the contents: in "motions" a set has "moves". One motion alone is given as "motion".'],
   HAS_BY_ITSELF: [409, 'Every character has this motion by itself.', 'Play it: the clip is called the same. For another one like it, give a text.'],
   NO_MOTIONS: [422, 'This item takes no motions.', 'The grey figure does, a character finished in the workshop, and a saved model that is a VRM.'],
   NOT_GIVEN: [422, 'This item was not given that motion.', 'Read the settings for what each item has.'],

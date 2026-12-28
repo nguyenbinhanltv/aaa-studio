@@ -5,7 +5,7 @@ import { inspect } from './catalog.ts'
 import { headOf, savedAt } from './editor.ts'
 import { clipsGiven, FIGURE, given } from './giving.ts'
 import { facts, finished, modelHash } from './models.ts'
-import { libraryMotions } from './motion-text.ts'
+import { libraryMotions, librarySets } from './motion-text.ts'
 import { givenIn } from './motions.ts'
 import { placeOf, type Listed } from './notes.ts'
 import { projectInfo } from './packages.ts'
@@ -51,7 +51,7 @@ const told = async (s: Tx, p: string, id: string, name: string, rev: number, has
   scope === 'private' ? { id, name } : { id, name, rev, scope, ...facts(await gltfHead(s, p, hash)) }
 
 /** The Motion library. How a motion is written, the settings say of one at a time (changes.ts). */
-const MOTIONS = () => libraryMotions().map(({ text: _, fps, frames, ...motion }) => ({ ...motion, fps, frames, seconds: +(frames / fps).toFixed(3) }))
+const MOTIONS = () => [...libraryMotions().map(({ text: _, ...motion }) => motion), ...librarySets().map(({ hits: _, ...set }) => set)].map((m) => ({ ...m, seconds: +(m.frames / m.fps).toFixed(3) }))
 
 export async function contents(s: Store, p: string, only?: keyof Lists, item?: string) {
   const { models, extensions } = await savedAt(s, p, await headOf(s, p)), rows = givenIn(extensions), shipped = shippedContents(p)

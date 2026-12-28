@@ -19,9 +19,11 @@ const entry = `
 export { BODIES, dressed, figure, tried } from './gate/index'
 export { hangsFrom, solve, stand } from './solve'
 export { motionOf } from './clip'
+export { carry } from './body'
+export { bladeOf, inHand } from './weapon'
 export { Euler, Quaternion, Vector3 } from 'three'`
 const { outputFiles } = await build({ stdin: { contents: entry, resolveDir: 'packages/animation' }, bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error' })
-const { BODIES, dressed, figure, tried, hangsFrom, solve, stand, motionOf, Vector3 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const { BODIES, dressed, figure, tried, hangsFrom, solve, stand, motionOf, carry, bladeOf, inHand, Vector3 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const GREY = 'the grey figure'
 const bodies = { [GREY]: dressed(figure()), ...Object.fromEntries(Object.entries(BODIES).map(([name, make]) => [name, dressed(make())])) }
 const grey = bodies[GREY]
@@ -201,6 +203,20 @@ for (const [name, body] of Object.entries(bodies)) {
   check(looks(foot, 'leftFoot', [0, 0, 1]).x > 0.4 && looks(foot, 'rightFoot', [0, 0, 1]).y < -0.4 && foot.at.get('rightFoot').y > foot.at.get('leftFoot').y, 'yaw or pitch of a foot goes the other way')
   const bent = posed({ hips: [0, -0.3, 0], l: { toe: [0.1, 0.1], knee: [1, 0, 0.4] } })
   check(bent.at.get('leftLowerLeg').x > 0.3 * k, 'the knee does not point where it is told')
+}
+// A blade points and cuts where the page says it does, in either hand.
+{
+  const [along, across] = numbers(/`fingers` = ([\d.]+) `B` \+ ([\d.]+) `E`/)
+  assert.ok(page.includes('`palm` = `B` × `E` in the right hand, `E` × `B` in the left'))
+  for (const [hand, arm, m] of [['right', 'R', 1], ['left', 'L', -1]])
+    for (const [B, E] of [[[0, 0.5, 1], [0, -1, 0.5]], [[0.3 * m, 0.2, 1], [1 * m, 0, -0.3]]].map((all) => all.map((a) => v(a).normalize()))) {
+      const fingers = B.clone().multiplyScalar(along).addScaledVector(E, across), palm = B.clone().cross(E).multiplyScalar(m)
+      const frame = posed({ [arm]: { from: 'chest', at: [-0.15 * m, -0.1, 0.35], elbow: [-0.5 * m, -1, 0], fingers: fingers.toArray(), palm: palm.toArray(), shape: 'grip' } })
+      const [{ guard, tip, edge }] = bladeOf(inHand(grey, hand), [carry(grey, frame)])
+      check(apart(tip.clone().sub(guard), B) < 6 && apart(edge, E) < 6, `the blade in the ${hand} hand points ${apart(tip.clone().sub(guard), B).toFixed(1)} degrees beside what the page says, its edge ${apart(edge, E).toFixed(1)}`)
+    }
+  const { motion } = tried({ id: 'cut-1', is: whole(MotionText.parse({ keys: [{ t: 0, pose: {} }, { t: 0.5, pose: {}, hit: true }, { t: 1, pose: {} }], sword: 'left' })), from: { author: 'somebody', source: '', licence: 'not stated' } }, grey)
+  check(motion.sword === 'left' && motion.hits.join() === '30', `a blow at 0.5 s with a sword in the left hand is ${motion.sword} at ${motion.hits}`)
 }
 // A loop comes back to its first frame, a motion that goes somewhere has gone there, and a hand behind the back lies behind the clothes.
 {

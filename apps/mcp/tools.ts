@@ -516,7 +516,7 @@ export const TOOLS: Tool[] = [
       placed: z.array(z.looseObject({ id: z.string() })).describe('The effects placed on items: which, on what, from which frame of which clip, and where. place_effect takes the id as "placed".'),
       sounds: z.array(z.looseObject({ id: z.string() })).describe('The sounds placed on clips, so for place_sound.'),
       effects: z.record(z.string(), z.unknown()).describe('The effects that have colours or numbers of their own here: adjust_effect.'),
-      motions: z.array(z.looseObject({ item: z.string(), id: z.string() })).describe('The motions given to characters, beside those that every character has: give_motion. The id is the clip\'s name. "library", "file" or "text".'),
+      motions: z.array(z.looseObject({ item: z.string(), id: z.string() })).describe('The motions given to characters, beside those that every character has: give_motion. The id is the clip\'s name. "library", "set", "file" or "text".'),
       motion: z.strictObject({ id: z.string(), name: z.string().optional(), text: z.unknown().describe('What a pose leaves out is as in standing.') }).optional(),
       preset: z.array(z.strictObject({ kind: z.enum(['skill', 'shader']), value: z.unknown(), leftOut: z.number().int().optional().describe('So many values are held on a model the user keeps to themself, or do not say on which. Save this under another name: under its own they are lost.') })).optional(),
       inbox: z.strictObject({

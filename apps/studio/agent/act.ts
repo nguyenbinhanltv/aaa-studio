@@ -11,7 +11,7 @@ import { PARTS, type Part } from "../closeup";
 import { loadOther, otherWords, t } from "../lang";
 import { isMeant, type Checked } from "../faultkept";
 import { clipTitle } from "../motion";
-import { BASES, isOwn, POSES } from "../motions/given";
+import { BASES, isOwn, POSES, SETS, SWORDPLAY } from "../motions/given";
 import type { Judged } from "../motions/judged";
 import { isPicture, references, type Place, type Reference } from "../project/references";
 import { agentWork, outsideWork, unsavedWork } from "../project/session";
@@ -775,7 +775,7 @@ async function faults(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
 /** The motions written as text that the rules of the Motion library are asked about, by the names of their clips: those of this
  *  project, and of the library's, which are sound on the bodies it knows, only what was named. Of a lost one there is no text. */
 function asText(o: AgentHost, names?: readonly string[]) {
-  const ofLibrary = new Set([...BASES, ...POSES].map((r) => r.id));
+  const ofLibrary = new Set([...BASES, ...POSES, ...SETS, ...SWORDPLAY].map((r) => r.id));
   return o.clips().flatMap(({ name, written }) => (written && !written.lost && (names ? names.includes(name) && (isOwn(name) || ofLibrary.has(name)) : isOwn(name)) ? [name] : []));
 }
 /** What the rules say of each of these on who stands there: `ruled` were read until then (ms of this page), `unruled` were not. */

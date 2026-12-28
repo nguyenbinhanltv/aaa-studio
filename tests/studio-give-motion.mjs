@@ -1,6 +1,6 @@
 // An agent writes a motion that is missing and gives it to the user's character (docs/studio/agents/poses.md, ML9): the whole
 // way through the real MCP server, while the user has the Studio open and never lets an agent into the window.
-//   node tests/studio-give-motion.mjs <buildDir> [write|give|picture]     on harbour (tests/lib/harbour.mjs)
+//   node tests/studio-give-motion.mjs <buildDir> [write|give|set|picture]     on harbour (tests/lib/harbour.mjs)
 // Port 14438, a temporary AAA_HOME, headless Chrome with --mute-audio, every request off the machine refused. The character is
 // made by the workshop's own steps from packages/avatar/sample-vrm.mjs; no private model is read. SHOTS=<folder> keeps what the
 // agent saw, to be looked at.
@@ -11,6 +11,9 @@
 //   give     to a character that the workshop finished, by the id alone: the agent is told that it cannot look there, and gets no
 //            picture; on the character's own bones the hand goes over the shoulder too. Each change is taken back by its own
 //            undo, the last one first, and one that somebody built on since is not
+//   set      a set of moves of the library, found by its name: its chain and its ten moves are in the user's list at once and gone with one
+//            undo, and the rules are asked of it by its name; a cut written after one of its moves has the grey sword in the user's
+//            window, and the frame of its blow
 //   picture  a pose written after the user's picture: the picture stands beside the clip in the user's window, the agent has it
 //            beside the figure, and once it is taken from the figure and written anew nothing of it is lost
 import './lib/harbour.mjs'
@@ -24,7 +27,7 @@ import { pathToFileURL } from 'node:url'
 import * as sample from './lib/avatar-sample.mjs'
 import { buildDir, launch } from './lib/studio-page.mjs'
 
-const outDir = buildDir('node tests/studio-give-motion.mjs <buildDir> [write|give|picture]', true), parts = process.argv.slice(3)
+const outDir = buildDir('node tests/studio-give-motion.mjs <buildDir> [write|give|set|picture]', true), parts = process.argv.slice(3)
 const wants = (part) => !parts.length || parts.includes(part)
 const repo = resolve(import.meta.dirname, '..'), P = 'harbour'
 using tmp = mkdtempDisposableSync(join(tmpdir(), 'studio-give-motion-'))
@@ -225,6 +228,39 @@ try {
     same(await motions(), [])
     await p.close()
     say(`give: to a character of the workshop, ${high} m over her shoulder, and no picture of her; four undone, the last first`)
+  }
+
+  if (wants('set')) {
+    const all = (await good('find', { words: 'one-handed sword', list: 'motions' })).data.found, SET = all[0].id
+    const { moves } = JSON.parse(readFileSync(join(repo, 'apps/api/motion-library.json'), 'utf8')).sets.find((m) => m.id === SET)
+    same([SET, moves.length, all[0].group], ['one-handed-sword-1', 10, 'Movesets'], JSON.stringify(all).slice(0, 300))
+    await bad('give_motion', { item: 'figure', motion: SET }, /This is a set of moves: give it as "set"/)
+    await bad('give_motion', { item: 'figure', set: moves[0] }, /There is no such set of moves/)
+    const given = (await good('give_motion', { item: 'figure', set: SET })).data
+    same([given.clip, given.changes.length, await motions()], [SET, 1, [{ item: 'figure', id: SET, name: 'One-handed sword', kind: 'set' }]])
+    await listed(user, SET, 'Kiếm một tay')
+    const has = (ids) => user.evaluate((ids) => window.__studio.tl.list().flatMap((c) => (ids.includes(c.name) ? [c.name] : [])), ids)
+    same(await has([SET, ...moves]), [SET, ...moves], 'the set and its moves, in its order')
+    same((await good('describe_item', { item: 'figure', clip: SET })).data.clips[0].hits, [42, 64, 93], 'the blows as the chain has them')
+    const checked = (await good('check_motion', { item: 'figure', clips: [SET, moves[1]] })).data
+    same([checked.ruled, (checked.rules ?? []).filter((r) => r.clip !== SET && r.clip !== moves[1])], [[SET, moves[1]], []], checked.said)
+
+    // A cut of its own, with a sword and a blow.
+    const { text } = (await good('read_settings', { motion: moves[1] })).data.motion, sword = () => user.evaluate(() => { const found = []; for (const scene of window.scenes) scene.traverseVisible((o) => o.name === 'sword' && o.children.some((c) => c.userData.studio) && found.push(o.parent.name)); return found.length })
+    same([text.sword, text.keys.filter((k) => k.hit).length], ['right', 1])
+    const { clip } = (await write({ name: 'Cut', text })).data
+    await listed(user, clip, 'Cut')
+    await plays(user, clip)
+    await until('no sword is in the hand', async () => (await sword()) === 1)
+    same(await user.evaluate((clip) => window.__studio.tl.list().find((c) => c.name === clip).hits.map((s) => Math.round(s * 60)), clip), [18])
+    await good('take_picture', { item: 'figure', clip, frame: 18 })
+    await plays(user, 'stand-1')
+    await until('the sword stays in the hand', async () => !(await sword()))
+    await good('give_motion', { item: 'figure', motion: clip, remove: true })
+    await good('undo_changes', { revision: given.revision })
+    await gone(user, SET)
+    same([await has([SET, ...moves]), await motions()], [[], []], 'the moves went with the set')
+    say('set: one row brings the chain and ten moves, one undo takes them; a cut of the agent has the grey sword and its blow')
   }
 
   if (wants('picture')) {

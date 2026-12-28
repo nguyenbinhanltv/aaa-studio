@@ -158,7 +158,9 @@ try {
     ['give_motion', { item: 'figure', name: 'Up', text: { keys: [{ t: 0, pose: {} }, { t: 1, pose: {} }, { t: 0.5, pose: {} }] } }, /"text\.keys\.2\.t".*Key 3 is not after key 2/],
     ['give_motion', { item: 'figure', name: 'Up', text: { pose: { head: [200, 0, 0] } } }, /"text\.pose\.head\.0": .*<=180/],
     ['give_motion', { item: 'figure', text: { pose: {} } }, /A new text needs a "name"/],
-    ['give_motion', { item: 'figure', motion: 'folded-1', remove: true, name: 'Folded' }, /"remove" goes with "motion" alone/],
+    ['give_motion', { item: 'figure', motion: 'folded-1', remove: true, name: 'Folded' }, /"remove" goes with "motion" or "set" alone/],
+    ['give_motion', { item: 'figure', motion: 'one-handed-sword-1' }, /"motion".*This is a set of moves: give it as "set"/],
+    ['give_motion', { item: 'figure', set: 'one-handed-sword-1', name: 'Mine' }, /"set" goes with "item" alone/],
     ['give_motion', { item: 'figure', motion: 'dance.fbx' }, /A file needs its "rights": author, source and licence, "not stated" where nobody says/],
     ['describe_item', {}, /"item" is missing \(text\)\./],
     ['describe_item', { item: 'keeper', clip: 'HBR_H1', frame: '40' }, /"frame" is the text "40": it has to be a whole number\./],
@@ -181,8 +183,8 @@ try {
     }
     return all
   }
-  const texts = read('apps/api/motion-library.json').motions
-  shipped.motions = texts
+  const { motions: texts, sets } = read('apps/api/motion-library.json')
+  shipped.motions = [...texts, ...sets]
   for (const list of ['items', 'effects', 'sounds', 'arenas', 'rooms', 'motions']) assert.deepEqual((await every('list_contents', { list }, 'entries')).map((e) => e.id), shipped[list].map((e) => e.id), list)
   for (const item of shipped.items) {
     const clips = await every('describe_item', { item: item.id }, 'clips')
@@ -605,12 +607,15 @@ if (/tools.studio.look\\.mjs$/.test(process.argv[1] ?? '')) {
   }
   assert.equal(films().length, 4, 'the two pictures and the film that were given')
   // What the rules of the Motion library read of motions written as text (ML9), in words and in rows.
-  const { faultsTold } = await at2('apps/mcp/window.ts')
+  const { faultsTold, WINDOW } = await at2('apps/mcp/window.ts')
   const slid = { clip: 'own-0a1b2c3d', rule: 'planted', says: 'a foot slides', frame: 40, side: 'left', much: 31, limit: 20, unit: 'mm' }, blind = { clip: 'own-1a1b2c3d', rule: 'all', says: 'its text cannot be solved', much: null, limit: 0, unit: '', unread: true }
   const unhurt = faultsTold({ checked: 1, places: [], ruled: ['own-0a1b2c3d'] }), wrong = faultsTold({ checked: 9, places: [], rules: [slid, blind], ruled: ['own-0a1b2c3d', 'own-1a1b2c3d'], unruled: ['own-2a1b2c3d'] })
   assert.match(unhurt.said, /^No fault of the arms in 1 clip\. The motion written as text was also read for the feet, .*: no rule is broken\. No check sees a hand that stops short/)
   assert.match(wrong.said, /The 2 motions written as text were .*: 1 rule is broken, under "rules"\. Look at each: .* One could not be looked at: .* There was no time to read own-2a1b2c3d: name them as "clips"\. Of the other clips only the arms were checked: not the cloth/)
   assert.deepEqual([wrong.rules, unhurt.rules], [[slid, blind], undefined])
+  // Of a set the move is named, and the declared form of the answer has it.
+  const inSet = { ...slid, clip: 'one-handed-sword-1', move: 'sword-whirl-1', rule: 'under', unit: 'cm' }, form = WINDOW.find((t) => t.name === 'check_motion').output.shape.rules
+  assert.deepEqual(form.parse([inSet, blind]), [inSet, blind])
   const crowd = faultsTold({ checked: 60, places: [], rules: Array(60).fill(slid), ruled: Array(60).fill(slid.clip) })
   assert.deepEqual([crowd.rules.length, /60 rules are broken, .* The first 40 are listed\./.test(crowd.said)], [40, true])
   assert.match(faultsTold({ checked: 0, places: [], rules: [blind], ruled: [blind.clip] }).said, /^Nothing could be played, so no arm was looked at\. .*: no rule is broken\. One could not be looked at/)
@@ -858,6 +863,13 @@ if (/tools.studio.look\\.mjs$/.test(process.argv[1] ?? '')) {
     assert.deepEqual((await settings({ motion: given.clip })).motion.text, up.text)
     await change('undo_changes', { revision: given.revision })
     assert.deepEqual([(await settings()).motions, await clipsOf('figure')], [[], []])
+    // A set of moves: one call and one undo for all of them.
+    const [{ id: SET, moves }] = sets, set = await change('give_motion', { item: 'figure', set: SET })
+    assert.deepEqual([set.clip, set.changes.length, (await clipsOf('figure')).map((c) => c.name)], [SET, 1, [SET, ...moves]])
+    assert.deepEqual([(await agent.get('give_motion', { item: 'figure', set: SET })).saved, (await settings()).motions], [false, [{ item: 'figure', id: SET, name: 'One-handed sword', kind: 'set' }]])
+    assert.match((await agent.call('give_motion', { item: 'figure', set: moves[0] })).refused, /There is no such set of moves\./)
+    await change('undo_changes', { revision: set.revision })
+    assert.deepEqual(await clipsOf('figure'), [])
     // A file of another program is made into a motion for the call, and the inbox stays as the user left it.
     cpSync(join(repo, 'tests/fixtures/motion-files/walk.fbx'), join(inbox.folder, 'walk.fbx'))
     const files = readdirSync(inbox.folder).sort(), rights = { author: 'not stated', source: 'made here', licence: 'not stated' }
