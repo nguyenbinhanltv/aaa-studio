@@ -54,6 +54,7 @@ export function motionWorkspace(o: {
   });
   /** The cards again. */
   function grid() {
+    if (sh.mainNow.peek() !== null) return;
     back = true;
     keys = false;
     sh.stage(false);

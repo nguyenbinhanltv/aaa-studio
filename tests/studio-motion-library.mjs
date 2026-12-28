@@ -38,7 +38,10 @@ const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14477, strictPort: false }, logLevel: 'error' })
 const base = server.resolvedUrls.local[0]
 const post = async (to, body, type = 'application/json') => {
-  const r = await fetch(base + to, { method: 'POST', headers: { 'X-Studio': '1', 'Content-Type': type }, body })
+  const ask = () => fetch(base + to, { method: 'POST', headers: { 'X-Studio': '1', 'Content-Type': type }, body })
+  let r = await ask()
+  // The API is a program of its own, which may still be starting.
+  for (let n = 0; r.status === 503 && n < 60; n++) await new Promise((done) => setTimeout(done, 1000)), (r = await ask())
   assert.ok(r.ok, `${to}: ${r.status}`)
   return r.json()
 }
@@ -140,12 +143,13 @@ try {
       same(Object.keys(TAGS).filter((x) => TAGS[x].includes(tag) && !found.includes(x)), [], `"${words}" does not find all that ${tag}`)
     }
     // Nothing of the group: the way to all of them.
+    const people = GROUPS.base.find((g) => g.id === 'people').has, others = Object.entries(WORDS).find(([tag]) => !people.some((x) => TAGS[x].includes(tag)) && POSES.some((x) => TAGS[x].includes(tag)))
     await p.click('#studio [data-group="base:people"]')
-    await seek(p, WORDS[TAGS[POSES[0]][0]].vi)
-    if (!(await count(p))) {
-      await p.click(PAGE + ' [data-hook="motions-none"] [data-cmd="motions.group"]')
-      assert.ok((await count(p)) > 0)
-    }
+    await seek(p, others[1].vi)
+    same([await count(p), await p.locator(PAGE + ' [data-hook="motions-none"] button').isVisible()], [0, true], 'nothing of "' + others[1].vi + '" in the group')
+    await p.click(PAGE + ' [data-hook="motions-none"] [data-cmd="motions.group"]')
+    assert.ok((await count(p)) > 0)
+    same(await p.locator('#studio [data-group="all"]').getAttribute('aria-pressed'), 'true')
     await seek(p, 'không có gì như vậy')
     same([await count(p), await p.locator(PAGE + ' [data-hook="motions-none"]').isVisible(), await p.locator(PAGE + ' [data-hook="motions-none"] button').isVisible()], [0, true, false])
     await seek(p, '')
@@ -159,7 +163,7 @@ try {
     say(`page: ${ALL} cards, ${whole} whole at 1366 x 768, pictures of ${sizes.map((n) => Math.round(n / 1000)).join(' and ')} kB, ${scroll} ms a frame while it scrolls, ${Object.keys(WORDS).length} tags in two languages`)
   }
 
-  const pose = 'chair-1', other = 'seiza-1'
+  const pose = 'chair-1', other = 'seiza-1', third = 'akimbo-1'
   if (does('try')) {
     const p = await open(await made('Ba lần bấm'), '')
     // One, two, three.
@@ -175,6 +179,7 @@ try {
     await p.click('#studio [data-ui="viewport"] [data-cmd="motions.grid"]')
     await cards(p)
     same(await p.evaluate((sel) => [...document.querySelectorAll(sel)].filter((c) => !c.querySelector('[data-hook="card-given"]').hidden).map((c) => c.dataset.motion), CARD), [pose], 'the mark on what the character has')
+    same([await card(p, pose).textContent().then((x) => x.includes('Đã có trong danh sách')), await card(p, pose).locator('.ui-sr-only').isVisible(), await card(p, other).locator('.ui-sr-only').isVisible()], [true, true, false], 'the same in words')
 
     // Esc gives one back.
     await card(p, other).click()
@@ -198,14 +203,41 @@ try {
     await p.close()
 
     const k = await open('harbour', '&ws=motions&item=keeper')
-    await k.waitForFunction(() => window.__studio.snapshot().item === 'keeper')
+    await k.waitForFunction(() => window.__studio.snapshot().item === 'keeper' && window.__studio.tl.clip)
+    // Another clip than the one he opens in: that is what comes back.
+    const [, his] = await listed(k)
+    await k.evaluate((c) => window.__studio.tl.pick(c), his)
+    await plays(k, his)
     same(await k.locator(OWN).isVisible(), false, 'the keeper takes no motions')
     await card(k, pose).click()
     await plays(k, pose)
     same([await state(k), await k.locator('[data-ui="toasts"]').textContent().then((x) => /người mẫu xám làm thay/.test(x))], [['motions', 'figure'], true])
     await k.click('[data-cmd="clip.back"]')
-    await k.waitForFunction(() => window.__studio.snapshot().item === 'keeper', null, { timeout: 40000 })
+    await k.waitForFunction((c) => window.__studio.snapshot().item === 'keeper' && window.__studio.tl.clip === c, his, { timeout: 40000 })
     await cards(k)
+    const still = async (what) => {
+      await k.waitForTimeout(1200)
+      await k.waitForFunction((c) => window.__studio.snapshot().item === 'keeper' && window.__studio.tl.clip === c, his, { timeout: 40000 })
+      await cards(k)
+      same(await k.evaluate(() => document.querySelector('[data-ui="trying"]').hidden), true, what)
+    }
+    // Called off while the figure is on its way; two cards at once: the later one counts, and he is still the one before.
+    await k.evaluate(([sel, id]) => { document.querySelector(`${sel}[data-motion="${id}"]`).click(); window.__studio.commands.run('motions.grid') }, [CARD, pose])
+    await still('called off')
+    await k.evaluate(([sel, a, b]) => { for (const id of [a, b]) document.querySelector(`${sel}[data-motion="${id}"]`).click() }, [CARD, pose, 'akimbo-1'])
+    await plays(k, 'akimbo-1')
+    await k.click('[data-cmd="clip.back"]')
+    await still('the later of two')
+    // A file: one that cannot be read brings him and the cards back, another one is tried on the grey figure.
+    same(await k.locator(PAGE + ' [data-cmd="clip.open"]').isEnabled(), true)
+    const FILES = '[data-hook="motion-files"]'
+    await k.setInputFiles(FILES, { name: 'Hỏng.vrma', mimeType: '', buffer: Buffer.from('not a motion') })
+    await k.locator('[data-ui="toasts"]', { hasText: 'Hỏng.vrma' }).waitFor({ timeout: 20000 })
+    await still('a file that cannot be read')
+    await k.setInputFiles(FILES, { name: 'Vẫy.vrma', mimeType: '', buffer: Buffer.from(vrma()) })
+    await k.waitForFunction(() => window.__studio.snapshot().item === 'figure' && !document.querySelector('[data-cmd="clip.keep"]').disabled, null, { timeout: 40000 })
+    await k.click('[data-cmd="clip.back"]')
+    await still('a file given back')
     await k.close()
     say('try: three presses from Character to a kept pose; Esc gives one back; the grey figure stands in for the keeper')
   }
@@ -253,10 +285,12 @@ try {
     assert.match(saved.suggestedFilename(), /\.vrma$/)
     await p.click('[data-cmd="clip.keep"]')
     await has(p, pose)
-    await run(p, 'motions.try', other)
-    await plays(p, other)
-    await p.click('[data-cmd="clip.keep"]')
-    await has(p, other)
+    for (const id of [other, third]) {
+      await run(p, 'motions.try', id)
+      await plays(p, id)
+      await p.click('[data-cmd="clip.keep"]')
+      await has(p, id)
+    }
     await run(p, 'motions.grid')
     await cards(p)
     await p.click('#studio [data-group="project"]')
@@ -269,16 +303,24 @@ try {
 
     // The character's own list.
     const own = () => p.locator(OWN + ' li').evaluateAll((l) => l.map((x) => x.dataset.own))
-    await p.waitForFunction(([s, n]) => document.querySelectorAll(s).length === n, [OWN + ' li', 2])
-    same(await own(), [pose, other])
+    await p.waitForFunction(([s, n]) => document.querySelectorAll(s).length === n, [OWN + ' li', 3])
+    same(await own(), [pose, other, third])
     const button = (id, cmd) => p.locator(`${OWN} [data-own="${id}"] [data-cmd="${cmd}"]`)
-    same([await button(pose, 'clip.up').isDisabled(), await button(other, 'clip.down').isDisabled()], [true, true])
-    await button(other, 'clip.up').focus()
+    same([await button(pose, 'clip.up').isDisabled(), await button(third, 'clip.down').isDisabled()], [true, true])
+    const order = (ids) => p.waitForFunction(([s, ids]) => [...document.querySelectorAll(s)].map((x) => x.dataset.own).join() === ids, [OWN + ' li', ids.join()], { timeout: 10000 }),
+      focus = () => p.evaluate(() => [document.activeElement.closest('li')?.dataset.own, document.activeElement.dataset.cmd])
+    await button(third, 'clip.up').focus()
     await p.keyboard.press('Enter')
-    await p.waitForFunction(([s, id]) => document.querySelector(s).dataset.own === id, [OWN + ' li', other])
-    same([await own(), await p.evaluate(() => document.activeElement.closest('li')?.dataset.own)], [[other, pose], other], 'the keyboard stays with the row it moved')
+    await order([pose, third, other])
+    same(await focus(), [third, 'clip.up'], 'the keyboard stays with the row it moved')
     await run(p, 'history.undo')
-    await p.waitForFunction(([s, id]) => document.querySelector(s).dataset.own === id, [OWN + ' li', pose])
+    await order([pose, other, third])
+    await button(other, 'clip.takeOut').focus()
+    await p.keyboard.press('Enter')
+    await order([pose, third])
+    same((await focus())[0], third, 'and goes to the one that took the place of a row that is gone')
+    await run(p, 'history.undo')
+    await order([pose, other, third])
     // On the stage by its name in the list; then the way to stand.
     await button(pose, 'motions.try').click()
     await plays(p, pose)
@@ -290,9 +332,19 @@ try {
     await p.waitForFunction((s) => document.querySelector(s).getAttribute('aria-pressed') === 'false', TAB + ' [data-cmd="clip.useAs"]')
     await button(pose, 'clip.takeOut').click()
     await has(p, pose, false)
-    await p.waitForFunction(([s, n]) => document.querySelectorAll(s).length === n, [OWN + ' li', 1])
+    await order([other, third])
     await run(p, 'history.undo')
     await has(p, pose)
+    // Tried once more and taken out meanwhile: it can be kept again.
+    await button(third, 'motions.try').click()
+    await plays(p, third)
+    const bar = () => p.evaluate(() => ['clip.keep', 'trying-kept'].map((x) => !(document.querySelector(`[data-ui="trying"] [data-cmd="${x}"]`) ?? document.querySelector(`[data-hook="${x}"]`)).hidden))
+    same(await bar(), [false, true])
+    await button(third, 'clip.takeOut').click()
+    await order([pose, other])
+    same(await bar(), [true, false], 'Keep is there again')
+    await p.click('[data-cmd="clip.back"]')
+    await cards(p)
     // One that comes on the shelf meanwhile has its card when the page opens again.
     const late = await shelve(id, 'Vẫy sau')
     await run(p, 'ws.show', 'character')

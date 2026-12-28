@@ -205,7 +205,7 @@ export async function shell({ open, browser, base, outDir, errors }) {
     await page.evaluate(() => { document.querySelector('#studio [data-ui="ws:arena"]').hidden = false })
     for (const words of [false, true]) {
       if (words) await page.evaluate(() => window.__studio.commands.run('rail.labels'))
-      for (const [w, h] of [[1366, 768], [1366, 600], [1366, 560], [1366, 520], [1093, 500], [911, 410]]) {
+      for (const [w, h] of [[1366, 768], [1366, 600], [1366, 560], [1366, 520], [1366, 480], [1093, 500], [911, 410]]) {
         await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(200)
         const rail = await page.evaluate(() => {
           const all = [...document.querySelectorAll('#studio [data-ui="rail"] button')].filter((b) => b.checkVisibility()).map((b) => [b.dataset.ui ?? b.dataset.cmd, b.getBoundingClientRect()])

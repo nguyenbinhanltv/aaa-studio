@@ -109,8 +109,8 @@ export function motionPage(o: {
     return thumb;
   }
   const metaOf = (r: Row) => (r.shelf === "project" ? t("Motion file") : [lengthOf(r), speedOf(r)].filter(Boolean).join(" · ") || doesOf(r.id).join(", "));
-  /** The mark on the card of each one that the project gave the character. */
-  const marks = new Map<string, HTMLElement>(),
+  /** The mark on the card of each one that the project gave the character, and the words of it. */
+  const marks = new Map<string, HTMLElement[]>(),
     isGiven = (r: Pick<Row, "id" | "shelf">) => r.shelf !== "base" && motions.has(r.id);
   const nothing = h("p", { class: "m-0" }),
     everywhere = button({ variant: "outline", size: "sm", cmd: "motions.group", args: "", attrs: { class: "w-auto" } }, t("Look in all motions")),
@@ -126,10 +126,11 @@ export function motionPage(o: {
     card(r) {
       const name = motions.nameOf(r),
         thumb = picture(r),
-        mark = h("span", { class: "absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-pill bg-fill text-fill-text [&>svg]:size-3 [&[hidden]]:hidden", hidden: !isGiven(r), data: { hook: "card-given" } }, icon("check"));
-      marks.set(r.id, mark);
+        mark = h("span", { class: "absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-pill bg-fill text-fill-text [&>svg]:size-3 [&[hidden]]:hidden", hidden: !isGiven(r), data: { hook: "card-given" } }, icon("check")),
+        says = h("span", { class: "ui-sr-only", hidden: mark.hidden }, t("In the list"));
+      marks.set(r.id, [mark, says]);
       thumb.append(mark);
-      return h("div", { class: "vx-card", title: name, data: { hook: "card", motion: r.id } }, thumb, h("span", { class: "vx-cardname", data: { hook: "card-name" } }, name), h("span", { class: "vx-cardmeta", data: { hook: "card-meta" } }, metaOf(r)));
+      return h("div", { class: "vx-card", title: name, data: { hook: "card", motion: r.id } }, thumb, h("span", { class: "vx-cardname", data: { hook: "card-name" } }, name), h("span", { class: "vx-cardmeta", data: { hook: "card-meta" } }, metaOf(r)), says);
     },
     pick(r) {
       // Where the keyboard was, it goes on under the character.
@@ -214,7 +215,7 @@ export function motionPage(o: {
     row(t("What it does"), doesOf(r.id).join(", "), "does");
     row(t("On this character"), wrong && t("Not made for this body: {why}", { why: wrong }), "wrong");
     row(t("Made by"), author, "author");
-    row(t("Source", "step"), source && /^https?:/.test(source) ? h("a", { class: "text-fg underline underline-offset-2 hover:no-underline", href: source, target: "_blank", rel: "noopener noreferrer" }, new URL(source).hostname + " ↗") : source, "source");
+    row(t("Source", "step"), source && /^https?:/.test(source) && URL.canParse(source) ? h("a", { class: "text-fg underline underline-offset-2 hover:no-underline", href: source, target: "_blank", rel: "noopener noreferrer" }, new URL(source).hostname + " ↗") : source, "source");
     row(t("Licence"), licence, "licence");
     return dl;
   };
@@ -231,7 +232,7 @@ export function motionPage(o: {
       save = button({ variant: "outline", size: "sm", cmd: "clip.saveFile", args: r.id }, t("Save as a file"));
     pressed(useAs, stands);
     offWhy(useAs, !motions.takes() ? t("the character on the stage takes no motions") : !has && t("press Keep first: it is not in the character's list"));
-    offWhy(save, !has && !tries && t("try it first"));
+    offWhy(save, !tries && !(has && motions.takes()) && t("try it first"));
     chosen.replaceChildren(
       picture(r, `vx-thumb grid place-items-center overflow-hidden rounded-xl text-dim [&>svg]:size-6 ${cell ? "bg-(--st-picture) bg-no-repeat" : "bg-inset"} ${!cell || cell.wide < 2 ? "aspect-[2/3] w-44" : "aspect-[4/3] w-full"}`),
       h("div", { class: "flex flex-col gap-1" }, h("h3", { class: "m-0 text-lg font-semibold text-fg wrap-anywhere" }, motions.nameOf(r)), h("p", { class: NOTE }, [SHELVES[r.shelf], TITLES[PLACE.get(r.id) ?? ""]].slice(0, PLACE.has(r.id) ? 2 : 1).join(" · "))),
@@ -270,18 +271,20 @@ export function motionPage(o: {
       ),
     );
   }
-  /** Draw the tab again. The button in use keeps the keyboard; from one that is gone it goes to the row that took its place. */
+  /** Draw the tab again. The button in use keeps the keyboard; from one that is gone it goes to the row that took its place, or to the
+   *  first button of the motion chosen. */
   function draw() {
     const at = document.activeElement as HTMLElement | null,
-      { cmd, args } = (o.inspector.contains(at) && at?.dataset) || {},
+      cmd = o.inspector.contains(at) && at?.dataset.cmd,
       line = at?.closest("li"),
       place = line ? [...own.querySelectorAll("li")].indexOf(line) : -1;
     drawChosen();
     drawOwn();
     if (!cmd || at!.isConnected) return;
     const lines = [...own.querySelectorAll("li")],
-      same = [...o.inspector.querySelectorAll<HTMLButtonElement>(`[data-cmd="${cmd}"]`)].find((b) => b.dataset.args === args),
-      to = same?.disabled ? same.closest("li")?.querySelector("button") : (same ?? (place >= 0 ? lines[Math.min(place, lines.length - 1)]?.querySelector("button") : undefined));
+      same = [...o.inspector.querySelectorAll<HTMLButtonElement>(`[data-cmd="${cmd}"]`)].find((b) => b.closest("li")?.dataset.own === line?.dataset.own),
+      row = same?.closest("li") ?? (line ? lines[Math.min(place, lines.length - 1)] : undefined),
+      to = same && !same.disabled ? same : (row?.querySelector("button") ?? chosen.querySelector<HTMLButtonElement>("button:not(:disabled)"));
     to?.focus({ preventScroll: true });
   }
 
@@ -344,7 +347,7 @@ export function motionPage(o: {
     if (!o.shown()) return;
     const now = trial()?.row;
     if (now && now.id !== picked && now.shelf !== "file") return choose(now.id);
-    for (const [id, mark] of marks) mark.hidden = !isGiven({ id, shelf: rows.find((r) => r.id === id)?.shelf ?? "base" });
+    for (const [id, both] of marks) for (const mark of both) mark.hidden = !isGiven({ id, shelf: rows.find((r) => r.id === id)?.shelf ?? "base" });
     draw();
   });
 }
