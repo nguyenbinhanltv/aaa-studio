@@ -16,7 +16,7 @@ import type { Recorded } from "../recorded";
 import { outOf, outOfWall, under } from "../seat";
 import { WRIST } from "../solve";
 import { deepest, hanging, putThing } from "../springs";
-import type { Entry, Source } from "../text";
+import { onItsFeet, type Entry, type Source } from "../text";
 import { jerksOf, type Told } from "../told";
 import { feels } from "../touch";
 
@@ -100,17 +100,17 @@ export function aboutOf({ is, from }: Pick<Entry, "is" | "from">, { frames: _, s
     return { ...all, kind: gait ? (gait.run ? "run" : "walk") : "gesture" };
   }
   const poses = "pose" in is ? [is.pose] : is.keys.map(({ pose }) => pose),
-    // Whoever comes down to the floor has both feet off it for a moment too.
-    flies = runs(poses, ({ l, r }, i) => l.ankle && r.ankle && i > 0).some(([a, b]) => !poses.slice(a, b + 1).some(({ down }) => down));
+    // Whoever comes down to the floor or sits has both feet off it for a moment too.
+    flies = runs(poses, ({ l, r }, i) => l.ankle && r.ankle && i > 0).some(([a, b]) => poses.slice(a, b + 1).every(onItsFeet));
   return { ...all, kind: "pose" in is ? "stand" : hits?.length ? "cut" : flies ? "jump" : "gesture", behind: SIDES.filter((s) => poses.some(({ L, R }) => (s === "left" ? L : R).behind)) };
 }
 /** The same of a recorded motion on another body (transfer.ts). */
-export function aboutRecorded({ own }: Recorded, { speed, aside, loop, stands, free, rests, sits, frames }: Motion): About {
+export function aboutRecorded({ own }: Recorded, { speed, aside, loop, stands, free, rests, sits, down, frames }: Motion): About {
   const n = frames.length - 1,
     stand = (i: number) => SIDES.some((side) => within(stands[side], i) || (loop && within(stands[side], i + n))),
     flies = runs(frames, (_, i) => !stand(i)).some(([from, to]) => to - from > 2),
     kind = speed || aside ? (flies ? "run" : "walk") : flies ? "jump" : "gesture";
-  return { kind, loop, speed, aside, stands, free, rests, sits, elsewhere: true, own, from: { author: "", source: "", licence: "" } };
+  return { kind, loop, speed, aside, stands, free, rests, sits, down, elsewhere: true, own, from: { author: "", source: "", licence: "" } };
 }
 
 // ---- The clip as it plays ---------------------------------------------------------------------------------------------
@@ -321,7 +321,7 @@ function touch({ body, carried }: Played, { rests }: About): Worst {
   return found.now;
 }
 /** Seat and wall stand where they are needed in the end, and nobody goes through them before; nor through the floor. */
-function seat({ body, carried }: Played, { sits, seat, down, leans, wall }: About): Worst {
+function seat({ body, carried }: Played, { sits, seat, down, leans, wall, loop }: About): Worst {
   const found = most(),
     level = floorOf(body);
   found.add(0, 0);
@@ -339,7 +339,7 @@ function seat({ body, carried }: Played, { sits, seat, down, leans, wall }: Abou
     const frame = carried[i],
       over = (level: number, place: number | null) => (place === null ? null : place - level);
     if (seat && !lies(over(seat.top, under(body, frame)), within(sits, i), i)) return { worst: null };
-    if (down?.length && !lies(over(level, overFloor(body, frame)), within(down, i), i)) return { worst: null };
+    if (down?.length && !lies(over(level, overFloor(body, frame)), within(down, i) || (loop && within(down, i + last)), i)) return { worst: null };
     if (wall !== undefined && !(lies(over(wall, backOf(body, frame)), within(leans, i), i) && lies(over(wall, backOf(body, frame, true)), false, i))) return { worst: null };
   }
   return found.now;

@@ -266,7 +266,12 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
     /** One of them as a file. `said`: what the shelf says of it, and the stricter word counts. */
     file(of: Of, said?: Notes["rights"]) {
       if (isSet(of)) return;
-      if (!isLaid(of)) return fileOf(recordingOf(motionOf(of.is, body), body), { rights: { scope: "redistributable", ...of.from } });
+      if (!isLaid(of)) {
+        const motion = motionOf(of.is, body),
+          { frames, speed, aside, way } = motion;
+        // Who sits down goes back with the hips while the feet stay: "In place" leaves that alone here, and has to do so in the file.
+        return fileOf(recordingOf(motion, body), { rights: { scope: "redistributable", ...of.from }, ...(!speed && !aside && !way && goes(frames) && { inPlace: false }) });
+      }
       const { rights, ...notes } = of.notes;
       return fileOf(of.recorded, { ...notes, rights: said ? { scope: stricter(rights.scope, said.scope), author: said.author || rights.author, source: said.source || rights.source, licence: said.licence || rights.licence } : rights });
     },

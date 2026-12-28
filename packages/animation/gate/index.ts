@@ -21,7 +21,7 @@ import { aboutOf, judge, LIMITS, play, type About, type Rule, type Verdict } fro
 
 /** The shelves, by the name of the file that keeps their numbers. */
 export const SHELVES = { base: BASE, poses: POSES, sword: SWORDPLAY };
-export { BLADE, BODIES, coarse, figure, GROUPS, ODD, fileRig, LIMITS, TAGS, tagsOf };
+export { BLADE, BODIES, coarse, figure, GROUPS, motionOf, ODD, fileRig, LIMITS, TAGS, tagsOf };
 
 /** A character read and dressed, as the Studio does it when one comes on stage. */
 export function dressed(rig: Rig): Body {

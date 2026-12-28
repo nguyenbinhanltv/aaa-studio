@@ -161,6 +161,11 @@ export const ODD = {
     hand.attach(staff);
     return rig;
   },
+  /** Without toe bones: its foot is one piece. */
+  toeless: (rig: Rig): Rig => {
+    const has = (bones: ReadonlyMap<Human, T.Object3D>) => new Map([...bones].filter(([bone]) => !bone.endsWith("Toes")));
+    return { ...rig, bones: has(rig.bones), skin: rig.skin && has(rig.skin) };
+  },
 };
 /** The one in the wide coat, cut from a few large faces. */
 export const coarse = () => make({ ...coat, clothes: { ...coat.clothes, coat: { ...coat.clothes.coat, step: 9, rounds: [1.545, 1.2, 0.36].map((height) => coat.clothes.coat.rounds!.find(([y]) => y === height)!) } } });

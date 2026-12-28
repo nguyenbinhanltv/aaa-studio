@@ -46,6 +46,8 @@ export function tagsOf(motion: Motion, body: Body): Tag[] {
   }
   if (aside || Math.abs(left) > 0.7 * Math.max(0.1 * body.k, far)) found.set("aside", LOOKS);
   if (turns) found.set("turns", LOOKS);
+  // Who bends to jump, to land, to sit down or to get up does not bow.
+  if (found.has("air") || found.has("sits")) found.delete("bows");
   // What is over in a moment is on the way to something else.
   return (Object.keys(TAGS) as Tag[]).filter((tag) => (found.get(tag) ?? 0) > LOOKS / 8);
 }

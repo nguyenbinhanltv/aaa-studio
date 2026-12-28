@@ -1,5 +1,6 @@
 // A written motion on a body: solved once for every frame, then an ordinary clip that the Studio plays like any other.
 import * as T from "three";
+import { amiss } from "./amiss";
 import { carry, lies, type Body, type Frame } from "./body";
 import { BREATHS, breathing } from "./breath";
 import { backOf, settled } from "./floor";
@@ -76,7 +77,10 @@ export function timesOf(text: Text): Omit<Motion, "frames" | "speed" | "seat" | 
     };
   return { frames: n, loop: true, stands: { left: [planted("left")], right: [planted("right")] }, free: { left: [[0, n]], right: [[0, n]] }, rests: { left: [], right: [] }, sits: [], down: [], leans: [] };
 }
+/** It throws the reason where a text cannot be solved on any body. */
 export function motionOf(text: Text, body: Body): Motion {
+  const wrong = amiss(text);
+  if (wrong) throw Error(wrong);
   const times = timesOf(text);
   if ("pose" in text) {
     const { pose, lower } = holding(text, body),
@@ -87,10 +91,12 @@ export function motionOf(text: Text, body: Body): Motion {
   }
   if ("keys" in text) {
     const { keys, goes: [left] = [0, 0] } = text,
-      /** A foot that has landed for good has the middle where all of it has gone. */
+      /** A foot that has landed for good has the middle where all of it has gone, and before that as far as it has come itself. */
       middles = (own: (pose: Pose) => Leg) => {
-        const up = keys.map(({ pose }) => !!own(pose).ankle).lastIndexOf(true);
-        return keys.map((_, i) => (i > up ? left : 0));
+        const legs = keys.map(({ pose }) => own(pose)),
+          up = legs.map(({ ankle }) => !!ankle).lastIndexOf(true),
+          home = legs.find(({ toe }) => toe)?.toe![0] ?? 0;
+        return legs.map(({ toe }, i) => (i > up ? left : Math.max(Math.min(0, left), Math.min(Math.max(0, left), (toe?.[0] ?? home) - home))));
       },
       [lefts, rights] = [middles(({ l }) => l), middles(({ r }) => r)],
       frames = play(keys.map((key, i) => ({ ...key, pose: settled(apart(key.pose, body, { left: lefts[i], right: rights[i] }), body) })), body, text.loop);
@@ -122,7 +128,7 @@ function wayOf(frames: readonly Frame[], goes: Way, { k }: Body): Way[] {
   let most = 0;
   const gone = frames.map(({ at }) => {
     const hips = at.get("hips")!;
-    return (most = Math.min(1, Math.max(most, ((hips.x - x) * left + (hips.z - z) * ahead) / (left ** 2 + ahead ** 2))));
+    return (most = Math.min(1, Math.max(most, ((hips.x - x) * left + (hips.z - z) * ahead) / (left ** 2 + ahead ** 2 || 1))));
   });
   gone[gone.length - 1] = 1;
   // Without a corner where it sets off and where it arrives.

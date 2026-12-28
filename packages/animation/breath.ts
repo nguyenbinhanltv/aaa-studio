@@ -1,6 +1,6 @@
 // What a body does that only stands, sits or listens: it breathes, its weight goes over from one leg to the other, and its eyes
 // go a little about. Each on a time of its own, so that nobody sees where it begins again.
-import type { Arm, Held, Pose, V3 } from "./text";
+import { onItsFeet, type Arm, type Held, type Pose, type V3 } from "./text";
 
 /** A breath is 2.4 s long. A held pose comes round again after two of them. */
 const BREATH = 144;
@@ -27,7 +27,7 @@ export function breathing({ pose, sway = 0.3 }: Held) {
           }
         : arm;
     // Whoever sits or leans breathes with the chest alone.
-    const free = +!(pose.sits || pose.down || pose.wall);
+    const free = +onItsFeet(pose);
     return {
       ...pose,
       hips: plus(pose.hips, [0.028 * over * free, -0.003 * breath * free, 0.004 * follows * free]),
