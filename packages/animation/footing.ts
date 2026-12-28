@@ -111,8 +111,9 @@ function spread(body: Body, on: readonly Standing[], feet: readonly Steps[]) {
 class Steps {
   /** Where the ankle goes, frame by frame. */
   way: T.Vector3[];
-  /** The same as it was recorded, by the length of the leg. */
+  /** The same as it was recorded, by the length of the leg, and where the toes began there. */
   private readonly raw: T.Vector3[];
+  private readonly balls: T.Vector3[] | null;
   private readonly stands: readonly Span[];
   private readonly floor: number;
   private readonly n: number;
@@ -133,6 +134,7 @@ class Steps {
       about = new T.Vector3();
     // Wider hips stand wider, whichever way they are turned.
     this.raw = own.map(({ at }, i) => at.get(foot)!.clone().multiplyScalar(k).add(about.set(wide, 0, 0).applyQuaternion(on[i].turn.get("hips")!).setY(ankle)));
+    this.balls = recorded.offset.has(`${side}Toes`) ? own.map(({ at }, i) => at.get(`${side}Toes`)!.clone().multiplyScalar(k).add(about.set(wide, 0, 0).applyQuaternion(on[i].turn.get("hips")!))) : null;
     this.way = this.raw;
     this.turn();
   }
@@ -248,11 +250,24 @@ class Steps {
         // What stands all through a loop ends where it began.
         if (this.recorded.loop && span[1] - span[0] >= n) goes.forEach((p, u) => p.addScaledVector(goes[goes.length - 1], -u / goes.length));
         const off = list.reduce((sum, i, u) => sum.add(raw[i]).sub(goes[u]), new T.Vector3()).divideScalar(list.length);
+        off.add(this.onBall(list, goes, off));
         list.forEach((i, u) => (way[i] = goes[u].add(off).setY(down[i])));
         return { from: span[0], to: span[0] + list.length - 1 };
       });
     if (!(this.recorded.loop && held.some(({ from, to }) => to - from >= n - 1))) this.fly(way, down, held);
     this.way = way;
+  }
+  /** Whoever kneels on his toes has the heel up all the time. Then the ball of the foot is where it was, and not the ankle, which a
+   *  high heel has further ahead over it. By how much the foot goes there. */
+  private onBall(list: readonly number[], goes: readonly T.Vector3[], off: T.Vector3) {
+    const toes: Human = `${this.side}Toes`,
+      { on, balls } = this,
+      steep = Math.min(...list.map((i) => leaning(on[i].turn.get(`${this.side}Foot`)!).x)) / RAD,
+      much = T.MathUtils.smoothstep(steep, 30, 45),
+      by = new T.Vector3();
+    if (!much || !balls || !this.body.at.has(toes)) return by;
+    list.forEach((i, u) => by.add(balls[i]).sub(goes[u]).sub(off).sub(on[i].place(toes)).add(on[i].place(`${this.side}Foot`)));
+    return by.multiplyScalar(much / list.length).setY(0);
   }
   /** The frames between two stances. */
   private fly(way: T.Vector3[], down: readonly number[], held: readonly { from: number; to: number }[]) {

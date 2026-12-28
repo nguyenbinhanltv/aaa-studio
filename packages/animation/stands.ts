@@ -3,6 +3,7 @@
 import * as T from "three";
 import { carry, placeOf, type Body, type Carried, type Frame, type Spot } from "./body";
 import { runs } from "./curve";
+import { overFloor } from "./floor";
 import { SIDES, type Side } from "./human";
 import type { Span } from "./keys";
 import { FPS } from "./text";
@@ -69,7 +70,7 @@ export function stoodOf(body: Body, frames: readonly Frame[], loop: boolean, goe
       return at(b)[side][zone].clone().sub(at(a)[side][zone]).multiplyScalar(FPS / Math.max(1, b - a));
     },
     belt = goes ?? (loop ? beltOf(feet, speed, k) : { ahead: 0, left: 0 }),
-    floor = floorOf(feet, (side, zone, i) => Math.hypot(speed(side, zone, i).x + belt.left, speed(side, zone, i).z + belt.ahead), k);
+    floor = floorOf(body, frames, feet, (side, zone, i) => Math.hypot(speed(side, zone, i).x + belt.left, speed(side, zone, i).z + belt.ahead), k);
   /** Metres a second against the floor. In the first and the last frame that it stands a foot is still on one side only. */
   const creeps = (side: Side, zone: number, i: number) =>
     Math.min(
@@ -128,13 +129,18 @@ function beltOf(feet: Feet, speed: (side: Side, zone: number, i: number) => T.Ve
 }
 /** The height at which feet stand still. A file may count from the hips, or float a little; but feet that hang over the floor of
  *  their file, as when somebody sits on something, do not stand. */
-function floorOf(feet: Feet, speed: (side: Side, zone: number, i: number) => number, k: number) {
+function floorOf(body: Body, frames: readonly Frame[], feet: Feet, speed: (side: Side, zone: number, i: number) => number, k: number) {
   const still = feet.flatMap((frame, i) => {
-    const all = SIDES.flatMap((side) => frame[side].map((at, zone) => ({ side, zone, y: at.y }))),
-      low = all.reduce((a, b) => (b.y < a.y ? b : a));
+    const all = SIDES.flatMap((side) => (frame.lies[side] ? [] : frame[side].map((at, zone) => ({ side, zone, y: at.y }))));
+    if (!all.length) return [];
+    const low = all.reduce((a, b) => (b.y < a.y ? b : a));
     return speed(low.side, low.zone, i) < COMES.fast * k ? [low.y] : [];
   });
-  if (!still.length) return 0;
+  // With both feet laid down it is knees and thighs that say where the floor is.
+  if (!still.length) {
+    const under = overFloor(body, carry(body, frames[0]));
+    return under !== null && Math.abs(under) < 0.08 * k ? under : 0;
+  }
   const floor = middleOf(still);
   return floor > 0.08 * k ? 0 : floor;
 }
