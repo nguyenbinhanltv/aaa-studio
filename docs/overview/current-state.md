@@ -48,7 +48,7 @@ The user works in Vietnamese. This page records what is true now: standing decis
 - **In `main`:** ML1a, ML1b, ML2, ML3, ML4, ML5, ML6, ML7, ML8 and ML12. A character has 45 base motions by itself and takes 40 poses, files, and motions of other characters; the grey figure stands in on an empty stage. The page **Motion library** (Alt+8) shows all of them as cards; a press tries one on.
 - **Written, on its way to `main`:** ML10, the one-handed sword as a set of ten moves. One press keeps it on a character, its chain plays as one clip, and effects and sounds laid on a cut play in the chain.
 - **Being built:** ML9, the pose you miss. **Not begun:** ML11, keys and mouse.
-- **Waits for the user:** a yes to the look of the sword set, on its film, before a second set is written.
+- **The look of the sword set** has the user's yes (2026-12-29, on its film): the ten moves stay as they are. A second set is a round of its own and is not approved yet.
 
 ## Open debt
 
