@@ -14,6 +14,8 @@ import { takeKeys } from "./keys";
 /** How far the view turns: with the mouse in radians a px, with the arrow keys in radians a second. */
 const MOUSE = 0.003,
   ARROWS = 2;
+/** The eye stays this high over the ground, m. */
+const LOW = 0.2;
 /** One step of the camera's own keys (Camera.step), which its amounts are counted in: radians round, radians up, and how much farther. */
 const [ROUND, UP, AWAY] = [Math.PI / 12, Math.PI / 18, Math.log(1.2)];
 
@@ -42,7 +44,10 @@ export async function taking({ stand, set, keys, cam, host, transport, off, over
   const cameraBack = cam.keep();
 
   function look(right: number, up: number, away = 0) {
-    cam.step(-right / ROUND, up / UP, away / AWAY);
+    // Not from under the ground, however far away it stands.
+    const { pitch } = cam.state(),
+      least = -Math.asin(Math.min(1, Math.max(0, cam.seen.target.y - LOW) / (cam.away * Math.exp(away))));
+    cam.step(-right / ROUND, (Math.max(pitch + up, least) - pitch) / UP, away / AWAY);
     if (calm.matches) cam.cut();
   }
   /** The way the keys point, as the picture shows it. */
