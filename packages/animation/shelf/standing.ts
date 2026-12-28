@@ -94,8 +94,8 @@ const WEARY: Key[] = [
 
 /** The right hand holds the left one behind the back. */
 const BEHIND: Pick<Pose, "L" | "R"> = {
-  L: { from: "hips", at: [0.055, 0.105, -0.195], elbow: [0.8, 0, -0.65], fingers: [-0.86, -0.5, 0], palm: [0.1, 0, -1], curl: 0.35, behind: true },
-  R: { from: "otherHand", at: [-0.12, -0.03, 0.05], rest: "hand", elbow: [-0.8, 0, -0.65], fingers: [0.86, -0.5, 0], palm: [-0.1, 0, -1], curl: 0.3, behind: true },
+  L: { from: "hips", at: [0.055, 0.09, -0.032], elbow: [0.8, 0, -0.65], fingers: [-0.86, -0.5, 0], palm: [0.1, 0, -1], curl: 0.42, behind: "near" },
+  R: { from: "otherHand", at: [-0.12, -0.03, 0.05], rest: "hand", elbow: [-0.8, 0, -0.65], fingers: [0.86, -0.5, 0], palm: [-0.1, 0, -1], curl: 0.5, behind: true },
 };
 /** Upright and in no hurry. `on`: the weight before or behind the middle, `over`: to which leg, `tips`: how far the heels are up. */
 const waits = (t: number, on: number, over: number, chest: V3, head: V3, tips = 0): Key => ({
