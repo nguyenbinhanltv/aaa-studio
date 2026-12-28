@@ -869,7 +869,7 @@ try {
     assert.equal(added.status, 200, JSON.stringify(added).slice(0, 300))
     const secret = 'model:' + added.state.models.at(-1).id
 
-    // A motion written on the grey figure, and one with the left foot 3 cm under where a foot in the air can be.
+    // A motion written on the grey figure, and one whose left foot goes into the floor.
     const up = JSON.parse(/```json\n(\{"pose".*?)\n```/s.exec(readFileSync(join(repo, 'docs/studio/agents/poses.md'), 'utf8'))[1])
     const write = async (name, text) => (await good('give_motion', { item: 'figure', name, text })).data.clip
     const HIGH = await write('Hand up', up), SUNK = await write('Sunk', { pose: { l: { ankle: [0.1, 0.05, 0.05], yaw: 13 } } })
@@ -891,7 +891,7 @@ try {
       if (agents) assert.equal((await keeps({ action: 'agents', ...place, hash, agents })).status, 200)
       return { hash, id: 'ref-' + hash.slice(0, 10) }
     }
-    const theirs = { item: secret, clip: 'idle-1' }, { id, hash } = await keep(theirs, 'pose.png', drawn, true)
+    const theirs = { item: secret, clip: 'stand-1' }, { id, hash } = await keep(theirs, 'pose.png', drawn, true)
     /** Where the two squares are in a picture, in parts of it, and what is between them. */
     const squares = (picture) => p.evaluate(async (data) => {
       const image = Object.assign(new Image(), { src: 'data:image/jpeg;base64,' + data })
@@ -946,7 +946,7 @@ try {
       [{ ...place, reference: true }, /^The user keeps a reference picture with this clip and does not let agents see it\. They allow it in the Studio/],
       [{ item: 'figure', clip: SUNK, round: [0, 90], reference: true }, /^"round" goes with a reference picture, not with a video/],
       [{ item: 'figure', move: 'x', reference: id }, /^"frames" and "reference" are of a clip/],
-      [{ item: secret, clip: 'idle-1', reference: id }, /^No picture: the user keeps this model to themself/],
+      [{ item: secret, clip: 'stand-1', reference: id }, /^No picture: the user keeps this model to themself/],
     ]) assert.match((await call('take_picture', args)).bad ?? 'taken', words, JSON.stringify(args))
     // A video goes with its own clip as before.
     const filmed = await good('take_picture', { item: 'figure', clip: SUNK, frame: 60, reference: true })
@@ -1000,9 +1000,16 @@ try {
     const all = (await good('check_motion', { item: 'figure' })).data
     assert.deepEqual([all.ruled.toSorted(), all.rules.some((r) => r.clip === HIGH), all.checked > 10], [[HIGH, SUNK].sort(), false, true])
     assert.match(all.said, /The 2 motions written as text were also read .* Of the other clips only the arms were checked: not the cloth/)
-    const named = (await good('check_motion', { item: 'figure', clips: ['idle-1'] })).data
-    assert.deepEqual([named.ruled, named.rules], [['idle-1'], undefined], JSON.stringify(named))
-    assert.match((await call('check_motion', { item: secret, clips: ['idle-1'] })).bad, /^Not checked: the user keeps model:.* to themself/)
+    const named = (await good('check_motion', { item: 'figure', clips: ['stand-1'] })).data
+    assert.deepEqual([named.ruled, named.rules], [['stand-1'], undefined], JSON.stringify(named))
+    assert.match((await call('check_motion', { item: secret, clips: ['stand-1'] })).bad, /^Not checked: the user keeps model:.* to themself/)
+    // One whose text no body can be asked of, as an older version may have left it: told as unread, not as sound.
+    const doc = await now(), LOST = 'own-dddddddd', given = JSON.parse(doc.state.extensions['motion.given'].data)
+    const never = { keys: [{ t: 0, pose: up.pose }, { t: 1e9, pose: up.pose }, { t: 1, pose: up.pose }] }, row = { ...given[`figure ${HIGH}`], text: never, name: 'Lost' }
+    assert.equal((await editor({ action: 'save', base: doc.revision, state: { ...doc.state, extensions: { ...doc.state.extensions, 'motion.given': { version: 1, data: JSON.stringify({ ...given, [`figure ${LOST}`]: row }) } } } })).status, 200)
+    const lost = (await good('check_motion', { item: 'figure' })).data, unread = lost.rules.filter((r) => r.unread)
+    assert.deepEqual([lost.checked, unread.map((r) => [r.clip, r.rule, r.much]), lost.ruled.length, lost.rules.length], [all.checked, [[LOST, 'all', null]], 3, all.rules.length + 1], JSON.stringify(lost))
+    assert.match(lost.said, /The 3 motions written as text .* One could not be looked at: /)
     say(`reference: a foot ${floor.much} mm in the floor is found, a motion that is sound is told so`)
   }
 
