@@ -66,6 +66,7 @@ const FAULTS = {
   INVALID_GLB: [422, 'The file is not a GLB or VRM (glTF 2.0, binary).', 'Export it again as a binary .glb or .vrm.'],
   EXTERNAL_URI: [422, 'The model points at files outside itself.', 'Export it with every buffer and texture inside the one file.'],
   BAD_VIDEO: [422, 'The video is not an MP4 or a WebM.', 'Save it as one of those and send it again.'],
+  UNKNOWN_PICTURE: [422, 'No picture of this id is open to agents.', 'The user keeps one with a clip in Animation, Reference, and turns on "Agents may see it". A film cannot be named here.'],
   REFERENCES_FULL: [409, 'The project keeps a video with 500 clips already.', 'Take one away first.'],
   BAD_PICTURE: [422, 'The picture is not a PNG, JPEG or WebP.', 'Send one of those, up to 1 MB.'],
   MODEL_IN_USE: [409, 'The project still uses this model, or a package, a review or a job does.', 'Take it out of the list first. Nothing was deleted.'],
