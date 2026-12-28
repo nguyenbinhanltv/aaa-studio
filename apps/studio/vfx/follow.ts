@@ -14,7 +14,7 @@ import { isStudio } from "../characters/model";
 import { footLocks, type Sample } from "../footlocks";
 import { feetOf } from "../subject";
 import type { VendorEntry } from "./adapters/vendor";
-import { hasBlade, socketsOf, weaponHand, type Anchor, type PlaceHost } from "./place";
+import { bladeOn, hasBlade, socketsOf, topOf, weaponHand, type Anchor, type PlaceHost } from "./place";
 import type { Tweak } from "./tweaks";
 
 export type Follow = "blade" | "shots" | "steps";
@@ -38,6 +38,8 @@ export interface Play {
 }
 /** The plays, for the user's own settings and the length they give the effect: size and speed change where and when. */
 export type Plan = (tweak: Tweak, seconds: number) => Play[];
+/** The seconds of the clip that an effect goes with: from the first of each two up to the second. */
+export type Spans = readonly (readonly [from: number, to: number])[];
 /** Where the blade is at a second of the clip, its grip and its point; false where it is unknown. */
 export type Blade = (seconds: number, grip: T.Vector3, tip: T.Vector3) => boolean;
 
@@ -74,6 +76,10 @@ export function followOf(e: VendorEntry): Follow | null {
 
 /** At most this many moments of a clip are read; a longer clip is read more coarsely. */
 const MOST = 1200;
+/** A blade that is named is read so many times a second again while it swings: in the fastest frame of a cut the elbow bends
+ *  too, and between two frames the blade is 3 cm beside the way from one to the other. Of one that is only guessed (a
+ *  forearm, the farthest corner of what is held) nobody knows a centimetre. */
+const FINE = 240;
 /** How many clips' readings are kept. */
 const KEPT = 8;
 /** The most swings of a clip that get a trail of their own; how many of those show at once, and how many volleys or dust
@@ -93,6 +99,12 @@ const BLADE = 1.7,
   FOOT = 0.85;
 /** Off the picture: where the blows of the strokes a swing does not use fall. */
 const AWAY = 1e4;
+/** The whole clip. */
+const ALL: Spans = [[0, Infinity]];
+/** So long the blade stands where a span ends, for the trail of a sweep to go; after that it is a hair long, and nothing is
+ *  drawn behind it. */
+const FADES = 0.2,
+  HAIR = 1e-4;
 
 /** The clip as it was read: every `dt` seconds, the blades' grips and points, the hand, the feet and the root. */
 interface Reading {
@@ -101,7 +113,7 @@ interface Reading {
   floor: number;
   dt: number;
   n: number;
-  blades: { grip: Float32Array; tip: Float32Array }[];
+  blades: Row[];
   hand: Float32Array;
   /** Which way each foot points, x and z of a unit vector, and its length. */
   toes: [Float32Array, Float32Array] | null;
@@ -112,6 +124,11 @@ interface Reading {
 
 const v = new T.Vector3(),
   w = new T.Vector3();
+/** Where a blade is at each reading. */
+interface Row {
+  grip: Float32Array;
+  tip: Float32Array;
+}
 /** The place at second `t` of a row of places read every `dt`. */
 function along(row: Float32Array, dt: number, t: number, out: T.Vector3) {
   const last = row.length / 3 - 1,
@@ -123,7 +140,7 @@ function along(row: Float32Array, dt: number, t: number, out: T.Vector3) {
 }
 /** The blade between two readings turns about its grip: a straight line from point to point would draw it in at the fastest of
  *  a swing, 4 cm on a sword. */
-function bladeAt({ grip, tip }: Reading["blades"][number], dt: number, t: number, from: T.Vector3, to: T.Vector3) {
+function bladeAt({ grip, tip }: Row, dt: number, t: number, from: T.Vector3, to: T.Vector3) {
   const last = grip.length / 3 - 1,
     f = Math.min(last, Math.max(0, t / dt)),
     i = Math.min(Math.max(0, last - 1), Math.floor(f)),
@@ -136,13 +153,20 @@ function bladeAt({ grip, tip }: Reading["blades"][number], dt: number, t: number
   return to.add(along(grip, dt, t, from));
 }
 
-/** What the subject strikes with, each read in the world as it stands: the fight's own weapon point; else what hangs on a
- *  hand, from the hand to its farthest corner; else the forearm, for a fist. */
+/** Where the blade of a swing is, from the finer reading while it swings. */
+function swungAt(r: Reading, { from, to, blade, fine }: Swing, t: number, grip: T.Vector3, tip: T.Vector3) {
+  if (!fine || t < from || t > to) return bladeAt(r.blades[blade], r.dt, t, grip, tip);
+  return bladeAt(fine, (to - from) / (fine.grip.length / 3 - 1), t - from, grip, tip);
+}
+
+/** What the subject strikes with, each read in the world as it stands: the blade its clip names; else the fight's own weapon
+ *  point; else what hangs on a hand, from the hand to its farthest corner; else the forearm, for a fist. */
 function weapons(host: PlaceHost): ((grip: T.Vector3, tip: T.Vector3) => void)[] {
+  const blade = bladeOn(host);
+  if (blade) return [(grip, tip) => (blade.node.localToWorld(grip.set(0, 0, 0)), blade.node.localToWorld(tip.copy(blade.point)))];
   if (hasBlade(host) && host.hilt) return [(grip, tip) => (grip.fromArray(host.hilt!()), tip.fromArray(host.tip!()))];
-  const bones = host.bones?.() ?? [];
-  let top: T.Object3D | undefined = bones[0];
-  while (top?.parent && top.parent !== host.scene) top = top.parent;
+  const bones = host.bones?.() ?? [],
+    top = topOf(host);
   const held = new Map<T.Object3D, { mesh: T.Object3D; at: T.Vector3; reach: number }>();
   top?.traverseVisible((o) => {
     const mesh = o as T.Mesh,
@@ -178,18 +202,17 @@ function read(host: PlaceHost, clip: Clip, at: number, bone?: string): Reading {
     bones = (host.bones?.() ?? []) as T.Bone[],
     feet = feetOf(bones),
     sockets = socketsOf(host),
-    hand = sockets.find((b) => b.name === bone) ?? sockets.find((b) => b.name === weaponHand(sockets.map((x) => x.name)));
-  let top: T.Object3D | undefined = bones[0];
-  while (top?.parent && top.parent !== host.scene) top = top.parent;
+    hand = sockets.find((b) => b.name === bone) ?? sockets.find((b) => b.name === weaponHand(sockets.map((x) => x.name))),
+    top = topOf(host);
   const strikes = weapons(host),
     row = () => new Float32Array(n * 3),
     out: Reading = { clip, floor: host.at().y, dt, n, blades: strikes.map(() => ({ grip: row(), tip: row() })), hand: row(), toes: feet && [row(), row()], foot: 0, samples: [], swings: [] },
     a = new T.Vector3(),
     b = new T.Vector3();
+  const stand = (t: number) => (host.seek!(t), top?.updateMatrixWorld(true));
   for (let i = 0; i < n; i++) {
     // The last moment of a loop is its first.
-    host.seek!(Math.min(i * dt, clip.dur - 1e-4));
-    top?.updateMatrixWorld(true);
+    stand(Math.min(i * dt, clip.dur - 1e-4));
     strikes.forEach((s, k) => {
       s(a, b);
       a.toArray(out.blades[k].grip, i * 3);
@@ -211,9 +234,18 @@ function read(host: PlaceHost, clip: Clip, at: number, bone?: string): Reading {
     });
     out.samples.push({ t: i * dt, root: host.at().toArray(), feet: lowest });
   }
-  host.seek!(at);
-  top?.updateMatrixWorld(true);
   out.swings = swingsOf(out);
+  for (const s of clip.blade ? out.swings : []) {
+    const m = Math.ceil((s.to - s.from) * FINE) + 1;
+    s.fine = { grip: new Float32Array(m * 3), tip: new Float32Array(m * 3) };
+    for (let i = 0; i < m; i++) {
+      stand(Math.min(s.from + (i * (s.to - s.from)) / (m - 1), clip.dur - 1e-4));
+      strikes[s.blade](a, b);
+      a.toArray(s.fine.grip, i * 3);
+      b.toArray(s.fine.tip, i * 3);
+    }
+  }
+  stand(at);
   return out;
 }
 
@@ -222,7 +254,13 @@ interface Swing {
   to: number;
   blow: number;
   blade: number;
+  fine?: Row;
 }
+/** Of what comes in the clip, each at its second, that in the spans: with the second its span begins at, and as the how many-th
+ *  of that span. An effect on a cut is the same each time the cut comes. */
+const inSpans = <X>(all: readonly X[], when: (x: X) => number, spans: Spans) =>
+  spans.flatMap(([from, to]) => all.filter((x) => when(x) >= from && when(x) < to).map((is, nth) => ({ is, opens: from, nth })));
+
 /** The swings of the clip, each with the blade that goes farthest in it and the moment its blow falls: those the clip
  *  names, else where a blade's point is at its fastest. */
 function swingsOf(r: Reading): Swing[] {
@@ -246,7 +284,8 @@ function swingsOf(r: Reading): Swing[] {
     });
     spans = found.filter(([from, to]) => to - from > 0.04);
   }
-  const out: Swing[] = [];
+  const out: Swing[] = [],
+    { drawn } = r.clip.blade ?? {};
   if (!r.blades.length) return out;
   for (const [from, to] of spans) {
     const first = Math.max(1, Math.floor(from / r.dt)),
@@ -266,8 +305,11 @@ function swingsOf(r: Reading): Swing[] {
       if (long > far) (far = long), (blade = k), (peak = when);
     });
     if (far < 0.15) continue;
-    const hit = r.clip.hits?.find((x) => x > from - 0.04 && x < to + 0.05);
-    out.push({ from, to, blow: hit ?? peak * r.dt, blade });
+    const hit = r.clip.hits?.find((x) => x > from - 0.04 && x < to + 0.05),
+      blow = hit ?? peak * r.dt;
+    // An arm that swings while its blade is put away leaves no trail.
+    if (drawn && !drawn.some(([a, b]) => blow >= a && blow <= b)) continue;
+    out.push({ from, to, blow, blade });
   }
   return out.slice(0, SWINGS);
 }
@@ -285,23 +327,24 @@ function drift(r: Reading, at: () => T.Vector3) {
   };
 }
 
-function bladePlan(r: Reading, preset: number, size: number, at: () => T.Vector3): Plan {
+function bladePlan(r: Reading, spans: Spans, preset: number, size: number, at: () => T.Vector3): Plan {
   const { strokes, glow } = BLADES[preset],
-    { swings } = r,
+    swings = inSpans(r.swings, (s) => s.blow, spans),
     gone = drift(r, at),
     grip = new T.Vector3(),
     tip = new T.Vector3();
   return (tweak, seconds) =>
-    swings.map((s, n) => {
-      const stroke = strokes[n % strokes.length],
-        blade = r.blades[s.blade],
-        on = (t: number, share: number) => bladeAt(blade, r.dt, t, grip, tip).sub(grip).multiplyScalar(share).add(grip);
-      const long = bladeAt(blade, r.dt, s.blow, grip, tip).distanceTo(grip),
+    swings.map(({ is: s, opens, nth }) => {
+      const stroke = strokes[nth % strokes.length],
+        on = (t: number, share: number) => swungAt(r, s, t, grip, tip).sub(grip).multiplyScalar(share).add(grip);
+      const long = swungAt(r, s, s.blow, grip, tip).distanceTo(grip),
         k = (long / BLADE) * size * (tweak.scale ?? 1),
         // The blow falls when the clip's does; the swing itself may not begin before the effect does.
         begins = Math.min(s.blow - stroke.blow * seconds, s.from - 0.02 * seconds),
         from = glow ? on(s.from, 1).clone().sub(v.set(glow[0] * k, 0, glow[1] * k)) : on(s.blow, 0.86).clone();
       from.y = r.floor;
+      // What gathers before the swing is not there before the part it comes with.
+      const shows = Math.max(begins, opens);
       const share = (t: number) => (t - begins) / seconds,
         lanes = stroke.cuts.length;
       return {
@@ -329,20 +372,21 @@ function bladePlan(r: Reading, preset: number, size: number, at: () => T.Vector3
         at(b) {
           // In this round, or still going from the one before. Its smoke goes when the second swing after it comes: a long
           // combo draws no more than two, and the next one gathering.
-          const before = b.t < begins,
-            since = swings.filter((x) => (x.from > s.from && (before || x.from <= b.t)) || (before && x.from <= b.t)).length;
+          const before = b.t < shows,
+            since = swings.filter(({ is: x }) => (x.from > s.from && (before || x.from <= b.t)) || (before && x.from <= b.t)).length;
           return since < TRAILS ? b.t - begins + (before ? b.back : 0) : -1;
         },
-        pose: (group, b) => void group.position.copy(gone(b, b.t >= begins ? 0 : 1, v)).add(from),
+        pose: (group, b) => void group.position.copy(gone(b, b.t >= shows ? 0 : 1, v)).add(from),
       };
     });
 }
 
 /** Which of the things that come again and again (blows, footfalls) each of `slots` instances shows: the newest ones, each
- *  instance the latest of its turn; null before there is one. `n` counts them over every round, `s` is the seconds since. */
-function turn(times: readonly number[], b: Beat, slot: number, slots: number, dur: number) {
+ *  instance the latest of its turn; null before there is one. `n` counts them over every round, `s` is the seconds since.
+ *  `shows`: from when each is there, where that is later. */
+function turn(times: readonly number[], b: Beat, slot: number, slots: number, dur: number, shows = times) {
   let last = b.rounds * times.length - 1;
-  for (const t of times) if (t <= b.t) last++;
+  for (const t of shows) if (t <= b.t) last++;
   const n = last - ((((last - slot) % slots) + slots) % slots);
   if (n < 0) return null;
   const i = n % times.length,
@@ -351,7 +395,7 @@ function turn(times: readonly number[], b: Beat, slot: number, slots: number, du
 }
 
 type Points = (points: { x: number; y: number; z: number }[]) => void;
-function shotPlan(r: Reading, preset: number, size: number, target: T.Vector3, at: () => T.Vector3): Plan {
+function shotPlan(r: Reading, spans: Spans, preset: number, size: number, target: T.Vector3, at: () => T.Vector3): Plan {
   const { count, gap } = SHOTS[preset],
     gone = drift(r, at),
     from = new T.Vector3().fromArray(r.samples[0].root),
@@ -362,7 +406,9 @@ function shotPlan(r: Reading, preset: number, size: number, target: T.Vector3, a
       // The engine spreads a volley over what its length leaves once every shot has waited its turn.
       leaves = (LEAVES * (seconds * pace - gap * (count - 1))) / pace,
       k = size * (tweak.scale ?? 1),
-      begins = throwsOf(r, seconds).map((t) => t - leaves),
+      throws = throwsOf(r, seconds, spans),
+      begins = throws.map(({ t }) => t - leaves),
+      shows = throws.map(({ t, opens }) => Math.max(t - leaves, opens)),
       slots = Math.min(POOL, begins.length * Math.ceil(seconds / r.clip.dur));
     return Array.from({ length: slots }, (_, slot): Play => {
       const local = (p: T.Vector3) => p.sub(from).divideScalar(k).clone(),
@@ -381,9 +427,9 @@ function shotPlan(r: Reading, preset: number, size: number, target: T.Vector3, a
           group.traverse((o) => void (o.userData.setVolleyOrigins && ends.push(o.userData)));
           aim(slot % begins.length, leaves);
         },
-        at: (b) => turn(begins, b, slot, slots, r.clip.dur)?.s ?? -1,
+        at: (b) => turn(begins, b, slot, slots, r.clip.dur, shows)?.s ?? -1,
         pose(group, b) {
-          const x = turn(begins, b, slot, slots, r.clip.dur);
+          const x = turn(begins, b, slot, slots, r.clip.dur, shows);
           if (!x) return;
           aim(x.i, x.s);
           group.position.copy(gone(b, x.ago, v)).add(from);
@@ -392,12 +438,16 @@ function shotPlan(r: Reading, preset: number, size: number, target: T.Vector3, a
     });
   };
 }
-/** When a volley leaves the hand: at each blow, as many as the instances keep in the air at once; a clip without a blow
- *  throws once. */
-function throwsOf(r: Reading, seconds: number) {
+/** When a volley leaves the hand: at each blow, as many as the instances keep in the air at once; a clip, or a part of one,
+ *  without a blow throws once. */
+function throwsOf(r: Reading, seconds: number, spans: Spans) {
   const blows = r.clip.hits?.length ? r.clip.hits : r.swings.map((s) => s.blow),
-    out: number[] = [];
-  for (const t of blows.length ? blows : [Math.min(0.5, r.clip.dur / 3)]) if (out.length < POOL || t - out[out.length - POOL] >= seconds) out.push(t);
+    out: { t: number; opens: number }[] = [];
+  for (const span of spans) {
+    const [opens, to] = span,
+      own = inSpans(blows, (t) => t, [span]).map(({ is }) => is);
+    for (const t of own.length ? own : [opens + Math.min(0.5, (Math.min(to, r.clip.dur) - opens) / 3)]) if (out.length < POOL || t - out[out.length - POOL].t >= seconds) out.push({ t, opens });
+  }
   return out;
 }
 
@@ -458,9 +508,8 @@ function landingsOf(r: Reading) {
   return { landings: out.sort((a, b) => a.t - b.t), ground };
 }
 
-function stepPlan(r: Reading, kind: "prints" | "step", size: number, at: () => T.Vector3): Plan {
-  const { landings, ground } = landingsOf(r),
-    times = landings.map((l) => l.t),
+function stepPlan(r: Reading, { landings, ground }: ReturnType<typeof landingsOf>, kind: "prints" | "step", size: number, at: () => T.Vector3): Plan {
+  const times = landings.map((l) => l.t),
     { dur } = r.clip,
     gone = drift(r, at),
     // How far one round of the clip carries the ground.
@@ -533,16 +582,17 @@ function stepPlan(r: Reading, kind: "prints" | "step", size: number, at: () => T
 }
 
 /** An effect's hold on the clip that plays: what it follows there, read again when another clip, another subject or another
- *  setting of the two comes. */
-export function follower(entry: VendorEntry, host: PlaceHost, anchor: Anchor) {
+ *  setting of the two comes. `within`: the seconds it goes with, where it comes with a part of the clip; null for all of it. */
+export function follower(entry: VendorEntry, host: PlaceHost, anchor: Anchor, within: () => Spans | null = () => null) {
   const kind = followOf(entry);
   if (!kind || !host.seek || !host.clip || !host.now) return null;
   const target = (from: T.Vector3) => host.target?.(from) ?? from.add(new T.Vector3(0, 1, 5));
   let key = "",
     reading: Reading | null = null,
     readKey = "",
-    /** Whose clip it is, as far as can be told without asking for the clip. */
+    /** Whose clip it is, and what of the clip is read. */
     who = "",
+    reads = "",
     clip: Clip | null = null,
     plan: Plan = () => [],
     found: number | null = null;
@@ -572,8 +622,12 @@ export function follower(entry: VendorEntry, host: PlaceHost, anchor: Anchor) {
       const bones = host.bones?.() ?? [],
         at = host.at(),
         is = [now.name, now.still, bones[0]?.uuid, bones.length, at.y.toFixed(2), kind === "shots" && anchor.bone].join();
-      if (is !== who || clip?.tools) (who = is), (clip = host.clip!());
-      const reads = clip && !clip.open ? [is, clip.dur, clip.tools?.revision].join() : "";
+      const its = host.clip!();
+      if (is !== who || its !== clip || its?.tools) {
+        [who, clip] = [is, its];
+        // Its row may tell the swings and the blade only once it was worked out.
+        reads = its && !its.open ? JSON.stringify([is, its.dur, its.tools?.revision, its.swings, its.hits, its.blade]) : "";
+      }
       if (reads !== readKey) {
         readKey = reads;
         reading = reads ? (kept.get(reads) ?? read(host, clip!, now.t, anchor.bone)) : null;
@@ -588,13 +642,21 @@ export function follower(entry: VendorEntry, host: PlaceHost, anchor: Anchor) {
       const r = reading,
         n = entry.preset ?? -1,
         aim = r && kind === "shots" ? target(v.fromArray(r.samples[0].root).clone()) : null,
-        next = [reads, anchor.scale, aim?.toArray().map((x) => x.toFixed(1))].join();
+        own = within(),
+        spans = own ?? ALL,
+        next = [reads, anchor.scale, aim?.toArray().map((x) => x.toFixed(1)), own?.join(";")].join();
       if (next === key) return false;
       key = next;
       if (!r) (plan = () => []), (found = null);
-      else if (kind === "blade") (plan = n in BLADES ? bladePlan(r, n, anchor.scale, host.at) : () => []), (found = r.swings.length);
-      else if (kind === "shots") (plan = shotPlan(r, n, (tallOf(host) / FIGURE) * anchor.scale, aim!, host.at)), (found = throwsOf(r, entry.seconds).length);
-      else (plan = r.toes ? stepPlan(r, STEPS[n], (Math.min(0.4, Math.max(0.12, r.foot * 1.6)) / FOOT) * anchor.scale, host.at) : () => []), (found = r.toes ? landingsOf(r).landings.length : 0);
+      else if (kind === "blade") (plan = n in BLADES ? bladePlan(r, spans, n, anchor.scale, host.at) : () => []), (found = inSpans(r.swings, (s) => s.blow, spans).length);
+      else if (kind === "shots") (plan = shotPlan(r, spans, n, (tallOf(host) / FIGURE) * anchor.scale, aim!, host.at)), (found = throwsOf(r, entry.seconds, spans).length);
+      else if (!r.toes) (plan = () => []), (found = 0);
+      else {
+        const { landings, ground } = landingsOf(r),
+          mine = inSpans(landings, (l) => l.t, spans).map(({ is }) => is);
+        plan = stepPlan(r, { landings: mine, ground }, STEPS[n], (Math.min(0.4, Math.max(0.12, r.foot * 1.6)) / FOOT) * anchor.scale, host.at);
+        found = mine.length;
+      }
       return true;
     },
     /** The clip's time now, or as if it stood at `held` in its first round. */
@@ -622,9 +684,14 @@ export function follower(entry: VendorEntry, host: PlaceHost, anchor: Anchor) {
     /** The blade at a second of the clip: that of the swing it is in, or of the next. */
     blade: ((t, grip, tip) => {
       const r = reading,
-        b = r?.blades[(r.swings.find((s) => s.to >= t) ?? r.swings.at(-1))?.blade ?? 0];
-      if (!r || !b) return false;
-      bladeAt(b, r.dt, t, grip, tip);
+        s = r?.swings.find((s) => s.to >= t) ?? r?.swings.at(-1);
+      if (!r?.blades.length) return false;
+      let ends = -Infinity;
+      for (const [from, to] of within() ?? ALL) if (from <= t) ends = to;
+      const at = t < ends + FADES ? Math.min(t, ends) : t;
+      if (s) swungAt(r, s, at, grip, tip);
+      else bladeAt(r.blades[0], r.dt, at, grip, tip);
+      if (t >= ends + FADES) tip.sub(grip).setLength(HAIR).add(grip);
       return true;
     }) as Blade,
   };

@@ -24,6 +24,8 @@ const PLAY =
   "st-tl-play inline-flex size-8 flex-none cursor-pointer items-center justify-center rounded-pill border-0 bg-inset p-0 text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:text-off";
 /** The clip's own frame rate: frame numbers, the step of the arrows and the scrub bar follow it (Studio v2 L5). */
 export const fpsOf = (c: Clip | null | undefined) => c?.fps ?? FPS;
+/** From when the clip, or each move in it, may be left: not one that only may at its end. */
+export const cancelsOf = ({ cancel, cancels, dur }: Clip) => (cancels ?? (cancel === undefined ? [] : [cancel])).filter((at) => at < dur - 1e-3);
 
 import type { Clip } from "../../packages/project-api/scene";
 export type { Clip } from "../../packages/project-api/scene";
@@ -489,7 +491,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
       mark("swing", from, t("Weapon swing")).style.setProperty("--long", String((to - from) / clip.dur));
     for (const at of clip.cuts ?? []) mark("cut", at, t("Camera change"));
     for (const [at, long] of clip.stops ?? []) mark("stop", at, `Hit-stop ${Math.round(long * 1000)} ms`).style.setProperty("--long", String(long / clip.dur));
-    if (clip.cancel !== undefined && clip.cancel < clip.dur - 1e-3) mark("cancel", clip.cancel, t("The move can be cancelled from here"));
+    for (const at of cancelsOf(clip)) mark("cancel", at, t("The move can be cancelled from here"));
     for (const at of clip.hits ?? []) mark("hit", at, t("Hit"));
     // Numbered on the bar (the beats of a move sit close together), named in the tooltip.
     (clip.phases ?? []).forEach(([at, name], i) => (mark("phase", at, `${i + 1}. ${name}`).dataset.phase = String(i + 1)));

@@ -5,7 +5,7 @@ import { carry, lies, type Body, type Frame } from "./body";
 import { BREATHS, breathing } from "./breath";
 import { backOf, settled } from "./floor";
 import { goes } from "./gait";
-import { HUMANS, type Side } from "./human";
+import { HUMANS, type Human, type Side } from "./human";
 import { play, timesOfKeys, type Span } from "./keys";
 import { paces, timesOfPaces } from "./paces";
 import { seatOf, type Seat } from "./seat";
@@ -41,11 +41,14 @@ export interface Motion {
   /** When it leans on a wall, and how far behind the middle that stands. */
   wall?: number;
   leans: Span[];
+  /** The hand that holds a sword, and the frames in which its blows land. */
+  sword?: Side;
+  hits?: readonly number[];
 }
 
 /** What a text says of its time before it is solved, alike on every body. */
 export function timesOf(text: Text): Omit<Motion, "frames" | "speed" | "seat" | "wall"> & { frames: number } {
-  if ("keys" in text) return timesOfKeys(text.keys, text.loop);
+  if ("keys" in text) return { ...timesOfKeys(text.keys, text.loop), sword: text.sword };
   if ("pose" in text) {
     const { L, R, l, r, sits, down, wall } = text.pose,
       always: Span[] = [[0, BREATHS]],
@@ -55,7 +58,7 @@ export function timesOf(text: Text): Omit<Motion, "frames" | "speed" | "seat" | 
       stands: { left: l.ankle ? [] : always, right: r.ankle ? [] : always },
       free: { left: L.from === "shoulder" ? always : [], right: R.from === "shoulder" ? always : [] },
       rests: { left: lying(L), right: lying(R) },
-      sits: sits ? always : [], down: down ? always : [], leans: wall ? always : [],
+      sits: sits ? always : [], down: down ? always : [], leans: wall ? always : [], sword: text.sword,
     };
   }
   if ("stand" in text) {
@@ -158,24 +161,41 @@ function apart(pose: Pose, body: Body, middle: Record<Side, number> = { left: 0,
 /** The last frame is the first one itself, so there is no seam. */
 const closed = (frames: Frame[]) => [...frames, frames[0]];
 
+// ---- On the bones ------------------------------------------------------------------------------------------------------
+const holds = new T.Quaternion();
+/** Which way a bone lies in a frame, seen from the node it hangs on: what a clip turns. */
+function boneIn(body: Body, frame: Frame, bone: Human, out: T.Quaternion) {
+  const up = body.up.get(bone)!,
+    between = body.hangs.get(bone)!;
+  if (up) lies(body, frame, up, holds).multiply(between);
+  else holds.copy(between);
+  return lies(body, frame, bone, out).premultiply(holds.invert());
+}
+/** Where the hips are in a frame, seen from the node they hang on: what a clip moves. */
+const hipsIn = (body: Body, { at }: Frame, out: T.Vector3) => out.copy(at.get("hips")!).applyMatrix4(body.toHips);
+
+/** Puts one frame on those bones, without a clip: for a motion that is made while it plays (playset.ts). It leaves them as a mixer
+ *  would, so what goes with them comes after it, a VRM's skin too. */
+export function posedBy(body: Body): (frame: Frame) => void {
+  const { bones } = body.rig,
+    hips = bones.get("hips")!;
+  return (frame) => {
+    for (const [bone, node] of bones) boneIn(body, frame, bone, node.quaternion);
+    hipsIn(body, frame, hips.position);
+  };
+}
 /** As a clip on the bones that a clip turns. */
 export function clipOf(name: string, { frames }: Pick<Motion, "frames">, body: Body) {
   const times = Float32Array.from(frames, (_, i) => i / FPS),
     tracks: T.KeyframeTrack[] = [],
     turn = new T.Quaternion(),
-    holds = new T.Quaternion(),
     place = new T.Vector3();
   for (const bone of HUMANS) {
     const node = body.rig.bones.get(bone);
     if (!node) continue;
-    const up = body.up.get(bone)!,
-      between = body.hangs.get(bone)!,
-      turns = new Float32Array(frames.length * 4);
+    const turns = new Float32Array(frames.length * 4);
     frames.forEach((frame, i) => {
-      // Which way the bone lies, seen from the node it hangs on.
-      if (up) lies(body, frame, up, holds).multiply(between);
-      else holds.copy(between);
-      lies(body, frame, bone, turn).premultiply(holds.invert());
+      boneIn(body, frame, bone, turn);
       // The two signs of a turn say the same; kept alike from frame to frame, no player goes the long way round.
       const was = i * 4 - 4;
       if (i && turns[was] * turn.x + turns[was + 1] * turn.y + turns[was + 2] * turn.z + turns[was + 3] * turn.w < 0) turn.set(-turn.x, -turn.y, -turn.z, -turn.w);
@@ -184,7 +204,7 @@ export function clipOf(name: string, { frames }: Pick<Motion, "frames">, body: B
     tracks.push(new T.QuaternionKeyframeTrack(`${node.name}.quaternion`, times, turns));
     if (bone === "hips") {
       const places = new Float32Array(frames.length * 3);
-      frames.forEach((frame, i) => place.copy(frame.at.get("hips")!).applyMatrix4(body.toHips).toArray(places, i * 3));
+      frames.forEach((frame, i) => hipsIn(body, frame, place).toArray(places, i * 3));
       tracks.push(new T.VectorKeyframeTrack(`${node.name}.position`, times, places));
     }
   }

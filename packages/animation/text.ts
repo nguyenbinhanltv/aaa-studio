@@ -16,8 +16,8 @@ export interface Wrist {
   roll: number;
   bend: readonly [up: number, front: number];
 }
-/** One finger points, two make a V, the thumb is up, all five stand apart. */
-export type HandShape = "point" | "two" | "thumb" | "spread";
+/** One finger points, two make a V, the thumb is up, all five stand apart, or the hand is closed round a hilt. */
+export type HandShape = "point" | "two" | "thumb" | "spread" | "grip";
 /** What a hand can lie on: either leg, the other arm, the other hand. */
 export type Part = "head" | "trunk" | "leg" | "arm" | "hand" | "floor";
 export interface Arm {
@@ -137,6 +137,8 @@ export interface Gait {
 export interface Held {
   pose: Pose;
   sway?: number;
+  /** The hand that holds a sword (weapon.ts). */
+  sword?: Side;
 }
 /** A motion by its key poses, `t` seconds from its beginning. Between two of them everything goes over evenly. A foot with a
  *  `toe` stands there from the first pose that says so to the last one, and rolls as its pitch changes; one with an `ankle` is
@@ -146,6 +148,8 @@ export interface Held {
 export interface Key {
   t: number;
   pose: Pose;
+  /** Here a blow lands. */
+  hit?: true;
 }
 export interface Keyed {
   keys: readonly Key[];
@@ -153,6 +157,8 @@ export interface Keyed {
   /** It ends somewhere else than it began, as after a hop: so far to its left and ahead, and the last pose stands there. **In
    *  place** takes that way out again. */
   goes?: Way;
+  /** The hand that holds a sword (weapon.ts). */
+  sword?: Side;
 }
 /** Steps between a stand and something else, as a formula (paces.ts): out of the stand into a way of going, so that its loop goes
  *  on from its first frame; out of that loop, where it begins again, into the stand; or round on the spot by so many degrees, + to

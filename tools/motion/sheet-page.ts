@@ -9,11 +9,13 @@ import { BODIES } from "../../packages/animation/gate/bodies";
 import { cardAt } from "../../packages/animation/gate/rules";
 import { BASE } from "../../packages/animation/shelf/base";
 import { POSES } from "../../packages/animation/shelf/poses";
+import { SWORDPLAY } from "../../packages/animation/shelf/sword";
 import type { Entry } from "../../packages/animation/text";
+import { greySword, inHand, putInHand, SWORD } from "../../packages/animation/weapon";
 import { momentsOf, seenOf } from "./moments";
 
 export interface Asked {
-  shelf: "base" | "poses";
+  shelf: keyof typeof SHELVES;
   /** Empty: all of the shelf, `from` to `to`, counted from 1. */
   ids: string[];
   from: number;
@@ -32,10 +34,11 @@ interface Stood {
   rig: Rig;
   body: Body;
 }
+const TIP = new T.Vector3(0, 0, -SWORD.tip);
 /** Which side the light comes from, as the eye does, and whether both look from behind. */
 let side = 1,
   behind = false;
-const SHELVES = { base: BASE, poses: POSES };
+const SHELVES = { base: BASE, poses: POSES, sword: SWORDPLAY };
 
 const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
 renderer.shadowMap.enabled = true;
@@ -47,6 +50,7 @@ const scene = new T.Scene(),
   sun = new T.DirectionalLight(0xffffff, 2.4),
   floor = new T.Mesh(new T.CircleGeometry(30, 64), new T.MeshStandardMaterial({ color: 0xdfe2e9, roughness: 1 })),
   grey = new T.MeshStandardMaterial({ color: 0xb4bac8, roughness: 0.9 }),
+  sword = greySword(new T.MeshStandardMaterial({ color: 0x5d6474, roughness: 0.6 })),
   seat = new T.Mesh(new T.BoxGeometry(1, 1, 1), grey),
   wall = new T.Mesh(new T.BoxGeometry(2.6, 2.4, 0.1), grey);
 scene.background = new T.Color(0xe9ebf0);
@@ -113,6 +117,7 @@ function play({ id, is }: Entry, { rig, body }: Stood) {
     seat.scale.set(wide * 2, top, z[1] - z[0]);
     seat.position.set(0, top / 2, (z[0] + z[1]) / 2);
   }
+  if (motion.sword) putInHand(sword, inHand(body, motion.sword));
   wall.visible = motion.wall !== undefined;
   if (motion.wall !== undefined) wall.position.set(0, 1.2, motion.wall - 0.05);
   return {
@@ -127,11 +132,16 @@ function play({ id, is }: Entry, { rig, body }: Stood) {
       mixer.update(0);
       rig.follow?.();
       body.skin(() => true, (s) => void (spot++ % 5 || points.push(placeOf(s, carried, s.at.clone()))));
+      if (motion.sword) {
+        sword.updateWorldMatrix(true, false);
+        points.push(TIP.clone().applyMatrix4(sword.matrixWorld));
+      }
       sun.position.set(1.6 * side, 4.5, middle.z + (behind ? -3.2 : 3.2));
       sun.target.position.set(0, middle.y, middle.z);
       return points;
     },
     end() {
+      sword.removeFromParent();
       mixer.stopAllAction();
       mixer.uncacheRoot(rig.root);
     },
@@ -237,6 +247,7 @@ function cards({ shelf, w, h, cols }: Pick<Asked, "shelf" | "w" | "h" | "cols">)
       room = high - low,
       far = room / (2 * Math.tan((camera.fov * Math.PI) / 360)),
       right = new T.Vector3(Math.cos(angle), 0, -Math.sin(angle)),
+      towards = new T.Vector3(Math.sin(angle), 0, Math.cos(angle)),
       across = room * ((w * wide) / h),
       goes = left * right.x + ahead * right.z;
     side = Math.sign(angle);
@@ -250,12 +261,12 @@ function cards({ shelf, w, h, cols }: Pick<Asked, "shelf" | "w" | "h" | "cols">)
     pen.rect(x * w, y * h, w * wide, h);
     pen.clip();
     for (const [n, frame] of moments.entries()) {
-      const spots = at(frame).map((p) => p.dot(right)),
-        [a, b] = [Math.min(...spots), Math.max(...spots)],
-        // How far from the middle of the card one can be and still be whole.
-        most = Math.max(0, across / 2 - (b - a) / 2 - 0.03),
+      const seen = at(frame).map((p) => ({ x: p.dot(right), edge: (across * (far - p.dot(towards))) / (2 * far) - 0.02 })),
+        spots = seen.map(({ x }) => x),
         // The middle of what is seen, and with several of them, each in its share of the card.
-        middle = (a + b) / 2 - T.MathUtils.clamp(((n + 0.5) / moments.length - 0.5) * across * 0.92, -most, most);
+        share = (Math.min(...spots) + Math.max(...spots)) / 2 - ((n + 0.5) / moments.length - 0.5) * across * 0.92,
+        // No hand and no point of a blade is cut off at the edge of the card.
+        middle = Math.min(Math.max(share, ...seen.map(({ x, edge }) => x - edge)), ...seen.map(({ x, edge }) => x + edge));
       camera.position.set(Math.sin(angle), 0, Math.cos(angle)).multiplyScalar(far).addScaledVector(right, middle);
       camera.position.y = (low + high) / 2;
       camera.lookAt(camera.position.clone().sub(new T.Vector3(Math.sin(angle), 0, Math.cos(angle))));

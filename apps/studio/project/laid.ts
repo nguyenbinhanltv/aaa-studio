@@ -21,7 +21,8 @@ export interface Laid extends OnItem {
 export const startOf = (p: Laid, fps: number) => (p.rated || !p.item.startsWith("model:") ? p.frame : Math.round((p.frame * fps) / 30));
 /** What is written down for one that begins at `frame` of a clip, counted at the clip's own rate. */
 export const beginsAt = (item: string, frame: number): Pick<Laid, "frame" | "rated"> => ({ frame, rated: frame && item.startsWith("model:") ? true : undefined });
-export const newId = () => crypto.getRandomValues(new Uint32Array(1))[0].toString(16).padStart(8, "0");
+/** With a letter in it: an object lists a key of digits alone before all others, and the entries are in the order they were placed. */
+export const newId = (): string => ((id) => (/[a-f]/.test(id) ? id : newId()))(crypto.getRandomValues(new Uint32Array(1))[0].toString(16).padStart(8, "0"));
 
 export const text = (v: unknown, most: number) => (typeof v === "string" && v && v.length <= most ? v : undefined);
 export const within = (v: unknown, min: number, max: number): v is number => typeof v === "number" && v >= min && v <= max;

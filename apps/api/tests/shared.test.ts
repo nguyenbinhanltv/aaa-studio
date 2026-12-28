@@ -91,10 +91,11 @@ test('a link shows the motions of what it shows, and nothing that plays a file o
     const { state, modelHashes } = await doc(), [shown, kept] = state.models.map((m: { id: string }) => 'model:' + m.id), id = shown.slice(6)
     await save({}, { rights: [{ id, hash: modelHashes[id], scope: 'local-test', author: 'A', source: 'here', licence: 'CC0' }] })
 
-    const from = { author: 'A', source: 'here', licence: 'CC0' }, wave = { item: shown, motion: 'wave-1', order: 1000 }, own1 = { item: shown, text: { v: 1, keys: [[0, { head: 3 }]] }, name: 'Vẫy', from, as: 'stand', order: 2000 }
+    const from = { author: 'A', source: 'here', licence: 'CC0' }, wave = { item: shown, motion: 'wave-1', order: 1000 }, own1 = { item: shown, text: { v: 1, keys: [[0, { head: 3 }]] }, name: 'Vẫy', from, as: 'stand', order: 2000 }, sword = { item: shown, set: 'one-handed-sword-1', order: 5000 }
     const given = {
       [shown + ' wave-1']: { ...wave, later: 'Hidden' },
       [shown + ' own-0a1b2c3d']: { ...own1, from: { ...from, seen: 'Hidden.png' } },
+      [shown + ' one-handed-sword-1']: { ...sword, later: 'Hidden' },
       [shown]: { item: shown, arms: 2.5 },
       [shown + ' m_0123456789']: { item: shown, file: 'm_0123456789', name: 'Hidden', order: 3000 },
       [shown + ' dance']: { item: shown, file: 'm_00000000aa', name: 'Hidden', order: 4000 },
@@ -112,12 +113,12 @@ test('a link shows the motions of what it shows, and nothing that plays a file o
 
     const look = sharedHome(own, { project: p, everyModel: false }), every = sharedHome(own, { project: p, everyModel: true }), seen = await doc(look)
     const read = (d: any, id: string) => JSON.parse(d.state.extensions[id].data)
-    assert.deepEqual(read(seen, 'motion.given'), { [shown + ' wave-1']: wave, [shown + ' own-0a1b2c3d']: own1, [shown]: { item: shown, arms: 2.5 } })
+    assert.deepEqual(read(seen, 'motion.given'), { [shown + ' wave-1']: wave, [shown + ' own-0a1b2c3d']: own1, [shown + ' one-handed-sword-1']: sword, [shown]: { item: shown, arms: 2.5 } })
     for (const id of laid) assert.deepEqual(Object.keys(read(seen, id)), ['p0', 'p4'], id)
     assert.deepEqual([seen.state.view, seen.state.extensions['prism.presets'], 'some.tool' in seen.state.extensions], [view('wave-1'), all['prism.presets'], false])
     assert.ok(!['Hidden', 'm_', kept].some((secret) => JSON.stringify(seen.state).includes(secret)))
     // With every model the other character is there too; the files are not.
-    assert.deepEqual(Object.keys(read(await doc(every), 'motion.given')), [shown + ' wave-1', shown + ' own-0a1b2c3d', shown, kept + ' wave-1', kept])
+    assert.deepEqual(Object.keys(read(await doc(every), 'motion.given')), [shown + ' wave-1', shown + ' own-0a1b2c3d', shown + ' one-handed-sword-1', shown, kept + ' wave-1', kept])
     assert.ok(!JSON.stringify((await doc(every)).state).includes('m_'))
     // The owner and a member have all of it, as it was saved.
     for (const home of [own, sharedHome(own, { project: p, everyModel: true, by: 'Bình' })]) assert.deepEqual((await doc(home)).state.extensions['motion.given'], all['motion.given'])

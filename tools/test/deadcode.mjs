@@ -5,7 +5,7 @@
 //   node tools/test/deadcode.mjs --write-api  rewrite tools/test/public-api.json from the installed projects
 // Entry points are the real ones: the home page and the host of every project (apps/studio/home.ts, boot.ts),
 // each installed project's studio/index.ts (the official loader registers it), the avatar engine's Node users
-// (apps/api/avatar, pipelines/avatar), and the gates of the Motion library (tests/motion-gate.mjs and tests/motion-transfer.mjs run them). A file counts as reached when the bundle from an entry includes it (static and
+// (apps/api/avatar, pipelines/avatar), and the gates of the Motion library (tests/motion-gate.mjs, tests/motion-transfer.mjs and tests/motion-set.mjs run them). A file counts as reached when the bundle from an entry includes it (static and
 // dynamic imports), when a reachable Vite module imports a local asset glob, when code loads it with
 // `new URL("./file", import.meta.url)` or imports it as `./file?worker&url`, or when it is a .d.ts or .d.mts declaration. packages/avatar's assets/ and
 // PROVENANCE.json, apps/studio/lang/vi.json (vite.config.ts), and the gate's numbers beside each shelf of motions (packages/animation/shelf/*.json,
@@ -34,7 +34,7 @@ const packs = existsSync(join(root, 'projects'))
       .map((p) => 'projects/' + p)
       .filter((p) => existsSync(join(root, p, 'project.json')) && existsSync(join(root, p, 'studio/index.ts')))
   : []
-const GATES = ['packages/animation/gate/index.ts', 'packages/animation/gate/given.ts']
+const GATES = ['packages/animation/gate/index.ts', 'packages/animation/gate/given.ts', 'packages/animation/gate/set.ts']
 const ASSET = /\.(glb|gltf|png|jpg|jpeg|webp|ogg|mp3|wav|bin|wasm|svg|mp4|webm)$/i
 
 async function analyse(projects) {

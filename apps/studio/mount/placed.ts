@@ -7,6 +7,8 @@ import { part, ways, why } from "../ui/chunks";
 import { commands } from "../ui/commands";
 import { history } from "../ui/history";
 import { beginsAt } from "../project/laid";
+import { idOfRow } from "../project/starts";
+import { toast } from "../toast";
 import { onPlacements, placements } from "../vfx/placed";
 import { placeStep, startStep } from "../vfx/steps";
 import type { SceneEffects, SceneHost } from "../vfx/scene";
@@ -65,16 +67,17 @@ const NONE: readonly Bar[] = [];
 export const effectRows = (placed: () => PlacedEffects | null): BarHost => ({
   kind: "effect",
   list: () => placed()?.rows() ?? NONE,
-  has: (id) => placements().has(id),
+  has: (row) => placements().has(idOfRow(row, placements())),
   move(id, frame) {
     const p = placements().get(id);
     if (p) placeStep(id, { ...p, ...beginsAt(p.item, frame) }, { label: t("When it plays"), mergeKey: startStep(id) });
   },
   settled: () => history.seal(),
-  open: (id) => void commands.run("time.effectOpen", id),
+  open: (row) => void commands.run("time.effectOpen", idOfRow(row, placements())),
   remove(id) {
     const p = placements().get(id);
     if (p) placeStep(id, null, { label: t("{label} taken out of the scene", { label: placed()!.labelOf(p.effect) }) });
   },
   locked: () => onlyLook() ?? "",
+  say: toast,
 });

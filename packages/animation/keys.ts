@@ -39,6 +39,7 @@ export function timesOfKeys(keys: readonly Key[], loop = false) {
     sits: spans(({ pose }) => pose.sits),
     down: spans(({ pose }) => pose.down),
     leans: spans(({ pose }) => pose.wall),
+    hits: keys.filter(({ hit }) => hit).map(frameOf),
   };
 }
 

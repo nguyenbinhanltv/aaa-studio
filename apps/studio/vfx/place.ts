@@ -10,6 +10,7 @@
 // the target, the feet.
 import { t } from "../lang";
 import * as T from "three";
+import { isStudio } from "../characters/model";
 import { renderHooks } from "../renderhooks";
 import type { Clip } from "../../../packages/project-api/scene";
 import type { VendorEntry } from "./adapters/vendor";
@@ -54,18 +55,74 @@ export interface Anchor {
 /** The subject's socket bones, by name. */
 export const socketsOf = (host: PlaceHost) => (host.bones?.() ?? []).filter((b) => SOCKET.test(b.name) && !FINGER.test(b.name));
 
+/** The object of the scene that the subject's bones hang in. */
+export function topOf(host: PlaceHost) {
+  let top: T.Object3D | undefined = host.bones?.()[0];
+  while (top?.parent && top.parent !== host.scene) top = top.parent;
+  return top;
+}
+/** The point of a blade in the space of its node; none while there is nothing of it to see. Read once. */
+const points = new WeakMap<T.Object3D, T.Vector3>();
+function pointOf(node: T.Object3D): T.Vector3 | undefined {
+  const had = points.get(node);
+  if (had) return had;
+  const parts: T.Mesh[] = [];
+  node.traverse((o) => {
+    const { isMesh, material: m } = o as T.Mesh;
+    // The glow round a blade is not the blade.
+    if (isMesh && !Array.isArray(m) && !m.transparent && !(m as T.ShaderMaterial).isShaderMaterial) parts.push(o as T.Mesh);
+  });
+  // What a material mode hangs on a blade is left out; the grey sword is the Studio's own, and all there is.
+  const own = parts.filter((o) => !isStudio(o)),
+    at: T.Vector3[] = [];
+  node.updateWorldMatrix(true, true);
+  const into = node.matrixWorld.clone().invert();
+  for (const o of own.length ? own : parts) {
+    const { position } = o.geometry.attributes,
+      to = new T.Matrix4().multiplyMatrices(into, o.matrixWorld);
+    for (let i = 0; i < position.count; i++) at.push(new T.Vector3().fromBufferAttribute(position, i).applyMatrix4(to));
+  }
+  let far = 0;
+  for (const p of at) far = Math.min(far, p.z);
+  if (!far) return;
+  // A blunt point has several corners: the middle of them.
+  const last = at.filter((p) => p.z < far * 0.999),
+    point = last.reduce((sum, p) => sum.add(p), new T.Vector3()).divideScalar(last.length);
+  points.set(node, point);
+  return point;
+}
+let found: T.Object3D | undefined;
+/** The blade that the clip on the bar names (Clip.blade), while it hangs on the subject: its node, whose origin lies in the
+ *  grip, and its point there. */
+export function bladeOn(host: PlaceHost): { node: T.Object3D; point: T.Vector3 } | null {
+  const name = host.clip?.()?.blade?.node,
+    top = name ? topOf(host) : undefined;
+  if (!top) return null;
+  let up = found?.name === name ? found : null;
+  while (up && up !== top) up = up.parent;
+  if (!up) {
+    found = undefined;
+    // A character may have a node of that name on its back: the Studio's own is the one that was hung in the hand.
+    top.traverse((o) => void (o.name === name && (!found || o.children.some(isStudio)) && (found = o)));
+  }
+  const point = found && pointOf(found);
+  return point ? { node: found!, point } : null;
+}
 /** Whether the fight's weapon point is the subject's own: that sword is within reach of where the subject stands. HIYUKI, on a
  *  stand of her own, has her hands and the grip of her katana; the fighter's blade is 300 m below her. */
-export const hasBlade = (host: PlaceHost) => !!host.tip && new T.Vector3().fromArray(host.tip()).distanceTo(host.at()) < 5;
+const fights = (host: PlaceHost) => !!host.tip && new T.Vector3().fromArray(host.tip()).distanceTo(host.at()) < 5;
+/** Whether the subject has a blade: the one its clip names, or that of the fight. */
+export const hasBlade = (host: PlaceHost) => !!bladeOn(host) || fights(host);
 /** The bone of `names` a weapon is held by: the weapon's own, else the right hand, else the first. */
 export const weaponHand = (names: string[]) => names.find((n) => /grip|weapon/i.test(n)) ?? names.find((n) => /hand[_.]?r(ight)?$|right_?hand$|_r_hand$/i.test(n)) ?? names[0];
 
 /** Where an effect goes when nobody chose: with the move, when it `follows` one and the subject plays one of its own; else
- *  the blade, the hand that holds a weapon, or where the subject stands. */
-export function bestAnchor(host: PlaceHost, follows: boolean): Pick<Anchor, "kind" | "bone"> {
+ *  the blade, the hand that holds a weapon, or where the subject stands. `one`: it lies on one clip. The blade of a clip is no
+ *  place for what plays on every one. */
+export function bestAnchor(host: PlaceHost, follows: boolean, one = true): Pick<Anchor, "kind" | "bone"> {
   const names = socketsOf(host).map((b) => b.name),
     bone = weaponHand(names);
-  return { kind: follows && host.bones?.().length && host.clip?.() ? "clip" : hasBlade(host) ? "tip" : names.length ? "socket" : "pos", ...(bone && { bone }) };
+  return { kind: follows && host.bones?.().length && host.clip?.() ? "clip" : (one ? hasBlade : fights)(host) ? "tip" : names.length ? "socket" : "pos", ...(bone && { bone }) };
 }
 
 /** The scene's lights that draw (three counts only visible ones into its programs). */
@@ -79,9 +136,12 @@ const hideLights = (group: T.Object3D) => group.traverse((o) => void ((o as T.Li
 
 let target: T.WebGLRenderTarget | null = null;
 
+/** From the first moment of the clip on. */
+export const START: readonly number[] = [0];
 /** `follow` (follow.ts) is what the effect follows while the anchor is "clip"; `changed` is called when the clip it follows
- *  is another. `starts`: the second of the clip it begins at, or null while it does not play: on another clip or item. */
-export function placeEffect(entry: VendorEntry, build: Build, host: PlaceHost, anchor: Anchor, { follow = null, changed = () => {}, starts = () => 0 }: { follow?: Follower | null; changed?(): void; starts?(): number | null } = {}) {
+ *  is another. `starts`: the seconds of the clip it begins at, the first one first; none while it does not play: on another clip
+ *  or item. */
+export function placeEffect(entry: VendorEntry, build: Build, host: PlaceHost, anchor: Anchor, { follow = null, changed = () => {}, starts = () => START }: { follow?: Follower | null; changed?(): void; starts?(): readonly number[] } = {}) {
   const d = host.device();
   if (!d) throw Error(t("The Studio's scene has not drawn a frame yet"));
   const { gl } = d,
@@ -94,12 +154,17 @@ export function placeEffect(entry: VendorEntry, build: Build, host: PlaceHost, a
     bone: T.Object3D | null = null;
   /** Where the anchor is now, in the world. */
   function where(out: T.Vector3) {
-    const a = anchor;
-    if (a.kind === "tip" && host.tip) out.fromArray(host.tip());
-    else if (a.kind === "hilt" && host.hilt) out.fromArray(host.hilt());
-    else if (a.kind === "socket") {
-      // The bone is looked up when the anchor names another, or the subject it belonged to left the scene.
-      if (!bone?.parent || bone.name !== a.bone) bone = socketsOf(host).find((x) => x.name === a.bone) ?? null;
+    const a = anchor,
+      armed = a.kind === "tip" || a.kind === "hilt",
+      blade = armed ? bladeOn(host) : null;
+    if (blade) blade.node.localToWorld(a.kind === "tip" ? out.copy(blade.point) : out.set(0, 0, 0));
+    else if (a.kind === "tip" && fights(host)) out.fromArray(host.tip!());
+    else if (a.kind === "hilt" && fights(host) && host.hilt) out.fromArray(host.hilt());
+    else if (a.kind === "socket" || armed) {
+      // The bone is looked up when the anchor names another, or the subject it belonged to left the scene. Without a blade in
+      // this clip: the hand it was in.
+      const name = armed ? weaponHand(socketsOf(host).map((x) => x.name)) : a.bone;
+      if (!bone?.parent || bone.name !== name) bone = socketsOf(host).find((x) => x.name === name) ?? null;
       if (bone) bone.getWorldPosition(out);
       else out.copy(host.at());
     } else if (a.kind === "clip" && follow) out.set(0, 0, 0);
@@ -142,14 +207,18 @@ export function placeEffect(entry: VendorEntry, build: Build, host: PlaceHost, a
   /** Seconds into the effect now; null while it does not show. */
   function at(): number | null {
     if (held !== null) return held;
-    const from = warming ? null : starts();
-    if (from === null) return null;
+    const all = warming ? [] : starts();
+    if (!all.length) return null;
     const now = host.now?.(),
       t = now ? now.t : last === null ? own : last + over;
-    // A clip moved to a frame may stand a hair before it.
-    if (t < from - 1e-4) return null;
-    const seconds = Math.max(0, t - from);
-    return !now && last !== null && seconds > src.duration ? null : seconds;
+    // From the last start that has come. A clip moved to a frame may stand a hair before it.
+    let from: number | null = null;
+    for (const start of all) if (t >= start - 1e-4) from = start;
+    if (from === null) return null;
+    const seconds = Math.max(0, t - from),
+      // Of what follows a part of the clip the seconds are those of the clip, and it may have begun at its very end.
+      since = following && all === START ? over : seconds;
+    return !now && last !== null && since > src.duration ? null : seconds;
   }
   const pose = (seconds: number) => {
     where(here);
@@ -171,7 +240,7 @@ export function placeEffect(entry: VendorEntry, build: Build, host: PlaceHost, a
   }
   /** Take up the move, or leave it, and build the effect again when it is another. Not while the scene is drawn. */
   function bind() {
-    if (!follow || starts() === null) return;
+    if (!follow || !starts().length) return;
     const was = following,
       looked = anchor.kind === "clip" && follow.look();
     following = anchor.kind === "clip" ? follow.plan : null;

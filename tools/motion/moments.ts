@@ -1,4 +1,4 @@
-// What the card of a motion shows of it: which four moments, and how near.
+// What the card of a motion shows of it: which moments, four as a rule, and how near.
 import { FPS, type Motion } from "../../packages/animation/clip";
 import type { Entry } from "../../packages/animation/text";
 
@@ -29,6 +29,15 @@ const CHOSEN: Record<string, readonly number[]> = {
   "talk-1": [0, 1.9, 4.1, 5.5],
   "talk-2": [0, 1.5, 2.5, 5],
   "shrug-shoulders-1": [0, 0.37, 0.75, 1.53],
+  // A sword takes the room of a fourth.
+  "sword-slash-1": [0.2, 0.42],
+  "sword-backhand-1": [0.12, 0.25, 0.37],
+  "sword-thrust-1": [0.2, 0.35, 0.8],
+  "sword-heavy-1": [0, 0.68, 0.8],
+  "sword-whirl-1": [0, 0.6, 0.85],
+  "sword-dodge-1": [0, 0.27, 0.5],
+  "sword-hurt-1": [0, 0.2, 0.55],
+  "sword-win-1": [0, 0.65, 1.6],
 };
 /** Their frames. */
 export function momentsOf({ id }: Pick<Entry, "id">, { frames, loop }: Pick<Motion, "frames" | "loop">): number[] {
@@ -46,6 +55,8 @@ interface Seen {
 }
 const WHOLE: Seen = { low: -0.2, high: 2 },
   /** The head tells all, and nobody would see it on a whole figure. */
-  NEAR: Seen = { low: 0.7, high: 1.8 };
+  NEAR: Seen = { low: 0.7, high: 1.8 },
+  /** A sword goes over the head and far out. */
+  ARMED: Seen = { low: -0.27, high: 2.33 };
 const SEEN: Record<string, Seen> = { "nod-1": NEAR, "shake-head-1": NEAR, "hands-back-1": { ...WHOLE, from: 150 } };
-export const seenOf = ({ id }: Pick<Entry, "id">): Seen => SEEN[id] ?? WHOLE;
+export const seenOf = ({ id, is }: Pick<Entry, "id" | "is">): Seen => SEEN[id] ?? ("sword" in is ? ARMED : WHOLE);
