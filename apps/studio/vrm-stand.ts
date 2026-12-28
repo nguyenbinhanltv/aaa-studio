@@ -12,7 +12,7 @@ import { hold, letGo, putBack, takeOff, type TakenOff } from "./characters/attac
 import { addLevels, type LevelFile, type Levels } from "./characters/lods";
 import { whyNotOpened } from "./project/unread";
 import { SaidError, t as words } from "./lang";
-import { SHELVES, type Row as Listed } from "./motions/given";
+import { SETS, SHELVES, type Row as Listed } from "./motions/given";
 import { isHeld } from "./motions/held";
 import type { Laid, Motions, Solved } from "./motions/onbody";
 import type { Clip } from "./timeline";
@@ -25,6 +25,8 @@ const BLEND = 0.1;
 /** Loops travelled with "Tại chỗ" off jump back after this many cycles, at a seam of the loop. The row says how many; the
  *  rows of projects made before it could go by these names. */
 const CYCLES: Record<string, number> = { walk: 3, run: 2 };
+/** So much wider is the picture of somebody with a sword in the hand, metres: most of a blade on either side. */
+const SWORDS = 1.4;
 /** The solver of the Motion library, for a stand that has motions of it. */
 const motionsChunk = part(() => import("./motions/onbody"));
 
@@ -51,12 +53,13 @@ interface Entry extends Row {
   written?: boolean;
   /** The clip itself stays over one spot, whatever its hips do. */
   stays?: boolean;
-  /** Its hips go somewhere, and the camera goes with them. */
-  goes?: boolean;
+  /** Its hips go somewhere, so far at the most, and the camera goes with them. */
+  goes?: Solved["goes"];
   /** How far all of it goes inside the clip, metres to its left and ahead, at even distances from the first frame to the last. */
   way?: Solved["way"];
-  /** What it sits on and leans against. */
+  /** What it sits on and leans against, and the sword in its hand. */
   on?: Solved["on"];
+  sword?: Solved["sword"];
 }
 /** A file of the project as it came. */
 interface Read {
@@ -258,6 +261,8 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     const wanted = [...listed(), more.tried()].flatMap((r) => (r && !ofLibrary(r) ? [r.id] : []));
     for (const id of wanted) void bring(id);
     const old = motions?.hang(more.arms());
+    // A chain takes longer than a picture may: it is there before somebody plays it.
+    for (const { moveset } of listed()) if (moveset) motions?.prepare(moveset);
     for (const [id, e] of filed) {
       if (wanted.includes(id)) {
         if (old && isLaid(e)) motions!.prepare(e);
@@ -432,7 +437,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
   const springs = () => [...(vrm?.springBoneManager?.joints ?? [])] as unknown as { bone: T.Object3D; _currentTail?: T.Vector3; _prevTail?: T.Vector3 }[];
 
   /** A motion that was worked out for this body as a row that plays. */
-  const rowOf = (name: string, { clip, speed, aside, way, cycles, loop, on, goes, held }: Solved): Entry => ({
+  const rowOf = (name: string, { clip, speed, aside, way, cycles, loop, on, goes, held, sword }: Solved): Entry => ({
     ...entryOf({ name, label: name, loop, files: [], speed, cycles }, [partOf(clip)]),
     written: true,
     stays: !goes || !held,
@@ -440,6 +445,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     aside,
     way,
     on,
+    sword,
   });
 
   /** Pose the playing entry at the clock and place the body. */
@@ -495,10 +501,12 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
       body.position.copy(carried).sub(from).add(e.parts[0].start);
     }
     holder.updateMatrixWorld(true);
-    if (e.goes) ({ x: left, z: ahead } = hipsAt(v).sub(e.parts[0].start));
+    // One that nothing holds may begin beside its spot: a second cut begins where the first one may be left.
+    if (e.goes) ({ x: left, z: ahead } = e.stays ? hipsAt(v) : hipsAt(v).sub(e.parts[0].start));
     const { x, z } = at;
     at.x = holder.position.x + body.position.x + left;
     at.z = holder.position.z + body.position.z + ahead;
+    motions?.sword.at(seg.part.action.time);
     // A jump of more than a stride (a travelled loop going back, a new clip) carries the springs with it.
     if (Math.hypot(at.x - x, at.z - z) > 0.5) carrySprings(at.x - x, at.z - z);
     vrm.update(dt);
@@ -535,6 +543,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
   /** At its place on the stand, with the face and the hair at rest. */
   function still() {
     motions?.furnish({}, holder);
+    motions?.sword.hold();
     vrm!.expressionManager?.resetValues();
     body.position.set(0, body.position.y, 0);
     floorUnder([0, 0]);
@@ -567,9 +576,10 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     playing = name;
     current = e;
     clock = 0;
+    motions?.sword.hold(e.sword);
     const duration = e.dur * e.cycles;
-    floorUnder(inPlace ? [0, 0] : program ? [0, program.travel(name, duration)] : (e.way?.at(-1) ?? [(e.aside ?? 0) * duration, e.speed * duration]));
-    size.wide = e.speed || e.aside || e.way ? 1.6 : character.size.wide;
+    floorUnder(e.goes && (e.stays || !inPlace) ? e.goes : inPlace ? [0, 0] : program ? [0, program.travel(name, duration)] : (e.way?.at(-1) ?? [(e.aside ?? 0) * duration, e.speed * duration]));
+    size.wide = e.sword ? character.size.wide + SWORDS : e.speed || e.aside || e.way ? 1.6 : character.size.wide;
     if (program) size.wide = rig!.width(name);
     pose(0);
     // In its first frame it stands where its seat has to be.
@@ -668,15 +678,17 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     /** Once the motion of this name can be played, or is known not to come: its file may still be on its way. */
     settled: async (name: string) => {
       await coming.get(name);
-      const is = filed.get(name);
-      if (is && isLaid(is)) await motions!.soon(is);
+      const is = find(name)?.moveset ?? filed.get(name);
+      if (is && ("moves" in is || isLaid(is))) await motions?.soon(is);
     },
     /** Its file: the address, or the bytes; "" for one that has none. */
     source: () => character.source(),
     /** It has motions beside its own rows. */
     takes: !!more,
-    /** One it has not is made ready to be tried: its file comes in, where it is not of the library. */
+    /** One it has not is made ready to be tried: its file comes in, where it is not of the library, and a set is put together. */
     async bring(id: string, library: boolean) {
+      const set = SETS.find((r) => r.id === id)?.moveset;
+      if (set) return motions?.soon(set);
       if (library) return;
       await bring(id, true);
       await this.settled(id);
@@ -689,7 +701,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     },
     arms: () => motions?.arms(),
     /** The sword in its hand while a motion with one plays: the grey one, or the character's own weapon. */
-    sword: (): "grey" | "own" | null => null,
+    sword: () => motions?.sword.now() ?? null,
     play,
     now(): { name: string; t?: number; dur?: number } {
       if (lentNow) return lentNow();
