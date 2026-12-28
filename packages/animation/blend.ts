@@ -6,7 +6,7 @@ import * as T from "three";
 import { armIn, putArm, type ArmIn } from "./armway";
 import type { Body, Frame } from "./body";
 import type { Motion } from "./clip";
-import { ease } from "./curve";
+import { ease, larger } from "./curve";
 import { leaning } from "./footing";
 import { HUMANS, SIDES, type Human, type Side } from "./human";
 import { bringTo, legOf } from "./limb";
@@ -41,9 +41,10 @@ interface Foot {
 }
 /** A body in numbers. */
 export interface Posture {
+  /** The way the hips look. It counts on, since whoever turns round is half way for a moment, where a turn has no shorter way. */
   yaw: number;
   hips: T.Vector3;
-  /** The hips against the way the character looks, trunk and legs against the bone they hang on, the fingers against the hand. */
+  /** The hips against that, trunk and legs against the bone they hang on, the fingers against the hand. */
   turns: ReadonlyMap<Human, T.Quaternion>;
   feet: Record<Side, Foot>;
   arms: Record<Side, ArmIn>;
@@ -79,11 +80,14 @@ function postureOf(body: Body, frame: Frame, stands: (side: Side) => boolean): P
     against = (bone: Human) => on.turn.get(body.up.get(bone)!)!.clone().invert().multiply(on.turn.get(bone)!);
   for (const [bone, turn] of frame.turn) on.turn.set(bone, turn);
   for (const [bone, at] of frame.at) on.at.set(bone, at);
-  const own = [...TRUNK, ...LEGS, ...SIDES.flatMap((side) => HANDS[side])].filter((bone) => body.at.has(bone));
+  const hips = frame.turn.get("hips")!,
+    front = new T.Vector3(0, 0, 1).applyQuaternion(hips),
+    yaw = Math.atan2(front.x, front.z),
+    own = [...TRUNK, ...LEGS, ...SIDES.flatMap((side) => HANDS[side])].filter((bone) => body.at.has(bone));
   return {
-    yaw: 0,
+    yaw,
     hips: frame.at.get("hips")!.clone(),
-    turns: new Map<Human, T.Quaternion>([["hips", frame.turn.get("hips")!.clone()], ...own.map((bone) => [bone, against(bone)] as const)]),
+    turns: new Map<Human, T.Quaternion>([["hips", about(-yaw).multiply(hips)], ...own.map((bone) => [bone, against(bone)] as const)]),
     feet: both((side) => footIn(on, side, stands(side))),
     arms: both((side) => armIn(on, side)),
   };
@@ -96,11 +100,13 @@ function posturesOf(body: Body, motion: Motion): Posture[] {
   const n = motion.frames.length - 1,
     stands = (side: Side, i: number) => motion.stands[side].some(([from, to]) => (i >= from && i <= to) || (motion.loop && i + n >= from && i + n <= to)),
     all = motion.frames.map((frame, i) => postureOf(body, frame, (side) => stands(side, i)));
-  for (let i = 1; i <= n; i++)
+  for (let i = 1; i <= n; i++) {
+    all[i].yaw = beside(all[i].yaw, all[i - 1].yaw);
     for (const side of SIDES) {
       all[i].feet[side].yaw = beside(all[i].feet[side].yaw, all[i - 1].feet[side].yaw);
       all[i].arms[side].elbow = beside(all[i].arms[side].elbow, all[i - 1].arms[side].elbow);
     }
+  }
   read.set(motion, all);
   return all;
 }
@@ -153,6 +159,8 @@ export interface Going {
 const CLEAR = 0.012,
   STEP = 0.07,
   SAME = [0.001, 0.005] as const;
+/** On its way it keeps so far to its own side of the other foot, metres on a leg of the texts. */
+const WIDE = 0.14;
 /** Up at once, and down at the last moment. */
 const near = (frames: number) => 1 - Math.exp(-frames / 1.5);
 
@@ -172,6 +180,19 @@ export function goingOver(body: Body, a: Posture, b: Posture, { since, left, sta
       up = CLEAR * near(since) * near(left) + STEP * Math.min(1, far / 0.5) * Math.sin(Math.PI * share) ** 2;
     foot.high = Math.max(foot.high, up * k * smoothstep(far, ...SAME));
     foot.stands = false;
+  }
+  const [cos, sin] = [Math.cos(now.yaw), Math.sin(now.yaw)],
+    { left: one, right: other } = now.feet,
+    lacks = WIDE * k - (one.x - other.x) * cos + (one.z - other.z) * sin,
+    // Without a corner where it begins to lack: the foot would jerk there.
+    aside = larger(lacks, 0, 0.12 * k) * Math.sin(Math.PI * share) ** 2,
+    goes = SIDES.filter((side) => !stays[side]);
+  for (const side of goes) {
+    // A foot that only lifts and comes down again has no way round.
+    const far = Math.hypot(b.feet[side].x - a.feet[side].x, b.feet[side].z - a.feet[side].z) / k,
+      by = ((side === "left" ? 1 : -1) * aside * Math.min(1, far / 0.3)) / goes.length;
+    now.feet[side].x += by * cos;
+    now.feet[side].z -= by * sin;
   }
   return now;
 }
@@ -267,7 +288,7 @@ export function armsOver(body: Body, legs: Motion, arms: Motion, { sways = 0.35,
     top = [...TRUNK].filter((bone) => body.at.has(bone)),
     trunk = top.filter((bone) => bone !== "neck" && bone !== "head"),
     neck = top.filter((bone) => bone === "neck" || bone === "head"),
-    whole = (p: Posture, bones: readonly Human[]) => bones.reduce((sum, bone) => sum.multiply(p.turns.get(bone)!), p.turns.get("hips")!.clone()),
+    whole = (p: Posture, bones: readonly Human[]) => bones.reduce((sum, bone) => sum.multiply(p.turns.get(bone)!), about(p.yaw).multiply(p.turns.get("hips")!)),
     frames = posturesOf(body, legs).map((goes): Frame => {
       const turns = new Map(goes.turns),
         /** Shares what a run of bones has to turn among them. */
@@ -277,7 +298,7 @@ export function armsOver(body: Body, legs: Motion, arms: Motion, { sways = 0.35,
         },
         calm = (bones: readonly Human[]) => whole(holds, bones).slerp(whole(goes, bones), sways),
         chest = calm(trunk);
-      share(trunk, goes.turns.get("hips")!, chest);
+      share(trunk, whole(goes, []), chest);
       share(neck, chest, calm(top));
       const own = both((side) => (side === free ? goes : holds));
       for (const side of SIDES) for (const bone of HANDS[side]) if (body.at.has(bone)) turns.set(bone, own[side].turns.get(bone)!);

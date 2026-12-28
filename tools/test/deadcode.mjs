@@ -34,7 +34,7 @@ const packs = existsSync(join(root, 'projects'))
       .map((p) => 'projects/' + p)
       .filter((p) => existsSync(join(root, p, 'project.json')) && existsSync(join(root, p, 'studio/index.ts')))
   : []
-const GATES = ['packages/animation/gate/index.ts', 'packages/animation/gate/given.ts']
+const GATES = ['packages/animation/gate/index.ts', 'packages/animation/gate/given.ts', 'packages/animation/gate/set.ts']
 const ASSET = /\.(glb|gltf|png|jpg|jpeg|webp|ogg|mp3|wav|bin|wasm|svg|mp4|webm)$/i
 
 async function analyse(projects) {

@@ -1,0 +1,500 @@
+// The machine that plays a set of moves (moveset.ts) on a body: what somebody presses and when, and out of that which motion stands at
+// which frame, with which others it blends, where the body goes and when a blow lands. The chain on the timeline, keys and mouse and
+// the tests are all this one. It has no time of its own and knows no stage: whoever plays says how much time has gone. What happens
+// inside a step happens at its own time and not at the end of the step, so the same presses give the same fight at any frame rate.
+import * as T from "three";
+import { armsOver, counted, goingOver, HERE, momentOf, placed, placedFrame, postureAt, roundsTo, standing, staying, type Going, type Place, type Posture, type Rounds } from "./blend";
+import { carry, type Body, type Frame } from "./body";
+import type { Motion } from "./clip";
+import { ease, runs } from "./curve";
+import { SIDES, type Side } from "./human";
+import type { Span } from "./keys";
+import type { Carries, Move, Moveset, Press } from "./moveset";
+import { FPS } from "./text";
+import { bladeOf, inHand } from "./weapon";
+
+/** So many seconds before a move takes one a press is kept for it. An earlier one is forgotten. */
+export const KEPT = 0.18;
+/** Seconds in which one motion goes over into another where the set says nothing, into the stance, and into walking and running. */
+const FADES = { move: 0.1, stance: 0.28, go: 0.2 };
+/** Radians a second that somebody turns who walks or runs. */
+const TURNS = 9;
+/** How much the step of a foot, a hand and the tip of a blade may change from one frame to the next in a blend, metres on a leg of
+ *  the texts: with less time than that needs the blend takes longer. But the body is all in its new motion so many frames before the
+ *  blow of that. */
+const EVEN = { foot: 0.09, hand: 0.075, tip: 0.24 },
+  BEFORE = 3;
+/** Whoever is hit is thrown out of what he does in so many seconds at most, even or not. */
+const THROWN = 0.13;
+/** A blend is looked at in so many steps before it is known how long it takes. */
+const LOOKS = 8;
+/** A body that is turned further than this against the way its new motion begins goes on from there. */
+const ASTRAY = 1.3;
+const TINY = 1e-9;
+
+// ---- What the blade does --------------------------------------------------------------------------------------------------------
+/** Round each blow the frames in which the tip of the blade is faster than a third of its best. */
+export function swingsOf(body: Body, { frames, hits = [], sword }: Motion): Span[] {
+  if (!sword || !hits.length) return [];
+  const tips = bladeOf(inHand(body, sword), frames.map((frame) => carry(body, frame))).map(({ tip }) => tip),
+    speed = tips.map((tip, i) => tip.distanceTo(tips[Math.max(0, i - 1)])),
+    most = Math.max(...speed),
+    fast = runs(speed, (is) => is > most / 3);
+  return hits.map((hit) => {
+    const [from, to] = fast.find(([a, b]) => hit >= a && hit <= b) ?? [hit, hit];
+    return [Math.max(0, from - 1), to];
+  });
+}
+
+// ---- What it is told, and what it says ---------------------------------------------------------------------------------------------
+/** Where the keys point on the floor, 1 at most, and whether they ask to run. `to`: the way that whoever has a target looks, radians. */
+export interface Goes {
+  x: number;
+  z: number;
+  run?: boolean;
+  to?: number;
+}
+/** Where keys point: so far to the right and so far ahead, seen by a camera that looks along `yaw`. */
+export const wayOf = (right: number, ahead: number, yaw: number): { x: number; z: number } => ({
+  x: ahead * Math.sin(yaw) - right * Math.cos(yaw),
+  z: ahead * Math.cos(yaw) + right * Math.sin(yaw),
+});
+/** A move began, or its blow of that number landed: at so many seconds of the machine's time. */
+export interface Began {
+  move: string;
+  motion: string;
+  at: number;
+}
+export interface Hit extends Began {
+  blow: number;
+}
+export interface Step {
+  began: Began[];
+  hits: Hit[];
+}
+export interface Now {
+  time: number;
+  /** What plays: a move by its name in the set, or none. */
+  does: "stance" | "walk" | "run" | "move";
+  move: string | null;
+  /** Its motion and the frame of that: there lies what was laid on it. */
+  motion: string;
+  frame: number;
+  /** All that is seen of motions now, the newest last. The weights come to 1. */
+  seen: { motion: string; frame: number; weight: number }[];
+  /** The number of the blow whose swing is on. */
+  swing: number | null;
+  /** Under the hips, and the way the character looks. */
+  at: Place;
+  stands: Going["stays"];
+}
+
+interface Path extends Place {
+  since: number;
+  /** The way it turns to, and metres a second. */
+  to: number;
+  speed: number;
+  /** The parts of its turn: whoever turns as he goes turns round the foot that stands. */
+  bends: Bend[];
+}
+/** From so many seconds on, where the body is at that place, it goes round that spot. */
+interface Bend extends Place {
+  from: number;
+  round: { x: number; z: number };
+}
+interface Layer {
+  does: Now["does"];
+  move: string | null;
+  id: string;
+  motion: Motion;
+  /** It begins at that frame, that second, and takes so many seconds to be all there is. */
+  from: number;
+  since: number;
+  fade: number;
+  path: Path;
+  /** The way that it goes, turned by that against its text. */
+  aside: number;
+  rounds: Rounds;
+  stays: Going["stays"];
+}
+type Input = { at: number } & ({ press: Press } | { release: "guard" } | { goes: Goes });
+
+const NOBODY: Rounds = { yaw: 0, feet: { left: 0, right: 0 }, elbows: { left: 0, right: 0 } },
+  NONE: Going["stays"] = { left: false, right: false };
+const wrapped = (angle: number) => angle - Math.round(angle / (2 * Math.PI)) * 2 * Math.PI;
+const ahead = (yaw: number) => ({ x: Math.sin(yaw), z: Math.cos(yaw) });
+/** Where somebody is after so many seconds. */
+function along({ x, z, yaw, to, speed, bends }: Path, seconds: number): Place {
+  const all = to - yaw,
+    turns = Math.min(seconds, Math.abs(all) / TURNS),
+    now = turns < seconds ? to : yaw + Math.sign(all) * TURNS * turns,
+    bend = bends.filter(({ from }) => from <= turns).pop();
+  if (bend) {
+    // The way that a foot is left behind on, and that turned round the foot.
+    const by = now - bend.yaw,
+      goes = speed * (turns - bend.from),
+      [far, wide] = [bend.x + goes * Math.sin(bend.yaw) - bend.round.x, bend.z + goes * Math.cos(bend.yaw) - bend.round.z];
+    x = bend.round.x + far * Math.cos(by) + wide * Math.sin(by);
+    z = bend.round.z + wide * Math.cos(by) - far * Math.sin(by);
+  }
+  const straight = speed * (bend ? seconds - turns : seconds);
+  return { x: x + straight * Math.sin(now), z: z + straight * Math.cos(now), yaw: now };
+}
+/** Which way a motion goes by itself, up to its blow or to where it is furthest from its beginning. Null: it stays about where it is. */
+function travels({ k }: Body, { frames, loop, hits }: Motion): { x: number; z: number } | null {
+  if (loop) return null;
+  const place = (frame: Frame) => frame.at.get("hips")!,
+    first = place(frames[0]),
+    goes = (frame: Frame) => ({ x: place(frame).x - first.x, z: place(frame).z - first.z }),
+    far = ({ x, z }: { x: number; z: number }) => Math.hypot(x, z),
+    { x, z } = hits?.length ? goes(frames[hits[0]]) : frames.map(goes).reduce((a, b) => (far(b) > far(a) ? b : a)),
+    long = Math.hypot(x, z);
+  return long > 0.1 * k ? { x: x / long, z: z / long } : null;
+}
+/** The same motion on a way that is turned: whoever jumps back can jump to any side and look where he looked. Each foot leaves the
+ *  floor and comes down again, and what stands stays. */
+function turnedAside(now: Posture, first: Posture, by: number): Posture {
+  const [cos, sin] = [Math.cos(by), Math.sin(by)],
+    goes = (a: { x: number; z: number }, b: { x: number; z: number }) => ({ x: a.x + (b.x - a.x) * cos + (b.z - a.z) * sin, z: a.z + (b.z - a.z) * cos - (b.x - a.x) * sin }),
+    hips = goes(first.hips, now.hips);
+  return {
+    ...now, hips: new T.Vector3(hips.x, now.hips.y, hips.z),
+    feet: { left: { ...now.feet.left, ...goes(first.feet.left, now.feet.left) }, right: { ...now.feet.right, ...goes(first.feet.right, now.feet.right) } },
+  };
+}
+const weight = ({ since, fade }: Layer, t: number) => (fade ? ease((t - since) / fade) : 1);
+
+// ---- The machine ---------------------------------------------------------------------------------------------------------------
+/** A set in somebody's hands. `motionOf`: a motion of the library solved on this body, by its id. */
+export class Player {
+  private t = 0;
+  private layers: Layer[];
+  private inputs: Input[] = [];
+  /** Presses that came before they could count, the oldest first. */
+  private waiting: { press: Press; at: number }[] = [];
+  private goes: Goes = { x: 0, z: 0 };
+  private guards = false;
+  /** The move may be left. */
+  private open = true;
+  private told: Step = { began: [], hits: [] };
+  private readonly motions = new Map<string, Motion>();
+  private readonly swings = new Map<Motion, Span[]>();
+  constructor(
+    readonly set: Moveset,
+    private readonly body: Body,
+    private readonly motionOf: (id: string) => Motion,
+    at: Place = HERE,
+  ) {
+    this.layers = [{ does: "stance", move: null, id: set.stance, motion: this.motion(set.stance), from: 0, since: 0, fade: 0, path: { ...at, since: 0, to: at.yaw, speed: 0, bends: [] }, aside: 0, rounds: NOBODY, stays: NONE }];
+  }
+
+  // ---- What it is told. `at`: when, in its own seconds; a time that is over counts as now.
+  press(press: Press, at = this.t) {
+    this.input({ press, at });
+  }
+  release(release: "guard", at = this.t) {
+    this.input({ release, at });
+  }
+  go(goes: Goes, at = this.t) {
+    this.input({ goes, at });
+  }
+  private input(input: Input) {
+    input.at = Math.max(input.at, this.t);
+    const i = this.inputs.findIndex(({ at }) => at > input.at);
+    this.inputs.splice(i < 0 ? this.inputs.length : i, 0, input);
+  }
+  step(seconds: number): Step {
+    return this.stepTo(this.t + seconds);
+  }
+  /** Lets time go on to that second, and says what happened after the one before. */
+  stepTo(until: number): Step {
+    this.told = { began: [], hits: [] };
+    for (;;) {
+      const [input] = this.inputs,
+        due = this.due();
+      // Sixtieths do not add up to the last bit: what falls on the end of this step belongs to it.
+      if (Math.min(input?.at ?? Infinity, due) > until + TINY) break;
+      if (input && input.at <= due) {
+        this.inputs.shift();
+        this.passes(input.at);
+        this.takes(input);
+      } else {
+        this.passes(due);
+        this.open = true;
+        this.goesOn(this.held || due >= this.ends() - TINY);
+      }
+    }
+    this.passes(until);
+    // What a newer motion covers whole is no more seen.
+    while (this.layers.slice(1).some(({ since, fade }) => since + fade <= this.t)) this.layers.shift();
+    return this.told;
+  }
+
+  // ---- What happens
+  private get top() {
+    return this.layers[this.layers.length - 1];
+  }
+  /** What the set says of the move that plays. */
+  private get move(): Move | null {
+    const { move } = this.top;
+    return move === null ? null : this.set.moves[move];
+  }
+  /** It lasts as long as its key is held. */
+  private get held() {
+    return this.top.does === "move" && this.top.motion.loop;
+  }
+  /** When the move that plays is over. */
+  private ends() {
+    return this.top.does !== "move" || this.held || this.move!.stays ? Infinity : this.when();
+  }
+  /** A time of the set, in whole frames; without one the end of the motion. */
+  private when(seconds?: number) {
+    const { since, motion } = this.top;
+    return since + (seconds !== undefined ? Math.round(seconds * FPS) : motion.loop ? 0 : motion.frames.length - 1) / FPS;
+  }
+  /** From when it takes a press. */
+  private takesFrom() {
+    return this.when(this.move!.takes ?? this.move!.leaves);
+  }
+  /** When something happens by itself. */
+  private due() {
+    return this.open ? this.ends() : this.when(this.move!.leaves);
+  }
+  /** The move that a press leads to now. */
+  private leadsTo(press: Press) {
+    const { next, closes } = this.move ?? {};
+    return (this.t <= this.when(closes) + TINY && next?.[press]) || this.set.begins[press];
+  }
+  /** Blows that land up to that moment, each once: after the last one, and at this one still. */
+  private passes(until: number) {
+    const { move, id, motion, since, from } = this.top;
+    if (move !== null)
+      motion.hits?.forEach((hit, blow) => {
+        const at = since + (hit - from) / FPS;
+        if (at > this.t && at <= until) this.told.hits.push({ move, motion: id, blow, at });
+      });
+    this.t = Math.max(this.t, until);
+  }
+  private takes(input: Input) {
+    if ("goes" in input) {
+      this.goes = input.goes;
+      if (this.open && !this.held) this.walks();
+      return;
+    }
+    if ("release" in input) {
+      this.guards = false;
+      if (this.open && this.held) this.goesOn();
+      return;
+    }
+    const { press, at } = input;
+    if (press === "guard") {
+      this.guards = true;
+      // It is held: a move that plays goes over into it when it may.
+      if (this.open && !this.held) this.begins(press);
+      return;
+    }
+    if (!this.leadsTo(press)) return;
+    // Nobody waits to be hit.
+    if (press === "hurt" || press === "win" || this.open) return this.begins(press);
+    if (this.takesFrom() - at > KEPT + TINY) return;
+    // Somebody who changes his mind gets what he pressed last. The same again waits behind the first one.
+    if (this.waiting.length && this.waiting[0].press !== press) this.waiting = [];
+    this.waiting.push({ press, at });
+  }
+  /** The move may be left now, or it is `over`. */
+  private goesOn(over = this.held) {
+    const [next, ...later] = this.waiting;
+    if (next) {
+      this.begins(next.press);
+      this.waiting = later.filter(({ at }) => this.takesFrom() - at <= KEPT + TINY);
+    } else if (this.guards && this.set.begins.guard) {
+      if (!this.held) this.begins("guard");
+    } else if (this.goes.x || this.goes.z) this.walks();
+    else if (over) this.stands();
+  }
+  private begins(press: Press) {
+    const name = this.leadsTo(press);
+    if (name === undefined) return;
+    this.waiting = [];
+    const { motion, aims, fade = FADES.move } = this.set.moves[name],
+      { x, z, to } = this.goes,
+      keys = x || z ? Math.atan2(x, z) : undefined;
+    this.lay({ does: "move", move: name, id: motion, fade, yaw: aims === "body" ? (to ?? keys) : undefined, way: aims === "way" ? keys : undefined, sudden: press === "hurt" });
+    this.told.began.push({ move: name, motion, at: this.t });
+    this.open = false;
+  }
+  private stands() {
+    if (this.top.does !== "stance") this.lay({ does: "stance", move: null, id: this.set.stance, fade: FADES.stance });
+    this.open = true;
+  }
+  /** Goes where the keys point, or stops. */
+  private walks() {
+    const { x, z, run } = this.goes,
+      does = !x && !z ? "stance" : run ? "run" : "walk";
+    // A move that may be left goes on by itself as long as no key asks for more.
+    if (does === "stance") return void (this.top.does !== "move" && this.stands());
+    const { path } = this.top,
+      now = along(path, this.t - path.since),
+      yaw = Math.atan2(x, z);
+    if (this.top.does === does) this.top.path = this.way(this.top.motion, this.frameOf(this.top), now, yaw);
+    else this.lay({ does, move: null, id: does, fade: FADES.go, turns: yaw });
+    this.open = true;
+  }
+
+  // ---- Where the next motion lies
+  /** Lays a motion over what plays now, so that the body goes on from where it is. `yaw`: the way it has to look from the beginning,
+   *  `turns`: the way it turns to as it goes, `way`: where it has to go. */
+  private lay({ does, move, id, fade, yaw, turns, way, sudden }: Pick<Layer, "does" | "move" | "id" | "fade"> & { yaw?: number; turns?: number; way?: number; sudden?: boolean }) {
+    const { body, t } = this,
+      { k } = body,
+      motion = this.motion(id),
+      now = this.posture(),
+      { path } = this.top,
+      { yaw: looks } = along(path, t - path.since),
+      first = postureAt(body, motion, 0),
+      // Somebody caught half way round goes on from there.
+      off = wrapped(now.yaw - first.yaw - looks),
+      faces = yaw === undefined ? (Math.abs(off) > ASTRAY ? looks + off : looks) : looks + wrapped(yaw - looks),
+      speed = this.top.motion.speed,
+      goes = travels(body, motion),
+      aside = way === undefined || !goes ? 0 : wrapped(way - faces - Math.atan2(goes.x, goes.z)),
+      // Under way the hips do not stop at once.
+      runs = { x: ahead(looks).x * speed * fade * 0.6, z: ahead(looks).z * speed * fade * 0.6 };
+    const from = motion.speed ? this.phase(motion, now, faces) : 0,
+      next = placed(postureAt(body, motion, from), { x: 0, z: 0, yaw: faces }),
+      // The foot stays that makes the other one step where the motion goes.
+      want = goes ? { x: runs.x + 0.3 * goes.x * k, z: runs.z + 0.3 * goes.z * k } : runs,
+      hips = { x: now.hips.x - next.hips.x, z: now.hips.z - next.hips.z },
+      places = [
+        ...SIDES.filter((side) => now.feet[side].stands && next.feet[side].stands).map((side) => ({ x: now.feet[side].x - next.feet[side].x, z: now.feet[side].z - next.feet[side].z, more: 0 })),
+        { x: hips.x + runs.x, z: hips.z + runs.z, more: 0.12 * k },
+      ],
+      cost = ({ x, z, more }: (typeof places)[number]) => Math.hypot(x - hips.x - want.x, z - hips.z - want.z) + more,
+      { x, z } = places.reduce((a, b) => (cost(b) < cost(a) - TINY ? b : a)),
+      there = placed(postureAt(body, motion, from), { x, z, yaw: faces }),
+      stays = staying(body, now, there),
+      layer: Layer = {
+        does, move, id: does === "walk" || does === "run" ? this.set[does].legs : id, motion, from, since: t, fade,
+        path: this.way(motion, from, { x, z, yaw: faces }, turns ?? faces), aside, rounds: roundsTo(now, there), stays,
+      },
+      most = sudden ? THROWN : motion.hits?.length ? (motion.hits[0] - BEFORE) / FPS : Infinity;
+    // Both motions go on in the meantime: how long it takes hangs on how long it takes.
+    layer.fade = Math.min(most, Math.max(fade, this.needs(layer, this.needs(layer, LOOKS / FPS))));
+    this.layers.push(layer);
+  }
+  /** How many seconds a motion takes at least to be laid over what plays now, for feet, hands and blade to stay even. An arm goes round
+   *  its shoulder and a body that turns round its middle: such a step changes its way too, so it is measured and not reckoned. */
+  private needs(layer: Layer, about: number): number {
+    const { body } = this,
+      { k } = body,
+      sword = this.top.motion.sword,
+      { stays } = layer,
+      step = (about * FPS) / LOOKS,
+      on = Array.from({ length: LOOKS + 1 }, (_, i) => {
+        const at = this.t + (about * i) / LOOKS;
+        return i === LOOKS ? this.at(layer, at) : goingOver(body, this.posture(at), this.at(layer, at), { since: i * step, left: (LOOKS - i) * step, stays });
+      }),
+      carried = on.map((p) => carry(body, standing(body, p))),
+      /** With twice the time a step changes a quarter as much. */
+      takes = (spots: readonly T.Vector3[], even: number) =>
+        LOOKS * Math.sqrt(Math.max(...spots.slice(1, -1).map((spot, i) => spots[i].clone().add(spots[i + 2]).addScaledVector(spot, -2).length())) / (even * k)),
+      hand = (side: Side) => carried.map((bones) => body.at.get(`${side}Hand`)!.clone().applyMatrix4(bones.get(`${side}Hand`)!));
+    return (
+      Math.max(
+        ...SIDES.map((side) => (stays[side] ? 0 : takes(on.map(({ feet }) => new T.Vector3(feet[side].x, 0, feet[side].z)), EVEN.foot))),
+        ...SIDES.map((side) => takes(hand(side), EVEN.hand)),
+        sword ? takes(bladeOf(inHand(body, sword), carried).map(({ tip }) => tip), EVEN.tip) : 0,
+      ) / FPS
+    );
+  }
+  /** The way of a motion that is at that frame and that place now and turns to `yaw`. */
+  private way(motion: Motion, frame: number, at: Place, yaw: number): Path {
+    const path: Path = { ...at, since: this.t, to: at.yaw + wrapped(yaw - at.yaw), speed: motion.speed, bends: [] },
+      long = Math.abs(path.to - at.yaw) / TURNS;
+    let on: Side | null | undefined;
+    // From one whole frame of it to the next, since a foot begins to stand at one.
+    for (let from = 0; from < long; from = (Math.floor(frame + from * FPS + 1e-6) + 1 - frame) / FPS) {
+      const { feet } = postureAt(this.body, motion, frame + from * FPS),
+        stands = SIDES.filter((side) => feet[side].stands),
+        // Of two that stand it is the one that goes on standing.
+        foot = stands.length < 2 ? (stands[0] ?? null) : (stands.find((side) => !postureAt(this.body, motion, frame + from * FPS - 12).feet[side].stands) ?? stands[0]);
+      if (foot === on) continue;
+      const place = along(path, from),
+        spot = foot && placed(postureAt(this.body, motion, frame + from * FPS), place).feet[foot];
+      path.bends.push({ ...place, from, round: { x: (spot ?? place).x, z: (spot ?? place).z } });
+      on = foot;
+    }
+    return path;
+  }
+  /** The frame of a walk or a run whose feet are nearest to where they are now. */
+  private phase(motion: Motion, now: Posture, yaw: number) {
+    let best = 0,
+      least = Infinity;
+    for (let i = 0; i < motion.frames.length - 1; i++) {
+      const next = placed(postureAt(this.body, motion, i), { x: 0, z: 0, yaw }),
+        off = SIDES.reduce((sum, side) => {
+          const [a, b] = [now, next].map(({ feet, hips }) => ({ x: feet[side].x - hips.x, z: feet[side].z - hips.z, stands: feet[side].stands }));
+          return sum + Math.hypot(a.x - b.x, a.z - b.z) + (a.stands === b.stands ? 0 : 0.12 * this.body.k);
+        }, 0);
+      if (off < least - TINY) (least = off), (best = i);
+    }
+    return best;
+  }
+  /** A motion by its id; walking and running are made of the legs of one and the arms of another. */
+  private motion(id: string): Motion {
+    let is = this.motions.get(id);
+    if (!is) {
+      const over = ({ legs, arms, free }: Carries) => armsOver(this.body, this.motionOf(legs), this.motionOf(arms), { free });
+      is = id === "walk" || id === "run" ? over(this.set[id]) : this.motionOf(id);
+      this.motions.set(id, is);
+    }
+    return is;
+  }
+
+  // ---- The body
+  private frameOf({ from, since }: Layer, t = this.t) {
+    return from + (t - since) * FPS;
+  }
+  private at(layer: Layer, t: number): Posture {
+    const { motion, path, aside, rounds, from } = layer,
+      own = postureAt(this.body, motion, this.frameOf(layer, t));
+    return counted(placed(aside ? turnedAside(own, postureAt(this.body, motion, from), aside) : own, along(path, t - path.since)), rounds);
+  }
+  private posture(t = this.t): Posture {
+    let now = this.at(this.layers[0], t);
+    for (const layer of this.layers.slice(1)) {
+      const next = this.at(layer, t),
+        since = (t - layer.since) * FPS,
+        left = layer.fade * FPS - since;
+      now = left <= TINY ? next : goingOver(this.body, now, next, { since, left, stays: layer.stays });
+    }
+    return now;
+  }
+  /** The body as it stands now, in the axes of the floor. */
+  frame(): Frame {
+    const [only, more] = this.layers,
+      at = this.frameOf(only),
+      frame = Math.round(at);
+    // Alone and on a whole frame it is the frame of the motion itself.
+    if (!more && !only.aside && Math.abs(at - frame) < 1e-5) return placedFrame(only.motion.frames[momentOf(only.motion, frame)], along(only.path, this.t - only.path.since));
+    return standing(this.body, this.posture());
+  }
+  get now(): Now {
+    const { top, t } = this,
+      { does, move, id, motion } = top,
+      { hips, feet } = this.posture(),
+      { yaw } = along(top.path, t - top.path.since),
+      moment = (layer: Layer) => momentOf(layer.motion, this.frameOf(layer)),
+      frame = moment(top);
+    let rest = 1;
+    const seen = [...this.layers].reverse().flatMap((layer, i, all) => {
+      const share = i === all.length - 1 ? 1 : weight(layer, t),
+        is = { motion: layer.id, frame: moment(layer), weight: rest * share };
+      rest *= 1 - share;
+      return is.weight > 0 ? [is] : [];
+    });
+    if (!this.swings.has(motion)) this.swings.set(motion, does === "move" ? swingsOf(this.body, motion) : []);
+    const swing = this.swings.get(motion)!.findIndex(([from, to]) => frame >= from && frame <= to);
+    return { time: t, does, move, motion: id, frame, seen: seen.reverse(), swing: swing < 0 ? null : swing, at: { x: hips.x, z: hips.z, yaw }, stands: { left: feet.left.stands, right: feet.right.stands } };
+  }
+}
