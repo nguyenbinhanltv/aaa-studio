@@ -74,8 +74,6 @@ const NO_SET: Record<RefusedSet["refused"], (at: string) => string> = {
   legs: (at) => t("{at} names legs that do not go ahead", { at }),
   times: (at) => t("{at}: the times are out of order, past the end, or before the last hit", { at }),
 };
-/** Why a set of moves is none, with its place in the data as it is written there. */
-export const noSet = ({ refused, at }: RefusedSet) => NO_SET[refused](at);
 
 /** A bone as people call it. */
 const BONES: Partial<Record<Human, string>> = {
@@ -106,8 +104,10 @@ const NOT: Record<Exclude<Unopened["refused"], "skeleton">, string> = {
   big: t("the file is too large"),
   rest: t("it does not say how its skeleton rests. Export it again together with the character's mesh, or as .glb"),
 };
-/** Why a clip or a file is no motion for a character. */
-export function refusal({ refused, missing }: Unopened): string {
+/** Why a clip or a file is no motion for a character; why a set of moves is none, with its place in the data as it is written there. */
+export function refusal(no: Unopened | RefusedSet): string {
+  if ("at" in no) return NO_SET[no.refused](no.at);
+  const { refused, missing } = no;
   if (refused !== "skeleton") return NOT[refused];
   const named = missing.flatMap((bone) => BONES[bone] ?? []).slice(0, NAMED);
   return named.length ? t("its skeleton is not a person's: it lacks {bones}", { bones: named.join(", ") + (missing.length > named.length ? ", …" : "") }) : t("its skeleton is not a person's");
