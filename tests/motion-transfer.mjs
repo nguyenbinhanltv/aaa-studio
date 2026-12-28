@@ -360,10 +360,9 @@ let files = 0
     ]],
     ['Connections', [], [[1, 0], [3, 2], ...LANES.flatMap((i) => [[i, 3], [i, 1, 'Lcl Rotation'], [7, i, 'd|X']])].map(([a, b, as]) => ['C', [word(as ? 'OP' : 'OO'), id(a), id(b), ...(as ? [word(as)] : [])]])],
   )
-  const zeros = Array(KEYS / 4).fill(0).join()
-  const sharedText = new TextEncoder().encode(['; FBX 7.4.0 project file', ...record('FBXHeaderExtension: ', 'FBXVersion: 7400'),
+  const sharedText = (list) => new TextEncoder().encode(['; FBX 7.4.0 project file', ...record('FBXHeaderExtension: ', 'FBXVersion: 7400'),
     ...record('Objects: ', record('Model: 1, "Model::Hips", "LimbNode"'), record('AnimationStack: 2, "AnimStack::a", ""'), record('AnimationLayer: 3, "AnimLayer::l", ""'),
-      record('AnimationCurve: 7, "AnimCurve::", ""', ['KeyTime', 'KeyValueFloat'].map((list) => record(`${list}: *${KEYS / 4}`, 'a: ' + zeros)).flat()), ...LANES.map((i) => record(`AnimationCurveNode: ${i}, "AnimCurveNode::R", ""`))),
+      record('AnimationCurve: 7, "AnimCurve::", ""', ['KeyTime', 'KeyValueFloat'].map((name) => record(`${name}: *${KEYS / 4}`, 'a: ' + list)).flat()), ...LANES.map((i) => record(`AnimationCurveNode: ${i}, "AnimCurveNode::R", ""`))),
     ...record('Connections: ', 'C: "OO",1,0', 'C: "OO",3,2', ...LANES.flatMap((i) => [`C: "OO",${i},3`, `C: "OP",${i},1, "Lcl Rotation"`, `C: "OP",7,${i}, "d|X"`])), ''].join('\n'))
   const REFUSED = {
     'nothing': [new Uint8Array(), 'format'],
@@ -386,7 +385,8 @@ let files = 0
     'lists without end, .fbx': [longest(blender, ({ count }) => count.setUint32(0, 2 ** 32 - 1, true)), 'big'],
     'a list with much behind it, .fbx': [trailing, 'broken'],
     'one long curve on three thousand joints, .fbx': [shared, 'long'],
-    'the same in a text, .fbx': [sharedText, 'long'],
+    'the same in a text, .fbx': [sharedText(Array(KEYS / 4).fill(0).join()), 'long'],
+    'nothing but commas, .fbx': [sharedText(','.repeat(4 * KEYS)), 'long'],
     'no person, .glb': [glbOf(legless.root, [legless.clip]), 'skeleton'],
     'no person, .fbx': [fbxOf(legless.root, [legless.clip]), 'skeleton'],
   }

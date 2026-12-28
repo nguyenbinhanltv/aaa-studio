@@ -294,7 +294,17 @@ function ofText(text: string, spend: Spend): Entry {
     has: Line[];
   }
   const line = (name: string, said: string): Line => {
-      const is: Line = { name, said, has: [], inside: () => is.has, values: () => Array.from(is.said.matchAll(/"([^"]*)"|[^",\s][^,]*/g), ([word, quoted]) => (spend(1), quoted ?? word)) };
+      const is: Line = {
+        name,
+        said,
+        has: [],
+        inside: () => is.has,
+        values() {
+          // Commas and blanks alone are read as well.
+          spend(Math.ceil(is.said.length / 8));
+          return Array.from(is.said.matchAll(/"([^"]*)"|[^",\s][^,]*/g), ([word, quoted]) => (spend(1), quoted ?? word));
+        },
+      };
       return is;
     },
     file = line("", ""),
