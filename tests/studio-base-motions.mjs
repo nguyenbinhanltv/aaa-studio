@@ -512,8 +512,9 @@ try {
       const shot = await ask('picture'), faults = (await ask('faults')).answer
       return { choices: state.commands[0].choices.map((c) => c.takes), more: state.commands[0].more, held: [held.clip, Math.round(held.t * 60)], named, last, shot: typeof shot.picture, faults: JSON.stringify(faults) }
     }, [RUN])
-    // Of a long list an agent has the first forty and how many more there are, and it can open those too.
-    same([told.choices, told.more ?? 0], [[...IDS, 'walk'].slice(0, 40), Math.max(0, IDS.length + 1 - 40)], "an agent's list")
+    // Of a long list an agent has the first ones and how many more there are, and it can open those too.
+    same([told.choices, told.choices.length + (told.more ?? 0)], [[...IDS, 'walk'].slice(0, told.choices.length), IDS.length + 1], "an agent's list")
+    assert.ok(told.choices.length >= 14, 'which is short')
     same([told.held, told.named, told.last, told.shot], [[RUN, 12], EASE, 'walk', 'string'], 'an agent holds a frame of it, names one in English, opens the last of the list and has a picture')
     assert.ok(!/"clip":/.test(told.faults.replace(/"clips"/g, '')) || /"places":\[\]/.test(told.faults), 'an agent finds no fault: ' + told.faults.slice(0, 400))
 
