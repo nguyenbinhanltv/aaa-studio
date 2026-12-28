@@ -1,6 +1,6 @@
 // The videos and pictures kept with the clips of the project, as this page knows them (apps/api/references.ts has them). Only
 // a Studio on one's own computer keeps any.
-import { idOf, isPicture, PICTURE_LIMIT, VIDEO_LIMIT, type Kind } from '../../api/reference-kinds'
+import { idOf, isPicture, PICTURE_LIMIT, PICTURE_SIDE, VIDEO_LIMIT, type Kind } from '../../api/reference-kinds'
 import { t } from '../lang'
 import { computed, signal } from '../ui/store'
 import { toast } from '../toast'
@@ -8,7 +8,7 @@ import { videoAt } from '../videoat'
 import { projectErrorWords } from './errors'
 import { activeProject, onKept, projectKey } from './storage'
 
-export { isPicture }
+export { isPicture, PICTURE_SIDE }
 export interface Place {
   item: string
   clip: string

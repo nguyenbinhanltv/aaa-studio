@@ -1102,6 +1102,7 @@
     "Agents may see the reference video or picture": "Cho agent xem video hoặc ảnh tham khảo",
     "only one that is kept with a clip": "chỉ dùng cho video hoặc ảnh đã giữ cùng clip",
     "{name} is larger than {n} MB, which is the most that is kept.": "{name} lớn hơn {n} MB, quá mức giữ được.",
+    "{name} is wider or higher than {n} pixels, which is the most that is kept.": "{name} rộng hoặc cao hơn {n} pixel, quá mức giữ được.",
     "{name} was not kept. {why}": "Chưa giữ được {name}. {why}",
     "{name} is no longer with this clip.": "Đã bỏ {name} khỏi clip này.",
     "Take it off the stage and off this clip": "Bỏ khỏi sân và khỏi clip này",

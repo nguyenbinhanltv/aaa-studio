@@ -12,6 +12,8 @@ export const KEPT = `[a-f0-9]{64}\\.(?:${Object.keys(KINDS).join('|')})`
 export const VIDEO_LIMIT = 500e6
 /** The largest picture, in bytes. */
 export const PICTURE_LIMIT = 20e6
+/** The longest side of a picture, in its own pixels: more is refused where its head is read (packages/avatar/image-info.mjs). */
+export const PICTURE_SIDE = 8192
 
 /** A picture has no frames and no time. */
 export const isPicture = ({ type }: { type: Kind }) => KINDS[type].startsWith('image/')

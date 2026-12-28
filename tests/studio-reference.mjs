@@ -18,7 +18,8 @@
 //            also when it is tall, and over the figure by two marks; nothing of the match with the clip, whose commands say why;
 //            kept as a PNG, a JPEG and a WebP, there again after a reload, for agents only when switched on, with Undo; a line
 //            measured on it; another kind, a broken and a too large one told in words; opened over the clip's own it is not
-//            taken for that one; what an agent's motion was written after comes with the motion, without a reload
+//            taken for that one, also dropped in Character before the page knows of the clip's own; what an agent's motion was
+//            written after comes with the motion, without a reload, once the user lets agents see it
 // No page error, no request off this machine.
 //   node tests/studio-reference.mjs <buildDir> [user | lay | agent | picture]   the last three are the parts of those names, "user" all the others
 import './lib/harbour.mjs'
@@ -27,6 +28,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
+import { png } from './lib/avatar-sample.mjs'
 import { clipGlb } from './lib/clip-glb.mjs'
 import { film } from './lib/films.mjs'
 import { buildDir, launch, still } from './lib/studio-page.mjs'
@@ -62,7 +64,8 @@ const files = () => (fs.existsSync(folder) ? fs.readdirSync(folder) : []).map((f
 const browser = await launch()
 const errors = []
 try {
-  async function visit(clip, { of = item, english = false, at = `project=${project}` } = {}) {
+  /** Animation with Reference open; or the workspace `ws`, whose page is told what the clips have only after `late` ms. */
+  async function visit(clip, { of = item, english = false, at = `project=${project}`, ws, late } = {}) {
     const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, colorScheme: 'light', serviceWorkers: 'block' })
     const page = await context.newPage()
     page.setDefaultTimeout(20000)
@@ -71,13 +74,14 @@ try {
     page.on('pageerror', (e) => errors.push(e.message))
     page.on('response', (r) => r.status() >= 400 && errors.push(r.status() + ' ' + r.url()))
     page.on('request', (r) => /^https?:/.test(r.url()) && !r.url().startsWith(base) && errors.push('asked for ' + r.url()))
-    await page.goto(`${base}editor.html?${at}&ws=animation&item=${of}&clip=${encodeURIComponent(clip)}`)
+    if (late) await page.route('**/references', async (r) => { await new Promise((ok) => setTimeout(ok, late)); await r.continue() })
+    await page.goto(`${base}editor.html?${at}&ws=${ws ?? 'animation'}&item=${of}&clip=${encodeURIComponent(clip)}`)
     await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
-    await page.evaluate(async () => {
+    await page.evaluate(async (tab) => {
       await window.__studio.ready
-      await window.__studio.ui.show('tab:reference')
+      if (tab) await window.__studio.ui.show('tab:reference')
       window.__studio.tl.stop(true)
-    })
+    }, !ws)
     return page
   }
   let page = await visit('Đi')
@@ -560,7 +564,8 @@ try {
     await page.context().close()
     await ask(`__studio/projects/${project}/references`, { action: 'remove', item, clip: 'Đi' })
     page = await visit('Đi')
-    const tmp = fs.mkdtempSync(path.join(process.env.AAA_HOME, 'pictures-')), cdp = await page.context().newCDPSession(page)
+    const tmp = fs.mkdtempSync(path.join(process.env.AAA_HOME, 'pictures-'))
+    let cdp = await page.context().newCDPSession(page)
     const keptHere = async () => (await kept()).filter((r) => r.item === item)
     const image = page.locator('[data-hook="ref-picture"]'), pane = page.locator('#studio [data-pane="reference"]')
     const keep = pane.locator('[data-hook="ref-keep"]'), agents = pane.locator('[data-hook="ref-agents"]')
@@ -591,8 +596,9 @@ try {
       return btoa(bytes.reduce((s, b) => s + String.fromCharCode(b), ''))
     }, [w, h, type, coat]), 'base64')
     const choose = (name, mimeType, buffer) => page.setInputFiles('#studio [data-act="ref-file"]', { name, mimeType, buffer })
+    const middle = () => v(() => { const r = window.__studio.ui.viewport(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })
     const drop = async (...names) => {
-      const { x, y } = await v(() => { const r = window.__studio.ui.viewport(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })
+      const { x, y } = await middle()
       const seen = []
       for (const type of ['dragEnter', 'dragOver', 'drop']) {
         await cdp.send('Input.dispatchDragEvent', { type, x, y, data: { items: [], files: names.map((n) => path.join(tmp, n)), dragOperationsMask: 1 } })
@@ -694,7 +700,8 @@ try {
     const field = page.locator('#studio [data-part="clips"] input').first()
     await field.focus()
     same([await paste(small), (await state()).name], [false, 'dáng.png'], 'picture: pasted into a field')
-    await v(() => document.activeElement.blur())
+    const { x, y } = await middle()
+    await page.mouse.click(x, y)
     same([await paste(null), (await state()).name], [false, 'dáng.png'], 'picture: an address is no picture')
     same(await paste(small), true)
     await page.waitForFunction(() => /^Ảnh dán \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d\.png$/.test(window.__studio.ref.state().name))
@@ -750,23 +757,44 @@ try {
     same((await keptHere()).map((r) => r.name), ['cao.jpg'], 'picture: too large')
     await page.click('#studio [data-pane="reference"] [data-cmd="ref.close"]')
     await stays()
+    await choose('dài.png', 'image/png', png(8193, 2))
+    await until({ loaded: true, name: 'dài.png', kept: false })
+    await keep.click()
+    await toast('dài.png rộng hoặc cao hơn 8192 pixel')
+    same((await keptHere()).map((r) => r.name), ['cao.jpg'], 'picture: too wide')
+    await page.click('#studio [data-pane="reference"] [data-cmd="ref.close"]')
+    await stays()
     say('picture: refused')
 
-    // An agent's motion that was written after the picture: it comes with the project, and the picture a moment after it.
-    const { hash } = (await keptHere())[0], OWN = 'own-0a1b2c3d', { stand } = JSON.parse(fs.readFileSync('apps/api/motion-library.json', 'utf8'))
+    // An agent writes a motion after the picture, once the user lets it see that one: the motion comes with the project, and
+    // the picture a moment after it, shut to agents there.
+    const { withStore } = await import('../apps/api/local.ts'), { agentWork } = await import('../apps/api/editor.ts'), { register } = await import('../apps/api/catalog.ts')
+    const { hash } = (await keptHere())[0], motion = { change: 'given', item: 'figure', text: { pose: { head: [12, 0, 0] } }, name: 'Theo ảnh', reference: 'ref-' + hash.slice(0, 10) }
+    const give = () => withStore(async (s) => agentWork(s, await register(s, project), project, { action: 'change', changes: [motion] }, 'Claude Code', 'agent'))
+    await assert.rejects(give(), /UNKNOWN_PICTURE/, 'picture: named by an agent that may not see it')
+    await agents.click()
+    await until({ agents: true })
+    await settled()
     await v(() => window.__studio.choose('figure'))
     await page.waitForFunction(() => window.__studio.state().item === 'figure')
     await until({ loaded: false })
-    const { revision, state: { cues, presets, shaders, prism, ...rest } } = await ask(editor)
-    const row = { item: 'figure', text: { pose: stand }, name: 'Theo ảnh', from: { author: 'Claude Code', source: '', licence: '', seen: hash }, order: 1000 }
-    await ask(editor, { action: 'save', base: revision, state: { ...rest, extensions: { ...rest.extensions, 'motion.given': { version: 1, data: JSON.stringify({ [`figure ${OWN}`]: row }) } } } })
+    const OWN = (await give()).changes[0].id.split(' ')[1]
     await page.waitForFunction((id) => window.__studio.tl.list().some((c) => c.name === id), OWN, { timeout: 30000 })
     await v((id) => window.__studio.commands.run('clip.play', id), OWN)
-    same((await state()).loaded, false)
-    await ask(`__studio/projects/${project}/references`, { action: 'keep', reference: { item: 'figure', clip: OWN, hash, type: 'jpeg', name: 'cao.jpg', offset: 0, fps: 30 } })
     await until({ loaded: true, picture: true, name: 'cao.jpg', kept: true, agents: false })
-    same([await marked(), (await kept()).filter((r) => r.item === 'figure').map((r) => r.agents)], [[OWN], [false]], 'picture: beside the motion that was written after it')
+    same([await marked(), (await kept()).map((r) => [r.item === 'figure' ? r.clip : r.item === item, r.agents]).sort()], [[OWN], [[OWN, false], [true, true]].sort()], 'picture: beside the motion that was written after it')
     if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'picture-figure.png') })
+    say('picture: beside the motion that an agent wrote after it')
+
+    // Dropped in Character before the page was told that the clip has its own: the one that was dropped is shown.
+    await page.context().close()
+    page = await visit('Đi', { ws: 'character', late: 2000 })
+    cdp = await page.context().newCDPSession(page)
+    await drop('nhỏ.webp')
+    await page.locator('#studio [data-hook="clip-filmed"]').waitFor()
+    await until({ loaded: true, picture: true })
+    await frames(10)
+    same([await v(() => window.__studio.ref.state().name), await v(() => window.__studio.ref.state().kept), (await keptHere()).map((r) => r.name)], ['nhỏ.webp', false, ['cao.jpg']], 'picture: the clip\'s own came in place of the one that was dropped')
     say('picture')
   }
 
