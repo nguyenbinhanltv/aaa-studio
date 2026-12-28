@@ -38,7 +38,7 @@ const guards = (t: number, on: number, down: number, chest: number, eyes: V3, up
       R: hand(-1, [-0.03, 0.03 + up[1], 0.27]),
       l: { toe: [0.12, 0.29], yaw: 2 },
       // The heel behind comes up as the weight goes forward.
-      r: { toe: [-0.17, -0.14], yaw: -46, pitch: 9 + 260 * on, knee: [-0.45, 0, 0.9] },
+      r: { toe: [-0.17, -0.14], yaw: -46, pitch: 17 + 130 * on, knee: [-0.45, 0, 0.9] },
     },
   };
 };
@@ -91,10 +91,10 @@ const WEARY: Key[] = [
   wearies(7.2, -0.4, -0.75, [15, -4, 3]),
 ];
 
-/** One hand in the other behind the back. */
+/** The right hand holds the left one behind the back. */
 const BEHIND: Pick<Pose, "L" | "R"> = {
-  L: { from: "hips", at: [0.065, 0.075, -0.165], elbow: [0.8, 0, -0.65], fingers: [-0.86, -0.5, 0], palm: [0.1, 0, -1], curl: 0.3, behind: true },
-  R: { from: "hips", at: [-0.055, 0.105, -0.195], elbow: [-0.8, 0, -0.65], fingers: [0.86, -0.5, 0], palm: [-0.1, 0, -1], curl: 0.35, behind: true },
+  L: { from: "hips", at: [0.055, 0.105, -0.195], elbow: [0.8, 0, -0.65], fingers: [-0.86, -0.5, 0], palm: [0.1, 0, -1], curl: 0.35, behind: true },
+  R: { from: "otherHand", at: [-0.12, -0.03, 0.05], rest: "hand", elbow: [-0.8, 0, -0.65], fingers: [0.86, -0.5, 0], palm: [-0.1, 0, -1], curl: 0.3, behind: true },
 };
 /** Upright and in no hurry. `on`: the weight before or behind the middle, `over`: to which leg, `tips`: how far the heels are up. */
 const waits = (t: number, on: number, over: number, chest: V3, head: V3, tips = 0): Key => ({

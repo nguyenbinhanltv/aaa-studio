@@ -26,8 +26,8 @@ const GRACEFUL: Gait = {
   hands: { roll: 22, bend: [16, 0] },
 };
 const SPRINT: Gait = {
-  frames: 34, speed: 4.6, stance: 0.26, front: 0.125, wide: 0.05, strike: 4, off: 60, lift: 0.235, run: true,
-  bob: 0.034, low: -0.04, mid: 0.165, sway: 0.006, yaw: 11, list: 3, lean: 12, chest: 10, twist: 26, swing: 1.25,
+  frames: 34, speed: 4.5, stance: 0.254, front: 0.145, wide: 0.05, strike: 4, off: 47, lift: 0.225, run: true,
+  bob: 0.034, low: -0.052, mid: 0.165, sway: 0.006, yaw: 11, list: 3, lean: 12, chest: 10, twist: 26, swing: 1.25,
 };
 
 export const GOING: readonly Entry[] = [
