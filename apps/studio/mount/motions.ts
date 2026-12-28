@@ -586,7 +586,9 @@ export function motionBench(o: {
       if (is && !keeping.peek() && (is.item !== cast.item.id || is.row.id !== clip)) end(false);
       const on = trial.peek() ? taker()?.hidden(clip)?.written : undefined,
         feet = on?.slides,
-        key = `${cast.item.id}|${clip}|${!!taker()?.ready}|${on?.wrong[0] ?? ""}`;
+        // Also of one that is kept: its row is looked at after it began to play.
+        wrong = (on ?? o.tl()?.current?.written)?.wrong[0],
+        key = `${cast.item.id}|${clip}|${!!taker()?.ready}|${wrong ?? ""}`;
       slides.set(feet ? `${feet.here}|${feet.there}` : "");
       if (key !== at.peek()) at.set(key);
     },
