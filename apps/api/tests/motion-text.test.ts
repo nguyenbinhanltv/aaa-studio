@@ -17,6 +17,9 @@ test('every motion of the library passes the form, and is the same after it was 
   }
 })
 
+/** A hand that comes after the other one. */
+const WAITS = [{ from: 'otherHand' }, { rest: 'arm' }, { rest: 'hand' }, { from: 'otherHand', rest: 'hand' }]
+
 test('what is wrong with a text is said in words', () => {
   const says = (text: unknown) => {
     try {
@@ -38,7 +41,8 @@ test('what is wrong with a text is said in words', () => {
     [{ pose: { L: { ...L, from: 'knee' } } }, /pose\.L\.from.*leftKnee/s],
     [{ pose: { L: { ...L, palm: [0, 1, 0], wrist: { roll: 0, bend: [0, 0] } } } }, /"wrist" takes the place of "fingers" and "palm"/],
     [{ pose: { L: { at: [0, 2, 0], from: 'shoulder' } } }, /in lengths of the arm: each at most 1\.2/],
-    [{ pose: { L: { ...L, from: 'otherHand' }, R: { ...L, from: 'otherHand' } } }, /Both hands cannot be placed from the other hand/],
+    // Neither of the two could be laid down first.
+    ...WAITS.flatMap((left) => WAITS.map((right) => [{ pose: { L: { ...L, ...left }, R: { ...L, ...right } } }, /Each hand waits for the other: only one of "L" and "R"/] as const)),
     [{ pose: { l: {} } }, /A foot stands \("toe"\) or is in the air \("ankle"\): give one of the two/],
     [{ pose: { l: { toe: [0, 0], ankle: [0, 0.2, 0] } } }, /give one of the two/],
     [{ pose: { l: { toe: [0, 0], lies: true } } }, /"lies" goes with "ankle"/],
@@ -49,4 +53,6 @@ test('what is wrong with a text is said in words', () => {
     [{ gait: { frames: 41 } }, /gait/],
   ] as const)
     assert.match(says(text), why, JSON.stringify(text))
+  // One hand may wait for the other, whichever it is.
+  for (const one of WAITS) for (const [a, b] of [['L', 'R'], ['R', 'L']]) assert.equal(says({ pose: { [a]: { ...L, ...one }, [b]: { ...L, rest: 'trunk' } } }), '', `${a} ${JSON.stringify(one)}`)
 })

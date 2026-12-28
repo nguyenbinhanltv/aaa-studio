@@ -154,6 +154,7 @@ try {
     ['give_motion', { item: 'figure', name: 'Up', text: { poses: {} } }, /There is no "poses" in "text": the name is "pose"\..*Example: \{"item":"figure"/],
     ['give_motion', { item: 'figure', name: 'Up', text: { pose: { R: { from: 'knee', at: [0, 0, 0] } } } }, /"text\.pose\.R\.from" is the text "knee": it has to be floor, hips, chest, shoulder, head, leftKnee, rightKnee or otherHand\./],
     ['give_motion', { item: 'figure', name: 'Up', text: { pose: { l: { toe: [0.1, 0.1], ankle: [0.1, 0.2, 0] } } } }, /"text\.pose\.l".*A foot stands \("toe"\) or is in the air \("ankle"\): give one of the two/],
+    ['give_motion', { item: 'figure', name: 'Clasped', text: { pose: { L: { at: [0, 0, 0.3], rest: 'hand' }, R: { at: [0, 0, 0], from: 'otherHand' } } } }, /"text\.pose".*Each hand waits for the other: only one of "L" and "R" can have "from": "otherHand", or "rest": "arm" or "hand"/],
     ['give_motion', { item: 'figure', name: 'Up', text: { keys: [{ t: 0, pose: {} }, { t: 1, pose: {} }, { t: 0.5, pose: {} }] } }, /"text\.keys\.2\.t".*Key 3 is not after key 2/],
     ['give_motion', { item: 'figure', name: 'Up', text: { pose: { head: [200, 0, 0] } } }, /"text\.pose\.head\.0": .*<=180/],
     ['give_motion', { item: 'figure', text: { pose: {} } }, /A new text needs a "name"/],
@@ -799,6 +800,7 @@ if (/tools.studio.look\\.mjs$/.test(process.argv[1] ?? '')) {
   // ML9: a motion written as text goes on the grey figure, is corrected there, and then to a character; each is one undo.
   {
     const { example: up } = CHANGING.find((t) => t.name === 'give_motion'), clipsOf = async (item) => (await every('describe_item', { item }, 'clips')).slice(shipped.items.find((i) => i.id === item).clips.length)
+    assert.deepEqual(up.text, JSON.parse(/^```json\n(.+)$/m.exec(readFileSync(join(repo, 'docs/studio/agents/poses.md'), 'utf8').replaceAll('\r\n', '\n'))[1]), 'the example of the tool is the first text of the page')
     const hand = await agent.get('give_motion', { ...up, try: true }), given = await change('give_motion', up)
     assert.deepEqual([hand.saved, hand.changes, hand.clip, 'open' in hand], [false, given.changes, given.clip, false])
     assert.match(given.clip, /^own-[0-9a-f]{8}$/)
@@ -808,7 +810,7 @@ if (/tools.studio.look\\.mjs$/.test(process.argv[1] ?? '')) {
     assert.deepEqual((await settings({ motion: given.clip })).motion, { id: given.clip, name: 'Hand up', text: up.text })
     assert.deepEqual((await settings({ motion: 'wave-1' })).motion.text.keys?.length > 2, true, 'one of the library is told too')
     assert.match((await agent.call('read_settings', { motion: 'none' })).refused, /There is no such motion\./)
-    const better = { pose: { ...up.text.pose, head: [0, 4, 8] } }, corrected = await change('give_motion', { item: 'figure', motion: given.clip, text: better })
+    const better = { pose: { ...up.text.pose, head: [6, 4, 8] } }, corrected = await change('give_motion', { item: 'figure', motion: given.clip, text: better })
     assert.deepEqual([corrected.clip, corrected.changes[0].how, (await settings({ motion: given.clip })).motion.text], [given.clip, 'changed', better])
     const again = await agent.get('give_motion', { item: 'figure', motion: given.clip, text: better })
     assert.deepEqual([again.saved, again.clip], [false, given.clip], 'the same once more')

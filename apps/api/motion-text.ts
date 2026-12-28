@@ -54,6 +54,8 @@ const Leg = z
     else if (lies && !ankle) c.addIssue('"lies" goes with "ankle"')
   })
   .meta({ id: 'MotionLeg', description: 'Where a foot stands ("toe"), or where it is in the air ("ankle").' })
+/** A hand that is put from the other one, or lies on that arm, waits until the other is there. */
+const waits = (arm?: z.output<typeof Arm>) => arm?.from === 'otherHand' || arm?.rest === 'arm' || arm?.rest === 'hand'
 const turn = three(180)
 const PARTS = { hips: three(2), pelvis: turn, chest: turn, head: turn, L: Arm, R: Arm, l: Leg, r: Leg }
 const Pose = z
@@ -63,7 +65,7 @@ const Pose = z
     down: z.literal(true).optional(),
     wall: z.literal(true).optional(),
   })
-  .refine(({ L, R }) => !(L?.from === 'otherHand' && R?.from === 'otherHand'), 'Both hands cannot be placed from the other hand')
+  .refine(({ L, R }) => !(waits(L) && waits(R)), 'Each hand waits for the other: only one of "L" and "R" can have "from": "otherHand", or "rest": "arm" or "hand"')
   .meta({ id: 'MotionPose', description: 'A pose: "L" and "R" are the arms, "l" and "r" the legs, metres and degrees. What is left out is as in standing.' })
 
 const LONGEST = 30

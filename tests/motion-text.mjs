@@ -67,6 +67,26 @@ const [up, sits] = texts.map(({ pose }) => pose && posed(pose))
 check(up.at.get('rightHand').y > up.at.get('head').y, 'the hand of the first text is not up')
 check(sits.at.get('rightHand').y > sits.at.get('head').y && sits.at.get('hips').y < 0.55, 'the second text does not sit with a hand up')
 
+// ---- two hands, each of which may come after the other one: what the form takes, the solver lays down
+{
+  const ways = [{ from: 'chest' }, { from: 'chest', rest: 'trunk' }, ...[{}, { rest: 'arm' }, { rest: 'hand' }].flatMap((is) => [{ from: 'chest', ...is }, { from: 'otherHand', ...is }]).slice(1)]
+  const hand = (is, side) => ({ at: is.from === 'chest' ? [side * 0.06, 0, 0.26] : [side * 0.1, 0, 0.02], palm: [0, 0, -1], ...is })
+  let taken = 0
+  for (const left of ways)
+    for (const right of ways) {
+      const text = MotionText.safeParse({ pose: { L: hand(left, 1), R: hand(right, -1) } }), both = `the left hand ${JSON.stringify(left)}, the right one ${JSON.stringify(right)}`
+      if (!text.success) continue
+      taken++
+      try {
+        check(motionOf(whole(text.data), grey).frames.every(({ at }) => [at.get('leftHand'), at.get('rightHand')].every(({ x, y, z }) => Number.isFinite(x + y + z))), `${both}: a hand is nowhere`)
+      } catch (e) {
+        check(false, `the form takes ${both}, and the solver stops: ${e.message}`)
+      }
+    }
+  // Two of the seven wait for nobody.
+  assert.deepEqual([ways.length, taken], [7, 2 * 7 + 5 * 2])
+}
+
 // ---- an arm from a picture
 const [ofUpper, ofFore, raised] = numbers(/`at` = ([\d.]+) `u` \+ ([\d.]+) `f` \(y × ([\d.]+) when over 0\)/)
 const [ofChest] = numbers(/`a` = `pelvis`'s turn \+ ([\d.]+) of `chest`'s/)
