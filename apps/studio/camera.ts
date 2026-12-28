@@ -67,8 +67,8 @@ const LENS = 0.536;
  *  30 cm nearer than the middle of the picture is then 0.3 % larger, not 8. */
 const FLAT = 24;
 const UP = new T.Vector3(0, 1, 0);
-const ease = (from: number, to: number, rate: number, dt: number) =>
-  to + (from - to) * exp(-rate * dt);
+/** `left`: the share of the way that is still to go. */
+const ease = (from: number, to: number, left: number) => to + (from - to) * left;
 
 /** `view`: the picture's size (packages/core/view-size.ts: the canvas's, or the fixed 16:9 frame while fixed steps run).
  *  `cell`: where it is shown whole, in the mouse's px.
@@ -518,18 +518,19 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
       }
       const f = framing(),
         cutting = !ready,
-        rate = ready ? 9 : 1e3;
+        // A cut is there at once, however short the frame is: on a fast screen it lacked a thousandth of the way, and more.
+        left = cutting ? 0 : exp(-9 * dt);
       ready = true;
-      cy = ease(cy, yaw, rate, dt);
+      cy = ease(cy, yaw, left);
       // Use the authored cut only on the full shot. The eased orbit continues behind it.
       const cut = authored();
       const rise = tiltOf(undefined);
-      cp = ease(cp, rise, rate, dt);
-      cd = ease(cd, f.d * zoom, rate, dt);
-      ch = ease(ch, f.h, rate, dt);
-      cx = ease(cx, near?.[0] ?? 0, rate, dt);
-      cz = ease(cz, near?.[2] ?? 0, rate, dt);
-      ca = ease(ca, apart / 2, rate, dt);
+      cp = ease(cp, rise, left);
+      cd = ease(cd, f.d * zoom, left);
+      ch = ease(ch, f.h, left);
+      cx = ease(cx, near?.[0] ?? 0, left);
+      cz = ease(cz, near?.[2] ?? 0, left);
+      ca = ease(ca, apart / 2, left);
       const a = zero() + cy + (cut?.angle ?? 0);
       const distance = (cut && farOf(cut, f.fit)) ?? cd;
       const tilt = cut ? tiltOf(cut) : cp;
