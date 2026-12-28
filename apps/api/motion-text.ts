@@ -127,6 +127,8 @@ const Paces = z.strictObject({ stand: Held, start: Gait.optional(), stop: Gait.o
 
 /** What a motion by its keys says of its end: a loop is where it began again, and one that goes somewhere has gone there. */
 function ends({ keys, loop, goes }: z.output<typeof Moving>, c: z.RefinementCtx) {
+  // Too few keys were refused already, and this is asked all the same.
+  if (keys.length < 2) return
   const last = keys.length - 1, [a, b] = [keys[0], keys[last]].map(({ pose }) => ({ ...library().stand, ...pose }))
   const no = (message: string) => c.addIssue({ code: 'custom', path: ['keys', last, 'pose'], message })
   if (loop && goes) c.addIssue('"goes" is of a motion that ends somewhere else, and one with "loop" ends where it began')

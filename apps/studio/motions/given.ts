@@ -74,8 +74,9 @@ export const onGiven = store.on;
 
 const keyOf = (item: string, id: string) => `${item} ${id}`;
 const isGiven = (p: Given | Fit | undefined): p is Given => !!p && "order" in p;
-/** One that was written for this project. */
-export const isOwn = (id: string) => id.startsWith("own-");
+/** One that was written for this project, by the id the server gives it (apps/api/motions.ts OWN_ID): a project of somebody else may
+ *  hold anything under such a name, and the id goes into a clip, a link and the text for an agent. */
+export const isOwn = (id: string) => /^own-[0-9a-f]{8}$/.test(id);
 /** Whether the key and what stands under it speak of the same motion of the same item. */
 const agrees = (key: string, id: string, p: Given) => key === keyOf(p.item, id) && (p.text ? isOwn(id) : (p.motion ?? p.file) === id);
 /** What the project says of the motion on the item. */

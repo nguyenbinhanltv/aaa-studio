@@ -53,6 +53,7 @@ test('what is wrong with a text is said in words', () => {
     [{ pose: { l: { toe: [0, 0], ankle: [0, 0.2, 0] } } }, /give one of the two/],
     [{ pose: { l: { toe: [0, 0], lies: true } } }, /"lies" goes with "ankle"/],
     [{ keys: [{ t: 0, pose }] }, /keys/],
+    ...[{}, { loop: true }, { goes: [1, 0] }].map((more) => [{ keys: [], ...more }, /keys/] as const),
     [{ keys: [{ t: 0.5, pose }, { t: 1, pose }] }, /The first key is at 0/],
     [{ keys: [{ t: 0, pose }, { t: 1, pose }, { t: 0.5, pose }] }, /Key 3 is not after key 2: keys are at least 1\/60 s apart/],
     [{ keys: [{ t: 0, pose }, { t: 31, pose }] }, /At most 30 s/],

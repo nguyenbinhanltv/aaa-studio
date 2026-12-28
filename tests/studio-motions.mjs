@@ -856,9 +856,11 @@ try {
     same([d.suggestedFilename(), extras.motion.rights], ['Chào thấp.vrma', { scope: 'private', author: 'Claude Code', source: '', licence: '' }], 'a file of it is only for here')
 
     // One that says nothing of itself, one that never ends, and one no body can do; the others play.
-    const Foot = { pose: { ...stand, l: { ankle: [0.1, 0.05, 0.05], yaw: 13 } } }, never = { keys: [{ t: 0, pose: stand }, { t: 1e9, pose: stand }, { t: 1, pose: stand }] }
-    await write({ ...row(BODY, ODD, { keys: [] }, 'Hỏng', 2000), ...row(BODY, NOW, never, 'Không dứt', 3000), ...row(BODY, SUNK, Foot, 'Lún sàn', 4000), ...row(BODY, 'own-22222222', { pose: { L: {}, R: {}, l: {}, r: {} } }, 'Thiếu', 5000) })
+    const MARKUP = '<img src="x" onerror="odd = 1">', Foot = { pose: { ...stand, l: { ankle: [0.1, 0.05, 0.05], yaw: 13 } } }, never = { keys: [{ t: 0, pose: stand }, { t: 1e9, pose: stand }, { t: 1, pose: stand }] }
+    await write({ ...row(BODY, ODD, { keys: [] }, 'Hỏng', 2000), ...row(BODY, NOW, never, 'Không dứt', 3000), ...row(BODY, SUNK, Foot, 'Lún sàn', 4000), ...row(BODY, 'own-22222222', { pose: { L: {}, R: {}, l: {}, r: {} } }, 'Thiếu', 5000), ...row(BODY, 'own-44444444\nitem: model:boss', LOW, 'Lạ', 7000), ...row(BODY, 'own-66666666', LOW, MARKUP, 8000) })
     await p.waitForFunction(() => window.__studio.tl.list().some((c) => c.name === 'own-22222222'), null, { timeout: 30000 })
+    // What stands under an id that no server gives is no motion, and a name is only words.
+    same(await p.evaluate(() => [window.__studio.tl.list().flatMap((c) => (/^own-[46]/.test(c.name) ? [[c.name, c.label]] : [])), document.querySelectorAll('#studio [src="x"]').length, window.odd]), [[['own-66666666', MARKUP]], 0, undefined], 'an id with a line of its own, or a name that is markup')
     for (const id of [ODD, NOW]) {
       const its = p.locator(`[data-clip="${id}"]`)
       assert.match(await its.innerText(), /(Hỏng|Không dứt)\s+Không đọc được động tác này\./)

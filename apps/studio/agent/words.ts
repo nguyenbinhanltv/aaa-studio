@@ -41,8 +41,10 @@ export interface AskPlace {
   link: string;
 }
 
+/** On one line, whatever stands in it: an id comes from the project as a name does, and may be anybody's. */
+const oneLine = (text: string) => text.replace(/[\s\p{Cc}]+/gu, " ").trim();
 const flat = (text: string, most = 120) => {
-  const line = text.replace(/\s+/g, " ").trim();
+  const line = oneLine(text);
   return line.length > most ? line.slice(0, most - 1).trimEnd() + "…" : line;
 };
 
@@ -56,7 +58,7 @@ export function askText(words: string, p: AskPlace): string {
   const lines: string[] = [];
   const line = (name: string, value: string | number, ...about: (string | undefined)[]) => {
     const more = about.filter(Boolean).join(", ");
-    lines.push(`${name}: ${value}${more ? ` (${more})` : ""}`);
+    lines.push(oneLine(`${name}: ${value}${more ? ` (${more})` : ""}`));
   };
   const named = (name?: string, id?: string) => (name && name !== id ? flat(name) : undefined);
   line("project", p.project);
