@@ -217,7 +217,8 @@ export class Player {
     this.input({ goes: { x: x || 0, z: z || 0, run, to: Number.isFinite(to) ? to : undefined }, at });
   }
   private input(input: Input) {
-    input.at = Math.max(input.at, this.t);
+    // A time that is no number counts as now, too: a step would never come to its end.
+    input.at = input.at > this.t ? input.at : this.t;
     const i = this.inputs.findIndex(({ at }) => at > input.at);
     this.inputs.splice(i < 0 ? this.inputs.length : i, 0, input);
   }

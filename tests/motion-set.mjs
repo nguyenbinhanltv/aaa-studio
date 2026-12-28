@@ -14,6 +14,7 @@
 // what is read off a character that plays; one frame put on the bones is the clip at that moment; after a warm-up no press solves anything.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { Worker } from 'node:worker_threads'
 import { build } from 'esbuild'
 
 const out = await build({ entryPoints: ['packages/animation/gate/set.ts'], bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error' })
@@ -131,6 +132,15 @@ check(plays([[from, 'press', 'attack'], [from + 0.1, 'press', 'hurt']], 3).hits.
   check(p.now.does === 'walk', 'the page changes its own keys and he stops')
   p.go({ x: NaN, z: 0 }); p.stepTo(2)
   check(p.now.does === 'stance' && Number.isFinite(p.now.at.x), 'a stick that says NaN is taken for a way')
+  // In a thread, since a machine that waits for that second waits for ever.
+  const thread = new Worker(`import('data:text/javascript;base64,${Buffer.from(out.outputFiles[0].contents).toString('base64')}').then(({ BODIES, dressed, library, Player, SWORD_SET }) => {
+    const body = dressed(BODIES.figure()), p = new Player(SWORD_SET, body, library(body)), told = []
+    for (const [does, x] of [['press', 'attack'], ['go', { x: 0, z: 1 }], ['release', 'guard']]) { p[does](x, NaN); told.push(...p.step(0.05).began.map(({ move }) => move)) }
+    require('node:worker_threads').parentPort.postMessage(told.join())
+  })`, { eval: true })
+  const said = await Promise.race([new Promise((done) => (thread.once('message', done), thread.once('error', done))), new Promise((done) => setTimeout(done, 30000, 'nothing within 30 s').unref())])
+  await thread.terminate()
+  check(said === 'slash', `something told at a time that is no number: ${said}`)
 }
 {
   // a guard that is the stance itself, to the last bit: nothing changes, and that takes no time
