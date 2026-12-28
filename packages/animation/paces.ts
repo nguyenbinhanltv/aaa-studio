@@ -370,9 +370,10 @@ function turning(turn: number, stood: Pose, body: Body, n: number, stands: Recor
       return [mix(a[0], b[0], w), mix(a[1], b[1], w)];
     },
     over = weight(stands, n),
-    // The head goes first, the chest after it, and the arms stay behind.
-    [looks, chest, dips] = [bump([0, 0], [13, 34], [last - 8, 20], [last + 6, 0], [n, 0]), bump([0, 0], [16, 13], [last - 6, 9], [last + 8, -2], [n, 0]), bump([0, 0], [12, -0.01], [last, -0.008], [n - 3, 0])],
-    drags = (i: number) => (round(i + 1) - round(i - 5)) / 6,
+    // The head goes first and waits where it looks, the chest comes after it, and the arms stay behind and swing on.
+    [looks, chest, dips] = [bump([0, 0], [16, 32], [last - 26, 29], [last - 8, 7], [last + 6, 0], [n, 0]), bump([0, 0], [16, 13], [last - 6, 9], [last + 8, -2], [n, 0]), bump([0, 0], [12, -0.01], [last, -0.008], [n - 3, 0])],
+    swingsOn = bump([last - 4, 0], [last + 7, 1.8 * way], [n - 1, 0]),
+    drags = (i: number) => (round(i + 1) - round(i - 5)) / 6 - swingsOn(i),
     // Off the thighs; and while a foot is in the air its arm goes back a little, as in a walk.
     open = bump([0, 0], [9, 0.02], [last - 4, 0.02], [last + 10, 0]),
     swings = (side: Side) => bump([0, 0], ...stands[side].slice(1).flatMap(([from], s) => [[stands[side][s][1] - 10, 0], [stands[side][s][1] + 3, 1], [from + 6, 0]] as const), [n, 0]),
