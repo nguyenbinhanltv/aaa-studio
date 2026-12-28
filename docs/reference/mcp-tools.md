@@ -463,7 +463,7 @@ Gives a character, or the grey figure ("figure"), a motion as a clip of its own:
 | `try` | boolean | Dry run. |
 | `project` | string | Left out: the one studio_start names. |
 
-For example `{"item":"figure","name":"Hand up","text":{"pose":{"R":{"from":"chest","at":[-0.36,0.42,0.14],"elbow":[-0.8,-0.6,0],"fingers":[-0.12,1,0.05],"palm":[0.1,0,1]}}}}`.
+For example `{"item":"figure","name":"Hand up","text":{"pose":{"head":[0,4,8],"R":{"from":"shoulder","at":[-0.4,0.4,0.3],"elbow":[-1,-1,0],"palm":[0,0,1],"curl":0.1}}}}`.
 
 Answers: `project`, `saved`, `revision`, `changes`, `clip`, `says`, `open`.
 
