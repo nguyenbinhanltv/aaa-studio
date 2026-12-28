@@ -12,7 +12,7 @@ export function takeBar(name: string, keys: readonly TakeKey[]) {
     root = h(
       "div",
       { class: "st-hands mx-auto flex max-w-full min-w-0 items-center gap-3", role: "toolbar", "aria-label": t("Take control"), data: { hook: "take-bar" } },
-      h("strong", { class: "min-w-0 truncate", title: keys.map(([key, does]) => `${key}: ${does}`).join(" · ") }, name),
+      h("strong", { class: "max-w-48 flex-none truncate", title: keys.map(([key, does]) => `${key}: ${does}`).join(" · ") }, name),
       note,
       h("p", { class: "m-0 line-clamp-2 min-w-0 text-xs text-dim @max-[940px]/transport:hidden", data: { hook: "take-keys" } }, ...keys.flatMap(([key, does]) => [" ", h("span", { class: "mr-2 whitespace-nowrap" }, h("kbd", null, key), " " + does)])),
       h("span", { class: "flex-none text-sm font-semibold tabular-nums", data: { hook: "take-hits" } }, count),

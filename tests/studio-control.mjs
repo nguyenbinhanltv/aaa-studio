@@ -476,14 +476,14 @@ async function windows() {
     for (const width of [1366, 1024, 800, 700]) {
       await free.setViewportSize({ width, height: 768 })
       await free.waitForTimeout(500)
+      if (process.env.SHOTS) await free.screenshot({ path: `${process.env.SHOTS}/control-${colorScheme}-${width}.png` })
       const bar = await w(() => {
         const bar = document.querySelector('[data-hook="take-bar"]'), row = bar.parentElement.getBoundingClientRect(), list = [...bar.children].filter((e) => e.checkVisibility())
         const boxes = list.map((e) => e.getBoundingClientRect())
-        return { out: boxes.some((b) => b.left < row.left - 0.5 || b.right > row.right + 0.5 || b.top < row.top - 0.5 || b.bottom > row.bottom + 0.5), over: boxes.some((b, i) => i && b.left < boxes[i - 1].right - 0.5), cut: list.filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2).map((e) => e.dataset.hook ?? e.tagName), has: list.map((e) => e.dataset.hook ?? e.dataset.cmd ?? e.tagName) }
+        return { out: boxes.some((b) => b.left < row.left - 0.5 || b.right > row.right + 0.5 || b.top < row.top - 0.5 || b.bottom > row.bottom + 0.5), over: boxes.some((b, i) => i && b.left < boxes[i - 1].right - 0.5), cut: list.filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2).map((e) => `${e.dataset.hook ?? e.tagName} ${e.scrollWidth} in ${e.clientWidth}, ${e.scrollHeight} in ${e.clientHeight}`), has: list.map((e) => e.dataset.hook ?? e.dataset.cmd ?? e.tagName) }
       })
       same([bar.out, bar.over, bar.cut], [false, false, []], `window: the bar at ${width} px`)
       assert.ok(['STRONG', 'take-hits', 'control.leave'].every((x) => bar.has.includes(x)) && bar.has.includes('take-keys') === width > 1000, `window: at ${width} px the bar has ${bar.has}`)
-      if (process.env.SHOTS) await free.screenshot({ path: `${process.env.SHOTS}/control-${colorScheme}-${width}.png` })
     }
     const seen = await axe(free, '[data-ui="transport"]')
     same([seen.bad, seen.contrastIncomplete], [[], []], `window: axe, ${colorScheme}`)
