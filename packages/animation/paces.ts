@@ -40,7 +40,9 @@ const FIRST = { waits: 17, flies: 21 },
   LAST = { lands: 32, still: 58 },
   /** Round on the spot: when the first foot leaves, how long each is in the air, how long both stand, and what is left at the
    *  end. */
-  ROUND = { waits: 11, flies: 17, both: 3, settles: 18 };
+  ROUND = { waits: 11, flies: 17, both: 3, settles: 18 },
+  /** A foot that comes round lands on its ball, and its heel is down after so many frames. */
+  DOWN = 4;
 const halfTurns = (turn: number) => 2 * Math.ceil(Math.abs(turn) / 100);
 /** How far round the foot that goes first and the other one have come with each of their steps. The first step is a short one: a
  *  leg turns outwards in its hip only so far before the body follows. */
@@ -223,7 +225,7 @@ function starting(g: Gait, stood: Pose, body: Body, n: number, stands: Record<Si
       return { ...is, z: is.z + gone - (g.speed * (n - i)) / FPS, yaw: turnOut(g, side) };
     },
     rises = (to: number, from: number, much: number) => (i: number) => much * Math.max(0, (i - from) / (to - from)) ** 2,
-    [first, second] = [rises(stands.right[0][1], 5, 34), rises(stands.left[0][1], stands.left[0][1] - 20, 46)],
+    [first, second] = [rises(stands.right[0][1], 8, 34), rises(stands.left[0][1], stands.left[0][1] - 20, 46)],
     over = weight(stands, n),
     // The arm on the side of the first step goes back with it and out of the way of the thigh, the other one to the front.
     swings = bump([1, 0], [18, 1], [lands + 6, 0]),
@@ -336,13 +338,15 @@ function turning(turn: number, stood: Pose, body: Body, n: number, stands: Recor
       const leg = side === "left" ? stood.l : stood.r;
       return stands[side].map((span, s) => {
         const [from, to] = span,
-          flat = placed(body, side, between(leg, side, s), { turn: turn * shares[side][s] });
-        if (s === stands[side].length - 1) return { span, at: () => flat };
-        const begins = Math.max(from, to - ROUND.flies - ROUND.both) - from,
+          shoe = shoesOf(body).shoes[side],
+          flat = placed(body, side, between(leg, side, s), { turn: turn * shares[side][s] }),
+          landing = s ? onItsBall(shoe, flat, DOWN, () => 0, (u) => 6 * ease(u / DOWN)).reverse() : [flat],
+          leaves = s < stands[side].length - 1,
+          begins = Math.max(DOWN, to - from - ROUND.flies - ROUND.both),
           long = to - from - begins,
-          much = 28 * Math.min(1, long / ROUND.flies),
-          track = onItsBall(shoesOf(body).shoes[side], flat, to - from, (u) => way * much * ease((u - begins) / (long - 2)), (u) => 24 * ease((u - begins) / long) ** 1.5);
-        return { span, at: (i) => track[i - from] };
+          much = leaves ? 28 * Math.min(1, long / ROUND.flies) : 0,
+          track = leaves ? onItsBall(shoe, flat, to - from, (u) => way * much * ease((u - begins) / (long - 2)), (u) => 24 * ease((u - begins) / long) ** 3) : [];
+        return { span, at: (i) => landing[i - from] ?? track[i - from] ?? flat };
       });
     },
     /** Where the toes are over the floor, between two places while the foot is in the air. */
@@ -359,6 +363,8 @@ function turning(turn: number, stood: Pose, body: Body, n: number, stands: Recor
     // The head goes first, the chest after it, and the arms stay behind.
     [looks, chest, dips] = [bump([0, 0], [13, 34], [last - 8, 20], [last + 6, 0], [n, 0]), bump([0, 0], [16, 13], [last - 6, 9], [last + 8, -2], [n, 0]), bump([0, 0], [12, -0.01], [last, -0.008], [n - 3, 0])],
     drags = (i: number) => (round(i + 1) - round(i - 5)) / 6,
+    // Off the thighs that come up for each step.
+    open = bump([0, 0], [9, 0.02], [last - 4, 0.02], [last + 10, 0]),
     feet = { left: foot("left"), right: foot("right") };
   return {
     feet,
@@ -373,7 +379,7 @@ function turning(turn: number, stood: Pose, body: Body, n: number, stands: Recor
         [left, right] = [toes("left", i), toes("right", i)],
         hips = turned(stood.hips, yaw),
         drag = drags(i),
-        arm = (is: Arm, sg: number): Arm => ({ ...is, at: plus(is.at, [sg * 0.012 * Math.abs(drag), 0.006 * Math.abs(drag), -sg * 0.03 * drag]), elbow: turned(is.elbow!, yaw) });
+        arm = (is: Arm, sg: number): Arm => ({ ...is, at: plus(is.at, [sg * (open(i) + 0.012 * Math.abs(drag)), 0.006 * Math.abs(drag), -sg * 0.03 * drag]), elbow: turned(is.elbow!, yaw) });
       return {
         hips: plus(hips, [0.28 * much * (left[0] - right[0]), dips(i), 0.28 * much * (left[1] - right[1])]),
         pelvis: plus(pelvis, [1.5 * Math.sin(Math.PI * Math.min(1, i / n)), yaw, -1.5 * much]),

@@ -44,13 +44,16 @@ export function clearArms(body: Body, on: readonly Standing[], free: Record<Side
   const carries = [...new Set(body.clothes.flatMap((spot) => spot.on.map(([bone]) => bone)))],
     lines = body.clothes.length ? on.map((frame) => clothesLine(body, moved(body, whole(frame), carries))) : null,
     wide = SIDES.map((side) => ({ side, own: [...new Set(body.hands[side].flatMap((spot) => spot.on.map(([bone]) => bone)))] })),
-    /** Moves a hand by these ways, and lets the arm come and go in some frames. */
+    /** Moves a hand by these ways, and lets the arm come and go in some frames. Then it goes on the way it went last, as the hips
+     *  are turned by now. */
     give = (side: Side, ways: (T.Vector3 | null)[]) => {
-      let last = ways.find((way) => way);
+      const hips = on.map(({ turn }) => turn.get("hips")!),
+        own = ways.map((way, i) => way?.clone().applyQuaternion(hips[i].clone().invert()));
+      let last = own.find((way) => way);
       if (!last) return false;
       for (const [i, far] of round(ways.map((way) => way?.length() ?? 0), loop, (list) => softly(list, WIDE)).entries()) {
-        last = ways[i] ?? last;
-        if (far > 1e-5) handTo(on[i], side, whole(on[i]).at.get(`${side}Hand`)!.clone().add(last.clone().setLength(far)));
+        last = own[i] ?? last;
+        if (far > 1e-5) handTo(on[i], side, whole(on[i]).at.get(`${side}Hand`)!.clone().add(last.clone().applyQuaternion(hips[i]).setLength(far)));
       }
       return true;
     },

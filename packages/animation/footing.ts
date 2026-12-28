@@ -19,6 +19,8 @@ const RAD = Math.PI / 180,
 /** Frames over which a foot goes from how it stands to how it flies, and over which the speed it was held at is let go. */
 const SOFT = 8,
   LETS = 12;
+/** So near the floor, metres on a leg of the texts, a foot is down in the last frame of a clip. */
+const LANDS = 0.01;
 /** A leg that stands is not quite straight. */
 const LONG = 0.998;
 /** How deep the hips may be pressed, metres on a leg of the texts: a step that is longer still is too long for this body. */
@@ -149,8 +151,7 @@ class Steps {
       askew = new Array<{ x: number; z: number } | null>(this.n).fill(null);
     for (const span of this.stands) {
       const list = this.frames(span),
-        middle = (c: "x" | "z") => list.map((i) => seen[i][c]).sort((a, b) => a - b)[list.length >> 1],
-        [x, z] = [middle("x"), middle("z")],
+        [x, z] = (["x", "z"] as const).map((c) => mostly(list.map((i) => seen[i][c]))),
         flat = flatness(x, z);
       for (let i = span[0] - SOFT; i <= span[1] + SOFT; i++) if (this.at(i) in askew) askew[this.at(i)] ??= { x: x * flat, z: z * flat };
     }
@@ -227,6 +228,13 @@ class Steps {
       off = (i: number) => is(i).clone().sub(was(i)),
       gaps = held.map(({ to }, j) => ({ from: to as number | null, to: j + 1 < held.length ? held[j + 1].from : loop ? held[0].from + n : null }));
     if (!loop && held.length) gaps.unshift({ from: null, to: held[0].from });
+    // A clip may end in the moment a foot comes down, as one does that leads into a walk: too short for a stance, and yet it lands.
+    const last = n - 1,
+      lands = !loop && held.length > 0 && gaps[gaps.length - 1].from! < last - 1 && raw[last].y - down[last] < LANDS * k;
+    if (lands) {
+      gaps[gaps.length - 1].to = last;
+      way[last].setY(down[last]);
+    }
     // Read before anything is written: the end of one gap is beside the beginning of the next.
     const ends = gaps.map(({ from, to }) => ({
       from,
@@ -234,7 +242,7 @@ class Steps {
       long: from !== null && to !== null ? to - from : Infinity,
       // What was taken from the way a foot slid goes on for a while, so nothing jerks but what jerked before.
       a: from === null ? null : { off: off(from), lets: off(from).sub(off(from - 1)) },
-      b: to === null ? null : { off: off(to), lets: off(to + 1).sub(off(to)) },
+      b: to === null ? null : { off: off(to), lets: lands && to === last ? new T.Vector3() : off(to + 1).sub(off(to)) },
     }));
     for (const { from, to, long, a, b } of ends) {
       const lets = Math.min(LETS, long / 2);
@@ -271,6 +279,14 @@ function leaning(turn: T.Quaternion) {
   const [side, up, front] = [new T.Vector3(1, 0, 0), UP.clone(), new T.Vector3(0, 0, 1)].map((way) => way.applyQuaternion(turn)),
     over = up.y < 0 ? -1 : 1;
   return { x: Math.atan2(-front.y, over * Math.hypot(up.y, side.y)), y: Math.atan2(over * front.x, over * front.z), z: Math.atan2(over * side.y, over * up.y) };
+}
+/** What a list says most of the time: the middle of the half of it that lies closest together. A foot that soon rolls on is flat
+ *  for a part of its stance only. */
+function mostly(list: number[]) {
+  const sorted = list.sort((a, b) => a - b),
+    half = sorted.length >> 1,
+    from = sorted.slice(0, sorted.length - half).reduce((best, x, i) => (sorted[i + half] - x < sorted[best + half] - sorted[best] ? i : best), 0);
+  return sorted[from + (half >> 1)];
 }
 /** How flat a foot stands that is turned so far: 1 within 4 degrees, 0 from 12 on. */
 const flatness = (x: number, z: number) => 1 - T.MathUtils.smoothstep(Math.max(Math.abs(x), Math.abs(z)) / RAD, 4, 12);
