@@ -50,7 +50,7 @@ export const GUIDE = {
   vi: 'Từng nút của Studio',
   pages: [
     { slug: 'reference/studio/projects', about: 'Projects, their assets and rights, saving, backups, and what a project lets an agent do.', title: 'Projects and assets', parts: ['Opening a project'] },
-    { slug: 'reference/studio/screen', about: 'The regions of the screen, the seven workspaces, how an item is chosen and how a value is set.', title: 'The screen', parts: ['The screen', 'The seven workspaces', 'Selecting an item', 'Set a value'] },
+    { slug: 'reference/studio/screen', about: 'The regions of the screen, the eight workspaces, how an item is chosen and how a value is set.', title: 'The screen', parts: ['The screen', 'The eight workspaces', 'Selecting an item', 'Set a value'] },
     { slug: 'reference/studio/shortcuts', about: 'Every key of the Studio, by workspace.', title: 'Keyboard shortcuts', parts: ['Keyboard shortcuts'] },
     { slug: 'reference/studio/commands-and-links', about: 'The command palette on Ctrl+K, and links that open the Studio at one frame.', title: 'Commands and links', parts: ['Search and commands', 'Deep links'] },
     { slug: 'reference/studio/stage-and-timeline', about: 'The camera, the transport row, the scene and the sound volume.', title: 'Stage and timeline', parts: ['Camera and timeline', 'Scene, volume and stage'] },
@@ -61,6 +61,7 @@ export const GUIDE = {
     { slug: 'reference/studio/skill-vfx', about: 'Effect sources, layers, uniforms, presets, dossiers and test rooms.', title: 'Workspace Skill VFX', parts: ['Workspace Skill VFX'] },
     { slug: 'reference/studio/vfx-library', about: 'The cards of the reference effects, their filters, and placing one on a character.', title: 'VFX library', parts: ['VFX library'] },
     { slug: 'reference/studio/sfx-library', about: 'The list of sounds, their measurements and their levels.', title: 'SFX library', parts: ['SFX library'] },
+    { slug: 'reference/studio/motion-library', about: 'The cards of the motions, trying one on a character, and the list a character keeps.', title: 'Motion library', parts: ['Motion library'] },
     { slug: 'reference/studio/training-room', about: 'Fighters, opponents, control, hit-stop, frame runs and the QA bundle.', title: 'Training room', parts: ['Training room'] },
     { slug: 'reference/studio/performance-and-data', about: 'Performance tables, long tasks, where data is saved, and the console commands.', title: 'Performance, tasks and data', parts: ['Performance and data tables', 'Long tasks and jobs', 'Where data is saved', 'Console commands'] },
   ],

@@ -215,6 +215,7 @@ q node tests/studio-ask.mjs "$HARBOUR" # AX9: Ask an agent: the text for each ki
 q node tests/studio-faults.mjs "$HARBOUR" # MC1, MC2: the motion check, on a figure whose arms go wrong where the test says: the stage as it was, since last time, meant, VRM, Mixamo and VRoid names, agents
 q node tests/studio-base-motions.mjs "$HARBOUR" # ML1b: the base motions on workshop characters and saved VRMs: planted feet read on the page, the row that does not suit a body, the same eyes in a film and a picture, effects over a new version
 q node tests/studio-figure.mjs "$HARBOUR" # ML7: the grey figure on an empty stage, the poses found by what they do, a picture from three sides
+q node tests/studio-motion-library.mjs "$HARBOUR" # ML8: the page of the motions, a pose kept in three presses or by keyboard, the character's own list, Ctrl+K
 q node tests/studio-motions.mjs "$HARBOUR" # ML3: a motion tried on a character, kept, moved, taken out, the way to stand, the arms; two windows, a new version, a file that is gone, a full store
 q node tests/clip-versions.mjs "$HARBOUR" # CP3: a clip as it was, over or beside the one it is: one clock, what differs, notes, a file, a VRM
 q node tests/project-windows.mjs "$HARBOUR" # U4.5: closing with unsaved work, the notice in a second window, the question about one field changed twice

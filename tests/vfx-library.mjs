@@ -114,7 +114,8 @@ async function failPage() {
   }
   /** What a block that failed says, and its buttons. */
   const told = (sel) => v((sel) => { const e = document.querySelector(sel); return { role: e.getAttribute('role'), says: [...e.querySelectorAll('p, :scope > span')].map((x) => x.textContent), buttons: [...e.querySelectorAll('button')].map((b) => [b.dataset.cmd ?? '', b.textContent]) } }, sel)
-  /** The rules of a stylesheet that is in the page, 0 for one that did not come (which may not be read). */
+  /** The rules of a stylesheet that is in the page, 0 for one that did not come (which may not be read). The grid's is ui/thumbgrid.css,
+   *  which Thư viện động tác uses too. */
   const rules = (name) => v((name) => [...document.styleSheets].filter((x) => x.href?.includes('/assets/' + name + '-')).reduce((n, x) => { try { return n + x.cssRules.length } catch { return n } }, 0), name)
   const focused = () => v(() => document.activeElement.dataset.cmd || document.activeElement.textContent)
   const ready = async () => {
@@ -143,7 +144,7 @@ async function failures() {
     p.on('dialog', (d) => (leaving.push(d.type()), d.dismiss()))
 
     // The grid's chunk, gone with its styles.
-    const lib = await block(/\/assets\/library-[^/]+$/)
+    const lib = await block(/\/assets\/(library-[^/]+|thumbgrid-[^/]+\.css)$/)
     await v(() => window.__studio.ui.show('ws:library'))
     await p.waitForSelector(GRID, { timeout: 15000 })
     report.grid = { ...(await told(GRID)), built: await v(() => !!window.__studio.vfx.library()) }
@@ -169,7 +170,7 @@ async function failures() {
     await p.focus(GRID + ' [data-cmd="lib.load"]')
     await p.keyboard.press('Enter')
     await p.waitForFunction(() => window.__studio.vfx.library(), null, { timeout: 15000 })
-    report.grid.again = { ...(await v(() => ({ cards: window.__studio.vfx.library().count(), left: document.querySelectorAll('#studio [data-main="library"] [data-lazy]').length }))), styled: (await rules('library')) > 0 }
+    report.grid.again = { ...(await v(() => ({ cards: window.__studio.vfx.library().count(), left: document.querySelectorAll('#studio [data-main="library"] [data-lazy]').length }))), styled: (await rules('thumbgrid')) > 0 }
     assert.deepEqual(report.grid.again, { cards: ALL, left: 0, styled: true }, 'Thử lại on the grid: ' + JSON.stringify(report.grid.again))
 
     // The rooms' chunk: the message offers both, and is held while the focus goes from one to the other.
@@ -269,7 +270,7 @@ async function cutOff() {
     await grid()
     await p.click(GRID + ' button')
     await p.waitForFunction(() => window.__studio.vfx.library(), null, { timeout: 15000 })
-    report.grid.styled = await rules('library')
+    report.grid.styled = await rules('thumbgrid')
     assert(report.grid.styled > 0, 'the grid came without its styles')
     // A room with what it imports; the rooms' own chunk is there by then.
     await v(() => window.__studio.vfx.open('eclipse').then(() => window.__studio.vfx.close()))
@@ -342,7 +343,7 @@ async function searched() {
       await p.click(GRID + ' button')
       await p.waitForFunction(() => window.__studio.vfx.library(), null, { timeout: 15000 })
     }
-    report.styled = await rules('library')
+    report.styled = await rules('thumbgrid')
     assert(report.styled > 0, 'the grid came without its styles after the search had asked for them')
     assert.deepEqual(errors, [], 'page errors in searched: ' + errors.slice(0, 3).join(' | '))
     say('fail, searched', JSON.stringify(report))
@@ -412,7 +413,7 @@ async function inPlace() {
     await css()
     await p.click(GRID + ' button')
     await p.waitForFunction(() => window.__studio.vfx.library(), null, { timeout: 15000 })
-    report.css.styled = await rules('library')
+    report.css.styled = await rules('thumbgrid')
     assert(report.css.styled > 0, 'the grid came without its styles after a page in their place')
     // Hồ sơ with a page in the place of all its files.
     const all = await block(ALL_FILES, 'page')

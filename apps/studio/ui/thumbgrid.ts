@@ -37,7 +37,7 @@ export function thumbGrid<T>(o: {
   card(item: T): HTMLElement;
   pick(item: T): void;
   /** Shown when there is no item. */
-  empty: string;
+  empty: string | Node;
 }): ThumbGrid<T> {
   const gap = o.gap ?? 8;
   let rowH = o.cell.height + o.caption + gap,
@@ -80,14 +80,15 @@ export function thumbGrid<T>(o: {
     return el;
   };
   function layout() {
-    // Out of sight (the stage shows in its place): the grid stays as it was for when it comes back.
-    if (!root.clientWidth) return;
-    cols = Math.max(1, Math.floor((root.clientWidth + gap) / (o.cell.width + gap)));
-    cardW = Math.max(o.cell.width, Math.floor((root.clientWidth + gap) / cols) - gap);
-    const cardH = Math.round((cardW * o.cell.height) / o.cell.width);
-    rowH = cardH + o.caption + gap;
-    root.style.setProperty("--cell-w", cardW + "px");
-    root.style.setProperty("--cell-h", cardH + "px");
+    // Out of sight (the stage shows in its place) the cards keep the size they had: other items still get their places.
+    if (root.clientWidth) {
+      cols = Math.max(1, Math.floor((root.clientWidth + gap) / (o.cell.width + gap)));
+      cardW = Math.max(o.cell.width, Math.floor((root.clientWidth + gap) / cols) - gap);
+      const cardH = Math.round((cardW * o.cell.height) / o.cell.width);
+      rowH = cardH + o.caption + gap;
+      root.style.setProperty("--cell-w", cardW + "px");
+      root.style.setProperty("--cell-h", cardH + "px");
+    }
     let at = 0;
     starts = items.length ? [0] : [];
     places = items.map((item, i) => {

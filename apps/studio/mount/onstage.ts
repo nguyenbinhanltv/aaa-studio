@@ -91,7 +91,7 @@ export function itemStage(o: {
       }
     }
     // One the project made or saved was put away for the fight, and stands again.
-    if ((ws === "animation" || ws === "character") && !tl.clip && !playable.has(cast.item.id) && own()?.ready) tl.pick(restClip(cast.item.id));
+    if ((ws === "animation" || ws === "character" || ws === "motions") && !tl.clip && !playable.has(cast.item.id) && own()?.ready) tl.pick(restClip(cast.item.id));
     if (ws === "arena") void needFight().catch(() => {});
     else if (ws === "vfx") void fightFirst();
   });

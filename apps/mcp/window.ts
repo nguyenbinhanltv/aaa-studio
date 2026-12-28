@@ -209,7 +209,7 @@ const there = {
 const THERE = ' The place is named as in take_picture.'
 /** The angles every item has, whatever its bones. */
 const WHOLE = ['full', 'portrait', 'back']
-const workspace = z.enum(['character', 'animation', 'vfx', 'sfx', 'library', 'arena', 'charakuru']).optional().describe('The workspace to show; left out, one that fits the place.')
+const workspace = z.enum(['character', 'animation', 'motions', 'vfx', 'sfx', 'library', 'arena', 'charakuru']).optional().describe('The workspace to show; left out, one that fits the place.')
 const Where = {
   window: z.string().optional().describe('The window that answered; none for the hidden browser.'),
   project: z.string(),

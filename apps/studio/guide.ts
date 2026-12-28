@@ -45,7 +45,7 @@ const OTHER: [string, [string, string, boolean?][]][] = [
   ],
 ];
 
-/** One row per command with keys; the ones a group numbers from 1 (Alt+1 … Alt+7, 1 2 3) in one row. */
+/** One row per command with keys; the ones a group numbers from 1 (Alt+1 … Alt+8, 1 2 3) in one row. */
 type Row = [key: string, what: string, single?: boolean, here?: boolean, where?: string];
 function rowsOf(list: CommandInfo[], captured: boolean): Row[] {
   const rows: Row[] = [];

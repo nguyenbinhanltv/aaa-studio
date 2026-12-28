@@ -36,7 +36,6 @@ import { bind, commands } from "./ui/commands";
 import { studioApi } from "./api";
 import { dragKey } from "./ui/gesture";
 import { keymap } from "./ui/keymap";
-
 import { h } from "./ui/dom";
 import { studioShell } from "./ui/shell";
 import { themeCommands } from "./ui/theme-switch";
@@ -70,6 +69,7 @@ import { libraryWorkspace, pointerHints, sfxWorkspace } from "./mount/library";
 import { effectRows, placedEffects, type PlacedEffects } from "./mount/placed";
 import { placedSounds, type PlacedSounds } from "./mount/sounds";
 import { pageLoader } from "./mount/loading";
+import { motionWorkspace } from "./mount/motionpage";
 import { motionBench } from "./mount/motions";
 import { moveList } from "./mount/movelist";
 import { moveRunner } from "./mount/moves";
@@ -182,7 +182,7 @@ export function mount(session: ProjectSession) {
     if (!replay.filming) raw = skill?.each(raw, replay.fixed) ?? raw;
     vfx?.tick(raw, replay.fixed);
     placed?.tick(raw);
-    sh.playing(!!vfx?.onRow() || (sh.ws.peek() === "arena" && !room.on()), !!vfx?.arriving(), sh.ws.peek() === "library" && measured.clips().length > 0);
+    sh.playing(!!vfx?.onRow() || (sh.ws.peek() === "arena" && !room.on()), !!vfx?.arriving(), ["library", "motions"].includes(sh.ws.peek()) && measured.clips().length > 0);
     cover.tick();
     // The fight loop has already applied Mv.slowmo. The Hiyuki stand
     // expects wall seconds plus a rate for animation and audio. Fixed
@@ -353,7 +353,8 @@ export function mount(session: ProjectSession) {
   // Undo, redo, notes, the way into the fight, the Cảnh and Âm lượng layers, the status bar (apps/studio/mount/topbar.ts).
   const { tbar, noteButton } = topBar({ sh, camera, scene, audio, hints, practice: !!practice });
   // The motions of a character of the project: trying, keeping, their order (apps/studio/mount/motions.ts).
-  const motions = motionBench({ sh, host, cast, playback: measured, onStage, tl: () => tl, setWorkspace, pick: (it) => pick(it), hush, cam, stage, picture: () => qa.frame(true) });
+  const motions = motionBench({ sh, host, cast, playback: measured, onStage, tl: () => tl, setWorkspace, pick: (it) => pick(it), hush, cam, stage, picture: () => qa.frame(true), grid: () => motionPages.grid() });
+  const motionPages = motionWorkspace({ sh, motions, item: () => cast.item, clip: () => tl?.clip ?? null }); // Thư viện động tác (apps/studio/mount/motionpage.ts)
   // Hoạt ảnh: the clip inspector, the timeline and its lanes (apps/studio/mount/clipbar.ts).
   ({ insp, tl, lanes } = clipBar({ sh, panes, host, cast, book, playback: measured, motion, giveBack, bones: () => rig.bones(), list: anim, transport: tbar, effects: effectRows(() => placed), library: access.has("library"), sounds: laidSounds?.rows, motions }));
   // CP3: a clip as it was and as it is (apps/studio/mount/versions.ts).
@@ -459,6 +460,7 @@ export function mount(session: ProjectSession) {
     ...rows.commands,
     ...library.commands,
     ...motions.commands,
+    ...motionPages.commands,
     { id: "skill.show", title: t("My skills (when run on this machine)"), group: "VFX", enabled: () => !!skills, run: (id) => skills?.show(id as string | undefined) },
     ...modes.commands,
     ...room.commands,
@@ -489,8 +491,7 @@ export function mount(session: ProjectSession) {
   });
   // Ctrl+K: the rows of the commands that take an argument, and what it finds by name (apps/studio/mount/offers.ts).
   const commandPalette = paletteRows({
-    session, sh, host, cast, moves,
-    opens,
+    session, sh, host, cast, moves, motions, opens,
     opponents: room.opponents,
     rooms: library.rooms,
     sources: () => vfx!.api.sources("clip"),
@@ -498,8 +499,7 @@ export function mount(session: ProjectSession) {
     pick: (it) => pick(it),
     async open(ws) {
       setWorkspace(ws);
-      if (ws === "sfx") await sfxPart.open();
-      if (ws === "library") await libraryPart.open();
+      await { sfx: sfxPart, library: libraryPart, motions: motionPages }[ws as string]?.open();
     },
   });
   session.own(commands.add({ id: "link.copy", title: t("Copy a link to this exact place, to share it"), group: t("Navigation"), run: () => copyLink() }));

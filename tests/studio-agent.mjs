@@ -132,7 +132,7 @@ try {
     const take = async (where) => {
       for (const id of await p.evaluate(() => window.__studio.commands.list().map((c) => c.id))) if (!seen.has(id)) seen.set(id, where)
     }
-    for (const ws of ['charakuru', 'animation', 'vfx', 'sfx', 'library', 'arena', 'character']) {
+    for (const ws of ['charakuru', 'animation', 'motions', 'vfx', 'sfx', 'library', 'arena', 'character']) {
       await run(p, 'ws.show', ws)
       await p.waitForFunction(() => !document.querySelector('[data-lazy="loading"]'))
       await take('the workspace ' + ws)
@@ -147,7 +147,7 @@ try {
       await take('the room ' + id)
     }
     // What a workspace brings with its own chunk is there now.
-    for (const id of ['lib.place', 'sfx.pick', 'avatar.pick']) assert.ok(seen.get(id), id + ' was not found')
+    for (const id of ['lib.place', 'sfx.pick', 'avatar.pick', 'motions.search']) assert.ok(seen.get(id), id + ' was not found')
     const bare = [...seen].filter(([id]) => !markOf(id)).map(([id, where]) => `${id} (${where})`)
     assert.deepEqual(bare, [], 'commands without a mark: say in apps/studio/agent/marks.ts what an agent may do with them')
     // Those with names put together where they are made (`ws.${id}`) were seen in the page.

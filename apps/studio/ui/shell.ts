@@ -12,7 +12,7 @@
 // by a splitter (ui/splitter.ts) and opened or closed, and what the user chose is kept in localStorage under
 // vesper_studio_layout_v2. When the viewport would fall under 560 x 360 the rail's labels and the dock give way first,
 // then the browser and the inspector; an open dock at its least height leaves it down to 560 x 240.
-// The rail holds the seven workspaces (Studio v3 W1); each one's contract (apps/studio/workspaces.ts) decides which
+// The rail holds the eight workspaces (Studio v3 W1); each one's contract (apps/studio/workspaces.ts) decides which
 // parts of the browser and which tabs of the inspector and the dock show. Everything stays in the DOM in every
 // workspace, hidden when not used.
 import { t, when } from "../lang";
