@@ -57,7 +57,7 @@ export function putDown(recorded: Recorded, body: Body, own: readonly Frame[], o
   // Knees and thighs are thicker or thinner here, and lie on the floor all the same.
   if (recorded.down?.length)
     for (let look = 0; look < 3; look++) {
-      const by = overDown(recorded.down, body, on);
+      const by = overDown(recorded, body, on);
       settle((deep = deep.map((far, i) => far + by[i])));
     }
 }
@@ -67,23 +67,30 @@ const LOOK = 6,
   COMES = 10,
   LIES = 2;
 /** How far trunk and legs are over the floor in each frame that has them lie there, and less and less of it before and after. */
-function overDown(down: readonly Span[], body: Body, on: readonly Standing[]): number[] {
+function overDown({ down = [], loop }: Recorded, body: Body, on: readonly Standing[]): number[] {
   const n = on.length,
+    /** The last frame of a loop is its first one again, and is not in the list. */
+    at = (i: number) => (loop ? ((i % n) + n) % n : i),
+    [first, last] = [down[0], down[down.length - 1]],
+    spans = loop && down.length > 1 && first[0] === 0 && last[1] === n ? [...down.slice(1, -1), [last[0], n + first[1]] as const] : down,
     floor = standsAt(body),
     out = new Array<number>(n).fill(0),
     much = new Array<number>(n).fill(0);
-  for (const [from, to] of down) {
-    const last = Math.min(to, n - 1),
-      parts = Math.max(1, Math.ceil((last - from) / LOOK)),
-      frames = [...new Set(Array.from({ length: parts + 1 }, (_, s) => Math.round(from + ((last - from) * s) / parts)))],
+  for (const [from, to] of spans) {
+    const parts = Math.max(1, Math.ceil((to - from) / LOOK)),
+      frames = [...new Set(Array.from({ length: parts + 1 }, (_, s) => Math.round(from + ((to - from) * s) / parts)))],
       over = frames.map((i) => {
-        for (const bone of body.at.keys()) on[i].place(bone);
-        return (overFloor(body, carry(body, on[i])) ?? floor) - floor;
+        const frame = on[at(i)];
+        for (const bone of body.at.keys()) frame.place(bone);
+        return (overFloor(body, carry(body, frame)) ?? floor) - floor;
       }),
-      by = frames.length > 1 ? smoothly(frames, over) : () => over[0];
-    for (let i = Math.max(0, from - COMES); i <= Math.min(n - 1, last + COMES); i++) {
-      const share = 1 - ease(Math.max(from > 0 ? from + LIES - i : 0, last < n - 1 ? i - last + LIES : 0, 0) / (COMES + LIES));
-      if (share > much[i]) (much[i] = share), (out[i] = share * by(Math.max(from, Math.min(last, i))));
+      by = frames.length > 1 ? smoothly(frames, over) : () => over[0],
+      // Whoever is down as a clip begins or ends, or all through a loop, was down before and stays there.
+      [comes, goes] = loop ? [to - from < n - 1, to - from < n - 1] : [from > 0, to < n - 1];
+    for (let i = comes ? from - COMES : from; i <= (goes ? to + COMES : to); i++) {
+      const j = at(i),
+        share = 1 - ease(Math.max(comes ? from + LIES - i : 0, goes ? i - to + LIES : 0, 0) / (COMES + LIES));
+      if (share > much[j]) (much[j] = share), (out[j] = share * by(Math.max(from, Math.min(to, i))));
     }
   }
   return out;
@@ -286,15 +293,16 @@ class Steps {
       gaps[gaps.length - 1].to = last;
       way[last].setY(down[last]);
     }
-    // Read before anything is written: the end of one gap is beside the beginning of the next.
-    const ends = gaps.map(({ from, to }) => ({
-      from,
-      to,
-      long: from !== null && to !== null ? to - from : Infinity,
-      // What was taken from the way a foot slid goes on for a while, so nothing jerks but what jerked before.
-      a: from === null ? null : { off: off(from), lets: off(from).sub(off(from - 1)) },
-      b: to === null ? null : { off: off(to), lets: lands && to === last ? new T.Vector3() : off(to + 1).sub(off(to)) },
-    }));
+    // Read before anything is written: the end of one gap is beside the beginning of the next. Nothing comes before a clip or after it.
+    const slid = (i: number) => (loop || (i > 0 && i <= last) ? off(i).sub(off(i - 1)) : new T.Vector3()),
+      ends = gaps.map(({ from, to }) => ({
+        from,
+        to,
+        long: from !== null && to !== null ? to - from : Infinity,
+        // What was taken from the way a foot slid goes on for a while, so nothing jerks but what jerked before.
+        a: from === null ? null : { off: off(from), lets: slid(from) },
+        b: to === null ? null : { off: off(to), lets: slid(to + 1) },
+      }));
     for (const { from, to, long, a, b } of ends) {
       const lets = Math.min(LETS, long / 2);
       for (let i = from === null ? 0 : from + 1; i < (to ?? n); i++) {
