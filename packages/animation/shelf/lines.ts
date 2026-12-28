@@ -55,9 +55,11 @@ function footOf({ steps, yaw, pitch, high = 0.17, air }: Foot) {
         back = LONG * Math.cos(p * RAD);
       return [x - back * Math.sin(y * RAD), ANKLE + LONG * Math.sin(Math.max(0, p) * RAD), z - back * Math.cos(y * RAD)];
     };
-  return (frame: number): Leg => {
+  /** `trunk`: which way the hips look. The knee goes between them and the foot. */
+  return (frame: number, trunk: number): Leg => {
     const [[yaw], [pitch]] = [turns(frame), lifts(frame)],
-      way = { yaw: Math.round(yaw * 10) / 10, pitch: Math.round(pitch * 10) / 10 + 0 },
+      knee = (trunk + (yaw - trunk) * 0.6) * RAD,
+      way = { yaw: Math.round(yaw * 10) / 10, pitch: Math.round(pitch * 10) / 10 + 0, knee: rounded([Math.sin(knee), 0, Math.cos(knee)]) },
       stands = steps.find(({ from, to }) => frame >= from && frame <= to);
     if (stands) return { toe: stands.toe, ...way };
     if (round && frame >= air[0][0] && frame <= air.at(-1)![0]) return { ankle: rounded(round(frame)), ...way };
@@ -119,7 +121,7 @@ export function keysOf({ keys, hits = [], l, r, ...lines }: Lines): Key[] {
       pose: Pose = {
         hips: rounded(hips(frame)), pelvis: rounded(pelvis(frame), 10), chest: rounded(chest(frame), 10),
         head: rounded([x / RAD, Math.max(-NECK, Math.min(NECK, y / RAD)), z / RAD], 10),
-        L, R, l: left(frame), r: right(frame),
+        L, R, l: left(frame, pelvis(frame)[1]), r: right(frame, pelvis(frame)[1]),
       };
     return { t: Math.round((frame / FPS) * 1e4) / 1e4, pose, ...(hits.includes(frame) && { hit: true as const }) };
   });
