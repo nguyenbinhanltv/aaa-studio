@@ -1,6 +1,6 @@
 # Agents: write a motion
 
-For what the library does not have. [Start](../agents.md)
+For a pose or a motion the library does not have. [Start](../agents.md)
 
 1. `find` it in the list `motions` first; if it is there, go to 4. `read_settings` with `motion` shows how one is written: begin from the nearest (`akimbo-1`: hand on hip).
 2. `give_motion` to the item `figure`, with a `name` and your `text`.
@@ -15,7 +15,7 @@ For what the library does not have. [Start](../agents.md)
 
 Metres on a leg of 0.767 m; a longer leg takes more. `x` + is **its** left (right in a picture from the front), `y` + up, `z` + its front. The figure: hips 0.87 high, chest 1.06, shoulders 1.25 at x ±0.14, head 1.36, crown 1.55, arm 0.47.
 
-- `hips` [x, y, z]: how far from where they stand; - y is lower.
+- `hips` [x, y, z]: how far from where they stand.
 - `pelvis`, `chest`, `head` [bow forward, turn to its left, lean to its right], degrees, each on top of the one before.
 - `l`, `r`, the legs: `toe` [x, z], where the ball of the foot stands (at rest [±0.1, 0.1]), or `ankle` [x, y, z] in the air, y from the floor. `yaw` + to its left, `pitch` + heel up, degrees; `knee`: where it points. None of it turns with the body. The same `toe` in two keys keeps the foot there.
 - `sits` (a seat comes under it), `down` (sinks to the floor), `wall` (leans back): `true`, in each key.

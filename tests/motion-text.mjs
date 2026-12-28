@@ -122,6 +122,17 @@ const { k } = grey
   const [leg] = numbers(/a leg of ([\d.]+) m/)
   check(Math.abs((at('leftUpperLeg').y - at('leftFoot').y) / k - leg) < 0.002, 'the leg of the texts has another length')
 }
+{
+  const takes = (text) => MotionText.safeParse(text).success, arm = (more) => takes({ pose: { R: { from: 'chest', at: [-0.1, 0, 0.3], ...more } } })
+  for (const [key, sentence] of [['shape', /or `shape`: ((?:`\w+`(?:, )?)+)\./], ['rest', /`rest`: ((?:`\w+`(?:, )?)+): the hand/]]) {
+    const words = [...sentence.exec(page)[1].matchAll(/\w+/g)].map(([word]) => word)
+    check(words.length > 3 && words.every((word) => arm({ [key]: word })), `the server does not take every ${key} of the page: ${words}`)
+  }
+  const [keys, seconds] = numbers(/at most (\d+) keys and (\d+) s/), [roll] = numbers(/`roll`, up to ±(\d+)/)
+  const long = (count, end) => takes({ keys: Array.from({ length: count }, (_, i) => ({ t: (i * end) / (count - 1), pose: {} })) })
+  check(long(keys, seconds) && !long(keys + 1, seconds) && !long(keys, seconds + 1), `the server takes another length than ${keys} keys and ${seconds} s`)
+  check(arm({ wrist: { roll, bend: [0, 0] } }) && arm({ wrist: { roll: -roll, bend: [0, 0] } }), `the server does not take a roll of ${roll}`)
+}
 const STRAIGHT = { pelvis: [0, 0, 0], chest: [0, 0, 0], head: [0, 0, 0] }
 for (const [part, bone] of [['pelvis', 'hips'], ['chest', 'upperChest'], ['head', 'head']]) {
   const turned = (turn) => posed({ ...STRAIGHT, [part]: turn })
