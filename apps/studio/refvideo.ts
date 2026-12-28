@@ -17,7 +17,7 @@ import { history } from "./ui/history";
 import { icon } from "./ui/icons";
 import { slider } from "./ui/slider";
 import { switchControl } from "./ui/toggle";
-import { isPicture, largest, references, type Place, type Reference } from "./project/references";
+import { isPicture, largest, PICTURE_SIDE, references, type Place, type Reference } from "./project/references";
 import { projectErrorWords } from "./project/errors";
 import { projectKey } from "./project/storage";
 import { twoMarks } from "./refmarks";
@@ -198,7 +198,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   const some = { enabled: () => loaded, why: () => t("no reference video or picture yet") },
     timed = { enabled: () => loaded && !still(), why: () => (loaded ? t("a picture has no time") : some.why()) };
   commands.add(
-    { id: "ref.open", title: t("Open a reference video or picture"), group, run: (files) => (Array.isArray(files) ? bring(files as File[]) : file.click()) },
+    { id: "ref.open", title: t("Open a reference video or picture"), group, run: (files) => (Array.isArray(files) ? void bring(files as File[]) : file.click()) },
     { id: "ref.close", title: REMOVE, group, ...some, run: () => remove() },
     ...(references.can()
       ? [
@@ -351,6 +351,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
       const file = it.src as Blob,
         most = largest(still());
       if (file.size > most) return void toast(t("{name} is larger than {n} MB, which is the most that is kept.", { name: it.label, n: most / 1e6 }), { error: true });
+      if (still() && Math.max(...Object.values(size())) > PICTURE_SIDE) return void toast(t("{name} is wider or higher than {n} pixels, which is the most that is kept.", { name: it.label, n: PICTURE_SIDE }), { error: true });
       keeping = true;
       draw();
       try {
@@ -419,16 +420,18 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     return open(src, label);
   }
   /** Files chosen here, dropped on the stage or pasted. */
-  function bring([f, ...more]: File[]) {
+  async function bring([f, ...more]: File[]) {
     if (!f) return;
     if (f.type.startsWith("image/") && !PICTURES.includes(f.type)) return void toast(t("{file} was not opened: a picture has to be a PNG, JPEG or WebP.", { file: f.name }), { error: true });
     if (more.length) toast(t("Only {file} was opened: a clip has one reference at a time.", { file: f.name }));
-    void take(f, f.name);
     // Asked for somewhere else: go where it shows, and where what went wrong is said.
-    if (!pane.checkVisibility()) void commands.run("ui.show", "tab:reference");
+    if (!pane.checkVisibility()) await commands.run("ui.show", "tab:reference");
+    // The clip's own may not be known yet: it would come in place of this one a moment later.
+    await references.load();
+    await take(f, f.name);
   }
   file.onchange = () => {
-    bring([...(file.files ?? [])]);
+    void bring([...(file.files ?? [])]);
     file.value = "";
   };
   /** Nothing is loaded, or on its way. */

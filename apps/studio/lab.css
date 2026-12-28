@@ -116,6 +116,10 @@
   border-radius: var(--st-radius-md);
   background: var(--background);
 }
+/* A picture may have nothing behind its figure: a grey that ink and chalk both show on, in either theme. */
+img.st-ref {
+  background: color-mix(in srgb, var(--foreground), var(--background));
+}
 .st-ref.over {
   border-radius: 0;
   box-shadow: none;
