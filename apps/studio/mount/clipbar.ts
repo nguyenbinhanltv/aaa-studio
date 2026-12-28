@@ -5,7 +5,7 @@ import type { CharacterBook } from "../characters/registry";
 import { studioInspect } from "../inspect";
 import { t } from "../lang";
 import type { studioMotion } from "../motion";
-import { onlyTried } from "../motions/trying";
+import { nothingStays } from "../motions/last";
 import type { ShellHost } from "../project/host";
 import { references } from "../project/references";
 import { onlyLook } from "../project/shared";
@@ -97,7 +97,7 @@ export function clipBar(o: {
   });
   const add = (cmd: string, says: string) => {
     const b = button({ variant: "outline", size: "sm", cmd, attrs: { class: "w-auto" } }, icon("plus"), says);
-    effect(() => offWhy(b, onlyTried()));
+    effect(() => offWhy(b, nothingStays()));
     return b;
   };
   const lanes = timelineLanes(sh.tabs.dock.pane("timeline"), {

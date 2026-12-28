@@ -16,6 +16,7 @@ import { history } from "./ui/history";
 import { icon } from "./ui/icons";
 import { slider } from "./ui/slider";
 import { switchControl } from "./ui/toggle";
+import { nothingKept } from "./motions/last";
 import { LARGEST, references, type Place, type Reference } from "./project/references";
 import { projectErrorWords } from "./project/errors";
 import { projectKey } from "./project/storage";
@@ -190,7 +191,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     { id: "ref.close", title: t("Remove the reference video"), group, ...some, run: () => remove() },
     ...(references.can()
       ? [
-          { id: "ref.keep", title: t("Keep the reference video with this clip"), group, enabled: () => loaded && !keeping && !!spot(), why: () => (!loaded ? some.why() : keeping ? t("it is being kept") : t("no clip is on the time bar")), run: () => (mine ? void give({ item: mine.item, clip: mine.clip }, undefined, t("Keep the reference video with this clip")) : keepIt()) },
+          { id: "ref.keep", title: t("Keep the reference video with this clip"), group, enabled: () => loaded && !keeping && !!spot() && !nothingKept(), why: () => (!loaded ? some.why() : keeping ? t("it is being kept") : (nothingKept() ?? t("no clip is on the time bar"))), run: () => (mine ? void give({ item: mine.item, clip: mine.clip }, undefined, t("Keep the reference video with this clip")) : keepIt()) },
           {
             id: "ref.agents",
             title: t("Agents may see the reference video"),

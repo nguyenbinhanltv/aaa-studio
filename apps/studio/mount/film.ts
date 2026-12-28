@@ -36,6 +36,7 @@ export function filming(o: Omit<FilmHost, "tl" | "replay"> & {
   /** Why no film can be taken of what the stage shows now. */
   const why = () => {
     if (!able()) return t("This browser cannot make an H.264 film. Chrome and Edge can.");
+    if (hands.who === "set") return t("Leave control first: your last run can be recorded then");
     if (o.sh.ws.peek() === "arena" || hands.who) return t("A fight cannot be recorded yet, only a clip: choose one in Animation.");
     if (o.vfx.onRow()) return t("An effect's room cannot be recorded yet, only a clip: choose one in Animation.");
     if (!document.getElementById("st-picture")?.checkVisibility()) return t("Only what the stage shows can be recorded: choose a clip in Animation.");

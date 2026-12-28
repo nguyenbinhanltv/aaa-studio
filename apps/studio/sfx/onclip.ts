@@ -3,6 +3,7 @@
 // show the same (apps/studio/mount/sounds.ts); what sounds them is player.ts.
 import type { Sound } from "../../../packages/project-api/audio";
 import { t } from "../lang";
+import { nothingStays } from "../motions/last";
 import { beginsAt, newId, startOf } from "../project/laid";
 import { onlyLook } from "../project/shared";
 import { beginsOn, comesWith } from "../project/starts";
@@ -43,7 +44,7 @@ export function onClips(o: ClipHost & { shown: Read<boolean>; own(cleanup: () =>
   /** The take of the page that is the one on the clip; a library may have fewer now. */
   const shownTake = (p: SoundPlacement | undefined) => (p ? Math.min(p.variant ?? 0, (o.byId.get(p.sound)?.variants ?? 1) - 1) : 0);
   const frameOf = (p: SoundPlacement) => startOf(p, fpsOf(clipNamed(p.clip) ?? null));
-  const why = () => onlyLook() ?? (o.clip() ? undefined : t("choose a clip first"));
+  const why = () => onlyLook() ?? (o.clip() ? nothingStays() : t("choose a clip first"));
 
   // ---- Under the sound: put it there, and what the one that lies there has ----
   const put = button({ variant: "secondary", cmd: "sfx.place", attrs: { class: "w-auto max-w-full" } }, icon("plus"), h("span", { class: "truncate" }));

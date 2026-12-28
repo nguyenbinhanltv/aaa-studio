@@ -6,6 +6,7 @@
 import * as T from "three";
 import type { AttachReport, ClipRef } from "../inspect";
 import { int, t, tn, when } from "../lang";
+import { nothingKept } from "../motions/last";
 import { newId } from "../project/laid";
 import { eachPose, framesOf, type PosedHost } from "../posed";
 import { fpsOf, type Clip } from "../timeline";
@@ -97,7 +98,7 @@ export function studioVersions(pane: HTMLElement, host: VersionsHost) {
           : // It grows as it is played, and would begin again.
             c.open
             ? t("This clip has no end, so there is nothing to compare")
-            : undefined;
+            : nothingKept();
   };
 
   // ---- Reading ----------------------------------------------------------------------------------------------------------
