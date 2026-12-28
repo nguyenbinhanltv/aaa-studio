@@ -202,6 +202,22 @@ for (const [name, body] of Object.entries(bodies)) {
   const bent = posed({ hips: [0, -0.3, 0], l: { toe: [0.1, 0.1], knee: [1, 0, 0.4] } })
   check(bent.at.get('leftLowerLeg').x > 0.3 * k, 'the knee does not point where it is told')
 }
+// A loop comes back to its first frame, a motion that goes somewhere has gone there, and a hand behind the back lies behind the clothes.
+{
+  assert.ok(['`"loop": true`, its last pose the first again', '`"goes": [x, z]`, how far on the last one stands', '`"near"`, `from: "hips"`: z from what is worn there'].every((words) => page.includes(words)), `${PAGE} says it in other words now`)
+  const nods = { keys: [{ t: 0, pose: {} }, { t: 0.5, pose: { head: [14, 0, 0] } }, { t: 1, pose: {} }] }
+  const { frames, loop } = motionOf(whole(MotionText.parse({ ...nods, loop: true })), grey)
+  check(loop && frames.length === 61 && frames[60] === frames[0], 'a loop does not come back to its first frame')
+  const step = { hips: [0.3, 0, 0.2], l: { toe: [0.4, 0.35] }, r: { toe: [0.18, 0.26] } }, air = (side, at) => ({ [side]: { ankle: at } })
+  const goes = { keys: [{ t: 0, pose: {} }, { t: 0.3, pose: { hips: [0.15, 0, 0.1], ...air('l', [0.25, 0.15, 0.2]) } }, { t: 0.6, pose: { hips: [0.2, 0, 0.13], l: step.l } }, { t: 0.9, pose: { hips: [0.28, 0, 0.18], l: step.l, ...air('r', [0.05, 0.15, 0.15]) } }, { t: 1.2, pose: step }], goes: [0.3, 0.2] }
+  const { way } = motionOf(whole(MotionText.parse(goes)), grey)
+  check(Math.hypot(way.at(-1)[0] - 0.3 * k, way.at(-1)[1] - 0.2 * k) < 1e-6 && way[0].every((x) => !x), `it has gone ${way.at(-1)}`)
+  const back = (body) => {
+    const frame = posed({ ...STRAIGHT, L: { from: 'hips', at: [0.055, 0.09, -0.042], behind: 'near', elbow: [0.8, 0, -0.65], fingers: [-0.86, -0.5, 0], palm: [0.1, 0, -1] } }, body)
+    return (frame.at.get('hips').z - frame.at.get('leftHand').z) / body.k
+  }
+  check(back(grey) > 0.05 && back(bodies.coat) > back(grey) + 0.01, `the hand is ${back(grey)} behind the hips of the figure, ${back(bodies.coat)} on a coat`)
+}
 // The hips of somebody who kneels sink to the floor, however high they are written.
 {
   const { pose } = libraryMotions().find(({ id }) => id === 'seiza-1').text, high = (y) => motionOf({ pose: { ...pose, hips: [0, y, 0] } }, grey).frames[0].at.get('hips').y
