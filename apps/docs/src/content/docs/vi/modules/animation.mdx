@@ -41,7 +41,7 @@ Studio tính từng động tác riêng cho cơ thể đang đứng trên sân, 
 
 ## Thêm động tác cho nhân vật
 
-Tệp động tác của dự án đi vào qua [Xưởng nhân vật](/docs/vi/modules/character-workshop): bước **Chạy thử** nhận tệp VRMA. Mọi nhân vật làm ở đó và mọi VRM đã lưu đều dùng được.
+Mọi nhân vật làm ở [Xưởng nhân vật](/docs/vi/modules/character-workshop) và mọi VRM đã lưu đều dùng được các tệp động tác của dự án, và cả động tác bạn có [trong một tệp](#mở-động-tác-từ-tệp).
 
 <Steps>
 
@@ -61,6 +61,30 @@ Khi động tác đang ở trên thanh, **Soi clip** có những gì chỉ thu�
 - **Tay cách thân**: tay buông cách thân bao xa, trong mọi động tác cơ bản. Studio đo theo quần áo; chỉnh lại nếu tay áo còn chạm.
 
 Bấm chuột phải lên một động tác trong danh sách cũng có các việc này, trừ phần tay.
+
+## Mở động tác từ tệp
+
+Tệp `.vrma`, `.fbx`, `.glb` hay `.gltf` có hình người đều dùng được, do chương trình nào làm cũng vậy. Studio tính lại động tác cho vừa nhân vật đang đứng trên sân.
+
+<Steps>
+
+1. Bấm **Thêm động tác**, rồi **Từ tệp trên máy này…**. Bạn cũng có thể thả tệp `.vrma` hoặc `.fbx` lên khung hình.
+
+2. Tệp có nhiều clip thì chọn một. Nó phát trên nhân vật.
+
+3. Bấm **Giữ**, rồi ghi ai làm, lấy từ đâu và giấy phép. Không biết thì để trống.
+
+</Steps>
+
+Động tác chỉ nằm trong dự án này. Hãy xem giấy phép trước khi dùng vào game: nhiều trang cho phát động tác trong game của bạn nhưng không cho chuyển tiếp tệp.
+
+| Studio báo | Cách làm |
+|---|---|
+| khung xương không phải của người | Tệp là con vật, máy móc hoặc model không có xương. Chọn tệp khác |
+| một phần của nó nằm ở tệp khác bên cạnh | Lưu thành một tệp `.glb` |
+| tệp không ghi khung xương đứng thế nào khi nghỉ | Xuất lại kèm lưới của nhân vật, hoặc xuất thành `.glb` |
+
+Nếu trong Blender hay Maya động tác mềm mà ở đây lại cứng, hãy xuất với một khóa ở mỗi frame.
 
 ## Đưa động tác cho nhân vật khác
 

@@ -41,7 +41,7 @@ A motion that does not suit a body says so in the list: **Not made for this body
 
 ## Give a character more motions
 
-The motion files of a project come in through the [Character workshop](/docs/modules/character-workshop): its step **Test run** takes a VRMA file. Every character made there and every saved VRM can have them.
+Every character made in the [Character workshop](/docs/modules/character-workshop) and every saved VRM can have the motion files of the project, and any motion you have [as a file](#open-a-motion-from-a-file).
 
 <Steps>
 
@@ -61,6 +61,30 @@ With the motion on the bar, **Clip inspector** has what belongs to this characte
 - **Arms off the body**: how far the arms hang from the body, in every base motion. The Studio measures it on the clothes; correct it where a sleeve still touches.
 
 A right click on a motion in the list has the same but for the arms.
+
+## Open a motion from a file
+
+A `.vrma`, `.fbx`, `.glb` or `.gltf` with a person in it works, whichever program made it. The Studio fits the motion to the character on the stage.
+
+<Steps>
+
+1. Press **Add a motion**, then **From a file on this computer…**. You can also drop a `.vrma` or `.fbx` on the picture.
+
+2. If the file has several clips, choose one. It plays on the character.
+
+3. Press **Keep**, and say who made it, where it is from and its licence. Leave empty what you do not know.
+
+</Steps>
+
+The motion stays in this project only. Look at the licence before you use it in a game: many sites let you play a motion in your game but not pass the file on.
+
+| It says | Do this |
+|---|---|
+| its skeleton is not a person's | The file has an animal, a machine or a model without bones. Choose another |
+| a part of it lies in another file beside it | Save it as one `.glb` |
+| it does not say how its skeleton rests | Export it again together with the character's mesh, or as `.glb` |
+
+If the motion moves softly in Blender or Maya but stiffly here, export it with a key on every frame.
 
 ## Give a motion to another character
 
