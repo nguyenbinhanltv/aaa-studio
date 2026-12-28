@@ -1,7 +1,7 @@
 // When the feet of a recorded motion stand. A file does not say it, and its feet slide, float and sink a little. A heel, a ball
 // or a tip that is near the floor and nearly still stands there.
 import * as T from "three";
-import { carry, placeOf, type Body, type Frame, type Spot } from "./body";
+import { carry, placeOf, type Body, type Carried, type Frame, type Spot } from "./body";
 import { runs } from "./curve";
 import { SIDES, type Side } from "./human";
 import type { Span } from "./keys";
@@ -35,8 +35,13 @@ function feetOf(body: Body, frames: readonly Frame[]) {
   return frames.map((frame) => {
     const carried = carry(body, frame),
       middle = (zone: Spot[]) => zone.reduce((sum, spot) => sum.add(placeOf(spot, carried, p)), new T.Vector3()).divideScalar(zone.length);
-    return { left: zones.left.map(middle), right: zones.right.map(middle) };
+    return { left: zones.left.map(middle), right: zones.right.map(middle), lies: { left: lies(carried, "left"), right: lies(carried, "right") } };
   });
+}
+/** A foot on its edge or on its instep lies there, as when somebody sits on the floor. Nobody stands on it. */
+function lies(carried: Carried, side: Side) {
+  const [, aside, , , , up] = carried.get(`${side}Foot`)!.elements;
+  return Math.abs(aside) > Math.sin(40 * T.MathUtils.DEG2RAD) || up < -0.3;
 }
 type Feet = ReturnType<typeof feetOf>;
 
@@ -78,7 +83,7 @@ export function stoodOf(body: Body, frames: readonly Frame[], loop: boolean, goe
     const zones = at(0)[side].map((_, zone) => zone),
       down = (i: number) => {
         const { high, fast } = stands ? GOES : COMES;
-        return (stands = zones.some((zone) => at(i)[side][zone].y - floor < high * k && creeps(side, zone, i) < fast * k));
+        return (stands = !at(i).lies[side] && zones.some((zone) => at(i)[side][zone].y - floor < high * k && creeps(side, zone, i) < fast * k));
       };
     // Of a loop three rounds: in the second one all begins as it goes on.
     const says = Array.from({ length: (loop ? 3 : 1) * n + 1 }, (_, i) => down(i)),

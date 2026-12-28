@@ -3,6 +3,7 @@ import * as T from "three";
 import type { Body, Frame } from "./body";
 import type { Motion } from "./clip";
 import { contactsOf, type Contacts } from "./contacts";
+import { downIn } from "./floor";
 import type { Human, Side } from "./human";
 import type { Span } from "./keys";
 import { framesOf, sample, spacing, type Seen } from "./sample";
@@ -21,6 +22,8 @@ export interface Recorded {
   aside?: number;
   /** When each foot stands. */
   stands: Record<Side, Span[]>;
+  /** When trunk or legs are on the floor, for a motion that goes down there. */
+  down?: Span[];
   /** What each hand lies on, and when both hold one thing. */
   rests: Contacts["rests"];
   hilts: Contacts["hilts"];
@@ -73,12 +76,13 @@ function heard({ body }: Source, seen: Frame[], duration: number, step: number, 
     { floor, belt, stands } = stoodOf(body, seen, loop !== null, goes, Math.max(1, step * FPS));
   lower(seen, floor, 1);
   const touched = contactsOf(body, seen),
+    down = downIn(body, seen),
     own = toldOf(body, seen, { stands, speed: belt.ahead, aside: belt.left, loop: loop !== null }, 0);
   lower(seen, 0, 1 / body.k);
-  return { frames: seen, loop: loop !== null, speed: belt.ahead / body.k, ...(belt.left && { aside: belt.left / body.k }), stands, ...touched, own, offset };
+  return { frames: seen, loop: loop !== null, speed: belt.ahead / body.k, ...(belt.left && { aside: belt.left / body.k }), stands, ...(down.length && { down }), ...touched, own, offset };
 }
 /** The same of a motion that is on a body already, by its own word: when its feet stand and what its hands touch. */
-export function recordingOf({ frames, loop, speed, aside, stands, rests }: Motion, body: Body): Recorded {
+export function recordingOf({ frames, loop, speed, aside, stands, rests, down }: Motion, body: Body): Recorded {
   const own = new Map([...new Set(frames)].map((frame) => [frame, { turn: new Map(frame.turn), at: new Map([...frame.at].map(([bone, at]) => [bone, at.clone()])) }])),
     seen = frames.map((frame) => own.get(frame)!),
     offset = offsetOf(body, seen);
@@ -86,7 +90,7 @@ export function recordingOf({ frames, loop, speed, aside, stands, rests }: Motio
   const { hilts } = contactsOf(body, seen),
     told = toldOf(body, seen, { stands, speed, aside, loop }, 0);
   lower(seen, 0, 1 / body.k);
-  return { frames: seen, loop, speed: speed / body.k, ...(aside && { aside: aside / body.k }), stands, rests, hilts, own: told, offset };
+  return { frames: seen, loop, speed: speed / body.k, ...(aside && { aside: aside / body.k }), stands, ...(down.length && { down }), rests, hilts, own: told, offset };
 }
 /** The skeleton as the motion has it, on a leg of the texts. Some files stretch their bones a little, or have other lengths in the
  *  clip than in the skin. */

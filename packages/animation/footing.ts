@@ -2,8 +2,9 @@
 // own sole, whatever that is, and the way its file let it slide is taken out. In between it goes as it was recorded, and leaves
 // and lands without a snap. The hips come down where a standing leg would not reach.
 import * as T from "three";
-import type { Body, Frame } from "./body";
-import { ease, larger, round, softly } from "./curve";
+import { carry, type Body, type Frame } from "./body";
+import { ease, larger, round, smoothly, softly } from "./curve";
+import { overFloor } from "./floor";
 import { SIDES, type Human, type Side } from "./human";
 import type { Span } from "./keys";
 import { bringTo, legOf, piecesOf, tangled } from "./limb";
@@ -45,12 +46,47 @@ export function putDown(recorded: Recorded, body: Body, own: readonly Frame[], o
   // A sole of a careless file hangs on the shin as well: where it is has to be seen on the leg as it then stands. And only on
   // legs that stand is it seen whether one is in the other.
   const passes = soleGives(body) ? 3 : 1;
+  let deep: number[] = [];
   for (let pass = 0, more = 3; pass < passes; pass++) {
     for (const foot of feet) foot.stand();
     const need = Array.from({ length: n }, (_, i) => Math.max(0, ...feet.map((foot) => foot.short(i, hips[i]))));
-    settle(round(need, recorded.loop, (list) => softly(list)));
+    deep = round(need, recorded.loop, (list) => softly(list));
+    settle(deep);
     if (pass === passes - 1 && more && spread(body, on, feet)) more--, pass--;
   }
+  // Knees and thighs are thicker or thinner here, and lie on the floor all the same.
+  if (recorded.down?.length)
+    for (let look = 0; look < 3; look++) {
+      const by = overDown(recorded.down, body, on);
+      settle((deep = deep.map((far, i) => far + by[i])));
+    }
+}
+/** Frames from one look at how the body lies on the floor to the next, and those over which it comes down to it, before it is there
+ *  and after. */
+const LOOK = 6,
+  COMES = 10,
+  LIES = 2;
+/** How far trunk and legs are over the floor in each frame that has them lie there, and less and less of it before and after. */
+function overDown(down: readonly Span[], body: Body, on: readonly Standing[]): number[] {
+  const n = on.length,
+    floor = standsAt(body),
+    out = new Array<number>(n).fill(0),
+    much = new Array<number>(n).fill(0);
+  for (const [from, to] of down) {
+    const last = Math.min(to, n - 1),
+      parts = Math.max(1, Math.ceil((last - from) / LOOK)),
+      frames = [...new Set(Array.from({ length: parts + 1 }, (_, s) => Math.round(from + ((last - from) * s) / parts)))],
+      over = frames.map((i) => {
+        for (const bone of body.at.keys()) on[i].place(bone);
+        return (overFloor(body, carry(body, on[i])) ?? floor) - floor;
+      }),
+      by = frames.length > 1 ? smoothly(frames, over) : () => over[0];
+    for (let i = Math.max(0, from - COMES); i <= Math.min(n - 1, last + COMES); i++) {
+      const share = 1 - ease(Math.max(from > 0 ? from + LIES - i : 0, last < n - 1 ? i - last + LIES : 0, 0) / (COMES + LIES));
+      if (share > much[i]) (much[i] = share), (out[i] = share * by(Math.max(from, Math.min(last, i))));
+    }
+  }
+  return out;
 }
 /** Wide shoes on short legs go wider: each foot gives way by half. False when none has to. */
 function spread(body: Body, on: readonly Standing[], feet: readonly Steps[]) {
