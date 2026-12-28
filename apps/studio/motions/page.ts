@@ -23,7 +23,7 @@ import baseSheet from "./cards/base.webp";
 import cards from "./cards/cards.json";
 import posesSheet from "./cards/poses.webp";
 import swordSheet from "./cards/sword.webp";
-import { canMove, foundBy, motionsOf, movesOf, SHELVES, standsIn, type Row } from "./given";
+import { canMove, countOf, entryOf, foundBy, motionsOf, movesOf, SHELVES, standsIn, type Row } from "./given";
 import "./poses";
 import { files, readShelf } from "./shelf";
 import { trial } from "./trying";
@@ -48,6 +48,8 @@ const HEAD = "m-0 text-xs font-semibold text-dim",
   NOTE = "m-0 text-xs text-dim",
   GROUP =
     "flex min-h-9 w-full flex-none cursor-pointer items-center justify-between gap-2 rounded-lg border-0 bg-transparent px-3 py-1 text-left font-sans text-sm text-dim hover:bg-hover hover:text-fg data-[within]:pl-6 aria-pressed:bg-tint aria-pressed:text-accent focus-visible:outline-2 focus-visible:outline-focus",
+  /** The moves of a set stand under it, and go up, down and out with it. */
+  OF_SET = "pl-4",
   OWN = "min-w-0 flex-1 cursor-pointer rounded-md border-0 bg-transparent px-1.5 py-1.5 text-left font-sans text-sm text-fg [overflow-wrap:anywhere] hover:bg-hover aria-[current=true]:text-accent focus-visible:outline-2 focus-visible:outline-focus";
 /** Where the page was left in this project, in this browser. */
 const LEFT = projectKey("motions");
@@ -62,7 +64,6 @@ const TITLES: Record<string, string> = {
   project: SHELVES.project,
   ...Object.fromEntries(LIBRARY.flatMap((shelf) => [[shelf, SHELVES[shelf]] as const, ...GROUPS[shelf].map((g) => [`${shelf}:${g.id}`, named(g.name)] as const)])),
 };
-const countOf = (r: Row) => (r.moveset ? t("{n} moves", { n: movesOf(r.moveset).length }) : "");
 const doesOf = (id: string) => ((tags as Record<string, string[]>)[id] ?? []).map((tag) => named(TAGS[tag as Tag]));
 /** How long one plays; a pose is held for as long as one likes. */
 const lengthOf = (r: Row) => ((cell) => (cell && r.entry && !("pose" in r.entry.is) ? measure(cell.frames / FPS, 2, "s") : ""))(cellOf(r));
@@ -87,7 +88,7 @@ export function motionPage(o: {
   browser: HTMLElement;
   inspector: HTMLElement;
   shown: Read<boolean>;
-  motions: Pick<MotionBench, "all" | "has" | "nameOf" | "seen" | "says" | "takes">;
+  motions: Pick<MotionBench, "all" | "has" | "nameOf" | "comesWith" | "noStand" | "seen" | "says" | "takes">;
   /** Who stands on the stage. */
   item(): { id: string; name: string };
   /** What plays there, while the stage shows. */
@@ -223,13 +224,15 @@ export function motionPage(o: {
   const facts = (r: Row) => {
     const dl = h("dl", { class: "vx-facts m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs" }),
       row = (name: string, says: Node | string | undefined, fact: string) => says && dl.append(h("dt", { class: "text-dim" }, name), h("dd", { class: "m-0 min-w-0 wrap-anywhere text-fg", data: { fact } }, says)),
-      { author, source, licence } = r.entry?.from ?? files.peek()?.find((m) => m.id === r.id)?.rights ?? {},
+      { author, source, licence } = (r.entry ?? (r.moveset && entryOf(r.moveset.stance)))?.from ?? files.peek()?.find((m) => m.id === r.id)?.rights ?? {},
       { dur, wrong, sword } = motions.says(r.id),
       held = r.entry && "pose" in r.entry.is;
     row(t("Length", "time"), held ? t("Held, with breath") : lengthOf(r) || (dur ? measure(dur, 2, "s") : ""), "length");
     row(t("Speed"), speedOf(r), "speed");
     row(t("It ends"), endsOf(r), "ends");
     row(t("What it does"), r.moveset ? t("Three attacks in a row") : doesOf(r.id).join(", "), "does");
+    // Once it is kept they stand in the list below.
+    row(t("Moves"), r.moveset && !motions.has(r.id) ? movesOf(r.moveset).map((id) => named(entryOf(id)!.name)).join(", ") : "", "moves");
     row(t("In the hand"), sword ? (sword === "grey" ? t("A grey sword") : t("Its own weapon")) : "", "sword");
     row(t("On this character"), wrong && t("Not made for this body: {why}", { why: wrong }), "wrong");
     row(t("Made by"), author, "author");
@@ -250,10 +253,11 @@ export function motionPage(o: {
       save = button({ variant: "outline", size: "sm", cmd: "clip.saveFile", args: r.id }, t("Save as a file"));
     pressed(useAs, stands);
     offWhy(useAs, !motions.takes() ? t("the character on the stage takes no motions") : !has && t("press Keep first: it is not in the character's list"));
+    if (r.moveset) offWhy(useAs, motions.noStand(r));
     offWhy(save, !tries && !(has && motions.takes()) && t("try it first"));
     chosen.replaceChildren(
       picture(r, `vx-thumb grid place-items-center overflow-hidden rounded-xl text-dim [&>svg]:size-6 ${cell ? "bg-(--st-picture) bg-no-repeat" : "bg-inset"} ${!cell || cell.wide < 2 ? "aspect-[2/3] w-44" : "aspect-[4/3] w-full"}`),
-      h("div", { class: "flex flex-col gap-1" }, h("h3", { class: "m-0 text-lg font-semibold text-fg wrap-anywhere" }, motions.nameOf(r)), h("p", { class: NOTE }, [SHELVES[r.shelf], TITLES[PLACE.get(r.id) ?? ""]].slice(0, PLACE.has(r.id) ? 2 : 1).join(" · "))),
+      h("div", { class: "flex flex-col gap-1" }, h("h3", { class: "m-0 text-lg font-semibold text-fg wrap-anywhere" }, motions.nameOf(r)), h("p", { class: NOTE }, [SHELVES[r.shelf], PLACE.has(r.id) ? TITLES[PLACE.get(r.id)!] : countOf(r)].filter(Boolean).join(" · "))),
       h("div", { class: "flex flex-wrap gap-2 [&>button]:w-auto" }, !plays && button({ size: "sm", cmd: "motions.try", args: { id: r.id, among: listed.map((x) => x.id) } }, t("Try it on the stage")), useAs, save),
       facts(r),
     );
@@ -276,11 +280,14 @@ export function motionPage(o: {
         "ul",
         { class: "m-0 flex list-none flex-col p-0" },
         list.map((r) => {
-          const says = motions.nameOf(r);
+          const says = motions.nameOf(r),
+            fixed = motions.comesWith(r),
+            it = button({ variant: "bare", cmd: "motions.try", args: { id: r.id, among: ids }, attrs: { class: OWN, title: fixed, "aria-current": o.plays.peek() === r.id ? "true" : undefined } }, says);
+          if (fixed) return h("li", { class: `flex items-center ${OF_SET}`, data: { own: r.id } }, it);
           return h(
             "li",
             { class: "flex items-center", data: { own: r.id } },
-            button({ variant: "bare", cmd: "motions.try", args: { id: r.id, among: ids }, attrs: { class: OWN, "aria-current": o.plays.peek() === r.id ? "true" : undefined } }, says),
+            it,
             tool("clip.up", r, "arrowUp", t("Move {name} up", { name: says }), !canMove(id, r.id, -1) && t("It is the first of its group")),
             tool("clip.down", r, "arrowDown", t("Move {name} down", { name: says }), !canMove(id, r.id, 1) && t("It is the last of its group")),
             tool("clip.takeOut", r, "trash", t("Take out {name}", { name: says })),

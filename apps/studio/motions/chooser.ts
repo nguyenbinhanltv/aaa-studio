@@ -12,7 +12,7 @@ import { commands } from "../ui/commands";
 import { icon } from "../ui/icons";
 import { effect, signal } from "../ui/store";
 import { measure } from "../ui/table";
-import { foundBy, SHELVES, type Row } from "./given";
+import { countOf, foundBy, SHELVES, type Row } from "./given";
 import { readShelf } from "./shelf";
 
 const ROW = "flex w-full cursor-pointer items-center justify-between gap-3 rounded-md border-0 bg-transparent px-1.5 py-1.5 text-left font-sans text-sm text-fg hover:bg-hover";
@@ -53,14 +53,17 @@ export function chooser(o: {
         all = o.rows().filter((r) => found(written(foundBy(r).join(" "))));
       let group: Row["shelf"] | "" = "";
       list.replaceChildren(
-        ...all.flatMap((r) => [
-          ...(r.shelf === group ? [] : [h("h3", { class: "m-0 px-1.5 pt-2 pb-1 text-xs font-semibold text-dim" }, SHELVES[(group = r.shelf)])]),
-          button(
-            { variant: "bare", onClick: () => (d.close(), o.pick(r.id)), attrs: { class: ROW, data: { motion: r.id } } },
-            h("span", { class: "min-w-0 [overflow-wrap:anywhere]" }, r.name),
-            ...(o.has(r.id) || r.long ? [h("span", { class: "flex-none text-xs text-dim" }, r.long ? measure(r.long, 2, "s") : t("In the list"))] : []),
-          ),
-        ]),
+        ...all.flatMap((r) => {
+          const says = r.long ? measure(r.long, 2, "s") : o.has(r.id) ? t("In the list") : countOf(r),
+            row = button(
+              { variant: "bare", onClick: () => (d.close(), o.pick(r.id)), attrs: { class: ROW, data: { motion: r.id } } },
+              h("span", { class: "min-w-0 [overflow-wrap:anywhere]" }, r.name),
+              ...(says ? [h("span", { class: "flex-none text-xs text-dim" }, says)] : []),
+            );
+          if (r.shelf === group) return [row];
+          group = r.shelf;
+          return [h("h3", { class: "m-0 px-1.5 pt-2 pb-1 text-xs font-semibold text-dim" }, SHELVES[group]), row];
+        }),
       );
       none.show(looking(), all.length);
       const files = o.rows().some((r) => r.shelf === "project");
