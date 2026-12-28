@@ -5,6 +5,7 @@ import type { Sound } from "../../../packages/project-api/audio";
 import { t } from "../lang";
 import { beginsAt, newId, startOf } from "../project/laid";
 import { onlyLook } from "../project/shared";
+import { beginsOn, comesWith } from "../project/starts";
 import { fpsOf, type Clip } from "../timeline";
 import { button, offWhy } from "../ui/button";
 import { commands } from "../ui/commands";
@@ -94,8 +95,9 @@ export function onClips(o: ClipHost & { shown: Read<boolean>; own(cleanup: () =>
       ...mine.map(([id, p]) => {
         const label = nameOf(p),
           where = t("{clip}, frame {n}", { clip: clipWords(p.clip), n: frameOf(p) });
-        const away = p.clip !== c?.name;
-        return laidRow({ id, label, title: `${label}: ${where}`, at: away ? where : t("frame {n}", { n: frameOf(p) }), away, chosen: id === chosen, cmd: "sfx.placed", out: "sfx.unplace", outSays: t("Take {label} off the clip", { label }) });
+        // One on a cut is there while a chain with the cut plays.
+        const away = !c || !beginsOn(c, p.clip, startOf(p, fpsOf(c)), fpsOf(c)).length;
+        return laidRow({ id, label, title: `${label}: ${where}`, at: !c || comesWith(c, p.clip) ? where : t("frame {n}", { n: frameOf(p) }), away, chosen: id === chosen, cmd: "sfx.placed", out: "sfx.unplace", outSays: t("Take {label} off the clip", { label }) });
       }),
     );
     if (held) (list.querySelector<HTMLElement>('[aria-pressed="true"]') ?? list.querySelector("button") ?? put).focus();

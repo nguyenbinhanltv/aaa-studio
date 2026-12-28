@@ -628,15 +628,18 @@ export function libraryPanel(ctx: LibraryCtx) {
       ...mine.map(([id, p]) => {
         const label = ctx.scene!.labelOf(p.effect),
           why = ctx.scene!.failed(id),
-          where = !p.clip ? t("every clip") : p.anchor === "clip" ? clipWords(p.clip) : t("{clip}, frame {n}", { clip: clipWords(p.clip), n: frameOf(p) }),
+          // One on a cut is there while a chain with the cut plays.
+          comes = ctx.scene!.comesOn(p),
+          on = comes || (p.clip && clipWords(p.clip)),
+          where = !on ? t("every clip") : p.anchor === "clip" ? on : t("{clip}, frame {n}", { clip: on, n: frameOf(p) }),
           // On the clip that plays, its frame says enough.
-          brief = p.clip && p.clip !== clip ? clipWords(p.clip) : p.clip && p.anchor !== "clip" ? t("frame {n}", { n: frameOf(p) }) : where;
+          brief = comes ? where : p.clip && p.clip !== clip ? clipWords(p.clip) : p.clip && p.anchor !== "clip" ? t("frame {n}", { n: frameOf(p) }) : where;
         return laidRow({
           id,
           label,
           title: why ?? `${label}: ${where}`,
           at: why ? t("not loaded") : brief,
-          away: !!p.clip && p.clip !== clip,
+          away: !!p.clip && p.clip !== clip && !comes,
           chosen: id === chosen,
           cmd: "lib.placed",
           out: "lib.unplace",

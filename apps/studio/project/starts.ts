@@ -9,7 +9,7 @@ export interface Begin {
   to: number;
 }
 /** What says which clip plays, how long it is and what it is put together from. */
-export type Plays = Pick<Clip, "name" | "dur" | "parts">;
+type Plays = Pick<Clip, "name" | "dur" | "parts">;
 
 /** The starts of what is laid on `clip` from `frame` on (no clip: on every one), in the order they come; none where it is not
  *  shown. Seconds are made whole frames first: a part does not hold the frame it ends at, and seconds never meet exactly. */

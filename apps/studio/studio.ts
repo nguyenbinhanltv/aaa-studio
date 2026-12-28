@@ -338,11 +338,9 @@ export function mount(session: ProjectSession) {
     laidSounds = placedSounds({
       audio: session.caps.audio,
       item: () => cast.item.id,
-      now: nowOf,
-      rate: () => measured.rate(),
-      fps: () => tl?.fps ?? 30,
+      playback: measured,
+      clip: () => tl?.current ?? null,
       on: () => sh.ws.peek() !== "arena" && sh.mainNow.peek() === null && !replay.fixed,
-      toast,
       own: session.own,
     });
   // The measuring tools of a clip or a move (apps/studio/mount/lab.ts).
