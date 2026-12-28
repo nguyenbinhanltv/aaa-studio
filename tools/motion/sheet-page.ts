@@ -190,7 +190,7 @@ function arrow(pen: CanvasRenderingContext2D, x: number, y: number, long: number
 function cards({ shelf, w, h, cols }: Pick<Asked, "shelf" | "w" | "h" | "cols">) {
   const who = stand("figure"),
     sheet = document.createElement("canvas"),
-    cells: Record<string, { at: [column: number, row: number]; wide: 1 | 2; text: string; frames?: number; speed?: number }> = {},
+    cells: Record<string, { at: [column: number, row: number]; wide: 1 | 2; text: string; frames?: number; speed?: number; aside?: number; way?: number[]; turns?: number }> = {},
     all = SHELVES[shelf].map((entry) => ({ entry, wide: ("pose" in entry.is ? 1 : 2) as 1 | 2 })).sort((a, b) => b.wide - a.wide),
     /** What a card shows of the room, metres. */
     HIGH = 2.2,
@@ -222,7 +222,9 @@ function cards({ shelf, w, h, cols }: Pick<Asked, "shelf" | "w" | "h" | "cols">)
       far = HIGH / (2 * Math.tan((camera.fov * Math.PI) / 360)),
       right = new T.Vector3(Math.cos(angle), 0, -Math.sin(angle));
     side = Math.sign(angle);
-    Object.assign(cells[entry.id], { frames: last, ...(motion.speed && { speed: +motion.speed.toFixed(2) }) });
+    const { speed, aside, way, turns } = motion,
+      ends = way?.at(-1)!.map((far) => +far.toFixed(2));
+    Object.assign(cells[entry.id], { frames: last, ...(speed && { speed: +speed.toFixed(2) }), ...(aside && { aside: +aside.toFixed(2) }), ...(ends?.some(Boolean) && { way: ends }), ...(turns && { turns }) });
     renderer.setSize(w * wide, h);
     camera.aspect = (w * wide) / h;
     camera.updateProjectionMatrix();

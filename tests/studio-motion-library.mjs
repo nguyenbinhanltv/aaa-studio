@@ -9,8 +9,9 @@
 //           written before Keep; Esc gives one back and brings the cards; in Animation it goes on. For the keeper, who takes no motion, the grey
 //           figure stands in, and Back returns to him and his clip
 //   keys    the same without the pointer: the keyboard goes from the card to Keep and back to the card
-//   list    what the tab says of a motion, a file's maker and licence among it; Use as, up, down and Take out in the character's list,
-//           each one step back with undo; a motion that is tried is saved as a file; a file that comes in gets its card
+//   list    what the tab says of a motion, which way it goes, where it ends, a file's maker and licence among it; Use as, up, down and
+//           Take out in the character's list, each one step back with undo; a motion that is tried is saved as a file; a file that comes in
+//           gets its card
 //   found   Ctrl+K finds a motion by what it does and opens it on the page; one the character has is there once, as its clip
 import './lib/harbour.mjs'
 import assert from 'node:assert/strict'
@@ -295,6 +296,16 @@ try {
     }
     await run(p, 'motions.grid')
     await cards(p)
+    // Which way one goes and where it ends, for those that have a card.
+    const cells = JSON.parse(readFileSync('apps/studio/motions/cards/cards.json', 'utf8')).base.cells
+    for (const [id, name, says] of [['back-1', 'speed', /^\d\.\d\d\sm\/s, đi lùi$/], ['side-left-1', 'speed', /^\d\.\d\d\sm\/s, sang trái$/], ['hop-1', 'ends', /^cách chỗ bắt đầu \d\.\d\d\sm về phía trước$/], ['sidestep-1', 'ends', / về bên trái$/], ['turn-left-1', 'ends', /^đã quay 90° sang trái$/]]) {
+      if (!cells[id]) continue
+      await run(p, 'motions.try', id)
+      await plays(p, id)
+      assert.match(await fact(p, name), says, id)
+      await p.click('[data-cmd="clip.back"]')
+      await cards(p)
+    }
     await p.click('#studio [data-group="project"]')
     same([await count(p), await card(p, file).locator('.has-atlas').count()], [1, 0], 'the file has its card, without a picture')
     await card(p, file).click()
