@@ -9,6 +9,7 @@ import { chooser } from "../motions/chooser";
 import { ARMS_MOST, armsOf, BASES, canMove, entryOf, give, motionsOf, move, ofFile, onGiven, POSES, setArms, SETS, standIn, standsIn, SWORDPLAY, takeOff, type Row } from "../motions/given";
 import { motionPassing } from "../motions/give";
 import { heldOf, isHeld, letGo } from "../motions/held";
+import { LAST, lastShows } from "../motions/last";
 import { opened, openFiles, picker, wasKept } from "../motions/opening";
 import { files, readShelf, shelve } from "../motions/shelf";
 import { savedSides, type Eye } from "../motions/sides";
@@ -29,6 +30,7 @@ import { measure } from "../ui/table";
 import { FIGURE_ITEM, STAGE_ITEM, type WorkspaceId } from "../workspaces";
 import type { Cast } from "./cast";
 import type { Item, Shell, Timeline } from "./parts";
+import type { Control } from "./take";
 
 export type MotionBench = ReturnType<typeof motionBench>;
 /** A planted foot may slide so far in a motion that is not of the library, mm. */
@@ -52,6 +54,8 @@ export function motionBench(o: {
   picture(): Promise<HTMLCanvasElement>;
   /** What was tried on the library's page is given back: its cards show again. */
   grid(): void;
+  /** Playing a set with keys and mouse (./take.ts). */
+  control: Pick<Control, "button" | "setOf">;
 }) {
   const { sh, host, cast } = o;
   /** Where a motion is tried. */
@@ -287,13 +291,14 @@ export function motionBench(o: {
     keepWord = h("span", {}, t("Keep")),
     keepIt = button({ size: "sm", cmd: "clip.keep", attrs: { title: t("Add it to the character's list") } }, icon("check"), keepWord),
     kept = h("span", { class: "flex items-center gap-1 px-2 text-xs text-dim [&[hidden]]:hidden", hidden: true, data: { hook: "trying-kept" } }, icon("check"), t("In the list")),
+    playIt = o.control.button(),
     backTo = button({ variant: "outline", size: "sm", cmd: "clip.back", attrs: { title: t("Give the clip before back (Esc)") } }, t("Back", "trying")),
     bar = h(
       "div",
       // The rig's bar has the same corner while something of it is on, and the camera's the other one.
       { class: "sh-rig pointer-events-auto absolute bottom-2 left-2 z-2 flex max-w-[calc(100%-300px)] flex-wrap items-center gap-1 rounded-[19px] border border-solid border-line bg-panel p-1 shadow-float [[data-ui=rig]:not([hidden])~&]:bottom-14", role: "group", "aria-label": t("Trying a motion"), hidden: true, data: { ui: "trying" } },
       h("div", { class: "flex min-w-0 flex-col px-2" }, said, feet),
-      h("div", { class: "flex gap-1" }, prev, next, backTo, keepIt, kept),
+      h("div", { class: "flex flex-wrap gap-1" }, prev, next, playIt, backTo, keepIt, kept),
       box,
     );
   sh.over(bar);
@@ -316,6 +321,7 @@ export function motionBench(o: {
     prev.disabled = !!waits || !canStep(-1);
     next.disabled = !!waits || !canStep(1);
     prev.hidden = next.hidden = !is || is.among.length < 2;
+    playIt.hidden = !is || !!waits || !o.control.setOf(is.row.id);
   });
   effect(() => {
     const [here, there] = slides().split("|").map(Number),
@@ -353,7 +359,10 @@ export function motionBench(o: {
     up = tool("clip.up", t("Move up")),
     down = tool("clip.down", t("Move down")),
     out = button({ variant: "outline", size: "sm", cmd: "clip.takeOut" }, icon("trash"), t("Take out")),
-    row = h("div", { class: "flex flex-wrap gap-2 [&>button]:w-auto" }, useAs, up, down, out);
+    row = h("div", { class: "flex flex-wrap gap-2 [&>button]:w-auto" }, useAs, up, down, out),
+    play = o.control.button(),
+    playRow = h("div", { class: "flex flex-wrap gap-2 [&>button]:w-auto [&[hidden]]:hidden" }, play),
+    lastSays = h("p", { class: "m-0 text-sm text-dim [&[hidden]]:hidden", data: { hook: "last-run" } }, t("It is kept until this page is closed. Save it as a file to keep it."));
   let measured = 0;
   const arms = numberField({
     label: t("Arms off the body"),
@@ -368,7 +377,7 @@ export function motionBench(o: {
     onInput: (v) => void fire("clip.arms", v),
     onCommit: () => history.seal(),
   });
-  const card = h("section", { class: "flex flex-col gap-2 pt-2", hidden: true, data: { ui: "clip-motion" } }, row, pass.row, arms.root);
+  const card = h("section", { class: "flex flex-col gap-2 pt-2", hidden: true, data: { ui: "clip-motion" } }, playRow, lastSays, row, pass.row, arms.root);
   const seen = computed(() => `${at()}|${rev()}|${trial()?.row.id ?? ""}|${files()?.length}`);
   effect(() => {
     void seen();
@@ -379,7 +388,11 @@ export function motionBench(o: {
     add.hidden = !who;
     offWhy(add, look);
     pass.row.hidden = !pass.draw();
-    card.hidden = !is && !r && pass.row.hidden;
+    const clip = o.tl()?.clip ?? undefined;
+    // While one is tried the bar over the picture has the button.
+    playRow.hidden = !who || !!trial.peek() || !o.control.setOf(clip);
+    lastSays.hidden = clip !== LAST;
+    card.hidden = !is && !r && pass.row.hidden && playRow.hidden;
     row.hidden = !r;
     arms.root.hidden = !is;
     if (is) {
@@ -562,6 +575,8 @@ export function motionBench(o: {
     takes: () => !!taker(),
     /** How long it is on who stands there, the first rule of the library it breaks on that body, and which sword is in its hand. */
     says: (id: string) => ((c, who) => ({ dur: c?.dur, wrong: c?.written?.wrong[0], sword: who && who.now().name === id ? who.sword() : null }))(pass.toSave(id), taker()),
+    /** The button that gives the keys to who stands there. */
+    control: o.control.button,
     /** One comes in to be tried. */
     coming: coming as Read<Row | null>,
     /** Under the search of the clip list. */
@@ -592,6 +607,7 @@ export function motionBench(o: {
         feet = on?.slides,
         key = `${cast.item.id}|${clip}|${!!taker()?.ready}|${on?.wrong[0] ?? ""}`;
       slides.set(feet ? `${feet.here}|${feet.there}` : "");
+      lastShows.set(clip === LAST);
       if (key !== at.peek()) at.set(key);
     },
   };

@@ -90,6 +90,7 @@ export const keyText = (text: string) => (MAC ? text.replaceAll("Ctrl+", "⌘").
 /** Where a key works, in words, for a command's scopes (apps/studio/ui/commands.ts). */
 export function scopeLabel(s: readonly Scope[]) {
   if (s.length === 1 && s[0] === "room") return t("while the Training room has control");
+  if (s.length === 1 && s[0] === "set") return t("while you take control of a character");
   const parts: string[] = [];
   if (s.includes("global")) parts.push(s.includes("text") ? t("everywhere, even while typing") : t("everywhere except while typing"));
   else {
@@ -97,7 +98,7 @@ export function scopeLabel(s: readonly Scope[]) {
     if (s.includes("list")) parts.push(t("in trees, lists and tab rows"));
     if (s.includes("text")) parts.push(t("even while typing"));
   }
-  if (s.includes("captured") && s.length > 1) parts.push(t("in the Training room too"));
+  if (s.includes("captured") && s.length > 1) parts.push(t("in the Training room and while you take control too"));
   return parts.join("; ");
 }
 

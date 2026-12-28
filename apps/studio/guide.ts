@@ -72,9 +72,9 @@ function rowsOf(list: CommandInfo[], who: Hands): Row[] {
   return rows;
 }
 
-/** `place`: the workspace on screen, whether it is the Phòng tập, who has the keys if not the page, and the fight's own keys
- *  (none for a project without one). */
-export function studioGuide(place: () => { label: string; room: boolean; who: Hands; fight: [key: string, what: string][] }) {
+/** `place`: the workspace on screen, whether it is the Phòng tập, who has the keys if not the page, the fight's own keys (none
+ *  for a project without one), and those of who plays a set of moves. */
+export function studioGuide(place: () => { label: string; room: boolean; who: Hands; fight: [key: string, what: string][]; set: readonly (readonly [key: string, what: string])[] }) {
   // Studio v2 L3b: a dialog of the kit (apps/studio/ui/dialog.ts): focus kept inside, Esc and a click beside it close
   // it, focus goes back to what had it. The content keeps the class `st-guide`.
   const sw = switchControl({ label: t("Turn off single-key shortcuts"), attrs: { data: { act: "single-keys" } } });
@@ -172,6 +172,7 @@ export function studioGuide(place: () => { label: string; room: boolean; who: Ha
     cols.replaceChildren(
       ...names.map((g) => section(g, rowsOf(groups.get(g)!, at.who), "keymap")),
       ...(at.fight.length ? [other(t("In the fight"), at.fight.map(([key, what]) => [key, what, false, at.room]))] : []),
+      other(t("While you take control of a character"), at.set.map(([key, what]) => [key, what, false, at.who === "set"])),
       ...OTHER.map(([g, rows]) => other(g, rows.map(([key, what, fight]) => [key, what, false, !at.who || (at.who === "room" && !!fight)]))),
     );
     find.value = asked = "";

@@ -2,6 +2,7 @@
 // note's place; taken out of apps/studio/studio.ts (U4.2).
 import { openToAgents, takeStage } from "../agent/state";
 import { t } from "../lang";
+import { inMove, LAST } from "../motions/last";
 import { gist, studioNotes, type Note } from "../notes";
 import { named } from "../pick";
 import type { ShellHost } from "../project/host";
@@ -69,19 +70,22 @@ export function noteHost(o: {
         return vfx.canvas() ?? host.canvas;
       },
       where() {
-        const c = tl.at(),
+        const at = tl.at(),
+          // Of the last run, which is gone with the page, the move that is seen.
+          last = at.name === LAST && tl.current ? inMove(tl.current, at.t ?? 0) : undefined,
+          c = last ? { name: last.clip, t: last.t } : at,
           // The clip's own rate (Studio v2 L5): the frame is counted at it and saved beside it.
-          fps = tl.clip === c.name ? tl.fps : 30,
+          fps = tl.clip === at.name ? tl.fps : 30,
           instead = o.instead(),
           tried = instead ? [] : o.tried();
         // The item is put away, its clip with it: the picture shows who stands there. Its id is the way back.
         const about = instead ? { itemName: t("Training room") + " · " + instead } : { itemName: cast.item.name + " · " + cast.item.sub, clip: c.name };
-        if (instead) c.t = undefined;
+        if (instead) (c as { t?: number }).t = undefined;
         return {
           item: cast.item.id,
           ...about,
           // As the lists write it, without the length some names carry ("Iai katana (9.9 s)").
-          clipName: !instead && tl.clip === c.name ? tl.current?.label?.replace(/\s*\([\d.,]+ s\)$/, "") : undefined,
+          clipName: !instead && tl.clip === at.name ? (last ?? { name: tl.current?.label }).name?.replace(/\s*\([\d.,]+ s\)$/, "") : undefined,
           t: c.t !== undefined ? +c.t.toFixed(3) : undefined,
           frame: c.t !== undefined ? Math.round(c.t * fps) : undefined,
           fps: c.t !== undefined ? fps : undefined,

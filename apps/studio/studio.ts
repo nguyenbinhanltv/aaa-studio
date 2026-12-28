@@ -87,6 +87,7 @@ import { stageModes } from "./mount/stagemode";
 import { staging } from "./mount/staging";
 import { startUp } from "./mount/startup";
 import { stateHost } from "./mount/statehost";
+import { TAKE_KEYS, takeControl } from "./mount/take";
 import { targets } from "./mount/targets";
 import { cameraBar, topBar } from "./mount/topbar";
 import { undoScope } from "./mount/undo";
@@ -189,15 +190,14 @@ export function mount(session: ProjectSession) {
     // replay supplies its own unscaled step.
     const avatarRate = host.rate();
     const wall = !replay.fixed && avatarRate > 0 ? raw / avatarRate : raw;
-    cast.tick(raw, wall, avatarRate);
+    control.each(wall), cast.tick(raw, wall, avatarRate);
     laidSounds?.tick();
     // Xưởng nhân vật (round A6): the VRM of steps 5-7 runs on wall time; the workshop sets the fight's rate to 0.
     workshopSpot.tick();
     floor(!room.on() && measured.travels() ? measured.root(floorAt) : null);
     insp?.tick(replay.fixed ? raw : undefined);
-    // An item put away in the Phòng tập keeps its clip, its move and its place until it is back.
-    motions.each();
-    if (!room.on() || room.api.captured) tl?.frame();
+    // An item put away in the Phòng tập keeps its clip, its move and its place until it is back, and one that is played what it did before.
+    if (hands.who !== "set") motions.each(), (!room.on() || room.api.captured) && tl?.frame();
     lanes?.frame();
     ref?.frame();
     if (tl && tl.speed !== shownSpeed) {
@@ -221,7 +221,7 @@ export function mount(session: ProjectSession) {
 
   // ---- Guide and keys -------------------------------------------------------
   const skills = import.meta.env.DEV && effects?.videos ? skillViewer((r) => (cam.giveBack(), host.rate(r)), effects.videos) : null;
-  const guide = studioGuide(() => ({ label: workspace(sh.ws.peek()).label, room: sh.ws.peek() === "arena", who: hands.who, fight: room.fightKeys() }));
+  const guide = studioGuide(() => ({ label: workspace(sh.ws.peek()).label, room: sh.ws.peek() === "arena", who: hands.who, fight: room.fightKeys(), set: TAKE_KEYS }));
   // The guide's button, the Studio's own, in the top bar's corner beside what the project's page brings there.
   const helpButton =
     (document.getElementById("help") as HTMLButtonElement | null) ??
@@ -350,8 +350,9 @@ export function mount(session: ProjectSession) {
   const { motion, shader, measure } = labTools({ panes, host, cast, stage, cam, stands, playback: measured, moves, shell, tl: () => tl, vfx: () => vfx, ref: () => ref, setArena, inCharacter, hush });
   // Undo, redo, notes, the way into the fight, the Cảnh and Âm lượng layers, the status bar (apps/studio/mount/topbar.ts).
   const { tbar, noteButton } = topBar({ sh, camera, scene, audio, hints, practice: !!practice });
-  // The motions of a character of the project: trying, keeping, their order (apps/studio/mount/motions.ts).
-  const motions = motionBench({ sh, host, cast, playback: measured, onStage, tl: () => tl, setWorkspace, pick: (it) => pick(it), hush, cam, stage, picture: () => qa.frame(true), grid: () => motionPages.grid() });
+  // The motions of a character of the project: playing a set with keys and mouse, trying, keeping, their order (apps/studio/mount/motions.ts).
+  const control = takeControl({ sh, host, cast, cam, tl: () => tl, motions: () => motions, elsewhere: () => inWorkshop() || !!vfx?.onRow(), setWorkspace, pick: (it) => pick(it) });
+  const motions = motionBench({ control, sh, host, cast, playback: measured, onStage, tl: () => tl, setWorkspace, pick: (it) => pick(it), hush, cam, stage, picture: () => qa.frame(true), grid: () => motionPages.grid() });
   const motionPages = motionWorkspace({ sh, motions, item: () => cast.item, clip: () => tl?.clip ?? null }); // Thư viện động tác (apps/studio/mount/motionpage.ts)
   // Hoạt ảnh: the clip inspector, the timeline and its lanes (apps/studio/mount/clipbar.ts).
   ({ insp, tl, lanes } = clipBar({ sh, panes, host, cast, book, playback: measured, motion, giveBack, bones: () => rig.bones(), list: anim, transport: tbar, effects: effectRows(() => placed), library: access.has("library"), sounds: laidSounds?.rows, motions }));
@@ -362,7 +363,7 @@ export function mount(session: ProjectSession) {
   themeCommands();
   // Studio v2 L1: the one key table (apps/studio/ui/keymap.ts). M presses the speaker button.
   // Outside the Phòng tập the fight's keys (E Q F R Shift, WASD, T I X B 4 V Tab, 1 2) do nothing (G5).
-  keymap({ lists: ".st-tree, .st-clips, .st-fxlist, .sfx-list, .av-list, .st-notes", dialog: () => guide.shown || notes.writing, modal: () => !!skills?.open, says: (why) => void toast(why), first: (e) => dragKey(e) || agentKey(e) || !!ref?.key(e), shell });
+  keymap({ lists: ".st-tree, .st-clips, .st-fxlist, .sfx-list, .av-list, .st-notes", dialog: () => guide.shown || notes.writing, modal: () => !!skills?.open, says: (why) => void toast(why), first: (e) => dragKey(e) || agentKey(e) || control.stops(e) || !!ref?.key(e), shell });
   // The commands every page has (apps/studio/mount/commands.ts): sound, undo, the guide, Esc, the fight's keys, R.
   session.own(commands.add(...pageCommands({ sh, guide, notes: () => notes, tree, moves, tl, room: room.keys })));
   ref = studioRefVideo(refPane, shell, {
@@ -458,6 +459,7 @@ export function mount(session: ProjectSession) {
     ...rows.commands,
     ...library.commands,
     ...motions.commands,
+    ...control.commands,
     ...motionPages.commands,
     { id: "skill.show", title: t("My skills (when run on this machine)"), group: "VFX", enabled: () => !!skills, run: (id) => skills?.show(id as string | undefined) },
     ...modes.commands,

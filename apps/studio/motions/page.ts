@@ -11,7 +11,7 @@ import type { MotionBench } from "../mount/motions";
 import { projectKey } from "../project/storage";
 import { emptyState } from "../ui/bits";
 import { button, offWhy } from "../ui/button";
-import { commands, fire } from "../ui/commands";
+import { bind, commands, fire } from "../ui/commands";
 import { h } from "../ui/dom";
 import { pressed, searchField } from "../ui/field";
 import { finds, written } from "../ui/find";
@@ -88,7 +88,7 @@ export function motionPage(o: {
   browser: HTMLElement;
   inspector: HTMLElement;
   shown: Read<boolean>;
-  motions: Pick<MotionBench, "all" | "has" | "nameOf" | "comesWith" | "noStand" | "seen" | "says" | "takes">;
+  motions: Pick<MotionBench, "all" | "has" | "nameOf" | "comesWith" | "noStand" | "seen" | "says" | "takes" | "control">;
   /** Who stands on the stage. */
   item(): { id: string; name: string };
   /** What plays there, while the stage shows. */
@@ -240,6 +240,8 @@ export function motionPage(o: {
     row(t("Licence"), licence, "licence");
     return dl;
   };
+  /** One button for as long as the page is there, put into each new row: it says itself whether it can be pressed. */
+  const play = motions.control();
   function drawChosen() {
     const r = rows.find((x) => x.id === picked);
     if (!r) return chosen.replaceChildren(emptyState({ icon: icon("footprints"), say: t("Press a card, and the character on the stage does the motion. Nothing is kept until you press Keep.") }));
@@ -255,10 +257,12 @@ export function motionPage(o: {
     offWhy(useAs, !motions.takes() ? t("the character on the stage takes no motions") : !has && t("press Keep first: it is not in the character's list"));
     if (r.moveset) offWhy(useAs, motions.noStand(r));
     offWhy(save, !tries && !(has && motions.takes()) && t("try it first"));
+    play.hidden = !r.moveset;
+    bind(play, "control.take", r.id);
     chosen.replaceChildren(
       picture(r, `vx-thumb grid place-items-center overflow-hidden rounded-xl text-dim [&>svg]:size-6 ${cell ? "bg-(--st-picture) bg-no-repeat" : "bg-inset"} ${!cell || cell.wide < 2 ? "aspect-[2/3] w-44" : "aspect-[4/3] w-full"}`),
       h("div", { class: "flex flex-col gap-1" }, h("h3", { class: "m-0 text-lg font-semibold text-fg wrap-anywhere" }, motions.nameOf(r)), h("p", { class: NOTE }, [SHELVES[r.shelf], PLACE.has(r.id) ? TITLES[PLACE.get(r.id)!] : countOf(r)].filter(Boolean).join(" · "))),
-      h("div", { class: "flex flex-wrap gap-2 [&>button]:w-auto" }, !plays && button({ size: "sm", cmd: "motions.try", args: { id: r.id, among: listed.map((x) => x.id) } }, t("Try it on the stage")), useAs, save),
+      h("div", { class: "flex flex-wrap gap-2 [&>button]:w-auto" }, !plays && button({ size: "sm", cmd: "motions.try", args: { id: r.id, among: listed.map((x) => x.id) } }, t("Try it on the stage")), play, useAs, save),
       facts(r),
     );
   }
@@ -305,7 +309,7 @@ export function motionPage(o: {
       place = line ? [...own.querySelectorAll("li")].indexOf(line) : -1;
     drawChosen();
     drawOwn();
-    if (!cmd || at!.isConnected) return;
+    if (!cmd || document.activeElement === at) return;
     const lines = [...own.querySelectorAll("li")],
       same = [...o.inspector.querySelectorAll<HTMLButtonElement>(`[data-cmd="${cmd}"]`)].find((b) => b.closest("li")?.dataset.own === line?.dataset.own),
       row = same?.closest("li") ?? (line ? lines[Math.min(place, lines.length - 1)] : undefined),

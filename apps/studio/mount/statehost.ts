@@ -11,6 +11,7 @@ import { studioState, type StudioState } from "../state";
 import { toast } from "../toast";
 import { report } from "../ui/errors";
 import { workspaceOf, type WorkspaceId } from "../workspaces";
+import { inMove, LAST } from "../motions/last";
 import type { Before } from "../motions/trying";
 import type { Cast } from "./cast";
 import type { Camera, Controls, HiddenParts, Item, Player, Replay, Rig, Shader, Shell, Skill, Stage, Timeline } from "./parts";
@@ -19,7 +20,7 @@ export function stateHost(o: {
   sh: Pick<Shell, "ws" | "seen" | "tabs">;
   cam: Pick<Camera, "state" | "shot" | "setShot" | "restore" | "cut">;
   stage: Pick<Stage, "key">;
-  tl: Pick<Timeline, "at" | "clip" | "speed" | "loop" | "still" | "fps" | "stopped" | "pick" | "seek" | "stop" | "setSpeed" | "setLoop" | "setStill">;
+  tl: Pick<Timeline, "current" | "at" | "clip" | "speed" | "loop" | "still" | "fps" | "stopped" | "pick" | "seek" | "stop" | "setSpeed" | "setLoop" | "setStill">;
   vfx: Pick<Player, "state" | "restore" | "api">;
   skill: Pick<Skill, "sync">;
   shader: Pick<Shader, "heldValues" | "holdValues" | "missed">;
@@ -75,7 +76,10 @@ export function stateHost(o: {
       n = tl.at(),
       c = cam.state(),
       before = shown ? null : o.before(),
-      clip = (!move && (before ?? tl).clip) || undefined;
+      // The last run is gone with the page: a note means the move that is seen, a link names no clip.
+      last = tl.clip === LAST,
+      seen = last && shown && tl.current && n.name === LAST ? inMove(tl.current, n.t ?? 0) : undefined,
+      clip = (!move && (before ?? (last ? seen : tl))?.clip) || undefined;
     const s: StudioState = {
       v: 2,
       ws: sh.ws.peek(),
@@ -98,6 +102,9 @@ export function stateHost(o: {
       s.clip = clip;
       if (before) {
         if (before.t !== undefined) Object.assign(s, { t: +before.t.toFixed(4), fps: before.fps, ...(before.run && { run: true }) });
+      } else if (seen) {
+        s.t = +seen.t.toFixed(4);
+        s.fps = tl.fps;
       } else if (n.name === clip && n.t !== undefined) {
         s.t = +n.t.toFixed(4);
         s.fps = tl.fps;

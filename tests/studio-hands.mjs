@@ -41,7 +41,7 @@ try {
     await window.__studio.ready
     window.__studio.tl.pick('HBR_H1')
     window.__studio.tl.seek(0.5)
-    const [{ hands }, { commands }] = await Promise.all([import('/apps/studio/arenas/hands.ts'), import('/apps/studio/ui/commands.ts')])
+    const { hands } = await import('/apps/studio/arenas/hands.ts')
     const bar = Object.assign(document.createElement('div'), { className: 'st-hands', textContent: 'plays' })
     const test = (window.test = {
       hands, bar, log: [], keys: [],
@@ -59,7 +59,6 @@ try {
       },
       ws: () => document.querySelector('#studio').dataset.ws,
     })
-    commands.add({ id: 'test.leave', title: 'Leave', group: 'Test', keys: ['Escape'], scope: 'set', enabled: () => hands.who === 'set', run: () => hands.leave() })
     hands.on(() => test.log.push('now ' + hands.who))
     addEventListener('keydown', (e) => hands.who && test.keys.push(e.code))
   })
@@ -109,12 +108,14 @@ try {
   assert.match(await v(() => window.__studio.agent({ does: 'open', args: { item: 'crane' }, by: 'Codex' }).then(String, (e) => e.message)), /The user is playing a moveset in this window/)
   await page.click('#help')
   const works = await v(() => [...document.querySelectorAll('[data-dialog="guide"] dt')].filter((d) => d.checkVisibility()).map((d) => d.dataset.key))
-  assert.deepEqual(works.sort(), ['Ctrl+S', 'Esc', 'M'], 'the guide on what works')
+  // Beside the page's own three those of who plays, the mouse too (apps/studio/mount/take.ts).
+  const pages = ['Ctrl+S', 'Esc', 'M'], plays = ['W A S D', 'Shift', 'Chuột trái', 'Chuột phải', 'Q', 'E', 'Space', 'Chuột hoặc ← →']
+  assert.deepEqual(works.sort(), [...pages, ...plays].sort(), 'the guide on what works')
   await page.keyboard.press('Escape')
   assert.equal((await now()).who, 'set', 'Esc closed the guide, and left')
   await v(() => window.__studio.tl.seek(0.5))
   assert.equal(await v(() => window.__studio.practice.captured || performance.getEntriesByType('resource').some((r) => /arenas\/practice\.ts/.test(r.name))), false, 'the Training room was opened')
-  say(`taken: ${pressed.length} keys go to who plays, ${works.join(', ')} are the page's`)
+  say(`taken: ${pressed.length} keys go to who plays, ${pages.join(', ')} are the page's`)
 
   // ---- leave ----
   await v(() => (dispatchEvent(new Event('blur')), document.dispatchEvent(new Event('visibilitychange'))))
