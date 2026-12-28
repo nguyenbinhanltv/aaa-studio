@@ -47,7 +47,7 @@ The user works in Vietnamese. This page records what is true now: standing decis
 
 - **In `main`:** ML1a, ML1b, ML2 to ML8, ML10 and ML12. A character has 45 base motions by itself and takes 40 poses, files, and motions of other characters; the grey figure stands in on an empty stage. The page **Motion library** (Alt+8) shows all of them as cards; a press tries one on.
 - **The one-handed sword** (ML10) is a set of ten moves. One press keeps it on a character, its chain plays as one clip, and effects and sounds laid on a cut play in the chain.
-- **Written, on its way to `main`:** ML9, the pose you miss. An agent writes a pose or a motion as text, looks at it on the grey figure and gives it to a character; it also gives a pose or a set of the library, and a file. A picture can stand beside the clip as its reference. **Not begun:** ML11, keys and mouse.
+- **Written, on its way to `main`:** ML9, the pose you miss. An agent writes a pose or a motion [as text](../studio/agents/poses.md), also one with a sword in the hand, looks at it on the grey figure and gives it to a character; it also gives a pose or a set of the library, and a file. A picture can stand beside the clip as its reference. **Not begun:** ML11, keys and mouse.
 - **What no check sees in a written motion:** a hand that stops short of its place, and an arm that is not where the picture has it. The rule of `poses.md` for an arm from a picture does not hold for a straight arm, or for a hand low at the hips in wide clothes. The agent has to look.
 - **The look of the sword set** has the user's yes (2026-12-29, on its film): the ten moves stay as they are. A second set is a round of its own and is not approved yet.
 

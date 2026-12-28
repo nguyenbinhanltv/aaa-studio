@@ -25,7 +25,7 @@ Whether an arm goes wrong anywhere in a character's clips. Use it when the user 
 
 ## A motion written as text
 
-Those of [`give_motion`](poses.md) (`own-…`), and of the library what you name in `clips`, are read by the library's rules too, on this body. `ruled` names those that were read. `rules` lists what is wrong, the worst first (`says`, `much` against `limit`, `frame`, `side`): a foot that slides, hangs or sinks, a body off its seat, a hand off what it rests on or in the clothes, a leg in the other, a jerk, an end that misses its beginning. Look there, for a foot with `camera: "feet"`, and correct the text. `unread`: nobody could look. `unruled`: there was no time, so name them alone. **No rule sees** a hand that stops short, or a pose that is not the one meant.
+Those of [`give_motion`](poses.md) (`own-…`), and of the library what you name in `clips`, are read by the library's rules too, on this body. A set of moves is named by its own id: each of its moves is read, and `move` says which one breaks a rule. `ruled` names those that were read. `rules` lists what is wrong, the worst first (`says`, `much` against `limit`, `frame`, `side`): a foot that slides, hangs or sinks, a body off its seat, a hand off what it rests on or in the clothes, a leg in the other, a jerk, an end that misses its beginning, a blade in the body or under the floor. Look there, for a foot with `camera: "feet"`, and correct the text. `unread`: nobody could look. `unruled`: there was no time, so name them alone. **No rule sees** a hand that stops short, or a pose that is not the one meant.
 
 ## Without the tools
 
