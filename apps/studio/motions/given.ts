@@ -20,6 +20,8 @@ interface Given extends OnItem {
   /** A file's name as it was kept, for when the shelf cannot be read. The record there goes before it. */
   name?: string;
   as?: Use;
+  /** A move that came with a set and is written down only for what it is used as: once it is no more, it is not either. */
+  used?: true;
   order: number;
 }
 /** How far the arms of a character hang from its body, in centimetres, corrected by hand. */
@@ -64,8 +66,8 @@ const store = laid<Given | Fit>("motionGiven", (p) => {
     file = text(p.file, 200),
     set = text(p.set, 200);
   if (+!!motion + +!!file + +!!set !== 1 || !within(p.order, -1e9, 1e9)) return null;
-  const { as, name, ...rest } = p;
-  return { ...rest, item, order: p.order, ...(motion ? { motion } : file ? { file } : { set }), ...(text(name, 200) && { name: text(name, 200) }), ...(USES.includes(as) && { as: as as Use }) };
+  const { as, name, used, ...rest } = p;
+  return { ...rest, item, order: p.order, ...(motion ? { motion } : file ? { file } : { set }), ...(text(name, 200) && { name: text(name, 200) }), ...(USES.includes(as) && { as: as as Use }), ...(used === true && { used }) };
 });
 const change = laidSteps(store);
 export const onGiven = store.on;
@@ -158,11 +160,14 @@ export const takeOff = (item: string, id: string, step: Step) => change([[keyOf(
 
 /** The character stands in this motion from now on, and in no other. */
 export function standIn(item: string, row: Row, step: Step) {
-  const others = saidOf(item).filter((p) => p.as === "stand" && idOf(p) !== row.id),
+  const come = new Set(motionsOf(item).flatMap((r) => (r.set ? [r.id] : []))),
+    others = saidOf(item).filter((p) => p.as === "stand" && idOf(p) !== row.id),
     { as: _, ...bare } = asSaid(item, row),
-    mine: Given = row.id === usual("stand") ? bare : { ...bare, as: "stand" };
+    fresh = come.has(row.id) && !said(item, row.id),
+    mine: Given = row.id === usual("stand") ? bare : { ...bare, ...(fresh && { used: true }), as: "stand" };
   change(
-    [...others.map(({ as: _, ...p }) => [keyOf(item, idOf(p)), worth(idOf(p), p)] as const), [keyOf(item, row.id), worth(row.id, mine)]],
+    // One that has outlived its set stands in the list by itself, and stays there.
+    [...others.map(({ as: _, used, ...p }) => [keyOf(item, idOf(p)), used && come.has(idOf(p)) ? null : worth(idOf(p), p)] as const), [keyOf(item, row.id), worth(row.id, mine)]],
     step,
   );
 }
