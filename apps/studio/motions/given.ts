@@ -42,6 +42,8 @@ export interface Row {
   /** The text that it is solved from, of the library or of the project; else it is a file of the project, or one that is only opened
    *  (./opening.ts). */
   entry?: Entry;
+  /** Whose text that is, of one written for the project: under one id two characters may have two versions of it. */
+  of?: string;
   /** How long it is, in seconds, where only the file it came in says so. */
   long?: number;
 }
@@ -112,7 +114,7 @@ function sourceOf(from: unknown): Source {
     word = (v: unknown) => text(v, 1000) ?? "";
   return { author: word(author), source: word(source), licence: word(licence), ...(word(seen) && { seen: word(seen) }) };
 }
-const ofText = (id: string, p: Given): Row => ({ id, shelf: "project", name: p.name ?? id, order: p.order, entry: entryOf(id, p) });
+const ofText = (id: string, p: Given): Row => ({ id, shelf: "project", name: p.name ?? id, order: p.order, entry: entryOf(id, p), of: p.item });
 /** Every motion written for the project, once: as the item has it, else as the grey figure has it, on which agents write, else as
  *  whoever comes first. */
 export function ownOnes(item: string): Row[] {
@@ -120,8 +122,13 @@ export function ownOnes(item: string): Row[] {
     first = (id: string) => all.find((x) => x.id === id && x.item === item) ?? all.find((x) => x.id === id && x.item === FIGURE_ITEM) ?? all.find((x) => x.id === id)!;
   return [...new Set(all.map(({ id }) => id))].map((id) => ofText(id, first(id).p));
 }
-/** A row that was read a while ago, as it is written now: an agent corrects a text while somebody tries it. */
-export const asNow = (item: string, row: Row): Row => (isOwn(row.id) ? (ownOnes(item).find(({ id }) => id === row.id) ?? row) : row);
+/** A row that was read a while ago, as it is written now, for the item or for whom it was taken from: an agent corrects a text while
+ *  somebody tries it. */
+export function asNow(item: string, row: Row): Row {
+  if (!isOwn(row.id)) return row;
+  const p = said(item, row.id) ?? said(row.of ?? item, row.id);
+  return p ? ofText(row.id, p) : row;
+}
 /** What every character has by itself. */
 export const BASES: readonly Row[] = BASE.map(ofLibrary("base")).sort(inOrder);
 /** The poses, which a character has once they were given to it. They come later (./poses.ts). */

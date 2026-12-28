@@ -673,6 +673,8 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
         });
       return [...of("base"), ...own, ...of("poses"), ...of("project")];
     },
+    /** What the row of a motion would say here that is neither in the list nor tried. */
+    saysOf: (r: Listed) => (mixer ? clipOf(r) : undefined),
     /** One that it tries, which the list leaves out. */
     hidden(name: string): Clip | undefined {
       const r = more?.tried();
