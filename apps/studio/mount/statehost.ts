@@ -11,6 +11,7 @@ import { studioState, type StudioState } from "../state";
 import { toast } from "../toast";
 import { report } from "../ui/errors";
 import { workspaceOf, type WorkspaceId } from "../workspaces";
+import type { Before } from "../motions/trying";
 import type { Cast } from "./cast";
 import type { Camera, Controls, HiddenParts, Item, Player, Replay, Rig, Shader, Shell, Skill, Stage, Timeline } from "./parts";
 
@@ -38,6 +39,8 @@ export function stateHost(o: {
   bring(it: Item, url?: string): Promise<void>;
   /** The Phòng tập has the controls: the address stays as it was. */
   captured(): boolean;
+  /** While a motion is only tried (apps/studio/mount/motions.ts), what was on the bar before it. */
+  before(): Before | null;
   moves: {
     find(id: unknown): Fx | undefined;
     /** Play a move once, the fight loaded first, unless it is `late` by then; false: it was. */
@@ -64,13 +67,15 @@ export function stateHost(o: {
   // The link fields bloom and q, from the project's controls that carry them; their defaults without one.
   const qualityOf = () => String(ctl.read("q") ?? "auto");
   const bloomOn = () => ctl.read("bloom") !== false;
-  function read(): StudioState {
+  /** `shown`: also a motion that is only tried, as a note on the picture means it. */
+  function read(shown = false): StudioState {
     const v = vfx.state() ?? null,
       mine = `game:${cast.item.id}:`,
       move = v?.src.startsWith(mine) ? v.src.slice(mine.length) : null,
       n = tl.at(),
       c = cam.state(),
-      clip = !move && tl.clip ? tl.clip : undefined;
+      before = shown ? null : o.before(),
+      clip = (!move && (before ?? tl).clip) || undefined;
     const s: StudioState = {
       v: 2,
       ws: sh.ws.peek(),
@@ -91,7 +96,9 @@ export function stateHost(o: {
     };
     if (clip) {
       s.clip = clip;
-      if (n.name === clip && n.t !== undefined) {
+      if (before) {
+        if (before.t !== undefined) Object.assign(s, { t: +before.t.toFixed(4), fps: before.fps, ...(before.run && { run: true }) });
+      } else if (n.name === clip && n.t !== undefined) {
         s.t = +n.t.toFixed(4);
         s.fps = tl.fps;
         if (!tl.stopped) s.run = true;
@@ -218,7 +225,12 @@ export function stateHost(o: {
         if (!s.src) return s.room ? vfx.api.open(s.room.id, s.room.state) : true;
         return vfx.restore({ src: s.src, frame: null, outcome: s.outcome ?? "hit", cancelAt: s.cancelAt ?? 0, off: s.layers ?? [], room: s.room ? { id: s.room.id, state: s.room.state ?? null } : null });
       },
-      clip(s) {
+      async clip(s, stop) {
+        const late = since(stop),
+          on = cast.own();
+        // A file of the project comes after the character that has it.
+        if (s.clip && on && "settled" in on) await on.settled(s.clip);
+        if (late()) return "late";
         if (!s.clip || !tl.pick(s.clip)) return false;
         if (s.t !== undefined) {
           tl.seek(s.t);
@@ -257,7 +269,7 @@ export function stateHost(o: {
     },
   });
   /** The state now, with the setting the user is at: for a link they copy, and for a note. */
-  const here = (): StudioState => ({ ...read(), row: go.rowNow() });
+  const here = (shown = false): StudioState => ({ ...read(shown), row: go.rowNow() });
   /** The address of a state (now by default) to the clipboard; said in a message either way. */
   async function copyLink(s: StudioState = here()) {
     const url = stateApi.link(s);

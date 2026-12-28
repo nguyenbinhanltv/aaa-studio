@@ -206,11 +206,14 @@ q node tests/studio-vfx-hosts.mjs "$HARBOUR" # U4.3: the VFX player's two hosts,
 run node tests/project-extensions.mjs # a tool's part of a project's document, kept with and without the tool
 q node tests/project-storage.mjs "$HARBOUR" # P6: browser data keyed by project, old data adopted once by the package that claims it
 run node tests/motion-gate.mjs # ML1a: every motion of the library on five bodies made in code, a broken example of each rule, and the numbers kept beside the shelf
+run node tests/motion-transfer.mjs # ML4, ML5: recorded motion of ten kinds of skeletons on five bodies, a motion as a file there and back, broken files refused
 run node tests/project-rebase.mjs # U4.5: two windows' edits of one project joined field by field, and what counts as another view
 q node tests/studio-agent.mjs "$HARBOUR" # AX6: a window the user opened to agents: the switch, Esc, silence, the marks of every command
 q node tests/studio-agent-camera.mjs "$HARBOUR" # HU6: an agent's pictures from four sides, from the spot of an earlier one and at a note's place; hands and feet on four kinds of skeleton; the user's camera is given back
 q node tests/studio-ask.mjs "$HARBOUR" # AX9: Ask an agent: the text for each kind of place in both languages, a private model's id alone, the window by the keys
 q node tests/studio-faults.mjs "$HARBOUR" # MC1, MC2: the motion check, on a figure whose arms go wrong where the test says: the stage as it was, since last time, meant, VRM, Mixamo and VRoid names, agents
+q node tests/studio-base-motions.mjs "$HARBOUR" # ML1b: the base motions on workshop characters and saved VRMs: planted feet read on the page, the row that does not suit a body, the same eyes in a film and a picture, effects over a new version
+q node tests/studio-motions.mjs "$HARBOUR" # ML3: a motion tried on a character, kept, moved, taken out, the way to stand, the arms; two windows, a new version, a file that is gone, a full store
 q node tests/clip-versions.mjs "$HARBOUR" # CP3: a clip as it was, over or beside the one it is: one clock, what differs, notes, a file, a VRM
 q node tests/project-windows.mjs "$HARBOUR" # U4.5: closing with unsaved work, the notice in a second window, the question about one field changed twice
 q node tests/studio-save.mjs "$HARBOUR" # HU7: the mark for what is not saved, Ctrl+S wherever one is, and a saved model that comes out as it went in

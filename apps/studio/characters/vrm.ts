@@ -7,10 +7,11 @@
 // Studio's look below.)
 import { SaidError, t } from "../lang";
 import type * as T from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { VRMLoaderPlugin, VRMUtils, type VRM } from "@pixiv/three-vrm";
 import { VRMAnimationLoaderPlugin, VRMLookAtQuaternionProxy, createVRMAnimationClip, type VRMAnimation } from "@pixiv/three-vrm-animation";
+import { inspectPreviewGLTF } from "../../../packages/avatar/preview-gltf.mjs";
 import { fileColours, isStudio, LOOK } from "./model";
 
 /** A glTF loader that reads VRM files (packed ones too: the levels of pipelines/avatar/lod.mjs) and VRMA motions. */
@@ -54,12 +55,23 @@ export async function loadVrm(source: string | ArrayBuffer, o: VrmOptions = {}):
   return vrm;
 }
 
+const animationIn = ({ userData }: GLTF) => (userData.vrmAnimations as VRMAnimation[] | undefined)?.[0];
 /** The VRM animation of a VRMA file (its URL); throws when it holds none. */
 export async function loadVrma(url: string, loader: GLTFLoader = vrmLoader()): Promise<VRMAnimation> {
-  const anim = ((await loader.loadAsync(url)).userData.vrmAnimations as VRMAnimation[] | undefined)?.[0];
+  const anim = animationIn(await loader.loadAsync(url));
   if (!anim) throw new SaidError(t("{pop}: it has no VRM animation.", { pop: url.split("/").pop() ?? "" }));
   return anim;
 }
+/** The same of its bytes, which somebody brought: a file that points outside itself is refused before anything is asked for. */
+export async function readVrma(bytes: ArrayBuffer): Promise<VRMAnimation> {
+  const file = await Promise.resolve()
+      .then(() => (inspectPreviewGLTF(bytes, "vrma"), vrmLoader().parseAsync(bytes, "")))
+      .catch((e) => console.warn("VRMA:", e)),
+    anim = file && animationIn(file);
+  if (!anim) throw new SaidError(t("its file cannot be read as a motion"));
+  return anim;
+}
+export type { VRMAnimation };
 
 /** A motion bound to this VRM's bones, ready for an AnimationMixer. */
 export const vrmaClip = (anim: VRMAnimation, vrm: VRM): T.AnimationClip => createVRMAnimationClip(anim, vrm);

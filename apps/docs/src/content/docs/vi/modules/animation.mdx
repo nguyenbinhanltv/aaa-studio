@@ -31,11 +31,86 @@ Cạnh nút phát có tốc độ (1x, 0.5x, 0.25x), **Lặp** và **Tại chỗ
 
 Số frame tính theo tốc độ riêng của clip: frame 30 của clip 60 fps nằm ở nửa giây. Bấm vào ô số frame để gõ số.
 
+## Động tác cơ bản
+
+Nhân vật làm ở [Xưởng nhân vật](/docs/vi/modules/character-workshop) và VRM đã lưu ở **Tài nguyên** biết đứng, đi, chạy, nhảy, ngồi, vẫy tay và cúi chào dù không có clip riêng. Mười bốn động tác đứng đầu danh sách, và nhân vật mở ra ở **Đứng yên**. Khi nhân vật ngồi, một chiếc ghế trơn hiện ra bên dưới, cao vừa với chân của nó.
+
+Studio tính từng động tác riêng cho cơ thể đang đứng trên sân, nên chân dài hay chân ngắn đều bám đất. Hai vạch mảnh dưới thanh phát cho thấy lúc nào mỗi bàn chân đứng yên: vạch liền là chân trái, vạch đứt là chân phải.
+
+Động tác không hợp với một cơ thể thì ghi ngay trong danh sách: **Không hợp cơ thể này**, kèm điều sai và số đo. Nó vẫn phát được. Động tác mà bộ xương không mang nổi thì không chọn được.
+
+## Thêm động tác cho nhân vật
+
+Mọi nhân vật làm ở [Xưởng nhân vật](/docs/vi/modules/character-workshop) và mọi VRM đã lưu đều dùng được các tệp động tác của dự án, và cả động tác bạn có [trong một tệp](#mở-động-tác-từ-tệp).
+
+<Steps>
+
+1. Bấm **Thêm động tác**, dưới ô tìm của danh sách clip.
+
+2. Bấm một động tác. Nó phát trên nhân vật và chưa lưu gì. **Trước** và **Sau** đi qua các tệp của dự án.
+
+3. Bấm **Giữ** để đưa nó vào danh sách của nhân vật, hoặc **Trả lại** để về clip lúc trước.
+
+</Steps>
+
+Khi động tác đang ở trên thanh, **Soi clip** có những gì chỉ thuộc về nhân vật này:
+
+- **Dùng làm dáng đứng**: nhân vật mở ra bằng động tác này, ở mọi trang. Bấm lần nữa để về dáng đứng thường.
+- **Lên** và **Xuống**: chỗ của nó trong danh sách.
+- **Bỏ ra**: nó rời danh sách. Tệp vẫn ở trong dự án, còn hiệu ứng và âm đặt trên nó trở lại cùng với nó.
+- **Tay cách thân**: tay buông cách thân bao xa, trong mọi động tác cơ bản. Studio đo theo quần áo; chỉnh lại nếu tay áo còn chạm.
+
+Bấm chuột phải lên một động tác trong danh sách cũng có các việc này, trừ phần tay.
+
+## Mở động tác từ tệp
+
+Tệp `.vrma`, `.fbx`, `.glb` hay `.gltf` có hình người đều dùng được, do chương trình nào làm cũng vậy. Studio tính lại động tác cho vừa nhân vật đang đứng trên sân.
+
+<Steps>
+
+1. Bấm **Thêm động tác**, rồi **Từ tệp trên máy này…**. Bạn cũng có thể thả tệp `.vrma` hoặc `.fbx` lên khung hình.
+
+2. Tệp có nhiều clip thì chọn một. Nó phát trên nhân vật.
+
+3. Bấm **Giữ**, rồi ghi ai làm, lấy từ đâu và giấy phép. Không biết thì để trống.
+
+</Steps>
+
+Động tác chỉ nằm trong dự án này. Hãy xem giấy phép trước khi dùng vào game: nhiều trang cho phát động tác trong game của bạn nhưng không cho chuyển tiếp tệp.
+
+| Studio báo | Cách làm |
+|---|---|
+| khung xương không phải của người | Tệp là con vật, máy móc hoặc model không có xương. Chọn tệp khác |
+| một phần của nó nằm ở tệp khác bên cạnh | Lưu thành một tệp `.glb` |
+| tệp không ghi khung xương đứng thế nào khi nghỉ | Xuất lại kèm lưới của nhân vật, hoặc xuất thành `.glb` |
+
+Nếu trong Blender hay Maya động tác mềm mà ở đây lại cứng, hãy xuất với một khóa ở mỗi frame.
+
+## Đưa động tác cho nhân vật khác
+
+Động tác của một nhân vật có thể sang nhân vật khác có khung xương người: nhân vật làm ở xưởng, hoặc VRM đã lưu.
+
+<Steps>
+
+1. Phát clip, rồi bấm **Đưa cho nhân vật khác…** trong **Soi clip**.
+
+2. Chọn nhân vật nhận. Nhân vật đó lên khung và thử động tác.
+
+3. Đọc thanh trên hình. Thanh nói chân trượt bao nhiêu ở đây và ở bản gốc.
+
+4. Bấm **Giữ**, hoặc **Trả lại** để về nhân vật đầu.
+
+</Steps>
+
+Thân người và ngón tay đi theo. Vũ khí, hiệu ứng và âm ở lại với nhân vật đầu, nên trong chiêu kiếm bàn tay không cầm gì.
+
+**Lưu thành tệp** ghi động tác thành tệp VRMA, chương trình khác cũng mở được. Trong tệp có nguồn của động tác và nó được dùng tới đâu.
+
 ## Đọc dòng thời gian
 
 **Dòng thời gian** có một làn cho mỗi loại mốc: **Trúng đòn**, **Vung**, **Hit-stop**, **Hủy đòn**, **Cắt máy**, **Nhịp**, **Ghi chú**. Bấm một mốc để tới đó. Bảng dưới các làn liệt kê mọi mốc kèm frame và giây.
 
-Mốc do dự án khai báo, không nằm trong tệp model. Model bạn tự thêm sẽ báo "Clip này không có mốc nào."; ghi chú của bạn vẫn có làn riêng.
+Mốc do dự án khai báo, không nằm trong tệp model. Clip của model bạn tự thêm sẽ báo "Clip này không có mốc nào."; ghi chú của bạn vẫn có làn riêng.
 
 Dưới các làn, mỗi hiệu ứng và mỗi âm đã đặt lên clip này có một hàng riêng, với một thanh bắt đầu từ frame của nó. Kéo thanh, hoặc dời từng frame bằng phím mũi tên. Bấm Esc trước khi thả thì thanh về chỗ cũ. **Đặt hiệu ứng ở đây** và **Đặt âm thanh ở đây** giữ frame đó lại và mở thư viện để bạn chọn.
 
@@ -125,21 +200,22 @@ Video có sân khấu và các hiệu ứng, không có nút, ghi chú hay khung
 
 ## Thử clip của tệp khác
 
-**Gắn clip khác**, trong **Soi clip**, phát clip của một mục khác, hoặc của một tệp `.glb` hay `.gltf`, trên nhân vật đang đứng trên sân. Phải trùng ít nhất 90 % tên xương và trùng xương gốc. Studio không retarget giữa hai bộ xương khác nhau.
+**Gắn clip khác**, trong **Soi clip**, phát clip của một mục khác, hoặc của một tệp `.glb` hay `.gltf`, trên nhân vật đang đứng trên sân. Phải trùng ít nhất 90 % tên xương và trùng xương gốc. Nút này không chỉnh động tác cho bộ xương khác; [Đưa cho nhân vật khác](#đưa-động-tác-cho-nhân-vật-khác) thì có.
 
 ## Những gì được lưu
 
 | Lưu trong dự án | Lưu trong trình duyệt này | Mất khi đóng trang |
 |---|---|---|
-| Ghi chú, video đã giữ cùng clip, hiệu ứng và âm đặt trên clip, những chỗ đánh dấu **Cố ý** | Độ lệch và FPS của video chưa giữ, theo tên tệp; 10 bản mới nhất của mỗi clip; lần soát lỗi gần nhất | Video chưa giữ, bản quay chưa lưu, clip đã gắn, dấu xương, các bảng đo |
+| Ghi chú, video đã giữ cùng clip, động tác đã thêm cho nhân vật cùng thứ tự, dáng đứng và khoảng tay của nó, hiệu ứng và âm đặt trên clip, những chỗ đánh dấu **Cố ý** | Độ lệch và FPS của video chưa giữ, theo tên tệp; 10 bản mới nhất của mỗi clip; lần soát lỗi gần nhất | Video chưa giữ, bản quay chưa lưu, động tác chỉ mới thử, clip đã gắn, dấu xương, các bảng đo |
 
 ## Khi có gì không ổn
 
 | Bạn thấy | Lý do | Cách xử lý |
 |---|---|---|
 | Phím không có tác dụng | Con trỏ đang ở một ô nhập hoặc danh sách | Bấm vào hình |
-| VRM mở từ máy không có clip | Tệp VRM không chứa chuyển động | Lưu nó ở **Tài nguyên**: nó có dáng đi mẫu |
+| VRM mở từ máy không có clip | Tệp VRM không chứa chuyển động | Lưu nó ở **Tài nguyên**: nó có các [động tác cơ bản](#động-tác-cơ-bản) |
 | **Đo clip này** bị tắt | Mục không có bàn chân, chưa có clip trên thanh, hoặc clip trên thanh dài thêm khi chạy | Trỏ vào nút để biết lý do nào. Chọn một nhân vật có clip, hoặc gắn một clip cho nó |
+| **Thiếu động tác này** dưới một tên | Tệp của nó đã bị bỏ khỏi dự án, hoặc không đọc được | Tải lại trang, hoặc bấm **Bỏ ra** ở dưới tên đó. Các động tác khác vẫn phát |
 | Clip không gắn được | Quá ít tên xương trùng nhau | Xuất lại trên cùng bộ xương |
 | **Quay video** bị tắt | Chưa có clip trên thanh, đang mở trận đấu hoặc phòng thử, hoặc trình duyệt không tạo được H.264 | Trỏ vào nút để biết lý do nào. Chrome và Edge quay được |
 | Video lệch dần | **FPS của video** sai | Sửa lại, rồi **Khớp frame này** lần nữa |

@@ -60,7 +60,9 @@ export function paletteRows(o: {
   offer("practice.opponent", () => o.opponents.map(([args, label]) => ({ args, label })));
   offer("practice.hud", choicesOf([[true, t("Fight HUD: shown")], [false, t("Fight HUD: hidden")]]));
   offer("play.speed", choicesOf([[1, "1x"], [0.5, "½"], [0.25, "¼"]]));
-  offer("clip.play", () => (weaponOf() ? [] : localOn() ? local.clips() : own() ? own()!.clips() : isBoss() ? (host.boss?.clips ?? []) : host.clips()).filter((c) => !c.written?.dead).map((c) => ({ args: c.name, label: (c.written && c.label) || c.name })));
+  /** Its motions have ids for names, and names of their own. */
+  const named = () => ((s) => !!s && "takes" in s && s.takes)(own());
+  offer("clip.play", () => (weaponOf() ? [] : localOn() ? local.clips() : own() ? own()!.clips() : isBoss() ? (host.boss?.clips ?? []) : host.clips()).filter((c) => !c.written?.dead).map((c) => ({ args: c.name, label: (named() && c.label) || c.name })));
   finder({
     // The avatar's moves with their effects, as the Kỹ năng VFX's list has them.
     sources: () => (avatarOn() && AVATAR ? o.sources() : []).map((s) => ({ id: s.id, name: s.name, of: AVATAR!.name })),

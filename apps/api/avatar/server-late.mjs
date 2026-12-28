@@ -18,7 +18,7 @@ import {randomBytes} from 'node:crypto';
 import {ensure} from '../db.ts';
 import {read} from '../form.ts';
 import {openJson} from '../json.ts';
-import {MotionChange,NewMotion,WhichMotions} from '../motions.ts';
+import {MotionChange,NewMotion,oneLine,WhichMotions,withOwn} from '../motions.ts';
 import {checkMaker,UNSAID} from '../rights.ts';
 import {cleanName} from './store/characters.mjs';
 import {dataRoot} from './store/paths.mjs';
@@ -95,11 +95,9 @@ export async function lateDetail(p,id,c){
 /* ---------- motions (app-wide) ---------- */
 /** A record as it is answered, with the address of its file. */
 const motionOf=({id,name,createdAt,sha256,rights,takenOut})=>({id,name,url:`${apiBase()}/motions/${id}.vrma`,createdAt,sha256,rights,takenOut});
-/** What somebody said of a file, each on one line, as a name: the server's tables keep no zero byte. How far it may go is the
- *  owner's to say, as of a model (../shared.ts). */
+/** What somebody said of a file. How far it may go is the owner's to say, as of a model (../shared.ts). */
 function rightsOf(said){
- const rights={...UNSAID};
- for(const [k,v] of Object.entries(said))rights[k]=v.replace(/[\x00-\x1f\x7f]/g,' ').trim();
+ const rights={...UNSAID,...oneLine(said)};
  ensure(!byMember()||rights.scope==='private','OWNER_ONLY');
  checkMaker(rights);
  return rights;
@@ -110,14 +108,16 @@ export function checkVRMA(bytes){
  if(b.length<28||b.readUInt32LE(0)!==0x46546c67||b.readUInt32LE(16)!==0x4e4f534a)throw new ApiError('bad_request','VRMA（VRM アニメーション）のファイルを選んでください。');
  let json;try{json=openJson(b.subarray(20,20+b.readUInt32LE(12)));}catch{throw new ApiError('bad_request','VRMA のファイルを読み取れません。');}
  if(!json.extensions?.VRMC_vrm_animation)throw new ApiError('bad_request','VRM アニメーション（VRMC_vrm_animation）を含むファイルを選んでください。');
+ // A page that opens the file asks for nothing outside it (../uploads.ts says the same of a model).
+ for(const group of [json.buffers,json.images])if(group!==undefined&&!(Array.isArray(group)&&group.every(e=>!e?.uri)))throw new ApiError('bad_request','VRMA のファイルを読み取れません。');
  return json;
 }
 async function addMotion(shelf,file,name,rights){
  const head=await firstOf(file,28);
  if(head.length>=20&&head.readUInt32LE(12)>STATE_LIMIT)throw new ApiError('bad_request','VRMA のファイルを読み取れません。');
- checkVRMA(head.length<20?head:await firstOf(file,Math.max(28,20+head.readUInt32LE(12))));
+ const is=checkVRMA(head.length<20?head:await firstOf(file,Math.max(28,20+head.readUInt32LE(12))));
  const id='m_'+randomBytes(5).toString('hex'),clean=String(name||'').replace(/\.vrma$/i,'').replace(/[\x00-\x1f]/g,'').trim().slice(0,80)||id;
- return shelf.alone(()=>shelf.addMotion({id,name:clean,createdAt:new Date().toISOString(),rights},file));
+ return shelf.alone(()=>shelf.addMotion({id,name:clean,createdAt:new Date().toISOString(),rights:withOwn(rights,is)},file));
 }
 /** /api/motions */
 async function serveMotions(req,res,shelf){

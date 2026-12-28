@@ -31,11 +31,86 @@ Beside the play button are the speed (1x, 0.5x, 0.25x), **Loop** and **In place*
 
 Frame numbers follow the clip's own rate: frame 30 of a 60 fps clip is at half a second. Click the frame readout to type a number.
 
+## Base motions
+
+A character from the [Character workshop](/docs/modules/character-workshop) and a VRM saved in **Assets** stand, walk, run, jump, sit, wave and bow without a clip of their own. Fourteen motions lead their list, and the character opens in **Stand**. Under one that sits stands a plain seat, as high as its legs need it.
+
+The Studio works each motion out for the body on the stage, so the feet hold the ground on long legs and on short ones. Two thin lines under the bar show when each foot stands: the full one is the left foot, the dashed one the right.
+
+A motion that does not suit a body says so in the list: **Not made for this body**, with what is wrong and how much. It still plays. One that the bones cannot carry is off.
+
+## Give a character more motions
+
+Every character made in the [Character workshop](/docs/modules/character-workshop) and every saved VRM can have the motion files of the project, and any motion you have [as a file](#open-a-motion-from-a-file).
+
+<Steps>
+
+1. Press **Add a motion**, under the search of the clip list.
+
+2. Press a motion. It plays on the character, and nothing is kept yet. **Previous** and **Next** go through the files of the project.
+
+3. Press **Keep** to put it in the character's list, or **Back** for the clip you had.
+
+</Steps>
+
+With the motion on the bar, **Clip inspector** has what belongs to this character alone:
+
+- **Use as the way to stand**: the character opens in it, on every page. Press it again for the usual one.
+- **Move up** and **Move down**: its place in the list.
+- **Take out**: it leaves the list. The file stays in the project, and the effects and sounds on it come back with it.
+- **Arms off the body**: how far the arms hang from the body, in every base motion. The Studio measures it on the clothes; correct it where a sleeve still touches.
+
+A right click on a motion in the list has the same but for the arms.
+
+## Open a motion from a file
+
+A `.vrma`, `.fbx`, `.glb` or `.gltf` with a person in it works, whichever program made it. The Studio fits the motion to the character on the stage.
+
+<Steps>
+
+1. Press **Add a motion**, then **From a file on this computer…**. You can also drop a `.vrma` or `.fbx` on the picture.
+
+2. If the file has several clips, choose one. It plays on the character.
+
+3. Press **Keep**, and say who made it, where it is from and its licence. Leave empty what you do not know.
+
+</Steps>
+
+The motion stays in this project only. Look at the licence before you use it in a game: many sites let you play a motion in your game but not pass the file on.
+
+| It says | Do this |
+|---|---|
+| its skeleton is not a person's | The file has an animal, a machine or a model without bones. Choose another |
+| a part of it lies in another file beside it | Save it as one `.glb` |
+| it does not say how its skeleton rests | Export it again together with the character's mesh, or as `.glb` |
+
+If the motion moves softly in Blender or Maya but stiffly here, export it with a key on every frame.
+
+## Give a motion to another character
+
+A motion of one character can go to another one that has a person's skeleton: a character from the workshop, or a saved VRM.
+
+<Steps>
+
+1. Play the clip, then press **Give to another character…** in **Clip inspector**.
+
+2. Choose who gets it. That character comes on the stage and tries it.
+
+3. Read the bar over the picture. It says how far a foot slides here and in the original.
+
+4. Press **Keep**, or **Back** to return to the first character.
+
+</Steps>
+
+Body and fingers come over. The weapon, the effects and the sounds stay with the first character, so the hand is empty in a sword move.
+
+**Save as a file** writes the motion as a VRMA file, which other programs open too. The file says where the motion is from and what it may be used for.
+
 ## Read the timeline
 
 **Timeline** has one lane for each kind of mark: **Hit**, **Swing**, **Hit-stop**, **Cancel**, **Camera cut**, **Beat**, **Note**. Click a mark to go to it. The table under the lanes lists them all with frame and second.
 
-The marks come from the project, not from the file. A model you added yourself says "This clip has no marks."; your notes still get a lane.
+The marks come from the project, not from the file. A clip of a model you added yourself says "This clip has no marks."; your notes still get a lane.
 
 Under the lanes, each effect and each sound placed on this clip has a row of its own, with a bar from the frame it begins at. Drag the bar, or move it by one frame with the arrow keys. Esc before you let go puts it back. **Put an effect here** and **Put a sound here** hold the frame and open the library to choose from.
 
@@ -125,21 +200,22 @@ The video shows the stage with its effects, without buttons, notes or skeleton. 
 
 ## Try a clip from another file
 
-**Attach another clip**, in **Clip inspector**, plays the clip of another item, or of a `.glb` or `.gltf` file, on the character on stage. At least 90 % of the bone names and the root bone must match. The Studio does not retarget between different skeletons.
+**Attach another clip**, in **Clip inspector**, plays the clip of another item, or of a `.glb` or `.gltf` file, on the character on stage. At least 90 % of the bone names and the root bone must match. It does not fit the motion to another skeleton: [Give to another character](#give-a-motion-to-another-character) does.
 
 ## What is saved
 
 | Kept in the project | Kept in this browser | Gone when the page closes |
 |---|---|---|
-| Notes, a video you keep with a clip, the effects and sounds on clips, the places marked **Meant** | The offset and FPS of a video you did not keep, by file name; the newest 10 versions of each clip; the last check for faults | A video you did not keep, a recording you did not save, an attached clip, traces, measured tables |
+| Notes, a video you keep with a clip, the motions given to a character with their order, its way to stand and its arms, the effects and sounds on clips, the places marked **Meant** | The offset and FPS of a video you did not keep, by file name; the newest 10 versions of each clip; the last check for faults | A video you did not keep, a recording you did not save, a motion you only tried, an attached clip, traces, measured tables |
 
 ## When something is wrong
 
 | You see | Reason | Do |
 |---|---|---|
 | The keys do nothing | The focus is in a field or a list | Click the picture |
-| No clips for a VRM from your computer | A VRM file holds no motion | Save it in **Assets**: it gets a sample walk |
+| No clips for a VRM from your computer | A VRM file holds no motion | Save it in **Assets**: it gets the [base motions](#base-motions) |
 | **Measure this clip** is off | The item has no feet, no clip is on the bar, or the clip there grows as it is played | Point at the button: it says which. Choose a character with clips, or attach one to it |
+| **This motion is missing** under a name | Its file was taken out of the project, or could not be read | Reload the page, or press **Take out** under it. The other motions play |
 | The clip is not attached | Too few bone names match | Export it on the same skeleton |
 | **Record video** is off | No clip on the bar, a fight or an effect's room is open, or the browser cannot make H.264 | Point at the button: it says which. Chrome and Edge can record |
 | The video drifts | Wrong **Video FPS** | Correct it, then **Match this frame** again |

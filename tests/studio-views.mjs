@@ -225,6 +225,15 @@ try {
     const r = await shown()
     return (await page.screenshot({ clip: { x: r.x + 60, y: r.y + 60, width: r.width - 120, height: r.height - 160 } })).toString('base64')
   }
+  /** Same picture. A pixel on an edge may come out one step beside from one drawing to the next. */
+  const alike = async (a, b) => a === b || page.evaluate(async (two) => {
+    const [x, y] = await Promise.all(two.map(async (png) => {
+      const is = await createImageBitmap(await (await fetch('data:image/png;base64,' + png)).blob()), on = new OffscreenCanvas(is.width, is.height).getContext('2d')
+      on.drawImage(is, 0, 0)
+      return on.getImageData(0, 0, is.width, is.height).data
+    }))
+    return x.length === y.length && x.every((v, i) => Math.abs(v - y[i]) <= 1)
+  }, [a, b])
   /** The picture at rest: from 0.4 m the last hundredth of a millimetre still colours an edge. */
   async function rest() {
     for (let i = 0, was = ''; i < 40; i++) {
@@ -245,7 +254,7 @@ try {
       await drag(0, 0, { shift: false, button: 'middle' })
       await page.waitForTimeout(400)
       const pressed = await still()
-      assert(pressed.every((x, i) => Math.abs(x - was[i]) < 1e-5) && await pixels() === before, `${what}${far}: pressing changes the picture`)
+      assert(pressed.every((x, i) => Math.abs(x - was[i]) < 1e-5) && await alike(await pixels(), before), `${what}${far}: pressing changes the picture`)
       for (const [dx, dy, how] of [[200, 0, {}], [0, -200, {}], [-120, 160, { shift: false, button: 'middle' }]]) {
         const a = await still()
         await drag(dx, dy, how)

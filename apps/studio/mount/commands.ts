@@ -68,14 +68,15 @@ export function pageCommands(o: {
         // Between two calls of an agent too: while the window is open to it, Esc on the bare stage closes the window to it.
         else if (closeToAgents("stopped")) return;
         // Nothing floating: the focus goes back to the stage. Already there, an effect tried on it gives way to the grid of
-        // Thư viện VFX (mount/library.ts says when). In Xưởng nhân vật an image open large is the stage: it gives way to all
-        // the images.
+        // Thư viện VFX (mount/library.ts says when), and in Hoạt ảnh a motion that is only tried to the clip before. In Xưởng
+        // nhân vật an image open large is the stage: it gives way to all the images.
         else {
           const at = document.activeElement as HTMLElement | null;
           if (at && at !== document.body && at.tagName !== "CANVAS" && at.dataset.hook !== "avatar-art") release(at);
           else {
             release();
-            void commands.run(sh.ws.peek() === "charakuru" ? "avatar.imageBack" : "lib.grid", "Escape");
+            const ws = sh.ws.peek();
+            void commands.run(ws === "charakuru" ? "avatar.imageBack" : ws === "animation" ? "clip.back" : "lib.grid", "Escape");
           }
         }
       },

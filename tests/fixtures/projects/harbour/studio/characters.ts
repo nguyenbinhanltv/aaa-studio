@@ -22,7 +22,11 @@ function boathook() {
   hook.position.set(0.05, 1.18, 0)
   tip.position.y = 1.27
   for (const mesh of [pole, hook, tip]) mesh.castShadow = true
-  it.add(pole, hook, tip)
+  // As a blade lies, so that a motion of the keeper's can say how it is held (Clip.blade): it runs along -z.
+  const edge = new T.Object3D()
+  edge.name = 'boathook_edge'
+  edge.rotation.x = Math.PI / 2
+  it.add(pole, hook, tip, edge)
   return it
 }
 export const WEAPONS: EquipmentModel[] = [{ id: HOOK.id, name: HOOK.name, sub: KEEPER.name + ' · ' + say('pole', 'sào'), owner: KEEPER.id, model: boathook }]

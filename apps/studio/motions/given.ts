@@ -1,0 +1,156 @@
+// The motions of the characters that the project made or saved (docs/planning/motion-library.md, "How it is kept"). Every one
+// has the base motions of the library by itself; what the user changed is kept: a motion from the project's shelf of files, one
+// moved in the list, the way to stand, how far the arms hang from the body. Kept in this browser as the user goes and saved
+// with the project ("motion.given", apps/studio/project/parts.ts), a map: "<item> <id of the motion>" for a motion, the item
+// alone for the arms. An entry this build cannot read, such as a motion written as text, stays as it is and is not in the list.
+import { BASE } from "../../../packages/animation/shelf/base";
+import type { Entry, Use } from "../../../packages/animation/text";
+import { named } from "../../../packages/project-api/words";
+import { t } from "../lang";
+import { laid, text, within, type OnItem } from "../project/laid";
+import { laidSteps, type Step } from "../project/laidstep";
+import { opensToo } from "../project/place";
+
+/** A motion given to a character: an entry of the library, or a file of the project's shelf. */
+interface Given extends OnItem {
+  motion?: string;
+  file?: string;
+  /** A file's name as it was kept, for when the shelf cannot be read. The record there goes before it. */
+  name?: string;
+  as?: Use;
+  order: number;
+}
+/** How far the arms of a character hang from its body, in centimetres, corrected by hand. */
+interface Fit extends OnItem {
+  arms: number;
+}
+/** One motion in the list of a character. Its clip on the stage is called as its id. */
+export interface Row {
+  id: string;
+  shelf: "base" | "project" | "file";
+  /** What it says of its name; for a file the shelf may know a newer one (./shelf.ts). */
+  name: string;
+  /** The place within its shelf. */
+  order: number;
+  /** The text of the library that it is solved from; else it is a file of the project, or one that is only opened (./opening.ts). */
+  entry?: Entry;
+  /** How long it is, in seconds, where only the file it came in says so. */
+  long?: number;
+}
+
+/** The groups of the list and of the chooser. */
+export const SHELVES: Record<Row["shelf"], string> = { file: t("From the file"), project: t("In this project"), base: t("Base motions") };
+const LIBRARY: ReadonlyMap<string, Entry> = new Map(BASE.map((e) => [e.id, e]));
+const USES: readonly unknown[] = ["stand", "walk", "run", "jump"] satisfies Use[];
+/** The most the arms may hang from the body, cm. */
+export const ARMS_MOST = 20;
+/** Between two rows that were put one after the other. */
+const STEP = 1000;
+
+// What a later Studio wrote beside what is known here stays when the entry is written again.
+const store = laid<Given | Fit>("motionGiven", (p) => {
+  const item = text(p.item, 200);
+  if (!item) return null;
+  if (p.arms !== undefined) return within(p.arms, 0, ARMS_MOST) ? { ...p, item, arms: p.arms } : null;
+  const motion = text(p.motion, 200),
+    file = text(p.file, 200);
+  if (!motion === !file || !within(p.order, -1e9, 1e9)) return null;
+  const { as, name, ...rest } = p;
+  return { ...rest, item, order: p.order, ...(motion ? { motion } : { file }), ...(text(name, 200) && { name: text(name, 200) }), ...(USES.includes(as) && { as: as as Use }) };
+});
+const change = laidSteps(store);
+export const onGiven = store.on;
+
+const keyOf = (item: string, id: string) => `${item} ${id}`;
+const isGiven = (p: Given | Fit | undefined): p is Given => !!p && "order" in p;
+/** What the project says of the motion on the item. */
+const said = (item: string, id: string) => {
+  const p = store.all().get(keyOf(item, id));
+  return isGiven(p) && p.item === item && (p.motion ?? p.file) === id ? p : undefined;
+};
+const saidOf = (item: string) => [...store.all()].flatMap(([key, p]) => (isGiven(p) && key === keyOf(item, p.motion ?? p.file!) && p.item === item ? [p] : []));
+const inOrder = (a: Pick<Row, "order" | "id">, b: Pick<Row, "order" | "id">) => a.order - b.order || (a.id < b.id ? -1 : 1);
+
+/** An entry of the library as a row that no character was given. */
+const ofLibrary = (entry: Entry): Row => ({ id: entry.id, shelf: "base", name: named(entry.name), order: entry.order, entry });
+export const ofFile = (id: string, name: string): Row => ({ id, shelf: "project", name, order: 0 });
+/** What every character has by itself. */
+export const BASES: readonly Row[] = BASE.map(ofLibrary).sort(inOrder);
+
+/** The motions of a character: the base motions, then those of the project, each in the order of the list. */
+export function motionsOf(item: string): Row[] {
+  const files = saidOf(item).flatMap(({ file, name, order }): Row[] => (file ? [{ ...ofFile(file, name ?? file), order }] : []));
+  return [...BASES.map((r) => ({ ...r, order: said(item, r.id)?.order ?? r.order })).sort(inOrder), ...files.sort(inOrder)];
+}
+const usual = (as: Use) => BASE.find((e) => e.as === as)!.id;
+/** The motions a character uses to stand, the first that can be played there: what the user chose, then the library's. */
+export const standsIn = (item: string): readonly string[] => [
+  ...saidOf(item)
+    .filter((p) => p.as === "stand")
+    .map((p) => ({ id: (p.motion ?? p.file)!, order: p.order }))
+    .filter(({ id }) => LIBRARY.has(id) || said(item, id)?.file)
+    .sort(inOrder)
+    .map((p) => p.id),
+  usual("stand"),
+];
+opensToo((item) => standsIn(item));
+
+/** The arms' number of a character, cm; undefined where it is the measured one. */
+export const armsOf = (item: string) => {
+  const p = store.all().get(item);
+  return p && !isGiven(p) && p.item === item ? p.arms : undefined;
+};
+export const setArms = (item: string, arms: number | undefined, step: Step) => void change([[item, arms === undefined ? null : { item, arms }]], step);
+
+/** An entry with nothing in it that the library does not say itself is none. */
+const worth = (id: string, p: Given): Given | null => (p.motion && !p.as && p.order === LIBRARY.get(id)?.order ? null : p);
+const asSaid = (item: string, { id, name, order, entry }: Row): Given => said(item, id) ?? (entry ? { item, motion: id, order } : { item, file: id, name, order });
+
+/** Give the character a motion it has not, at the end of its shelf's list. */
+export function give(item: string, row: Row, step: Step) {
+  const last = Math.max(0, ...motionsOf(item).flatMap((r) => (r.shelf === row.shelf ? [r.order] : [])));
+  change([[keyOf(item, row.id), { ...asSaid(item, row), order: last + STEP }]], step);
+}
+/** Take a motion from the project off the character. What lies on its clip stays, for when it is given again. */
+export const takeOff = (item: string, id: string, step: Step) => change([[keyOf(item, id), null]], step);
+
+/** The character stands in this motion from now on, and in no other. */
+export function standIn(item: string, row: Row, step: Step) {
+  const others = saidOf(item).filter((p) => p.as === "stand" && (p.motion ?? p.file) !== row.id),
+    { as: _, ...bare } = asSaid(item, row),
+    mine: Given = row.id === usual("stand") ? bare : { ...bare, as: "stand" };
+  change(
+    [...others.map(({ as: _, ...p }) => [keyOf(item, (p.motion ?? p.file)!), worth((p.motion ?? p.file)!, p)] as const), [keyOf(item, row.id), worth(row.id, mine)]],
+    step,
+  );
+}
+
+/** Whether the row can go one place up (-1) or down (1) in its shelf. */
+export function canMove(item: string, id: string, by: -1 | 1) {
+  const all = motionsOf(item),
+    at = all.findIndex((r) => r.id === id);
+  return at >= 0 && all[at + by]?.shelf === all[at].shelf;
+}
+/** One place up or down. Only this row is written, with a number between its neighbours; where there is none left, all of the
+ *  shelf are numbered anew. */
+export function move(item: string, id: string, by: -1 | 1, step: Step) {
+  if (!canMove(item, id, by)) return false;
+  const all = motionsOf(item),
+    row = all.find((r) => r.id === id)!,
+    list = all.filter((r) => r.shelf === row.shelf),
+    at = list.indexOf(row),
+    next = list[at + by].order,
+    past = list[at + 2 * by]?.order ?? next + 2 * by * STEP,
+    between = (next + past) / 2,
+    write = (r: Row, order: number) => [keyOf(item, r.id), worth(r.id, { ...asSaid(item, r), order })] as const;
+  if (between !== next && between !== past) change([write(row, between)], step);
+  else {
+    list.splice(at, 1);
+    list.splice(at + by, 0, row);
+    change(
+      list.map((r, i) => write(r, (i + 1) * STEP)),
+      step,
+    );
+  }
+  return true;
+}

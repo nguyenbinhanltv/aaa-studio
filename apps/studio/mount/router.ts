@@ -31,11 +31,16 @@ export function workspaceRouter(o: {
   /** The item on stage is a character that can fight as itself. */
   ownStand(): boolean;
   clean(): void;
+  /** Another workspace is about to open. */
+  leaves(): void;
 }) {
   const { sh, access, stage, modes, room } = o;
   /** Another workspace, and its stage. */
   function toWs(id: WorkspaceId) {
-    if (id !== sh.ws.peek()) modes.remember();
+    if (id !== sh.ws.peek()) {
+      o.leaves();
+      modes.remember();
+    }
     sh.setWs(id);
     room.dress();
     // Capture can finish in the same task. Mount the requested HUD before returning control.

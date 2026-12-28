@@ -98,12 +98,14 @@ function facesNear(body: Body, carried: Carried, part: Part, side: Side, by: T.V
     near = at.map((p) => p.distanceToSquared(by) < far * far),
     out: Face[] = [];
   for (const [i, j, l] of faces) {
-    if (!near[i] && !near[j] && !near[l]) continue;
     // In a lap the cloth lies on the thigh, which is the skin then.
     if ([i, j, l].some((s) => spots[s].worn && flat[spots[s].worn])) continue;
     const [a, b, c] = [at[i], at[j], at[l]],
-      looks = b.clone().sub(a).cross(c.clone().sub(a));
-    if (looks.lengthSq() > 1e-16) out.push({ a, b, c, out: looks.normalize(), wide: Math.max(a.distanceTo(b), a.distanceTo(c)), bone: spots[i].on.reduce((most, x) => (x[1] > most[1] ? x : most))[0] });
+      wide = Math.max(a.distanceTo(b), a.distanceTo(c));
+    // Of a large face no corner may be near.
+    if (!near[i] && !near[j] && !near[l] && (wide < far / 2 || a.distanceTo(by) - wide >= far || face.set(a, b, c).closestPointToPoint(by, spot).distanceTo(by) >= far)) continue;
+    const looks = b.clone().sub(a).cross(c.clone().sub(a));
+    if (looks.lengthSq() > 1e-16) out.push({ a, b, c, out: looks.normalize(), wide, bone: spots[i].on.reduce((most, x) => (x[1] > most[1] ? x : most))[0] });
   }
   return out;
 }
@@ -170,16 +172,16 @@ function meets(way: T.Vector3, faces: readonly Face[], leaving = false) {
 const SQUARE = 0.02;
 
 const face = new T.Triangle(),
-  near = new T.Vector3();
+  spot = new T.Vector3();
 /** How far a place is from the nearest of the faces, and whether it lies on their inner side. */
 function nearest(place: T.Vector3, faces: readonly Face[]) {
   let far = Infinity,
     inside = false;
   for (const { a, b, c, out, wide } of faces) {
     if (a.distanceTo(place) - wide >= far) continue;
-    face.set(a, b, c).closestPointToPoint(place, near);
-    const now = near.distanceTo(place);
-    if (now < far) (far = now), (inside = near.sub(place).dot(out) > 0);
+    face.set(a, b, c).closestPointToPoint(place, spot);
+    const now = spot.distanceTo(place);
+    if (now < far) (far = now), (inside = spot.sub(place).dot(out) > 0);
   }
   return { far, inside };
 }

@@ -90,6 +90,8 @@ const EDIT: Record<string, string> = {
   "sfx.place": "", "sfx.variant": "which take, from 0; the chosen sound on the clip has it from then on", "sfx.start": "the number of a frame", "sfx.loud": "a number of per cent, from 0 to 200", "sfx.unplace": "the id of a placed sound; without it, the chosen one",
   "lib.start": '{"clip": "<clip>", "frame": 20}; the clip null for every clip',
   "ref.match": "", "ref.nudge": "1 or -1", "ref.fill": "",
+  "clip.useAs": "the name of a motion of the character, which then stands in it, or no longer when it did; without it, the one on the bar", "clip.up": "the name of a motion of the character; without it, the one on the bar", "clip.down": "the name of a motion of the character; without it, the one on the bar",
+  "clip.takeOut": "the name of a motion the project gave the character; without it, the one on the bar", "clip.arms": "centimetres from 0 to 20; without it, as measured on the clothes",
   "lib.unplace": "the id of a placed effect; without it, the chosen one",
   "lib.anchor": '{"kind": "pos | socket | tip | hilt | clip", "bone": "<bone>", "offset": [0, 0, 0], "scale": 1}',
   "lib.tweak": '{"key": "<setting>", "value": 1, "at": 0}', "lib.tweak.reset": "",
@@ -109,10 +111,11 @@ const NEVER: [why: string, commands: string][] = [
   ["It is a setting of the user's own.", "lang.next lang.set theme.next theme.set keys.single rail.labels scene.reduceFlash arena.follow tree.view"],
   [
     "It is for the hand at the keyboard and the mouse.",
-    "guide.close guide.here guide.all guide.toggle docs.open palette.open find.open list.next list.prev region.next region.prev ui.escape tree.fold tree.clearFind clip.clearFind vfx.clearFind sfx.clearFind table.sort " +
+    "guide.close guide.here guide.all guide.toggle docs.open palette.open find.open list.next list.prev region.next region.prev ui.escape tree.fold tree.clearFind clip.clearFind clip.addClear vfx.clearFind sfx.clearFind table.sort " +
       "measure.line measure.setTall ref.fit pad.erase pad.undo pad.reset pad.size pad.shade pad.channel",
   ],
   ["It would take back what the user did. undo_changes takes back what your own tools changed.", "history.undo history.redo"],
+  ["The user tries a motion on the character, and says whether it stays.", "clip.add clip.keep clip.back clip.tryNext clip.tryPrev clip.give"],
   ["Which videos stay with the project, and whether an agent may see them, is the user's to say.", "ref.keep ref.agents"],
   ["It ends work or clears results of the user's.", "task.cancel motion.clear perf.clear char.drop ref.close room.drop"],
   ["The fight in the Training room is the user's to play.", "practice.* practice.enter practice.leave practice.swap practice.opponent practice.hud practice.standIn fight.reset"],
@@ -134,7 +137,7 @@ const NEVER: [why: string, commands: string][] = [
   ["It takes the user's clipboard. The answers of these tools have the link and the values.", "link.copy notes.link lib.copy lib.tweak.copy"],
   [
     "It reads or writes a file of the user's.",
-    "char.open ref.open version.file model.download shader.download skill.download skill.open perf.save notes.export qa.export qa.import pad.export pad.import room.vat room.track room.graphSave room.graphLoad room.presetSave room.presetLoad room.report " +
+    "char.open clip.open ref.open version.file clip.saveFile model.download shader.download skill.download skill.open perf.save notes.export qa.export qa.import pad.export pad.import room.vat room.track room.graphSave room.graphLoad room.presetSave room.presetLoad room.report " +
       "room.variantSave room.variantLoad room.field room.name room.save room.export room.import",
   ],
   ["A dossier is written by the scripts of the skill $aaa-combat-vfx.", "dossier.job dossier.perf dossier.core dossier.create dossier.saveBrief dossier.saveSpec dossier.layerAdd dossier.layerDel dossier.measure dossier.stills"],

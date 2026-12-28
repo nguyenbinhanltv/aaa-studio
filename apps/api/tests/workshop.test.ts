@@ -92,8 +92,8 @@ const listed = (p: { assets: File[]; documents: File[]; imageLibrary: { versions
 const EIGHT: string[] = spec.limits.imageKeys
 const pictures = (keys: string[], grey: number) => keys.map((key, i) => ({ key, filename: key + '.png', bytes: new Uint8Array(sample.png(16, 16, grey + i)), prompt: 'sample ' + key }))
 /** A VRM animation with nothing in it but a name. */
-function vrma(name: string) {
-  const json = Buffer.from(JSON.stringify({ asset: { version: '2.0', generator: name }, extensions: { VRMC_vrm_animation: { specVersion: '1.0' } } }))
+function vrma(name: string, more = {}) {
+  const json = Buffer.from(JSON.stringify({ asset: { version: '2.0', generator: name }, ...more, extensions: { VRMC_vrm_animation: { specVersion: '1.0' } } }))
   const length = Math.ceil(json.length / 4) * 4, head = Buffer.alloc(20)
   ;[0x46546c67, 2, 20 + length, length, 0x4e4f534a].forEach((v, i) => head.writeUInt32LE(v, i * 4))
   return Buffer.concat([head, json, Buffer.alloc(length - json.length, ' ')])
@@ -930,6 +930,8 @@ test('a motion file says who made it and what it may be used for; it is taken ou
   const wave = await w.get('POST', '/motions?' + said, file), { id, url, createdAt } = wave
   assert.deepEqual(wave, { id, name: 'Vẫy', url: `${studio.baseOf(P)}/motions/${id}.vrma`, createdAt, sha256: hash(bytes), rights })
   // What nobody said is kept as not said, and the file is only for here.
+  // Nothing in it may be fetched from elsewhere by the page that opens it.
+  for (const more of [{ buffers: [{ byteLength: 4, uri: 'https://example.com/x.bin' }] }, { images: [{ uri: '../x.png' }] }, { buffers: {} }]) await w.no('bad_request', 'POST', '/motions', new Uint8Array(vrma('xa', more)))
   const plain = await w.get('POST', '/motions', new Uint8Array(vrma('khác')))
   assert.deepEqual([plain.name, plain.rights], [plain.id, UNSAID])
   const list = () => w.get('GET', '/motions'), out = () => w.get('GET', '/motions?takenOut=1')
@@ -981,6 +983,25 @@ test('a motion file says who made it and what it may be used for; it is taken ou
   assert.deepEqual((await member('PATCH', at, { name: 'Vẫy tay' })).json, now)
   const theirs = (await member('POST', '/motions?name=B&author=Bình', file)).json
   assert.deepEqual([theirs.name, theirs.rights], ['B', { ...UNSAID, author: 'Bình' }])
+  await w.sound()
+})
+
+test('what a motion file says of its own rights fills what nobody said, and counts where it is the stricter word', async () => {
+  await using w = await workshop()
+  // A file of the Studio's says who made it: that fills what is left out, and only a stricter word of its own counts.
+  const own = (rights: unknown) => new Uint8Array(vrma('tự nói', { extras: { motion: { rights } } })), theirs = { scope: 'local-test', author: 'Tệp', source: 'Người gác cảng', licence: 'CC0-1.0' }
+  for (const [asked, inside, want] of [
+    ['', theirs, { ...theirs, scope: 'private' }],
+    ['?scope=redistributable&author=A&licence=B', theirs, { ...theirs, author: 'A', licence: 'B' }],
+    ['?scope=private&source=S', { ...theirs, scope: 'redistributable' }, { ...theirs, scope: 'private', source: 'S' }],
+    ['?author=A', { ...theirs, scope: 'mine' }, { ...UNSAID, author: 'A' }],
+    ['', { ...theirs, author: 'x'.repeat(301) }, UNSAID],
+    ['', 7, UNSAID],
+    ['', { ...theirs, author: 'A\u0000 B', source: '\u0000', licence: 'CC0\n1.0' }, { ...UNSAID, author: 'A  B', licence: 'CC0 1.0' }],
+  ] as const) {
+    const { rights } = await w.get('POST', '/motions' + asked, own(inside))
+    assert.deepEqual(rights, want, asked)
+  }
   await w.sound()
 })
 

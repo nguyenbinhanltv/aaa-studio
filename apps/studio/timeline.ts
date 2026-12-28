@@ -49,6 +49,9 @@ export interface TimelineHost {
   inPlace(on: boolean): void;
   /** What Space plays in a workspace with something else to play (UX12: the picked sound), or null for the clip. */
   other?(): (() => void) | null;
+  /** The motions of a character (apps/studio/mount/motions.ts): what stands under the search, the menu of a row, and whether
+   *  one can be taken out. */
+  motions?: { add: HTMLElement; menu(e: MouseEvent): void; given(name: string): boolean };
 }
 
 export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement) {
@@ -86,13 +89,14 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   };
   commands.add({ id: "clip.clearFind", title: t("Clear the clip search"), group: t("Timeline"), enabled: () => !!filter, run: () => (clear(), search.focus()) });
   const rows = h("div", { class: "st-clips" });
+  if (host.motions) rows.addEventListener("contextmenu", host.motions.menu);
   // Nothing matches: which words, and a way out. They stay when another item comes on stage, whose clips have other names.
   const none = noMatch({ hook: "clip-none", cmd: "clip.clearFind", say: (text) => t("No clip matches “{text}”.", { text }) });
   // A weapon, an empty stage or a model without animation: no list, so nothing to search either.
   // One whose file did not come has them, but not here.
   const withoutText = document.createTextNode(""),
     without = emptyState({ compact: true, hidden: true, hook: "clip-without", say: withoutText });
-  list.prepend(search, none.root, without, rows);
+  list.prepend(search, ...(host.motions ? [host.motions.add] : []), none.root, without, rows);
   /** The clips the search keeps, each group's clips together (Studio U0.2: a group whose clips are not next to each
    *  other no longer gets a second header). Groups keep the order of their first clip; clips keep theirs. */
   const shown = () => {
@@ -108,7 +112,10 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   };
   /** What the library's rules say of a motion on this body: the first fault on the row, all of it in the hint. */
   const unfit = (c: Clip, said: readonly string[] | undefined = c.written?.wrong.slice(0, 1)) => (said?.length ? t("Not made for this body: {why}", { why: said.join(", ") }) : "");
+  const missing = (c: Clip) => (c.written?.lost ? t("This motion is missing: {why}", { why: c.written.lost }) : "");
+  const warning = (says: string, data: Record<string, string>) => h("span", { class: "st-clipunfit", data }, icon("alert"), h("span", null, says));
   const hint = (c: Clip) =>
+    missing(c) ||
     [
       t("{dur} frames at {c} FPS", { dur: Math.round(c.dur * fpsOf(c)), c: fpsOf(c) }),
       unfit(c, c.written?.wrong),
@@ -126,14 +133,16 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
         // Studio v3 F2: a clip code ("Victory Sheathe") is a name, not words to translate or read as Vietnamese.
         c.label ? h("span", null, c.label) : h("span", { translate: "no", lang: "en" }, c.name.replace(/_/g, " ")),
         ...(host.filmed?.(c.name) ? [h("i", { class: "ml-auto grid flex-none place-items-center text-dim", role: "img", "aria-label": t("has a reference video"), title: t("A reference video is kept with this clip"), data: { hook: "clip-filmed" } }, icon("video"))] : []),
-        h("em", { class: "flex-none whitespace-nowrap tabular-nums" }, c.dur.toFixed(2) + " s"),
-        ...(unfit(c) ? [h("span", { class: "st-clipunfit", data: { hook: "clip-unfit" } }, icon("alert"), h("span", null, unfit(c)))] : []),
+        ...(missing(c) ? [] : [h("em", { class: "flex-none whitespace-nowrap tabular-nums" }, c.dur.toFixed(2) + " s")]),
+        ...(missing(c) ? [warning(missing(c), { hook: "clip-lost" })] : unfit(c) ? [warning(unfit(c), { hook: "clip-unfit" })] : []),
       );
       if (c.written?.dead) offWhy(b, hint(c));
       b.classList.toggle("on", clip?.name === c.name);
       // The clip on the bar (Studio v2 L6): a selection, so aria-current, not a toggle.
       if (clip?.name === c.name) b.setAttribute("aria-current", "true");
       list.push(b);
+      // A row that is off takes no menu, so its way out stands under it.
+      if (missing(c) && host.motions?.given(c.name)) list.push(button({ variant: "outline", size: "sm", cmd: "clip.takeOut", args: c.name, label: t("Take out {name}", { name: c.label ?? c.name }), attrs: { class: "mb-1 ml-6 w-auto self-start" } }, t("Take out")));
     }
     // Enter on a row plays it and draws the list anew: the keyboard stays on that row.
     refill(rows, list, search);
@@ -531,8 +540,10 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     list: () => host.clips(),
     /** The list's clips changed under the same item (Studio v2 A3: their frame rates came in): the list again, and the
      *  clip on the bar taken anew by its name, where it stands, playing or not. An effect's own that has left the stage
-     *  gives the bar back now, not at the next frame; so does a motion that turned out to be none for this body. */
-    refresh() {
+     *  gives the bar back now, not at the next frame; so does a motion that turned out to be none for this body. `show`: its
+     *  row is new there, and is brought into view. */
+    refresh(show = false) {
+      toShow ||= show;
       const c = clip && (host.clips().find((x) => x.name === clip!.name) ?? host.hidden(clip.name));
       if (clip && (!c || c.written?.dead)) return giveBack(host.now().name);
       if (c) clip = c;

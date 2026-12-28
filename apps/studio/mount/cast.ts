@@ -4,16 +4,19 @@
 // show(), lift(), ground() and tick() are the one stand interface: a caller never names the kinds one by one.
 import { t } from "../lang";
 import type * as T from "three";
-import { BASE } from "../../../packages/animation/shelf/base";
 import { localStand } from "../characters/local";
 import { projectCharacters } from "../characters/project";
 import { savedModels } from "../characters/saved";
+import { armsOf, motionsOf, onGiven, standsIn } from "../motions/given";
+import { files, motionBytes, nameOf } from "../motions/shelf";
+import { triedOn } from "../motions/trying";
 import { emptyStand, type ShellHost } from "../project/host";
 import type { ProjectSession } from "../project/lifecycle";
 import { resources } from "../project/installed";
 import { connect, modelBytes, stageFollows, watchDocument, type Model } from "../project/session";
 import { activeProject } from "../project/storage";
 import { toast } from "../toast";
+import { effect } from "../ui/store";
 import { vrmStand, type VrmCharacter } from "../vrm-stand";
 import { weaponStand } from "../weapons";
 import { STAGE_ITEM } from "../workspaces";
@@ -60,13 +63,24 @@ export function stageCast(o: {
     const e = playable.get(id)?.entry;
     return e?.rig?.idle ?? e?.first ?? (made.stand(id) ?? saved.stand(id))?.opens() ?? "idle";
   };
-  /** A stand for a character the project made or saved: it has the base motions before its own rows. */
+  /** A stand for a character the project made or saved: it has the base motions before its own rows, and after them those
+   *  the project gave it (../motions/given.ts). */
   const standOf = (c: VrmCharacter) => {
-    const s = vrmStand(scene, key, c, () => BASE, () => own() === s && o.heard());
+    const s = vrmStand(scene, key, c, {
+      list: () => motionsOf(c.id).map((r) => ({ ...r, name: (!r.entry && nameOf(r.id)) || r.name })),
+      tried: () => triedOn(c.id),
+      opens: () => standsIn(c.id),
+      arms: () => armsOf(c.id),
+      bytes: motionBytes,
+      heard: () => own() === s && o.heard(),
+    });
     vrmStands.push(s);
     floors.add(s.holder);
     return s;
   };
+  onGiven(() => vrmStands.forEach((s) => s.follow()));
+  // The shelf may call a file by another name.
+  effect(() => void (files() && o.heard()));
   // Round A8: the characters finished in Xưởng nhân vật, each on a VRM stand of its own once it has a version, and an
   // item of the list beside ALL (read when Nhân vật or Hoạt ảnh opens; the project's routes only, never the mock).
   const projectItem = (id: string, name: string): Item => ({ id, group: t("Character"), name, sub: t("VRM · Character workshop"), box: [0, 1.7, 1.2] });
@@ -209,6 +223,7 @@ export function stageCast(o: {
       for (const s of vrmStands) s.ground(dark);
       local.ground(dark);
     },
+    standing,
     /** Each frame. The showcase and the project's own characters run on wall time at the fight's rate; the characters
      *  finished in Xưởng nhân vật and U2.6's GLB clips take the fight's step. */
     tick(raw: number, wall: number, rate: number) {

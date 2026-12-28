@@ -1,5 +1,6 @@
 // A model file dropped on the Studio opens on the stage, as "Open a model from this machine…" of Sổ nhân vật does
-// (./panel.ts): a file it does not take is refused with the same words. Only where the picture is an item's; Xưởng nhân
+// (./panel.ts): a file it does not take is refused with the same words. A .vrma or an .fbx is a motion, and is tried on the
+// character that stands there; a .glb or .gltf opens as a model, and its motions come in through "Add a motion". Only where the picture is an item's; Xưởng nhân
 // vật and the Tài nguyên panel take their own files (apps/studio/avatar/workspace.ts, apps/studio/project/panel.ts).
 // Everywhere else (the grids of Thư viện VFX and SFX, Phòng tập, a dialog) a file is refused: let through, the browser would
 // open it in place of the Studio or in a tab of its own. Over the Studio the picture's cell says so, and where a model goes.
@@ -15,6 +16,8 @@ export function modelDrop(o: {
   place(): string;
   /** Open one file; a refusal was told already. */
   open(f: File): Promise<unknown>;
+  /** Files that hold motions; the same. */
+  motions(files: File[]): unknown;
 }) {
   const words = document.createTextNode("");
   const here = h(
@@ -34,7 +37,7 @@ export function modelDrop(o: {
     if (!on && !refused) return;
     e.preventDefault();
     if (refused) e.dataTransfer!.dropEffect = "none";
-    const say = on ? t("Drop a .glb, .gltf or .vrm file to see the model on the stage") : t("{place} takes no dropped file. Drop a .glb, .gltf or .vrm model in Character.", { place: o.place() });
+    const say = on ? t("Drop a .glb, .gltf or .vrm model to see it on the stage, or a .vrma or .fbx motion to try it on the character") : t("{place} takes no dropped file. Drop a .glb, .gltf or .vrm model in Character.", { place: o.place() });
     if (words.data !== say) words.data = say;
     here.dataset.takes = String(on);
   });
@@ -46,6 +49,9 @@ export function modelDrop(o: {
     const on = takes(e);
     if (free(e)) e.preventDefault();
     if (!on) return;
-    for (const f of [...e.dataTransfer!.files]) await o.open(f).catch(() => undefined);
+    const files = [...e.dataTransfer!.files],
+      motions = files.filter((f) => /\.(vrma|fbx)$/i.test(f.name));
+    for (const f of files) if (!motions.includes(f)) await o.open(f).catch(() => undefined);
+    if (motions.length) o.motions(motions);
   });
 }

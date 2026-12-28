@@ -16,6 +16,9 @@ const kept = (x: number) => Math.round(x * 1000) / 1000
 /** What a character of the project opens in by itself (mount/cast.ts restClip): nobody chose it, and a view from before there
  *  was one names no clip for it. */
 const OPENS = BASE.find((e) => e.as === 'stand')?.id
+/** And what the user made the way to stand of one (../motions/given.ts). */
+let chosen = (_item: string): readonly string[] => []
+export const opensToo = (of: typeof chosen) => void (chosen = of)
 
 /** A view as a project keeps it: it opens on the whole model in its own materials. */
 export function keptView(view: unknown): unknown {
@@ -32,7 +35,7 @@ export function placeKey(view: unknown, turning = false): string {
   // say whether it plays.
   const heldAt = 'v' in s && !s.run && typeof s.t === 'number' && kept(s.t) > 0 ? kept(s.t) : undefined
   for (const k of FRAME) delete s[k]
-  if (s.clip === OPENS && heldAt === undefined) delete s.clip
+  if (heldAt === undefined && (s.clip === OPENS || chosen(String(s.item)).includes(String(s.clip)))) delete s.clip
   if (turning) delete s.cam
   // An empty stage has nothing to look at: the workspace on screen and where the camera stands there are no place.
   if (s.item === STAGE_ITEM) for (const k of ['ws', 'shot', 'cam', 'near', 'flat']) delete s[k]

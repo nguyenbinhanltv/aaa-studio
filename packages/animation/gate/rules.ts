@@ -7,16 +7,23 @@ import { armFaults, armReader, skinsOf, WIDE, type Arms } from "../arms";
 import { placeOf, type Body, type Carried } from "../body";
 import { FPS, type Motion } from "../clip";
 import { clothesLine, handInside } from "../clothes";
+import { runs } from "../curve";
 import { backOf, overFloor } from "../floor";
 import { SIDES, type Human, type Side } from "../human";
 import type { Span } from "../keys";
+import { piecesOf, tangled, wristIn } from "../limb";
+import type { Recorded } from "../recorded";
 import { outOf, outOfWall, under } from "../seat";
-import { forearm, WRIST, wristOf } from "../solve";
+import { WRIST } from "../solve";
 import { deepest, hanging, putThing } from "../springs";
 import type { Entry, Source } from "../text";
+import { jerksOf, type Told } from "../told";
 import { feels } from "../touch";
 
-/** `worst` may be as much as the limit. For a clip from elsewhere (`other`) a foot may slide by 2 cm, and more is said. */
+/** `worst` may be as much as the limit. For a clip from elsewhere, and on the page (`other`), a foot may slide by 2 cm and a hand
+ *  miss by 3, and more is said. A recorded one may jerk as much as it did where it comes from, and a tenth more on a longer arm;
+ *  its hands were laid on again here, so they miss by no more than a text's. Where it keeps them and who made it are no faults of
+ *  the motion. */
 export const LIMITS = {
   /** A planted shoe slides, over one stance, or is over the floor while it should stand: millimetres. */
   planted: { limit: 2, other: 20, unit: "mm" },
@@ -31,7 +38,7 @@ export const LIMITS = {
   /** One leg is in the other. */
   legs: { limit: 0, unit: "cm" },
   /** A hand that lies on something is over it or in it. */
-  touch: { limit: 1, unit: "cm" },
+  touch: { limit: 1, other: 3, unit: "cm" },
   /** Whoever sits, kneels or leans is over seat, floor or wall or in it, or goes through one on the way. */
   seat: { limit: 1, unit: "cm" },
   /** A hand is turned further against its forearm than a wrist goes. */
@@ -82,6 +89,8 @@ export interface About {
   behind?: readonly Side[];
   /** Not written for the library but taken from a file or another character. */
   elsewhere?: true;
+  /** What such a one does by itself, where it comes from. */
+  own?: Told;
   from: Source;
 }
 export function aboutOf({ is, from }: Pick<Entry, "is" | "from">, { frames: _, ...says }: Omit<Motion, "frames"> & { frames?: unknown }): About {
@@ -90,6 +99,14 @@ export function aboutOf({ is, from }: Pick<Entry, "is" | "from">, { frames: _, .
   const poses = "pose" in is ? [is.pose] : is.keys.map(({ pose }) => pose),
     flies = poses.some(({ l, r }, i) => l.ankle && r.ankle && i > 0);
   return { ...all, kind: "pose" in is ? "stand" : flies ? "jump" : "gesture", behind: SIDES.filter((s) => poses.some(({ L, R }) => (s === "left" ? L : R).behind)) };
+}
+/** The same of a recorded motion on another body (transfer.ts). */
+export function aboutRecorded({ own }: Recorded, { speed, loop, stands, free, rests, sits, frames }: Motion): About {
+  const n = frames.length - 1,
+    stand = (i: number) => SIDES.some((side) => within(stands[side], i) || (loop && within(stands[side], i + n))),
+    flies = runs(frames, (_, i) => !stand(i)).some(([from, to]) => to - from > 2),
+    kind = speed ? (flies ? "run" : "walk") : flies ? "jump" : "gesture";
+  return { kind, loop, speed, stands, free, rests, sits, elsewhere: true, own, from: { author: "", source: "", licence: "" } };
 }
 
 // ---- The clip as it plays ---------------------------------------------------------------------------------------------
@@ -327,34 +344,9 @@ function seat({ body, carried }: Played, { sits, seat, down, leans, wall }: Abou
 function legs(played: Played): Worst {
   const { body, carried } = played,
     found = most(),
-    parts = (i: number, side: Side) => {
-      const knee = jointAt(played, i, `${side}LowerLeg`),
-        ankle = jointAt(played, i, `${side}Foot`),
-        ball = body.ball[side].clone().applyMatrix4(carried[i].get(`${side}Foot`)!);
-      return [
-        { from: knee.lerp(ankle, 0.1), to: ankle, thick: body.thick.shin },
-        { from: ankle, to: ball, thick: body.thick.shoe },
-      ];
-    };
-  for (const i of carried.keys()) for (const a of parts(i, "left")) for (const b of parts(i, "right")) found.add((a.thick + b.thick - apart(a, b)) * 100, i);
+    parts = (i: number, side: Side) => piecesOf(body.thick, jointAt(played, i, `${side}LowerLeg`), jointAt(played, i, `${side}Foot`), body.ball[side].clone().applyMatrix4(carried[i].get(`${side}Foot`)!));
+  for (const i of carried.keys()) found.add(tangled(parts(i, "left"), parts(i, "right")).deep * 100, i);
   return found.now;
-}
-/** The shortest way between two straight pieces. */
-function apart(a: { from: T.Vector3; to: T.Vector3 }, b: { from: T.Vector3; to: T.Vector3 }) {
-  const A = a.to.clone().sub(a.from),
-    B = b.to.clone().sub(b.from),
-    between = a.from.clone().sub(b.from),
-    aa = A.lengthSq(),
-    bb = B.lengthSq(),
-    ab = A.dot(B),
-    f = B.dot(between),
-    c = A.dot(between),
-    whole = aa * bb - ab * ab,
-    clamp = (x: number) => Math.max(0, Math.min(1, x));
-  let s = whole > 1e-12 ? clamp((ab * f - c * bb) / whole) : 0,
-    t = (ab * s + f) / bb;
-  if (t < 0 || t > 1) (t = clamp(t)), (s = clamp((ab * t - c) / aa));
-  return a.from.clone().addScaledVector(A, s).distanceTo(b.from.clone().addScaledVector(B, t));
 }
 /** Where the arm bends says how the forearm lies; the hand is read against that. */
 function wrist(played: Played): Worst {
@@ -366,15 +358,11 @@ function wrist(played: Played): Worst {
     };
   for (const i of carried.keys())
     for (const side of SIDES) {
-      const [shoulder, elbow, hand] = (["UpperArm", "LowerArm", "Hand"] as const).map((limb) => jointAt(played, i, `${side}${limb}`)),
-        up = elbow.clone().sub(shoulder),
-        low = hand.clone().sub(elbow),
-        // A straight arm has no side where it is open but the one its upper arm is turned to.
-        open = up.angleTo(low) > 0.06 ? low.clone().normalize().sub(up.clone().normalize()) : new T.Vector3(0, 0, 1).applyQuaternion(turn(i, `${side}UpperArm`)),
-        toFore = forearm(side, low, up, open).invert(),
-        { roll, bend } = wristOf(toFore.clone().multiply(turn(i, `${side}Hand`)), side),
-        own = wristOf(toFore.multiply(turn(i, `${side}LowerArm`)), side).roll;
-      found.add(Math.max(Math.abs(roll) - WRIST.roll, Math.abs(own) - WRIST.roll, Math.hypot(...bend) - WRIST.bend, Math.abs(bend[1]) - WRIST.side), i, side);
+      const {
+          wrist: { roll, bend },
+          own,
+        } = wristIn(side, (["UpperArm", "LowerArm", "Hand"] as const).map((limb) => jointAt(played, i, `${side}${limb}`)), (bone) => turn(i, bone));
+      found.add(Math.max(Math.abs(roll) - WRIST.roll, Math.abs(own.roll) - WRIST.roll, Math.hypot(...bend) - WRIST.bend, Math.abs(bend[1]) - WRIST.side), i, side);
     }
   return found.now;
 }
@@ -394,25 +382,10 @@ function behind(played: Played, { kind, behind = [] }: About): Worst {
     }
   return found.now;
 }
-/** Nothing jerks: knees, feet and head are read as well as the hands. Head, hand and foot turn about their own joint, so of them
- *  a spot beside it is read too. */
-function even(played: Played, { loop }: About): Worst {
-  const { body, carried } = played,
-    found = most(),
-    n = carried.length - 1,
-    beside = (bone: Human) => {
-      const rest = body.at.get(bone)!;
-      if (/Foot$/.test(bone)) return [rest, body.ball[bone.startsWith("left") ? "left" : "right"]];
-      if (bone === "head") return [rest, new T.Vector3(0, 0.07, 0.07).multiplyScalar(body.k).add(rest)];
-      if (!/Hand$/.test(bone)) return [rest];
-      const out = new T.Vector3(bone === "leftHand" ? 0.09 : -0.09, -0.04, 0).applyQuaternion(body.tpose.get(bone)!.clone().invert());
-      return [rest, out.multiplyScalar(body.k).add(rest)];
-    },
-    bones: Human[] = ["head", ...SIDES.flatMap((s) => (["LowerArm", "Hand", "LowerLeg", "Foot"] as const).map((limb) => `${s}${limb}` as const))];
-  for (const [bone, at] of bones.flatMap((bone) => beside(bone).map((at) => [bone, at] as const))) {
-    const way = Array.from({ length: n + +!loop }, (_, i) => at.clone().applyMatrix4(carried[i].get(bone)!));
-    for (let i = loop ? 0 : 1; i < n; i++) found.add((way[(i + 1) % way.length].clone().add(way.at(i - 1)!).addScaledVector(way[i], -2).length() / played.body.k) * 100, i, bone.startsWith("left") ? "left" : "right");
-  }
+/** Nothing jerks: knees, feet and head are read as well as the hands. */
+function even({ body, carried }: Played, { loop }: About): Worst {
+  const found = most();
+  for (const { bone, at, much } of jerksOf(body, carried, loop)) found.add(much, at, bone.startsWith("left") ? "left" : "right");
   return found.now;
 }
 /** Nothing worn or grown is near the floor on most bodies, and on many nothing swings. */
@@ -436,10 +409,11 @@ export function* judging(played: Played, about: About): Generator<Verdict> {
   const rules: Record<Rule, (played: Played, about: About) => Worst> = { planted, floor, loop, arms, clothes, legs, touch, seat, wrist, behind, even, drape, card, source: (_, about) => source(about) };
   for (const rule of Object.keys(LIMITS) as Rule[])
     // Nobody can say how a body stands that has no place, and a comparison with such a number says neither yes nor no.
-    if (rule !== "loop" || about.loop) yield verdict(rule, about, played.lost === undefined || rule === "source" ? rules[rule](played, about) : { worst: null, at: played.lost });
+    if (!(rule === "loop" && !about.loop) && !(about.own && (rule === "behind" || rule === "source"))) yield verdict(rule, about, played.lost === undefined || rule === "source" ? rules[rule](played, about) : { worst: null, at: played.lost });
 }
 function verdict(rule: Rule, about: About, found: Worst): Verdict {
-  const { limit } = rule === "planted" && about.elsewhere ? { limit: LIMITS.planted.other } : rule === "even" ? { limit: LIMITS.even.limit[about.kind] } : (LIMITS[rule] as { limit: number }),
+  const other = about.elsewhere && (rule === "planted" || (rule === "touch" && !about.own)),
+    { limit } = other ? { limit: LIMITS[rule].other } : rule === "even" ? { limit: Math.max(LIMITS.even.limit[about.kind], 1.1 * (about.own?.jerks ?? 0)) } : (LIMITS[rule] as { limit: number }),
     { worst } = found;
   return { rule, limit, ok: worst !== null && worst <= limit, ...found };
 }

@@ -388,7 +388,7 @@ async function open(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
         found = clipNamed(o.clips().map((c) => ({ c, name: c.name, label: c.label, labelVi: c.label && inOther(c.label) })), said),
         c = found.clip?.c;
       if (!c) throw new No(notOne(o.item().id, said, found));
-      if (c.written?.dead) throw new No(`The motion "${c.name}" cannot be played on ${o.item().id}: its bones do not take it. Choose another clip.`);
+      if (c.written?.dead) throw new No(`The motion "${c.name}" cannot be played on ${o.item().id}: ${c.written.lost ? "its file is missing" : "its bones do not take it"}. Choose another clip.`);
       const frame = count(a.frame) ?? 0;
       if (frame > framesOf(c)) throw new No(`The clip "${c.name}" has the frames 0 to ${framesOf(c)}.`);
       await go({ clip: c.name, t: frame / (c.fps ?? 30) });
