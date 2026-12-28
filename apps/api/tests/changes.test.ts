@@ -1,6 +1,7 @@
 // What an agent changes in a project (changes.ts): only when the user lets it, one thing at a time, on the newest
 // document, each set undone again; and what its key never opens.
 import '../../../tests/lib/tmp.mjs'
+import { vrma } from '../../../tests/lib/vrma.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempDisposableSync, readFileSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
@@ -11,8 +12,12 @@ import { client, keyPath, type Role } from '../client.ts'
 import { ROUTES, NAMES, addressOf } from '../routes/index.ts'
 import { opens } from '../routes/route.ts'
 import { demoId } from '../editor.ts'
+import { idOf } from '../reference-kinds.ts'
+import { changeReference, references, takeReference } from '../references.ts'
 import { start } from '../server.ts'
+import { glb as glbOf } from '../../../tests/lib/clip-glb.mjs'
 
+const { png } = (await import(new URL('../../../tests/lib/avatar-sample.mjs', import.meta.url).href)) as { png(w: number, h: number): Buffer }
 const glb = readFileSync(new URL('../../../tests/fixtures/projects/minimal/content/triangle.glb', import.meta.url))
 const skill = { schema: 'vesper-skill-preset', version: 1, source: 'game:crane:drop', seed: 7, ramp: [[0, 1], [1, 1]], layers: { shake: { on: true, gain: 0.5 } } }
 
@@ -171,6 +176,146 @@ test('each kind of change, tried first, then made and undone', async (t) => {
   assert.ok(revisions.some((r: any) => r.action === 'undo' && r.undoes === r.revision - 1))
 })
 
+const HAND_UP = { pose: { R: { at: [0.17, 0.55, 0.13], from: 'shoulder', elbow: [-0.7, -0.4, 0.2], fingers: [0, 1, 0], palm: [0, 0, 1] } } }
+
+test('motions given to a character: a text, one of the library, a file; corrected, copied, taken off, and undone', async (t) => {
+  const { agent, read, change, let_, owner, root } = await api(t)
+  await let_('edit')
+  const rows = async () => JSON.parse((await owner('editor')).state.extensions['motion.given']?.data || '{}'), give = (more: object) => ({ change: 'given', item: 'figure', ...more })
+  // Each kind: a try and the call name the same motion, and undoing leaves nothing of it.
+  const kinds = [
+    { ask: give({ text: HAND_UP, name: 'Hand up' }), kind: 'text', called: 'Hand up' },
+    { ask: give({ motion: 'folded-1' }), kind: 'library', called: 'Arms folded' },
+  ]
+  for (const { ask, kind, called } of kinds) {
+    const tried = await agent('changes', { changes: [ask], try: true })
+    assert.deepEqual([tried.saved, await rows()], [false, {}])
+    const made = await change(ask), id = made.changes[0].id.split(' ')[1]
+    assert.deepEqual(made.changes, tried.changes)
+    assert.deepEqual(made.changes, [{ change: 'given', id: 'figure ' + id, name: called, how: 'added', where: { item: 'figure', itemName: 'Grey figure' } }])
+    assert.deepEqual((await read('settings')).motions, [{ item: 'figure', id, name: called, kind }])
+    const clip = (await read('contents?item=figure')).items[0].clips.at(-1)
+    assert.partialDeepStrictEqual(clip, { name: id, label: called, fps: 60 })
+    assert.ok(clip.frames >= 60 && clip.seconds === +(clip.frames / 60).toFixed(3))
+    // Effects and sounds go on it as on any clip.
+    assert.equal((await agent('changes', { changes: [{ change: 'placed-effect', effect: 'fireball', item: 'figure', clip: id, frame: 20 }], try: true })).changes.length, 1)
+    // The same again changes nothing.
+    assert.equal((await change(ask)).saved, false)
+    await agent('changes/undo', { revision: made.revision })
+    assert.deepEqual(await rows(), {})
+  }
+  // A text that is corrected keeps its id, its place in the list and its name, and is still by whoever wrote it.
+  const own = (await change(kinds[0].ask)).changes[0].id.split(' ')[1], first = (await rows())['figure ' + own]
+  assert.match(own, /^own-[0-9a-f]{8}$/)
+  assert.partialDeepStrictEqual(first, { item: 'figure', name: 'Hand up', from: { author: 'claude-code', source: '', licence: '' } })
+  assert.partialDeepStrictEqual((await read('settings?motion=' + own)).motion, { id: own, name: 'Hand up', text: HAND_UP })
+  const lower = { pose: { R: { ...HAND_UP.pose.R, at: [0.2, 0.4, 0.2] }, head: [4, 0, 0] } }
+  const fixed = await change(give({ motion: own, text: lower }))
+  assert.partialDeepStrictEqual(fixed.changes[0], { id: 'figure ' + own, how: 'changed', name: 'Hand up' })
+  const second = (await rows())['figure ' + own]
+  assert.deepEqual([second.order, second.name, second.text.pose.head], [first.order, 'Hand up', [4, 0, 0]])
+  // Given to another it is copied, and correcting the copy leaves the first alone.
+  const vrm = glbOf({ asset: { version: '2.0' }, scenes: [], nodes: [], extensionsUsed: ['VRMC_vrm'], extensions: { VRMC_vrm: { specVersion: '1.0', meta: {}, humanoid: { humanBones: {} } } } }, Buffer.alloc(4))
+  writeFileSync(join(root, 'projects', demoId, 'inbox', 'girl.vrm'), vrm)
+  const added = await change({ change: 'model', file: 'girl.vrm', name: 'Girl', author: 'a', source: 'b', licence: 'c' }), girl = 'model:' + added.changes[0].id
+  await change(give({ item: girl, motion: own }))
+  assert.deepEqual((await rows())[girl + ' ' + own].text, second.text)
+  await change(give({ item: girl, motion: own, text: HAND_UP }))
+  const after = await rows()
+  assert.deepEqual(['figure', girl].map((item) => after[item + ' ' + own].text.pose.R.at), [lower.pose.R.at, HAND_UP.pose.R.at])
+  // The user keeps this model to themself: no name with it.
+  assert.deepEqual((await read('settings')).motions.filter((m: any) => m.item === girl), [{ item: girl, id: own, kind: 'text' }])
+  // Taken off, and brought back.
+  const off = await change(give({ motion: own, remove: true }))
+  assert.partialDeepStrictEqual(off.changes[0], { id: 'figure ' + own, how: 'removed', name: 'Hand up' })
+  assert.equal((await rows())['figure ' + own], undefined)
+  await agent('changes/undo', { revision: off.revision })
+  assert.deepEqual((await rows())['figure ' + own], second)
+
+  // A file of the inbox: a try puts nothing on the shelf; the call does, once, and only for here.
+  const wave = vrma({ seconds: 2 }), inbox = join(root, 'projects', demoId, 'inbox'), shelf = () => owner('avatars/motions')
+  writeFileSync(join(inbox, 'Wave.vrma'), wave)
+  writeFileSync(join(inbox, 'copy.vrma'), wave)
+  writeFileSync(join(inbox, 'dance.fbx'), 'x')
+  assert.deepEqual((await read('settings')).inbox.files.map((f: any) => f.name).sort(), ['Wave.vrma', 'copy.vrma', 'dance.fbx', 'girl.vrm'])
+  const said = { author: 'An', source: 'https://example.com/wave', licence: 'CC0' }, file = give({ motion: 'Wave.vrma', rights: said })
+  const tried = await agent('changes', { changes: [file], try: true })
+  assert.deepEqual(await shelf(), [])
+  await assert.rejects(change(file, give({ motion: 'none' })), code('UNKNOWN_MOTION'))
+  assert.deepEqual(await shelf(), [], 'a call that was refused left a file')
+  const put = await change(file), id = put.changes[0].id.split(' ')[1]
+  assert.deepEqual(put.changes, tried.changes)
+  assert.match(id, /^m_[0-9a-f]{10}$/)
+  assert.partialDeepStrictEqual(await shelf(), [{ id, name: 'Wave', rights: { scope: 'private', ...said } }])
+  assert.partialDeepStrictEqual((await read('contents?item=figure')).items[0].clips.at(-1), { name: id, label: 'Wave', fps: 30, frames: 60, seconds: 2 })
+  assert.equal((await change(give({ motion: 'copy.vrma', rights: said, name: 'Again' }))).saved, false, 'the same bytes are one file')
+  await change(give({ item: girl, motion: id }))
+  assert.deepEqual([(await shelf()).length, (await rows())[girl + ' ' + id].file], [1, id])
+})
+
+test('a text written after a picture that the user lets agents see: it stands beside the clip, and the row says which', async (t) => {
+  const { agent, change, let_, owner, s } = await api(t)
+  await let_('edit')
+  const sent = async function* (bytes: Buffer) { yield bytes }
+  const { hash, type } = await takeReference(s.files, demoId, sent(png(8, 8)))
+  await changeReference(s.files, demoId, { action: 'keep', reference: { item: 'keeper', clip: 'HBR_H1', hash, type, name: 'pose.png', offset: 0, fps: 30 } })
+  const id = idOf({ hash }), ask = { change: 'given', item: 'figure', name: 'Hand up', text: HAND_UP, reference: id }, all = () => references(s.files, demoId)
+  await assert.rejects(change(ask), code('UNKNOWN_PICTURE'), 'one the user did not show')
+  await changeReference(s.files, demoId, { action: 'agents', item: 'keeper', clip: 'HBR_H1', hash, agents: true })
+  await agent('changes', { changes: [ask], try: true })
+  assert.equal((await all()).length, 1, 'a try put it beside a clip')
+  const clip = (await change(ask)).changes[0].id.split(' ')[1], row = async () => JSON.parse((await owner('editor')).state.extensions['motion.given'].data)['figure ' + clip]
+  assert.partialDeepStrictEqual((await all()).find((r) => r.item === 'figure'), { clip, hash, name: 'pose.png', agents: false })
+  assert.equal((await row()).from.seen, hash)
+  // Corrected without naming it again, it was still written after that picture.
+  await change({ change: 'given', item: 'figure', motion: clip, text: { pose: { head: [1, 0, 0] } } })
+  assert.equal((await row()).from.seen, hash)
+})
+
+test('what of a motion is refused, and why', async (t) => {
+  const { agent, change, let_, owner, root } = await api(t)
+  await let_('edit')
+  const inbox = join(root, 'projects', demoId, 'inbox'), rights = { author: 'not stated', source: 'not stated', licence: 'not stated' }
+  writeFileSync(join(inbox, 'broken.vrma'), 'glTF')
+  writeFileSync(join(inbox, 'crate.glb'), glb)
+  const crate = 'model:' + (await change({ change: 'model', file: 'crate.glb', name: 'Crate', author: 'a', source: 'b', licence: 'c' })).changes[0].id
+  const give = (more: object) => ({ change: 'given', item: 'figure', ...more })
+  // A text with more in it than one entry of the part may have.
+  const n = -0.12345678901234567, way = [n, n, n], arm = { at: way, elbow: way, fingers: way, palm: way, curl: 0.12345678901234567 }, leg = { ankle: [n, -n, n], knee: way, yaw: n, pitch: n, toes: n }
+  const long = give({ name: 'Long', text: { keys: [...Array(60)].map((_, i) => ({ t: i / 2, pose: { hips: way, pelvis: way, chest: way, head: way, L: arm, R: arm, l: leg, r: leg } })) } })
+  for (const [ask, why] of [
+    [give({ motion: 'none' }), 'UNKNOWN_MOTION'],
+    [give({ motion: 'own-00000000' }), 'UNKNOWN_MOTION'],
+    [give({ motion: 'own-00000000', text: HAND_UP }), 'UNKNOWN_MOTION'],
+    [give({ motion: 'm_0000000000' }), 'UNKNOWN_MOTION'],
+    [give({ motion: 'walk-1' }), 'HAS_BY_ITSELF'],
+    [give({ motion: 'walk-1', remove: true }), 'HAS_BY_ITSELF'],
+    [give({ motion: 'folded-1', remove: true }), 'NOT_GIVEN'],
+    [give({ item: 'nobody', motion: 'folded-1' }), 'UNKNOWN_ITEM'],
+    [give({ item: 'model:none', motion: 'folded-1' }), 'UNKNOWN_ITEM'],
+    [give({ item: 'keeper', motion: 'folded-1' }), 'NO_MOTIONS'],
+    [give({ item: crate, motion: 'folded-1' }), 'NO_MOTIONS'],
+    [give({ text: HAND_UP, name: 'X', reference: 'ref-0000000000000000' }), 'UNKNOWN_PICTURE'],
+    [give({ motion: 'none.vrma', rights }), 'NOT_IN_INBOX'],
+    [give({ motion: 'broken.vrma', rights }), 'NOT_A_MOTION'],
+    [give({ motion: 'broken.vrma' }), 'BAD_INPUT'],
+    [give({ motion: 'dance.fbx', rights }), 'BAD_INPUT'],
+    [give({ motion: '../broken.vrma', rights }), 'BAD_INPUT'],
+    [give({}), 'BAD_INPUT'],
+    [give({ text: HAND_UP }), 'BAD_INPUT'],
+    [give({ motion: 'folded-1', text: HAND_UP }), 'BAD_INPUT'],
+    [give({ motion: 'folded-1', name: 'Mine' }), 'BAD_INPUT'],
+    [give({ motion: 'folded-1', rights }), 'BAD_INPUT'],
+    [give({ motion: 'folded-1', reference: 'ref-0000000000000000' }), 'BAD_INPUT'],
+    [give({ motion: 'folded-1', text: HAND_UP, remove: true }), 'BAD_INPUT'],
+    [give({ text: { pose: {}, sway: 9 }, name: 'X' }), 'BAD_INPUT'],
+    [long, 'EXTENSION_LIMIT'],
+  ] as const)
+    await assert.rejects(change({ change: 'level', sound: 'swing', level: 0.2 }, ask), code(why), JSON.stringify(ask).slice(0, 120))
+  assert.equal((await owner('editor')).revision, 1, 'half a set was made')
+  await assert.rejects(agent('changes', { changes: [long], try: true }), code('EXTENSION_LIMIT'), 'a try says so too')
+})
+
 test('refusals say what is wrong, and a set of changes is made whole or not at all', async (t) => {
   const { agent, change, let_, owner, root, read } = await api(t)
   await let_('edit')
@@ -318,9 +463,9 @@ test('in a project made in the Studio an agent has the library of effects, and p
   const there = as('agent', p), change = async (...changes: unknown[]) => (await there('changes', { changes })).changes
   await as('owner', p)('editor', { action: 'agents', may: 'edit' })
   assert.ok((await there('capabilities')).features.includes('vfx-library'))
-  // The library is one and the same; of the sample project's own things there is nothing.
+  // The library is one and the same, and so is the grey figure; of the sample project's own things there is nothing.
   const [mine, demo] = [await there('contents'), await agent('contents')]
-  assert.deepEqual([mine.effects.length > 200, mine.effects, mine.items, mine.sounds, mine.rooms, mine.arenas], [true, demo.effects, [], [], [], []])
+  assert.deepEqual([mine.effects.length > 200, mine.effects, mine.items.map((i: any) => i.id), mine.sounds, mine.rooms, mine.arenas], [true, demo.effects, ['figure'], [], [], []])
   writeFileSync(join(root, 'projects', p, 'inbox', 'box.glb'), glb)
   const [{ id: model }] = await change({ change: 'model', file: 'box.glb', name: 'Box', author: 'a', source: 'b', licence: 'c' })
   const on = { effect: 'fireball', item: 'model:' + model, clip: 'Rise', frame: 12 }

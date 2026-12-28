@@ -9,6 +9,8 @@ import { addRevision, inspect, keeping, register, sealed, type Keep } from './ca
 import { agentCommand, agents, change, inboxFiles, type Sent, type Work } from './changes.ts'
 import { client } from './client.ts'
 import { pictureCommand, pictures } from './pictures.ts'
+import { standsBeside } from './references.ts'
+import { bring, shelve } from './shelving.ts'
 import { checkGlb } from './uploads.ts'
 import { unreadIn } from './unread.ts'
 import { heldCharacter, heldModel, modelAt, modelCommand, modelHash, models, purge, type Documents } from './models.ts'
@@ -367,8 +369,14 @@ export async function agentWork(s: Store, contract: string, project: string, cmd
   // Read before the transaction, so that it is short; and a new model keeps its id when keeping() runs the work again.
   const files = cmd.action === 'change' ? await inboxFiles(s, project, cmd.changes) : new Map<string, Buffer>()
   const names = [...Array(cmd.action === 'change' ? cmd.changes.length : 0)].map(() => 'local-' + randomUUID())
+  const brought = cmd.action === 'change' ? await bring(s, project, cmd.changes, files) : [], gave = new Map<number, string>()
   if (!cmd.try) await ensureRoom(s)
-  return keeping(s, project, async (t, keep) => {
+  if (!cmd.try && brought.some((b) => b?.fresh)) {
+    // A file goes on the shelf for good, so first it is seen that the rest of the call holds.
+    await agentWork(s, contract, project, { ...cmd, try: true }, by, who)
+    await shelve(s, project, brought)
+  }
+  const done = await keeping(s, project, async (t, keep) => {
     const { put, putDocument } = writes(t, keep, project, contract)
     // Said here once, to whoever has the file; it is not written down with the change.
     const unread: { model: string; says: string }[] = []
@@ -376,6 +384,8 @@ export async function agentWork(s: Store, contract: string, project: string, cmd
       ...reads(t),
       who,
       write: async (doc, metadata) => putDocument(await headOf(t, project), doc, metadata),
+      found: (nth) => brought[nth],
+      gave: (nth, motion) => gave.set(nth, motion),
       async model(nth, bytes, label, { author, source, licence }, replace, test) {
         const doc = await checkGlb(bytes.length, (start, length) => bytes.subarray(start, start + length))
         unread.push(...unreadIn(doc).map((says) => ({ model: label, says })))
@@ -386,6 +396,12 @@ export async function agentWork(s: Store, contract: string, project: string, cmd
     })
     return { ...answer, ...(unread.length && { unread }) }
   })
+  if (done.saved && cmd.action === 'change')
+    for (const [nth, clip] of gave) {
+      const c = cmd.changes[nth], picture = brought[nth]?.picture
+      if (picture && c.change === 'given') await standsBeside(s.files, project, { item: c.item, clip }, picture)
+    }
+  return done
 }
 export const documentsOf = async (t: Tx, project: string): Promise<Documents> => ({
   models: async (revision) => (await savedAt(t, project, revision)).models,

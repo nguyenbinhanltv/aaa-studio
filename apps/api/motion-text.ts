@@ -35,6 +35,7 @@ const Arm = z
     if (wrist && (fingers || palm)) c.addIssue('"wrist" takes the place of "fingers" and "palm": give one or the other')
     if (from === 'shoulder' && at.some((x) => Math.abs(x) > REACH)) c.addIssue({ code: 'custom', path: ['at'], message: `From the shoulder "at" is in lengths of the arm: each at most ${REACH}` })
   })
+  .meta({ id: 'MotionArm', description: 'Where a wrist is, seen from "from", and which way the elbow, the fingers and the palm point.' })
 /** How far a hand can be from its shoulder, in lengths of the arm; more would only be cut. */
 const REACH = 1.2
 const Leg = z
@@ -52,6 +53,7 @@ const Leg = z
     if (!toe === !ankle) c.addIssue('A foot stands ("toe") or is in the air ("ankle"): give one of the two')
     else if (lies && !ankle) c.addIssue('"lies" goes with "ankle"')
   })
+  .meta({ id: 'MotionLeg', description: 'Where a foot stands ("toe"), or where it is in the air ("ankle").' })
 const turn = three(180)
 const PARTS = { hips: three(2), pelvis: turn, chest: turn, head: turn, L: Arm, R: Arm, l: Leg, r: Leg }
 const Pose = z
@@ -62,6 +64,7 @@ const Pose = z
     wall: z.literal(true).optional(),
   })
   .refine(({ L, R }) => !(L?.from === 'otherHand' && R?.from === 'otherHand'), 'Both hands cannot be placed from the other hand')
+  .meta({ id: 'MotionPose', description: 'A pose: "L" and "R" are the arms, "l" and "r" the legs, metres and degrees. What is left out is as in standing.' })
 
 const LONGEST = 30
 const frameOf = (t: number) => Math.round(t * FPS)

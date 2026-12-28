@@ -110,6 +110,8 @@ export function withoutFiles(parts: Parts): Parts {
   }
   return out
 }
+/** The entries of the part, none where it cannot be read. */
+export const givenIn = (parts: Parts): Record<string, unknown> => (parts[GIVEN]?.version === 1 && entriesOf(parts[GIVEN])) || {}
 /** The part with these entries and no others. */
 export const asPart = (part: Part, entries: [string, unknown][]): Part => ({ ...part, data: entries.length ? JSON.stringify(Object.fromEntries(entries)) : '' })
 /** The motions of these items for somebody who only looks: what this server knows of a row and nothing else. */
