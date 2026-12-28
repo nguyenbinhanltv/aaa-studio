@@ -2,10 +2,11 @@
 // window (../motions/chooser.ts) or on the library's page (./motionpage.ts), or comes from another character (../motions/give.ts) or from a
 // file (../motions/opening.ts), and is tried on the character; the bar over the picture keeps it or gives the clip before back. The card in the Clip tab and the menu of a row say which motion the character
 // stands in, move a row, take one out and correct how far the arms hang (../motions/given.ts writes them down).
+import { named } from "../../../packages/project-api/words";
 import { t, tn } from "../lang";
 import { askCredit, type Credit } from "../motions/asking";
 import { chooser } from "../motions/chooser";
-import { ARMS_MOST, armsOf, BASES, canMove, give, motionsOf, move, ofFile, onGiven, POSES, setArms, SETS, standIn, standsIn, SWORDPLAY, takeOff, type Row } from "../motions/given";
+import { ARMS_MOST, armsOf, BASES, canMove, entryOf, give, motionsOf, move, ofFile, onGiven, POSES, setArms, SETS, standIn, standsIn, SWORDPLAY, takeOff, type Row } from "../motions/given";
 import { motionPassing } from "../motions/give";
 import { heldOf, isHeld, letGo } from "../motions/held";
 import { opened, openFiles, picker, wasKept } from "../motions/opening";
@@ -344,6 +345,8 @@ export function motionBench(o: {
   const nameOf = (r: Row) => files.peek()?.find((m) => m.id === r.id)?.name ?? r.name;
   /** Why one is not moved or taken out by itself. */
   const comesWith = (r: Row) => ((set) => set && t("It comes with the set {name}", { name: set.name }))(SETS.find((s) => s.id === r.set));
+  /** Nobody stands in a chain of blows, but in the stance of its set. */
+  const noStand = ({ moveset }: Row) => (moveset ? t("a whole set cannot be the way to stand: use {name}", { name: named(entryOf(moveset.stance)!.name) }) : undefined);
 
   const add = button({ variant: "outline", size: "sm", cmd: "clip.add", attrs: { class: "my-1 w-full flex-none", hidden: true } }, icon("plus"), t("Add a motion", "clip"));
   const useAs = button({ variant: "outline", size: "sm", cmd: "clip.useAs", attrs: { title: t("The character opens in this motion, on every page of the project") } }, t("Use as the way to stand")),
@@ -388,7 +391,7 @@ export function motionBench(o: {
     if (!r) return;
     pressed(useAs, stands(r.id));
     const fixed = look ?? comesWith(r);
-    offWhy(useAs, look);
+    offWhy(useAs, look ?? noStand(r));
     offWhy(out, fixed);
     offWhy(up, fixed ?? (!canMove(cast.item.id, r.id, -1) && t("It is the first of its group")));
     offWhy(down, fixed ?? (!canMove(cast.item.id, r.id, 1) && t("It is the last of its group")));
@@ -461,7 +464,7 @@ export function motionBench(o: {
       ...ofRow,
       run(id) {
         const r = onBar(id);
-        if (!r) return false;
+        if (!r || noStand(r)) return false;
         // Pressed once more, the library's own way to stand is back.
         const to = stands(r.id) ? BASES.find((b) => b.entry!.as === "stand")! : r;
         if (!stands(to.id)) standIn(cast.item.id, to, { label: t("{name} is the way to stand", { name: nameOf(to) }) });
@@ -485,7 +488,7 @@ export function motionBench(o: {
       ...ofRow,
       run(id) {
         const r = onBar(id);
-        if (!r || r.shelf === "base") return false;
+        if (!r || r.shelf === "base" || comesWith(r)) return false;
         const made = takeOff(cast.item.id, r.id, { label: t("Take out {name}", { name: nameOf(r) }) });
         toast(t("{name} is out of the list", { name: nameOf(r) }), { action: { label: t("Undo"), run: () => void history.take(made) } });
         return true;
@@ -516,6 +519,7 @@ export function motionBench(o: {
     const box = b.getBoundingClientRect(),
       by = (cmd: string) => () => void fire(cmd, c.name),
       look = onlyLook(),
+      fixed = look ?? (r ? comesWith(r) : undefined),
       { item } = cast;
     menuAt(
       e.clientX || box.left + 8,
@@ -523,15 +527,15 @@ export function motionBench(o: {
       [
         ...(r
           ? ([
-              { id: "useAs", label: t("Use as the way to stand"), checked: stands(r.id), why: look, onSelect: by("clip.useAs") },
-              { id: "up", label: t("Move up"), why: look, disabled: !canMove(item.id, r.id, -1), onSelect: by("clip.up") },
-              { id: "down", label: t("Move down"), why: look, disabled: !canMove(item.id, r.id, 1), onSelect: by("clip.down") },
+              { id: "useAs", label: t("Use as the way to stand"), checked: stands(r.id), why: look ?? noStand(r), onSelect: by("clip.useAs") },
+              { id: "up", label: t("Move up"), why: fixed, disabled: !canMove(item.id, r.id, -1), onSelect: by("clip.up") },
+              { id: "down", label: t("Move down"), why: fixed, disabled: !canMove(item.id, r.id, 1), onSelect: by("clip.down") },
               "separator",
             ] as const)
           : []),
         { id: "give", label: t("Give to another character…"), why: pass.notGiven(c), onSelect: () => void fire("clip.give", { clip: c.name }) },
         { id: "saveFile", label: t("Save as a file"), why: pass.stays(c), onSelect: by("clip.saveFile") },
-        ...(r && r.shelf !== "base" ? (["separator", { id: "takeOut", label: t("Take out"), why: look, destructive: true, onSelect: by("clip.takeOut") }] as const) : []),
+        ...(r && r.shelf !== "base" ? (["separator", { id: "takeOut", label: t("Take out"), why: fixed, destructive: true, onSelect: by("clip.takeOut") }] as const) : []),
       ],
       r ? nameOf(r) : pass.nameOf(c),
       b,
@@ -550,6 +554,8 @@ export function motionBench(o: {
     all,
     has,
     nameOf,
+    comesWith,
+    noStand,
     /** Who stands there, what plays, the character's list or the project's files: something of it is new. */
     seen,
     /** Who stands there takes motions. */
