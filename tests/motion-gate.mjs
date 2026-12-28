@@ -12,12 +12,13 @@
 // place of its skin, when they have few faces, and when it holds something; hands lie on the skin and the clothes they should
 // touch, and whoever sits, kneels or leans is on seat, floor or wall; each of the five bodies shows the faults its shoes and clothes were made for, when
 // a foot is held at its toe joint and the arms get no room; the numbers and the places of hands, feet, hips and head and
-// the tags are those kept beside the shelf, so a change of the solver that moves an approved motion shows; ids, names and rights are as
-// the library needs them. Rules that come with a later round are named and not counted as passed. A real character is
+// the tags are those kept beside the shelf, so a change of the solver that moves an approved motion shows; ids, names, rights and groups are as
+// the library needs them, and the page's cards were drawn from the texts as they are. Rules that come with a later round are named and not counted as passed. A real character is
 // measured only where its file lies; what breaks a rule on it is said and stops nothing, since its clothes and its skin are
 // not the library's.
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 
@@ -64,6 +65,15 @@ for (const e of ALL) {
 for (const lang of ['en', 'vi']) assert.equal(new Set(ALL.map((e) => e.name[lang])).size, ALL.length, `two entries have one name (${lang})`)
 for (const use of ['stand', 'walk', 'run']) assert.equal(ALL.filter((e) => e.as === use).length, 1, `one entry is what a character uses to ${use}`)
 for (const shelf of Object.values(SHELVES)) assert.deepEqual(shelf.map((e) => e.order), shelf.map((e) => e.order).sort((a, b) => a - b), 'a shelf is not in its order')
+
+// ---- the page: each entry in one group, and with a picture drawn from the text it has now
+const pictures = JSON.parse(readFileSync('apps/studio/motions/cards/cards.json', 'utf8'))
+for (const [shelf, entries] of Object.entries(SHELVES)) {
+  const grouped = gate.GROUPS[shelf].flatMap((g) => g.has)
+  assert.deepEqual([...grouped].sort(), entries.map((e) => e.id).sort(), `an entry of ${shelf} is in no group of packages/animation/shelf/groups.ts, or in two`)
+  const old = entries.filter((e) => pictures[shelf].cells[e.id]?.of !== createHash('sha256').update(JSON.stringify(e.is)).digest('hex').slice(0, 8)).map((e) => e.id)
+  assert.deepEqual([old, Object.keys(pictures[shelf].cells).length], [[], entries.length], 'cards that do not show the text as it is: node tools/motion/sheet.mjs --cards')
+}
 
 // ---- every motion on every body, and on real characters where the computer has them
 const asked = process.argv.indexOf('--bodies')
