@@ -6,6 +6,7 @@
 //   fbxOf(root, clips, { up, late, thin }) -> bytes: a text FBX 7.4, turns in degrees as Maya and Blender write them
 //       up: 2   the file says that z is up;  late: seconds before the first key
 //       thin    keys go that a straight line comes this close to, in degrees: each angle keeps others, as Blender leaves them
+//   binaryFbx(...records) -> bytes: a binary FBX of any records, with VALUE.text, .id and .list for what is in them
 import { Euler, Matrix4, PropertyBinding, Quaternion } from 'three'
 import { glb } from './clip-glb.mjs'
 
@@ -109,4 +110,27 @@ export function fbxOf(root, clips, { up = 1, late = 0, thin = 0 } = {}) {
   }
   const whole = (name, value) => `P: "${name}", "int", "Integer", "",${value}`
   return new TextEncoder().encode(['; FBX 7.4.0 project file', '; made by aaa-studio tests/lib/motion-files.mjs', ...record('FBXHeaderExtension: ', 'FBXHeaderVersion: 1003', 'FBXVersion: 7400'), ...record('GlobalSettings: ', 'Version: 1000', record('Properties70: ', whole('UpAxis', up), whole('UpAxisSign', 1), property('UnitScaleFactor', 'double', 1))), ...record('Objects: ', ...objects), ...record('Connections: ', ...links), ''].join('\n'))
+}
+
+// ---- An FBX in its binary form, record by record, for what no program would write -----------------------------------------
+const u32 = (n) => Buffer.from(Uint32Array.of(n).buffer)
+export const VALUE = {
+  text: (s) => Buffer.concat([Buffer.from('S'), u32(s.length), Buffer.from(s)]),
+  id: (n) => Buffer.concat([Buffer.from('L'), Buffer.from(BigInt64Array.of(BigInt(n)).buffer)]),
+  /** `count` numbers of a kind, as the bytes of a packed list say it. */
+  list: (kind, count, packed) => Buffer.concat([Buffer.from(kind), u32(count), u32(1), u32(packed.length), packed]),
+}
+/** Records are `[name, values, records inside]`. */
+export function binaryFbx(...all) {
+  const write = ([name, values, inside = []], at) => {
+    const own = Buffer.concat(values), parts = [Buffer.from([name.length]), Buffer.from(name), own]
+    let end = at + 13 + name.length + own.length
+    for (const each of inside) parts.push(write(each, end)), (end += parts.at(-1).length)
+    if (inside.length) parts.push(Buffer.alloc(13)), (end += 13)
+    return Buffer.concat([u32(end), u32(values.length), u32(own.length), ...parts])
+  }
+  const out = [Buffer.from('Kaydara FBX Binary  \0\x1a\0', 'latin1'), u32(7400)]
+  let at = 27
+  for (const each of all) out.push(write(each, at)), (at += out.at(-1).length)
+  return new Uint8Array(Buffer.concat([...out, Buffer.alloc(13 + 177)]))
 }

@@ -26,14 +26,17 @@ export function openFbx(bytes: Uint8Array): { root: T.Object3D; clips: T.Animati
   const manager = new T.LoadingManager();
   manager.setURLModifier(() => "data:,");
   const binary = isBinary(bytes),
+    /** One curve can hang on many joints, and one wide turn can ask for many keys: each time a list is read counts, and each key
+     *  that is made of it. */
+    spend = purse(KEYS, () => new TooLong("curves")),
     model = parseFBX(bytes, manager, { skipTextures: true, skipClips: true, before: binary ? weigh : undefined }),
-    file = binary ? ofBinary(bytes) : ofText(new TextDecoder().decode(bytes)),
+    file = binary ? ofBinary(bytes, spend) : ofText(new TextDecoder().decode(bytes)),
     says = numbersOf(of([file], "GlobalSettings")),
     axis = says.get("UpAxis"),
     // Not the root itself, whose own place says nothing of what is in it. The size and the way it looks are found on the skeleton.
     raised = new T.Object3D().add(model);
   if (axis === 0 || axis === 2) raised.quaternion.setFromUnitVectors(new T.Vector3().setComponent(axis, says.get("UpAxisSign") === -1 ? -1 : 1), new T.Vector3(0, 1, 0));
-  return { root: new T.Object3D().add(raised), clips: clipsOf(file, model) };
+  return { root: new T.Object3D().add(raised), clips: clipsOf(file, model, spend) };
 }
 
 // ---- The clips --------------------------------------------------------------------------------------------------------
@@ -43,14 +46,12 @@ const LANES: Record<string, { property: string; rest: "translation" | "rotation"
   "Lcl Rotation": { property: "quaternion", rest: "rotation" },
   "Lcl Scaling": { property: "scale", rest: "scale" },
 };
-function clipsOf(file: Entry, model: T.Object3D): T.AnimationClip[] {
+function clipsOf(file: Entry, model: T.Object3D, spend: Spend): T.AnimationClip[] {
   const objects = of([file], "Objects"),
     /** By what each of them hangs on. */
     under = new Map<string, { child: string; as: string }[]>(),
     on = new Map<string, { parent: string; as: string }[]>(),
-    nodes = new Map<string, T.Object3D>(),
-    /** One curve can hang on many joints, and one wide turn can ask for many keys: they count where they are used. */
-    spend = purse(KEYS, () => new TooLong("curves"));
+    nodes = new Map<string, T.Object3D>();
   const put = <V>(map: Map<string, V[]>, key: string, value: V) => void (map.get(key)?.push(value) ?? map.set(key, [value]));
   for (const link of of(of([file], "Connections"), "C")) {
     const [, child, parent, as] = link.values().map(String);
@@ -102,11 +103,11 @@ function restOf(lane: Entry, node: T.Object3D, lies: "translation" | "rotation" 
 }
 /** The units of time of an FBX in a second. */
 const TICKS = 46186158000;
-/** Keys of a curve, and of all curves of a file. */
-const MANY = 1e6;
-const KEYS = 1e7;
+/** Numbers in all curves of a file and keys made of them: twenty minutes of a whole person take half of it. */
+const KEYS = 2e7;
+type Spend = (n: number) => void;
 /** Takes from a sum as long as there is any. */
-function purse(left: number, empty: () => Error): (n: number) => void {
+function purse(left: number, empty: () => Error): Spend {
   return (n) => {
     if (!((left -= n) >= 0)) throw empty();
   };
@@ -114,7 +115,6 @@ function purse(left: number, empty: () => Error): (n: number) => void {
 function curveOf(entry: Entry): Curve {
   const times = listOf(entry, "KeyTime").map((tick) => tick / TICKS),
     values = listOf(entry, "KeyValueFloat");
-  if (times.length > MANY) throw new TooLong("curve");
   if (times.length !== values.length || !times.every(Number.isFinite) || !values.every(Number.isFinite)) throw new Broken("curve");
   // Of two keys at one time the first counts.
   const later = times.map((time, i) => !i || time > times[i - 1]);
@@ -138,7 +138,7 @@ const numbersOf = (list: readonly Entry[]) =>
 /** Between two keys further apart than this, a wide turn goes the way its angles say, and not the short way round. */
 const APART = 0.06;
 const WIDE = 30;
-function trackOf(node: T.Object3D, { property }: (typeof LANES)[string], axes: Axes<Curve | undefined>, rest: number[], spend: (keys: number) => void): T.KeyframeTrack | undefined {
+function trackOf(node: T.Object3D, { property }: (typeof LANES)[string], axes: Axes<Curve | undefined>, rest: number[], spend: Spend): T.KeyframeTrack | undefined {
   let times = [...new Set(axes.flatMap((curve) => curve?.times ?? []))].sort((a, b) => a - b);
   if (!times.length) return undefined;
   spend(times.length);
@@ -178,8 +178,8 @@ function reader({ times, values }: Curve) {
 }
 
 // ---- What an FBX is made of -------------------------------------------------------------------------------------------
-function ofBinary(bytes: Uint8Array): Entry {
-  const read = (record: FbxRecord): Entry => ({ name: record.name, values: () => valuesOf(bytes, record), inside: () => inside(record.inside, record.end) });
+function ofBinary(bytes: Uint8Array, spend: Spend): Entry {
+  const read = (record: FbxRecord): Entry => ({ name: record.name, values: () => valuesOf(bytes, record, spend), inside: () => inside(record.inside, record.end) });
   function* inside(from: number, to: number) {
     for (const record of records(bytes, from, to)) yield read(record);
   }
@@ -192,7 +192,7 @@ const LISTS: Record<string, [wide: number, read: (view: DataView, at: number) =>
   i: [4, (view, at) => view.getInt32(at, true)],
   l: [8, (view, at) => Number(view.getBigInt64(at, true))],
 };
-function valuesOf(bytes: Uint8Array, { values, inside }: FbxRecord): ReturnType<Entry["values"]> {
+function valuesOf(bytes: Uint8Array, { values, inside }: FbxRecord, spend: Spend): ReturnType<Entry["values"]> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength),
     out: ReturnType<Entry["values"]> = [];
   for (let at = values; at < inside; ) {
@@ -212,7 +212,7 @@ function valuesOf(bytes: Uint8Array, { values, inside }: FbxRecord): ReturnType<
       const [wide, read] = list,
         [count, packed, long] = [0, 4, 8].map((by) => view.getUint32(at + by, true)),
         lies = bytes.subarray(at + 12, at + 12 + long);
-      if (count > MANY) throw new TooLong("list");
+      spend(count);
       // No more is unpacked than the list says it has.
       const plain = packed ? unzlibSync(lies, { out: new Uint8Array(count * wide) }) : lies,
         numbers = new DataView(plain.buffer, plain.byteOffset, plain.byteLength);
@@ -273,10 +273,18 @@ function weigh(bytes: Uint8Array): void {
 /** How many bytes come out, counted no further than a little over so many. */
 function unpacked(packed: Uint8Array, most: number): number {
   const STEP = 4096;
-  let out = 0;
-  const unzip = new Unzlib((part) => (out += part.length));
-  // The last step is never so short that it cuts the four bytes at the end.
-  for (let at = 0, last = false; !last && out <= most; at += STEP) unzip.push(packed.subarray(at, (last = at + STEP * 2 > packed.length) ? undefined : at + STEP), last);
+  let out = 0,
+    heard = 0;
+  const unzip = new Unzlib((part) => {
+    if (part.length) heard = 0;
+    out += part.length;
+  });
+  for (let at = 0, last = false; !last && out <= most; at += STEP) {
+    // Nothing takes more than 64 KB before something comes out. After that the list has ended and what follows is none of it.
+    if ((heard += STEP) > 2 ** 17) throw new Broken("list");
+    // The last step is never so short that it cuts the four bytes at the end.
+    unzip.push(packed.subarray(at, (last = at + STEP * 2 > packed.length) ? undefined : at + STEP), last);
+  }
   return out;
 }
 /** A text FBX: `Name: value, "value" {`, and a line "}" at the end of what is in it. */
