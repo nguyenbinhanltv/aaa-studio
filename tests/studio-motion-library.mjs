@@ -104,6 +104,8 @@ try {
     }, CARD)
     same([seen.map(([id]) => id).sort(), seen.filter(([, [picture, name]]) => !picture || !name)], [[...BASES, ...POSES].sort(), []], 'a card without its picture or its name')
     await p.waitForLoadState('networkidle')
+    // The grid draws the cards of a new place in the next frame.
+    await frames(p)
     const sizes = await Promise.all(pictures().map(async (r) => (await r.body()).length))
     assert.ok(sizes.length === 2 && sizes.every((n) => n > 20_000 && n <= 1.5e6), 'the pictures: ' + sizes)
     const whole = await p.evaluate((sel) => {
