@@ -41,8 +41,9 @@ export interface Arm {
   shape?: HandShape;
   /** The shoulder, degrees over what the arm asks of it. */
   lift?: readonly [up: number, front: number];
-  /** The hand belongs behind the back here. */
-  behind?: true;
+  /** The hand belongs behind the back here. `near`: `at` is from the hips and says how far its wrist is behind whatever the body
+   *  wears there, so that on a wide coat the hand is not in the cloth and on a narrow back not in the air. */
+  behind?: true | "near";
 }
 export interface Leg {
   /** Where the toe joint stands on the floor, or where the ankle is, with its height over the floor. */
