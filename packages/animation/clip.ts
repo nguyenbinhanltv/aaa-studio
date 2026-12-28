@@ -107,7 +107,8 @@ export function motionOf(text: Text, body: Body): Motion {
 /** A held pose at each part of its loop, and how much lower all of it goes so that no leg is pulled off its spot, on a body with
  *  shorter ones either. */
 function holding(text: Held, body: Body) {
-  const pose = breathing({ ...text, pose: settled(apart(text.pose, body), body) }),
+  // The held poses were approved with the hem of a robe counted as part of the shin, and their numbers are kept.
+  const pose = breathing({ ...text, pose: settled(apart(text.pose, body), body, true) }),
     down = Math.min(0, ...Array.from({ length: 24 }, (_, i) => headroom(pose(i / 24), body)));
   return { pose, lower: (p: Pose): Pose => ({ ...p, hips: [p.hips[0], p.hips[1] + down, p.hips[2]] }) };
 }

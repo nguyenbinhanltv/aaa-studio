@@ -66,20 +66,20 @@ export function backOf(body: Body, carried: Carried, all = false): number | null
 }
 
 /** How thick a leg is at the ankle: half of it lies under the joint when shin and foot lie on the floor. A long robe hangs on the
- *  shin too, and is no part of it. */
-function thickAt(body: Body, side: Side) {
+ *  shin too, and is no part of it; with its `hem` counted all the same the foot lies too high. */
+function thickAt(body: Body, side: Side, hem: boolean) {
   const ankle = body.at.get(`${side}Foot`)!,
     far: number[] = [];
   body.skin(
     (main) => main === `${side}LowerLeg`,
     ({ at }) => {
       const wide = Math.hypot(at.x - ankle.x, at.z - ankle.z);
-      if (Math.abs(at.y - ankle.y) < 0.08 * body.k && wide < 0.09 * body.k) far.push(wide);
+      if (Math.abs(at.y - ankle.y) < 0.08 * body.k && (hem || wide < 0.09 * body.k)) far.push(wide);
     },
   );
   return far.sort((a, b) => a - b)[Math.floor(far.length * 0.8)] ?? 0;
 }
-const feet = new WeakMap<Body, Record<Side, { thick: number; spots: Spot[] }>>();
+const feet = new WeakMap<Body, Record<Side, { thick: number; hemmed: number; spots: Spot[] }>>();
 /** The skin of a foot, read once. */
 function footOf(body: Body, side: Side) {
   let is = feet.get(body);
@@ -93,14 +93,14 @@ function footOf(body: Body, side: Side) {
           sum = on.reduce((all, [, weight]) => all + weight, 0);
         spots.push({ ...spot, on: on.map(([bone, weight]) => [bone, weight / sum]) });
       });
-      return { thick: thickAt(body, own), spots };
+      return { thick: thickAt(body, own, false), hemmed: thickAt(body, own, true), spots };
     };
     feet.set(body, (is = { left: read("left"), right: read("right") }));
   }
   return is[side];
 }
 /** How high the ankle of a foot is that lies on the floor, turned as the text says, in the metres of the texts. */
-export function lying(body: Body, side: Side, leg: Leg) {
+export function lying(body: Body, side: Side, leg: Leg, hem = false) {
   const foot: Human = `${side}Foot`,
     toes: Human = `${side}Toes`,
     [turn, bent] = shoeTurns(body, side, leg),
@@ -110,9 +110,9 @@ export function lying(body: Body, side: Side, leg: Leg) {
       at: new Map<Human, T.Vector3>([[foot, new T.Vector3()], ...(has ? [[toes, body.offset.get(toes)!.clone().applyQuaternion(turn)] as const] : [])]),
     },
     carried = moved(body, frame, frame.turn.keys()),
-    { thick, spots } = footOf(body, side),
+    { thick, hemmed, spots } = footOf(body, side),
     p = new T.Vector3();
-  return Math.max(thick, ...spots.map((spot) => -placeOf(spot, carried, p).y)) / body.k;
+  return Math.max(hem ? hemmed : thick, ...spots.map((spot) => -placeOf(spot, carried, p).y)) / body.k;
 }
 
 /** How high the hips are, as a text says it, when trunk or legs just meet the floor. */
@@ -138,10 +138,10 @@ export function lowOn(pose: Omit<Pose, "L" | "R">, body: Body): number {
   }
   return y;
 }
-/** The pose with its feet laid down, or against the wall, and its hips as low as the floor lets them. */
-export function settled(pose: Pose, body: Body): Pose {
+/** The pose with its feet laid down, or against the wall, and its hips as low as the floor lets them. `hem`: as lying() has it. */
+export function settled(pose: Pose, body: Body, hem = false): Pose {
   const leg = (is: Leg, side: Side): Leg => {
-      if (is.lies && is.ankle && !pose.wall) return { ...is, ankle: [is.ankle[0], lying(body, side, is), is.ankle[2]] };
+      if (is.lies && is.ankle && !pose.wall) return { ...is, ankle: [is.ankle[0], lying(body, side, is, hem), is.ankle[2]] };
       // On a high heel the foot stands steeply already.
       return is.pitch ? { ...is, pitch: Math.min(is.pitch, 88 - shoesOf(body).shoes[side].heeled) } : is;
     },
