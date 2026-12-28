@@ -267,7 +267,7 @@ class Steps {
 }
 const about = (axis: "x" | "z", by: number) => new T.Quaternion().setFromAxisAngle(new T.Vector3(+(axis === "x"), 0, +(axis === "z")), by);
 /** A foot turned by `y`, then its heel up by `x`, also past straight up, and then to its side by `z`. */
-function leaning(turn: T.Quaternion) {
+export function leaning(turn: T.Quaternion) {
   const [side, up, front] = [new T.Vector3(1, 0, 0), UP.clone(), new T.Vector3(0, 0, 1)].map((way) => way.applyQuaternion(turn)),
     over = up.y < 0 ? -1 : 1;
   return { x: Math.atan2(-front.y, over * Math.hypot(up.y, side.y)), y: Math.atan2(over * front.x, over * front.z), z: Math.atan2(over * side.y, over * up.y) };
