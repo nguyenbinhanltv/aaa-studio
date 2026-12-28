@@ -22,7 +22,7 @@ const SNEAKS: Gait = {
 };
 const GRACEFUL: Gait = {
   frames: 74, speed: 1, stance: 0.63, front: 0.29, wide: 0.04, strike: -12, off: 64, lift: 0.028, nod: -3,
-  bob: 0.02, low: -0.018, mid: 0.06, sway: 0.032, yaw: 11, list: 7.5, lean: -1, chest: -4, twist: 17, swing: 0.85, bent: 0.14, loose: 18,
+  bob: 0.022, low: -0.018, mid: 0.06, sway: 0.038, yaw: 13, list: 9, lean: -1, chest: -4, twist: 20, swing: 1, bent: 0.16, loose: 24,
   hands: { roll: 22, bend: [16, 0] },
 };
 const SPRINT: Gait = {
