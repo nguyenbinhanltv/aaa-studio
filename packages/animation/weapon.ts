@@ -2,11 +2,10 @@
 // (`blade` in packages/project-api/scene.ts): its origin lies in the grip, the blade runs along -z and its edge looks along +y.
 // Metres on a leg of the texts.
 import * as T from "three";
-import { placeOf, type Body, type Carried } from "./body";
+import type { Body, Carried } from "./body";
 import type { Notes } from "./file";
 import { closedAs, fingersOf } from "./fingers";
 import { FINGERS, type Human, type Side } from "./human";
-import type { Motion } from "./clip";
 import type { Arm, V3 } from "./text";
 
 /** How far from the middle of the grip its parts are, along the blade, and half the width of the blade. */
@@ -74,7 +73,7 @@ export function gripping(hand: Side, point: V3, edge: V3): Pick<Arm, "fingers" |
  *  close: there the hilt lies on the palm. */
 function hollow(body: Body, hand: Side): T.Vector3 {
   const bent = new Map(fingersOf(hand, closedAs({ shape: "grip" }))),
-    bones = (finger: string) => (["Proximal", "Intermediate", "Distal"] as const).map((joint): Human => `${hand}${finger}${joint}`),
+    bones = (finger: string) => (["Proximal", "Intermediate", "Distal"] as const).map((joint) => `${hand}${finger}${joint}` as Human),
     whole = FINGERS.filter((finger) => bones(finger).every((bone) => body.at.has(bone)));
   if (whole.length) {
     // The middle of the ring that each finger makes with the palm.
