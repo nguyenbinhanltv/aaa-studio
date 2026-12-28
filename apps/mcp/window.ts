@@ -91,7 +91,9 @@ function heeded(args: Record<string, unknown>, r: Said) {
   for (const [asked, told] of [['round', 'sides'], ['spot', 'spot'], ['note', 'note']]) if (args[asked] !== undefined && r.answer[told] === undefined) throw older(`"${asked}"`)
   if (args.flat && !r.answer.flat) throw older('"flat"')
   if (args.show && (args.show === 'original') !== (r.answer.drawn === undefined)) throw older('"show"')
-  if ((args.frames || args.reference) && !r.answer.moments) throw new Refused('The Studio that runs is an older one and does not know "frames" and "reference". Ask the user to start it again (npm run dev), or leave them out.')
+  // One from before ML9 has only "true", for a video, and drops an id without a word.
+  if (args.reference && (args.round || typeof args.reference === 'string') && !r.answer.beside) throw older('a reference picture')
+  if ((args.frames || (args.reference && !args.round)) && !r.answer.moments) throw new Refused('The Studio that runs is an older one and does not know "frames" and "reference". Ask the user to start it again (npm run dev), or leave them out.')
   return r
 }
 
@@ -217,7 +219,7 @@ const Where = {
   item: z.object({ id: z.string(), name: z.string() }).describe('What stands on the stage.'),
   kept: z.string().optional().describe('Why no more is told: the user keeps this model to themself.'),
   clip: z.object({ name: z.string(), frame: z.number().int(), frames: z.number().int().optional(), fps: z.number(), playing: z.boolean() }).optional().describe('The clip on the timeline.'),
-  reference: z.object({ open: z.boolean(), name: z.string().optional() }).optional().describe('The user keeps a reference video with this clip. "open": they let you see it, with take_picture and "reference".'),
+  reference: z.object({ open: z.boolean(), name: z.string().optional(), picture: z.boolean().optional(), id: z.string().optional() }).optional().describe('The user keeps a reference video with this clip, or a "picture". "open": they let you see it, with take_picture and "reference"; the "id" of a picture shows it beside any clip.'),
   move: z.object({ id: z.string(), step: z.number().optional() }).optional().describe('The move that plays or is held.'),
   source: z.string().optional().describe('The effect source on the stage.'),
   room: z.string().optional().describe('The effect room that is open.'),
@@ -244,16 +246,31 @@ function momentsTold(all: { frame: number; video?: number | null }[], name?: str
   return { frames, beside: all[0].video === undefined ? '' : `, and beside ${all.length > 1 ? 'each' : 'it'} the frame of the reference video${name ? ` "${name}"` : ''} that goes with it (${list(all.map((m) => m.video ?? 'none'))})` }
 }
 /** What a picture shows, for one that cannot be told by looking at it. */
-const shows = ({ item, clip, move, view: seen, ground, drawn, away, surroundings, moments, reference, sides, note, gone }: Said['answer'], name = item.name) => {
+const shows = ({ item, clip, move, view: seen, ground, drawn, away, surroundings, moments, reference, beside, sides, note, gone }: Said['answer'], name = item.name) => {
   const view = sides ? `from ${sides.length} side${sides.length > 1 ? 's' : ''} in one picture (${sides.map((s: { degrees: number; from: string }) => `${s.degrees}°: ${s.from}`).join('; ')})` : seen
-  return `${name}${note ? `, as the note ${note} has it` : ''}${clip ? ` at ${moments ? momentsTold(moments).frames : `frame ${clip.frame}`} of ${clip.name}` : move ? ` in ${move.id}${move.step === undefined ? '' : ` at step ${move.step}`}` : ''}${drawn ? `, ${drawn}` : ''}${away ? `, with ${away}` : ''}${view ? `, ${view}, ${surroundings ? `in dark surroundings the move brings with it (no "ground" changes them)` : `on the ${ground} ground`}` : ''}${moments ? momentsTold(moments, reference?.name).beside : ''}${gone ? `. Not there any more, so not as the user saw it: ${gone.join(', ')}` : ''}`
+  return `${name}${note ? `, as the note ${note} has it` : ''}${clip ? ` at ${moments ? momentsTold(moments).frames : `frame ${clip.frame}`} of ${clip.name}` : move ? ` in ${move.id}${move.step === undefined ? '' : ` at step ${move.step}`}` : ''}${drawn ? `, ${drawn}` : ''}${away ? `, with ${away}` : ''}${view ? `, ${view}, ${surroundings ? `in dark surroundings the move brings with it (no "ground" changes them)` : `on the ${ground} ground`}` : ''}${beside ? `, and beside ${(sides ?? moments).length > 1 ? 'them' : 'it'} the user's picture "${beside.name}"` : moments ? momentsTold(moments, reference?.name).beside : ''}${gone ? `. Not there any more, so not as the user saw it: ${gone.join(', ')}` : ''}`
 }
-/** Places told in one answer: more than anybody looks at in one go. */
-const MOST_PLACES = 100
+/** Places told in one answer: more than anybody looks at in one go; and broken rules, whose rows are longer. */
+const MOST_PLACES = 100, MOST_RULES = 40
+/** What was looked at beside the arms: of motions written as text what the rules of the Motion library read, of others nothing. */
+function rulesTold({ checked, rules = [], ruled = [], unruled = [] }: Said['answer']) {
+  const REST = 'not the cloth, the hair, the blade or the feet.'
+  if (!ruled.length && !unruled.length) return `Only the arms were checked: ${REST}`
+  const broken = rules.filter((r: { unread?: true }) => !r.unread).length, unread = rules.length - broken
+  return [
+    ruled.length && `${ruled.length === 1 ? 'The motion written as text was' : `The ${ruled.length} motions written as text were`} also read for the feet, the floor, the seat, the loop, the legs, the wrists and the clothes: ${broken ? `${broken} ${broken === 1 ? 'rule is' : 'rules are'} broken, under "rules". Look at each: take_picture with its clip and its "frame", and for a foot the camera "feet". It is not done while one stands there` : 'no rule is broken'}.`,
+    unread && `${unread === 1 ? 'One could' : `${unread} could`} not be looked at: "unread" under "rules".`,
+    rules.length > MOST_RULES && `The first ${MOST_RULES} are listed.`,
+    unruled.length && `There was no time to read ${unruled.slice(0, 10).join(', ')}${unruled.length > 10 ? ` and ${unruled.length - 10} more` : ''}: name them as "clips".`,
+    checked > ruled.length + unruled.length && `Of the other clips only the arms were checked: ${REST}`,
+    'No check sees a hand that stops short of its place, or a pose that is not the one meant: look at it.',
+  ].filter(Boolean).join(' ')
+}
 /** The rows of the motion check with what they come to, and which of them the picture shows. */
-export function faultsTold({ checked, places, meant, pictured, drawn, unpictured }: Said['answer'], file?: string) {
+export function faultsTold(answer: Said['answer'], file?: string) {
+  const { checked, places, meant, pictured, drawn, unpictured, rules, ruled, unruled } = answer
   const n = places.length, clips = new Set(places.map((p: { clip: string }) => p.clip)).size
-  const ARMS_ONLY = `${meant ? `${meant} more ${meant === 1 ? 'place is' : 'places are'} as the user meant ${meant === 1 ? 'it' : 'them'}: leave ${meant === 1 ? 'it' : 'them'} so. ` : ''}Only the arms were checked: not the cloth, the hair, the blade or the feet.`
+  const REST = `${meant ? `${meant} more ${meant === 1 ? 'place is' : 'places are'} as the user meant ${meant === 1 ? 'it' : 'them'}: leave ${meant === 1 ? 'it' : 'them'} so. ` : ''}${rulesTold(answer)}`
   const TAKE = 'take_picture with this clip, "worst" as the frame, and left_arm or right_arm as the camera'
   const why = pictured === undefined ? 'the Studio that runs is an older one' : unpictured?.replace(/\.$/, '')
   const seen = pictured
@@ -265,9 +282,12 @@ export function faultsTold({ checked, places, meant, pictured, drawn, unpictured
     places: places.slice(0, MOST_PLACES),
     more: n > MOST_PLACES ? n - MOST_PLACES : undefined,
     pictured: n ? (pictured ?? 0) : undefined,
+    rules: rules?.slice(0, MOST_RULES),
+    ruled: ruled?.length ? ruled : undefined,
+    unruled,
     said: n
-      ? `${n} ${n === 1 ? 'place' : 'places'} in ${clips} of ${checked} ${checked === 1 ? 'clip' : 'clips'}. ${seen} A clip is not done while a place that is wrong stands here. ${places.some((p: { also?: string[] }) => p.also) ? 'The clips under "also" have the same frames: repair the one they come from. ' : ''}${ARMS_ONLY}`
-      : `No fault of the arms in ${checked} ${checked === 1 ? 'clip' : 'clips'}. ${ARMS_ONLY}`,
+      ? `${n} ${n === 1 ? 'place' : 'places'} in ${clips} of ${checked} ${checked === 1 ? 'clip' : 'clips'}. ${seen} A clip is not done while a place that is wrong stands here. ${places.some((p: { also?: string[] }) => p.also) ? 'The clips under "also" have the same frames: repair the one they come from. ' : ''}${REST}`
+      : `${checked ? `No fault of the arms in ${checked} ${checked === 1 ? 'clip' : 'clips'}` : 'Nothing could be played, so no arm was looked at'}. ${REST}`,
     file,
   } as any
 }
@@ -375,11 +395,11 @@ export const WINDOW: Tool[] = [
     pictures: true,
     title: 'Take a picture of the stage',
     description:
-      'A picture of an item on the stage, at a frame of a clip or a step of a move, without panels or buttons, from the front, close, from behind or from up to four sides at once, on light or dark ground. "shown" says what you got: tell the user that, not what you asked for. It is taken in the user\'s window when one is open to you, which then shows that place, and else in a hidden browser with the project as it was last saved. Look at it before you say how something looks. "frames" gives several moments in one picture. Compare a clip you made or changed with the user\'s own video of it: "reference".',
+      'A picture of an item on the stage, at a frame of a clip or a step of a move, without panels or buttons, from the front, close, from behind or from up to four sides at once, on light or dark ground. "shown" says what you got: tell the user that, not what you asked for. It is taken in the user\'s window when one is open to you, which then shows that place, and else in a hidden browser with the project as it was last saved. Look at it before you say how something looks. "frames" gives several moments in one picture. Compare it with the user\'s own video or picture: "reference".',
     input: z.object({
       ...place,
       frames: z.array(z.number().int().nonnegative()).min(1).max(8).optional().describe('In place of "frame": up to 8 frames of the clip in one picture, each with its number over it.'),
-      reference: z.boolean().optional().describe('true: beside each frame the one of the reference video that goes with it. Only for a clip with a video the user keeps and lets agents see.'),
+      reference: z.union([z.boolean(), z.string().max(20)]).optional().describe('true: beside it the video or picture the user keeps with the clip and lets agents see. The "id" of such a picture: that one, beside any clip.'),
       round: z.array(z.number().min(0).max(360)).min(1).max(4).optional().describe('Up to 4 sides in one picture, in degrees round it: 0 the front, 90 its own left, 180 behind, 270 its own right. With "camera", round that part.'),
       spot: z.array(z.number()).length(6).optional().describe('The "spot" of an earlier picture: from exactly there again, to compare. Not with camera, round, frames, reference.'),
       show: z.enum(SHOW).optional().describe('For this picture: "clay" is one matt colour, to judge the form; "wireframe" the triangles; "original" its own look. Left out: as the window has it.'),
@@ -393,6 +413,7 @@ export const WINDOW: Tool[] = [
     output: z.object({
       ...Where,
       moments: z.array(z.object({ frame: z.number().int(), video: z.number().int().nullable().optional(), spot: z.array(z.number()).optional() })).optional().describe('With "frames" or "reference": the frames in the picture, row by row; "video": the frame of the reference video, null where it has none.'),
+      beside: z.object({ id: z.string(), name: z.string() }).optional().describe('With "reference": the user\'s picture that stands beside the stage, or after several frames or sides, as the last cell. A video is told under "moments".'),
       sides: z.array(z.object({ degrees: z.number(), from: z.string(), spot: z.array(z.number()) })).optional().describe('With "round": the sides in the picture, row by row, each with its "spot".'),
       spot: z.array(z.number()).optional().describe('Where the camera stood and what it looked at, in metres from the item: give it back as "spot" for a picture to compare with this one. With "round" each side has its own, and with "frames" each moment where the camera went with an arm, a hand or the clip.'),
       flat: z.boolean().optional().describe('true: without perspective. Give it back with "spot".'),
@@ -513,9 +534,9 @@ export const WINDOW: Tool[] = [
     pictures: true,
     title: 'Find faults in a character\'s clips',
     description:
-      'Looks through a character\'s clips, frame by frame, for hands folded back at the wrist and arms inside the body, the worst first, and for nothing else. With the list comes one picture of the first 8 places. Call it when you made or changed a clip, before you say that it is done. The user\'s window stays as it is.',
+      'Looks through a character\'s clips, frame by frame, for hands folded back at the wrist and arms inside the body, the worst first. Of a motion written as text also for feet, floor, seat, loop and clothes. With the list comes one picture of the first 8 places. Call it when you made or changed a clip, before you say that it is done. The user\'s window stays as it is.',
     input: z.object({
-      item: z.string().max(120).describe('The id of a character.'),
+      item: z.string().max(120).describe('The id of a character, or "figure".'),
       clips: z.array(z.string().max(120)).min(1).max(200).optional().describe('Only these clips, by their names; left out, all of them.'),
       project,
     }),
@@ -540,6 +561,24 @@ export const WINDOW: Tool[] = [
       more: z.number().int().optional().describe('So many more places, less bad: name the clips to see them.'),
       meant: z.number().int().optional().describe('So many places are not in the list: the user marked them as meant.'),
       pictured: z.number().int().optional().describe('So many of the places, from the first, are in the picture: each arm close at its worst frame, with its number, clip, frame, side and degrees or cm over it.'),
+      rules: z
+        .array(
+          z.object({
+            clip: z.string(),
+            rule: z.string().describe('planted, floor, loop, clothes, legs, wrist, behind, even, touch, seat or drape; all: no rule could look.'),
+            says: z.string().describe('What is wrong, in a few words.'),
+            frame: z.number().int().optional().describe('Where it is worst.'),
+            side: z.enum(['left', 'right']).optional(),
+            much: z.number().nullable(),
+            limit: z.number().describe('So much is still right.'),
+            unit: z.string(),
+            unread: z.boolean().optional().describe('It could not be looked at, so nothing is known of it.'),
+          }),
+        )
+        .optional()
+        .describe('What the rules of the Motion library find wrong in the motions under "ruled", clip by clip, the worst first. Their arms are under "places".'),
+      ruled: z.array(z.string()).optional().describe('The motions written as text that were read by those rules: all of this project\'s that the item has, or those of "clips", the library\'s too.'),
+      unruled: z.array(z.string()).optional().describe('Those there was no time for.'),
       said: z.string().describe('The result in words, what the picture shows or why there is none, and what to do next.'),
       file: z.string().optional().describe('The picture as a file on this computer. The user may not see the picture itself: give them this path.'),
     }),

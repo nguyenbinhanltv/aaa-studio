@@ -1,5 +1,5 @@
 // An agent in a window of the Studio (docs/planning/agent-access.md, AX6): the switch, the calls, the end of them.
-//   node tests/studio-agent.mjs <buildDir> [marks|switch|calls|stop|covered|film|told|tools|own]     on harbour (tests/lib/harbour.mjs)
+//   node tests/studio-agent.mjs <buildDir> [marks|switch|calls|stop|covered|film|told|tools|reference|own]     on harbour (tests/lib/harbour.mjs)
 // Port 14292 (or STUDIO_AGENT_PORT, to run parts beside each other), a temporary AAA_HOME, headless Chrome with --mute-audio, every request off the machine refused.
 //   marks    each command the Studio has, in every workspace and effect room, says in apps/studio/agent/marks.ts whether an
 //            agent may look with it, change with it or not use it, and no mark is left of a command that went
@@ -26,6 +26,9 @@
 //            the refusals, while the user's own link and list keep them; a refusal says whether it is about who stands there
 //   tools    the task T2 of the plan through the MCP server: an effect placed at frame 20 of a clip, saved, seen in the
 //            user's window, and in a hidden browser when none is open
+//   reference  ML9: the user's reference picture beside the stage, by its id also from the clip of a model they keep to themself,
+//            whose name nobody hears; beside one moment, after several and after the sides; closed, unknown, a video or taken back
+//            in the middle it does not come; and check_motion reads a motion written as text by the rules of the Motion library
 //   own      no Studio runs (AX12): the picture comes from one the tools start themselves, its link names the user's, and
 //            nothing goes on once the program has ended; without a browser there is the link in place of the picture
 import './lib/harbour.mjs'
@@ -46,7 +49,7 @@ import { clipGlb, glb } from './lib/clip-glb.mjs'
 import { riggedGlb, turned } from './lib/rigged-glb.mjs'
 import { buildDir, launch, still } from './lib/studio-page.mjs'
 
-const outDir = buildDir('node tests/studio-agent.mjs <buildDir> [marks|switch|calls|stop|covered|film|told|tools|own]', true)
+const outDir = buildDir('node tests/studio-agent.mjs <buildDir> [marks|switch|calls|stop|covered|film|told|tools|reference|own]', true)
 const parts = process.argv.slice(3)
 const wants = (part) => !parts.length || parts.includes(part)
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
@@ -840,6 +843,167 @@ try {
     assert.match((await call('take_picture', { item: 'harbourmaster' })).bad, /keeps this model to themself/)
     await p.close()
     say('T2: placed, saved and seen in two calls, with a window and without')
+  }
+
+  if (wants('reference')) {
+    const { Client } = await at('index.mjs'), { StdioClientTransport } = await at('stdio.mjs')
+    const client = new Client({ name: 'codex-mcp-client', version: '1' })
+    clients.push(client)
+    await client.connect(new StdioClientTransport({ command: 'node', args: [join(repo, 'apps/mcp/index.mjs')], cwd: tmp.path, env: { ...process.env, STUDIO: base }, stderr: 'ignore' }))
+    const call = async (name, args = {}) => {
+      const r = await client.callTool({ name, arguments: args }, { timeout: 90000 }), text = r.content[0].text
+      return { bad: r.isError ? text : undefined, data: r.isError ? undefined : JSON.parse(text), text, picture: r.content.find((c) => c.type === 'image')?.data }
+    }
+    let shots = 0
+    const good = async (name, args) => {
+      const r = await call(name, args)
+      assert.equal(r.bad, undefined, `${name} ${JSON.stringify(args)}: ${r.bad}`)
+      if (process.env.SHOTS && r.picture) writeFileSync(join(process.env.SHOTS, `reference-${++shots}.jpg`), Buffer.from(r.picture, 'base64'))
+      return r
+    }
+    const editor = (body) => post(`projects/${P}/editor`, body), keeps = (body) => post(`projects/${P}/references`, body)
+    const now = async () => (await fetch(`${base}__studio/projects/${P}/editor`, { headers: { 'X-Studio': '1' } })).json()
+    assert.equal((await editor({ action: 'agents', may: 'edit' })).may, 'edit')
+    // A character the user keeps to themself.
+    const { revision, state } = await now(), added = await editor({ action: 'save', base: revision, state, upload: { label: 'SECRET.vrm', base64: Buffer.from(sampleVRM({ name: 'SECRET' })).toString('base64') } })
+    assert.equal(added.status, 200, JSON.stringify(added).slice(0, 300))
+    const secret = 'model:' + added.state.models.at(-1).id
+
+    // A motion written on the grey figure, and one with the left foot 3 cm under where a foot in the air can be.
+    const up = JSON.parse(/```json\n(\{"pose".*?)\n```/s.exec(readFileSync(join(repo, 'docs/studio/agents/poses.md'), 'utf8'))[1])
+    const write = async (name, text) => (await good('give_motion', { item: 'figure', name, text })).data.clip
+    const HIGH = await write('Hand up', up), SUNK = await write('Sunk', { pose: { l: { ankle: [0.1, 0.05, 0.05], yaw: 13 } } })
+
+    /** A picture nobody else has: a red square over a blue one, with nothing behind them. */
+    const p = await page('?project=harbour&ws=animation&item=figure')
+    const drawn = Buffer.from(await p.evaluate(async () => {
+      const c = new OffscreenCanvas(240, 600), g = c.getContext('2d')
+      g.fillStyle = '#ff0000'
+      g.fillRect(20, 20, 200, 200)
+      g.fillStyle = '#0000ff'
+      g.fillRect(20, 380, 200, 200)
+      return btoa(String.fromCharCode(...new Uint8Array(await (await c.convertToBlob()).arrayBuffer())))
+    }), 'base64')
+    const file = async (bytes) => (await fetch(`${base}__studio/projects/${P}/references/file`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Studio': '1' }, body: bytes })).json()
+    const keep = async (place, name, bytes, agents, offset = 0) => {
+      const { hash, type } = await file(bytes)
+      assert.equal((await keeps({ action: 'keep', reference: { ...place, hash, type, name, offset, fps: 30 } })).status, 200)
+      if (agents) assert.equal((await keeps({ action: 'agents', ...place, hash, agents })).status, 200)
+      return { hash, id: 'ref-' + hash.slice(0, 10) }
+    }
+    const theirs = { item: secret, clip: 'idle-1' }, { id, hash } = await keep(theirs, 'pose.png', drawn, true)
+    /** Where the two squares are in a picture, in parts of it, and what is between them. */
+    const squares = (picture) => p.evaluate(async (data) => {
+      const image = Object.assign(new Image(), { src: 'data:image/jpeg;base64,' + data })
+      await image.decode()
+      const { width, height } = image, g = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d')
+      g.drawImage(image, 0, 0)
+      const { data: all } = g.getImageData(0, 0, width, height)
+      const box = (is) => {
+        let [l, t, r, b, n] = [width, height, 0, 0, 0]
+        for (let i = 0; i < all.length; i += 4) if (is(all[i], all[i + 1], all[i + 2])) {
+          const x = (i / 4) % width, y = Math.floor(i / 4 / width)
+          ;[l, t, r, b, n] = [Math.min(l, x), Math.min(t, y), Math.max(r, x), Math.max(b, y), n + 1]
+        }
+        return n > 50 ? { l: l / width, t: t / height, r: r / width, b: b / height, w: r - l + 1, h: b - t + 1 } : null
+      }
+      const red = box((r, g, b) => r > 200 && g < 60 && b < 60), blue = box((r, g, b) => b > 200 && r < 60 && g < 60)
+      return { red, blue, between: red && blue && [...g.getImageData(Math.round(((red.l + red.r) / 2) * width), Math.round(((red.b + blue.t) / 2) * height), 1, 1).data].slice(0, 3) }
+    }, picture)
+    /** The whole picture stands there once, as it was drawn, on a grey that shows what has nothing behind it. */
+    const whole = async ({ picture }, right, low, what) => {
+      const { red, blue, between } = await squares(picture)
+      assert.ok(red && blue, what + ': the picture is not there')
+      for (const { w, h } of [red, blue]) assert.ok(Math.abs(w / h - 1) < 0.06, `${what}: ${w} x ${h}`)
+      assert.ok(Math.abs(red.l - blue.l) < 0.01 && red.b < blue.t && red.l > right && red.t > low, `${what}: ${JSON.stringify([red, blue])}`)
+      assert.ok(between.every((x) => Math.abs(x - 128) < 8), `${what}: ${between} behind it`)
+    }
+    /** Nothing says on whose clip it lies. */
+    const clean = (r, what) => (assert.ok(!/SECRET/.test(r.text) && !r.text.includes(secret), `${what}: ${r.text}`), r)
+
+    // Beside one moment, after some, after the sides: by its id alone, on whatever clip it lies.
+    const place = { item: 'figure', clip: HIGH, frame: 30 }
+    const one = clean(await good('take_picture', { ...place, reference: id }), 'one moment')
+    assert.deepEqual([one.data.beside, one.data.moments, one.data.reference], [{ id, name: 'pose.png' }, [{ frame: 30 }], undefined])
+    assert.match(one.data.shown, new RegExp(`^Below: .* at frame 30 of ${HIGH}, .*ground, and beside it the user's picture "pose\\.png"\\. Taken in a hidden browser`))
+    await whole(one, 0.5, 0, 'one moment')
+    const some = clean(await good('take_picture', { item: 'figure', clip: HIGH, frames: [0, 96, 192], reference: id }), 'three moments')
+    assert.deepEqual([some.data.beside.id, some.data.moments.map((m) => m.frame)], [id, [0, 96, 192]])
+    assert.match(some.data.shown, /at frames 0, 96 and 192 of own-.*, and beside them the user's picture "pose\.png"\./)
+    await whole(some, 0.5, 0.5, 'three moments')
+    const round = clean(await good('take_picture', { ...place, round: [0, 90, 180], reference: id }), 'three sides')
+    assert.deepEqual([round.data.beside.id, round.data.sides.map((s) => s.degrees), round.data.moments], [id, [0, 90, 180], undefined])
+    assert.match(round.data.shown, /from 3 sides in one picture .*, and beside them the user's picture "pose\.png"\./)
+    await whole(round, 0.5, 0.5, 'three sides')
+
+    // What is no picture that agents may see: closed, unknown, a video. All are told in one sentence.
+    const bytes = readFileSync(join(repo, 'tests/fixtures/studio-ref.webm')), video = await keep({ item: 'figure', clip: SUNK }, 'film.webm', bytes, true)
+    await keep({ item: 'figure', clip: HIGH }, 'pose.png', drawn, false)
+    for (const [args, words] of [
+      [{ ...place, reference: 'ref-0123456789' }, /^No picture "ref-0123456789" is open to agents\. The user keeps one with a clip in Animation, Reference, and turns on "Agents may see it"\. A video cannot be named here/],
+      [{ ...place, reference: video.id }, /^No picture "ref-\w+" is open to agents\./],
+      [{ ...place, reference: 'pose.png' }, /^"reference" is true, for what the user keeps with the clip, or the "id" of a picture/],
+      [{ ...place, reference: true }, /^The user keeps a reference picture with this clip and does not let agents see it\. They allow it in the Studio/],
+      [{ item: 'figure', clip: SUNK, round: [0, 90], reference: true }, /^"round" goes with a reference picture, not with a video/],
+      [{ item: 'figure', move: 'x', reference: id }, /^"frames" and "reference" are of a clip/],
+      [{ item: secret, clip: 'idle-1', reference: id }, /^No picture: the user keeps this model to themself/],
+    ]) assert.match((await call('take_picture', args)).bad ?? 'taken', words, JSON.stringify(args))
+    // A video goes with its own clip as before.
+    const filmed = await good('take_picture', { item: 'figure', clip: SUNK, frame: 60, reference: true })
+    assert.deepEqual([filmed.data.reference, filmed.data.moments, filmed.data.beside], [{ open: true, name: 'film.webm' }, [{ frame: 60, video: 30 }], undefined])
+    say('reference: a picture by its id beside one moment, after three and after three sides; six that are not to be had')
+
+    // In the user's window: what the state says of it, and by "true" the one of the clip.
+    await p.waitForFunction((id) => window.__studio.tl.list().some((c) => c.name === id), HIGH, { timeout: 20000 })
+    await run(p, 'clip.play', HIGH)
+    await open(p)
+    assert.deepEqual((await good('window_state')).data.reference, { open: false, picture: true }, 'one that is closed is told of, not its name')
+    assert.equal((await keeps({ action: 'agents', item: 'figure', clip: HIGH, hash, agents: true })).status, 200)
+    assert.deepEqual((await good('window_state')).data.reference, { open: true, name: 'pose.png', id, picture: true })
+    const eye = () => p.evaluate(() => JSON.stringify(window.__studio.state().cam)), was = await eye()
+    const here = await good('take_picture', { round: [0, 180], reference: true })
+    assert.match(here.data.shown, /and beside them the user's picture "pose\.png"\. Taken in the user's window/)
+    await whole(here, 0, 0.5, 'in the window')
+    assert.equal(await eye(), was, "the user's camera")
+    // Taken back while the picture is made, as soon as it was read: what was taken is not given.
+    const agents = async (on) => {
+      for (const place of [theirs, { item: 'figure', clip: HIGH }]) assert.equal((await keeps({ action: 'agents', ...place, hash, agents: on })).status, 200)
+    }
+    await p.exposeFunction('closes', () => agents(false))
+    await p.evaluate(() => {
+      const { decode } = HTMLImageElement.prototype
+      HTMLImageElement.prototype.decode = async function () {
+        await decode.call(this)
+        await window.closes()
+      }
+    })
+    for (const [args, words] of [[{ reference: true }, /does not let agents see it/], [{ round: [0], reference: id }, /^No picture "ref-\w+" is open to agents/]]) {
+      await agents(true)
+      const r = await call('take_picture', args)
+      assert.match(r.bad ?? 'taken', words, JSON.stringify(args))
+      assert.equal(r.picture, undefined)
+    }
+    await p.close()
+    say('reference: told of in the window, closed and open; taken back in the middle it is not shown')
+
+    // ---- check_motion reads a motion written as text by the rules of the library too ----
+    const sunk = (await good('check_motion', { item: 'figure', clips: [SUNK] })).data
+    const floor = sunk.rules?.find((r) => r.rule === 'floor')
+    assert.ok(floor && floor.clip === SUNK && floor.side === 'left' && floor.much > floor.limit && floor.unit === 'mm' && floor.frame >= 0 && floor.frame <= 288, JSON.stringify(sunk))
+    assert.match(floor.says, /foot is in the floor/)
+    assert.deepEqual([sunk.checked, sunk.places, sunk.ruled, sunk.unruled], [1, [], [SUNK], undefined])
+    assert.match(sunk.said, /^No fault of the arms in 1 clip\. The motion written as text was also read for the feet, .*: \d+ rules? (is|are) broken, under "rules"\. Look at each: take_picture /)
+    const clear = (await good('check_motion', { item: 'figure', clips: ['Hand up'] })).data
+    assert.deepEqual([clear.checked, clear.places, clear.rules, clear.ruled], [1, [], undefined, [HIGH]], JSON.stringify(clear))
+    assert.match(clear.said, /was also read for the feet, .*: no rule is broken\. No check sees a hand that stops short/)
+    // All of it: the texts of the project are read, the library's only by name; and nothing of a character that is the user's own.
+    const all = (await good('check_motion', { item: 'figure' })).data
+    assert.deepEqual([all.ruled.toSorted(), all.rules.some((r) => r.clip === HIGH), all.checked > 10], [[HIGH, SUNK].sort(), false, true])
+    assert.match(all.said, /The 2 motions written as text were also read .* Of the other clips only the arms were checked: not the cloth/)
+    const named = (await good('check_motion', { item: 'figure', clips: ['idle-1'] })).data
+    assert.deepEqual([named.ruled, named.rules], [['idle-1'], undefined], JSON.stringify(named))
+    assert.match((await call('check_motion', { item: secret, clips: ['idle-1'] })).bad, /^Not checked: the user keeps model:.* to themself/)
+    say(`reference: a foot ${floor.much} mm in the floor is found, a motion that is sound is told so`)
   }
 
   if (wants('own')) {

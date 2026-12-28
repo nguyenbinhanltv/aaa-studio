@@ -349,6 +349,7 @@ try {
     [{ item: 'keeper', camera: 'back', round: [0] }, /"back", which is a side itself: 180/],
     [{ item: 'keeper', camera: 'portrait', spot: SPOT }, /^"spot" does not go with "camera"\. It is the camera of one picture/],
     [{ item: 'keeper', clip: 'idle', frames: [1, 2], reference: true, spot: SPOT }, /^"spot" does not go with "frames" and "reference"/],
+    [{ item: 'keeper', clip: 'idle', reference: 'pose.png' }, /^"reference" is true, for what the user keeps with the clip, or the "id" of a picture/],
     [{ item: 'keeper', spot: [0, 0, 0, 0, 0, 0] }, /six numbers that an earlier picture gave/],
     [{ note: written[0].id, item: 'keeper', frame: 3 }, /^"note" does not go with "item" and "frame"\. The note brings its own/],
     [{ note: written[0].id, round: [0] }, /^"round" does not go|^"note" does not go with "round"/],
@@ -367,6 +368,12 @@ try {
   // A Studio from before says nothing of them, and its picture is not the one asked for; a camera it takes for an angle too.
   for (const [args, word] of [[{ item: 'keeper', round: [0, 90] }, 'round'], [{ item: 'keeper', spot: SPOT }, 'spot'], [{ note: written[0].id }, 'note'], [{ item: 'keeper', show: 'clay' }, 'show']])
     assert.match((await w.call('take_picture', args)).refused, new RegExp(`older one and does not know "${word}"\\. Ask the user to start it again`))
+  // From before ML9: it knows "true" alone, and that for a video.
+  for (const more of [{ round: [0, 90], reference: true }, { reference: 'ref-0123456789' }, { frames: [1, 2], reference: 'ref-0123456789' }]) {
+    at1 = more.round ? { sides: [{ degrees: 0, from: 'from the front', spot: SPOT }] } : more.frames ? { moments: [{ frame: 1 }, { frame: 2 }] } : {}
+    assert.match((await w.call('take_picture', { item: 'keeper', clip: 'idle', ...more })).refused, /older one and does not know a reference picture\. Ask the user to start it again/)
+  }
+  at1 = {}
   no1 = 'There is no camera angle "left_hand". Its choices: full, portrait, back, left_arm, right_arm.'
   for (const tool of ['take_picture', 'window_open', 'window_cost']) assert.match((await w.call(tool, { item: 'keeper', camera: 'left_hand' })).refused, /older one and does not know the camera "left_hand"/, tool)
   no1 = undefined
@@ -375,6 +382,15 @@ try {
   const sided = await w.call('take_picture', { item: 'keeper', clip: 'idle', frame: 30, round: [0, 90], camera: 'left_hand' })
   assert.deepEqual([heard.at(-1).args.round, heard.at(-1).args.camera, sided.data.sides.length, sided.pictures.length], [[0, 90], 'left_hand', 2, 1])
   assert.match(sided.data.shown, /^Below: X at frame 30 of idle, from 2 sides in one picture \(0°: from the front; 90°: from its left side\), on the light ground\./)
+  // ML9: the user's reference picture after the sides, by its id on whatever clip it lies.
+  at1.beside = { id: 'ref-0123456789', name: 'pose.jpg' }
+  const compared = await w.call('take_picture', { item: 'keeper', clip: 'idle', frame: 30, round: [0, 90], reference: 'ref-0123456789' })
+  assert.deepEqual([heard.at(-1).args.reference, compared.data.beside], ['ref-0123456789', at1.beside])
+  assert.match(compared.data.shown, /, on the light ground, and beside them the user's picture "pose\.jpg"\. Taken in the user's window\./)
+  delete at1.beside
+  at1.reference = { open: true, name: 'pose.jpg', picture: true, id: 'ref-0123456789' }
+  assert.deepEqual((await w.get('window_state')).reference, at1.reference)
+  delete at1.reference
   // In another look, said in words; the user's own mode is named without being asked, and "original" is not taken for it.
   at1.drawn = 'in clay'
   const clay = await w.call('take_picture', { item: 'keeper', clip: 'idle', frame: 30, round: [0, 90], show: 'clay' })
@@ -426,7 +442,7 @@ try {
   const TOLD = /SECRET|leftHand|\b1010\b|put away|"frame"|"clip"|"sides"|"spot"/
   const STAGE = {
     clip: { name: 'SECRET_ultimate', frame: 15, frames: 96, fps: 60, playing: false }, move: { id: 'SECRET_move', step: 3 }, source: 'spec:SECRET', camera: 'left_arm', view: 'from behind, close to one part', ground: 'dark',
-    drawn: 'in the weights of the bone leftHand', away: '2 parts of the model put away', reference: { open: true, name: 'SECRET.mp4' }, surroundings: 'SECRET', effects: [{ placed: 'a1', effect: 'fireball', name: 'SECRET', shows: true, meshes: 2 }],
+    drawn: 'in the weights of the bone leftHand', away: '2 parts of the model put away', reference: { open: true, name: 'SECRET.png', picture: true, id: 'ref-5EC2E70000' }, surroundings: 'SECRET', effects: [{ placed: 'a1', effect: 'fireball', name: 'SECRET', shows: true, meshes: 2 }],
     running: [{ name: 'Measure SECRET_ultimate', done: 3, of: 12 }], open: `http://x/?project=${P}&item=${secret}&clip=SECRET_ultimate&mode=weight&bone=leftHand`, spot: SPOT, sides: [{ degrees: 0, from: 'x', spot: SPOT }], newer: 'SECRET',
   }
   const LISTED = [
@@ -588,6 +604,17 @@ if (/tools.studio.look\\.mjs$/.test(process.argv[1] ?? '')) {
     assert.equal(films().length, had, tool + ' left a file')
   }
   assert.equal(films().length, 4, 'the two pictures and the film that were given')
+  // What the rules of the Motion library read of motions written as text (ML9), in words and in rows.
+  const { faultsTold } = await at2('apps/mcp/window.ts')
+  const slid = { clip: 'own-0a1b2c3d', rule: 'planted', says: 'a foot slides', frame: 40, side: 'left', much: 31, limit: 20, unit: 'mm' }, blind = { clip: 'own-1a1b2c3d', rule: 'all', says: 'its text cannot be solved', much: null, limit: 0, unit: '', unread: true }
+  const unhurt = faultsTold({ checked: 1, places: [], ruled: ['own-0a1b2c3d'] }), wrong = faultsTold({ checked: 9, places: [], rules: [slid, blind], ruled: ['own-0a1b2c3d', 'own-1a1b2c3d'], unruled: ['own-2a1b2c3d'] })
+  assert.match(unhurt.said, /^No fault of the arms in 1 clip\. The motion written as text was also read for the feet, .*: no rule is broken\. No check sees a hand that stops short/)
+  assert.match(wrong.said, /The 2 motions written as text were .*: 1 rule is broken, under "rules"\. Look at each: .* One could not be looked at: .* There was no time to read own-2a1b2c3d: name them as "clips"\. Of the other clips only the arms were checked: not the cloth/)
+  assert.deepEqual([wrong.rules, unhurt.rules], [[slid, blind], undefined])
+  const crowd = faultsTold({ checked: 60, places: [], rules: Array(60).fill(slid), ruled: Array(60).fill(slid.clip) })
+  assert.deepEqual([crowd.rules.length, /60 rules are broken, .* The first 40 are listed\./.test(crowd.said)], [40, true])
+  assert.match(faultsTold({ checked: 0, places: [], rules: [blind], ruled: [blind.clip] }).said, /^Nothing could be played, so no arm was looked at\. .*: no rule is broken\. One could not be looked at/)
+  assert.match(faultsTold({ checked: 3, places: [], ruled: [] }).said, /^No fault of the arms in 3 clips\. Only the arms were checked: not the cloth, the hair, the blade or the feet\.$/)
   // A note's place: whatever private model it names.
   const beside = await post('studio-notes', { item: 'keeper', text: 'Beside the crate' })
   await store.change((all) => (all.find((n) => n.id === beside.id).state = { item: 'keeper', src: secret }))

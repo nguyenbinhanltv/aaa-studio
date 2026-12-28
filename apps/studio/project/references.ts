@@ -159,6 +159,13 @@ export const references = {
     return { hash, type }
   },
   url: ({ hash, type }: Pick<Reference, 'hash' | 'type'>) => at(`/${hash}.${type}`),
+  /** A kept picture, ready to be drawn. */
+  async picture(ref: Reference) {
+    const image = new Image()
+    image.src = references.url(ref)
+    await image.decode()
+    return image
+  },
   /** A kept video for itself, beside the one in the panel, which stays as the user has it: `at` puts it on the frame that
    *  goes with a moment of the clip (in seconds) and says which; undefined where the video has none. */
   async film(ref: Reference) {

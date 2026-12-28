@@ -49,7 +49,7 @@ function pointed({ $defs, ...form }: Form): Form {
   return kept.size ? { ...form, $defs: Object.fromEntries(Object.entries(defs).filter(([name]) => kept.has(name))) } : form
 }
 /** Of the arguments all but the limits nobody meets; one who does is told when it is refused. */
-const asks = (k: string, v: unknown) => !['$schema', 'maxLength', 'propertyNames'].includes(k) && !(k === 'minLength' && v === 1) && !(k === 'minItems' && v === 1) && !(k === 'minimum' && v === 0) && !(k === 'default' && v === false) && Math.abs(Number(v)) !== Number.MAX_SAFE_INTEGER
+const asks = (k: string, v: unknown) => !['$schema', 'maxLength', 'propertyNames'].includes(k) && !(k === 'minLength' && v === 1) && !(k === 'minItems' && v === 1) && !(k === 'minimum' && v === 0) && !(k === 'exclusiveMinimum' && v === 0) && !(k === 'default' && v === false) && Math.abs(Number(v)) !== Number.MAX_SAFE_INTEGER
 /** Of an answer the names down to the fields of a list's entries, what each is, and at the top which are always there. */
 const DEEPEST = 3
 const answers = (k: string, _: unknown, deep: number) => k === 'type' || k === '$ref' || (k === 'required' && !deep) || (k === 'enum' && deep < DEEPEST)
