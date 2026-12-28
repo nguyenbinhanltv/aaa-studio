@@ -59,17 +59,17 @@ const GUARD: Key[] = [
  *  carries it, 1 the left one. */
 const wearies = (t: number, air: number, lean: number, head: V3): Key => {
   const [tucked, bowed] = [-3 - air, 26 - 9 * air],
-    // Both arms hang straight down, whatever the back does.
-    ahead = 0.96 * Math.sin(((tucked + bowed + 5) * Math.PI) / 180),
-    aside = 0.19 + 0.02 * air,
+    // Both arms hang almost straight down, whatever the back does. The bone they go by turns with two thirds of the back.
+    ahead = 0.96 * Math.sin(((tucked + 0.65 * bowed + 7) * Math.PI) / 180),
+    aside = 0.22 + 0.02 * air,
     hangs = (sg: number): Arm => ({
       from: "shoulder", at: [sg * aside, -Math.sqrt(0.97 ** 2 - aside ** 2 - ahead ** 2), ahead], elbow: [sg * 0.28, -0.05, -0.95],
-      wrist: { roll: 4 + 4 * air, bend: [-10 - 3 * air, 0] }, curl: 0.34, lift: [-6 + 9 * air, 8 - 7 * air],
+      wrist: { roll: 4 + 4 * air, bend: [-6 - 3 * air, 0] }, curl: 0.34, lift: [-6 + 9 * air, 8 - 7 * air],
     });
   return {
     t,
     pose: {
-      hips: [0.062 * lean, -0.03 + 0.008 * air, -0.014],
+      hips: [0.066 * lean, -0.02 + 0.012 * air, -0.014],
       pelvis: [tucked, -5 * lean, -6.5 * lean],
       chest: [bowed, 5 * lean, 8.5 * lean],
       head,
