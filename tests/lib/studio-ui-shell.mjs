@@ -5,16 +5,16 @@
 //             more, the page does not scroll, no rail label is cut, and __studio.ui.viewport() is the cell (L9; L4: less 12 px); the
 //             same again with the dock the other way, with the browser floating (under 1280 px) and in two windows
 //             too small for every panel;
-//   places    the six workspaces a project without a Training room has (Studio v3 W1; their contracts are the workspaces part): the same number of .st-item,
+//   places    the seven workspaces a project without a Training room has (Studio v3 W1; their contracts are the workspaces part): the same number of .st-item,
 //             .st-clip and .st-fx in the page in each, what the plan puts
 //             where (Rig, Shader, Ghi chú, the dock tabs, the library's groups and its grid), one Tab stop in every tablist, and
 //             #mute shown with its icon and working, in each workspace;
 //   splitters 8 px a key press, stopping at the smallest and largest size; the layout comes back after a reload;
-//   keys      F6 and Shift+F6 round the regions, Ctrl+\ hides and brings back the panels, Alt+1..6 (Alt+7 is the Phòng
+//   keys      F6 and Shift+F6 round the regions, Ctrl+\ hides and brings back the panels, Alt+1..8 (Alt+7 is the Phòng
 //             tập's: nothing opens), Esc closes
 //             floating layers only;
 //   cell      a note's picture is cut to the viewport cell;
-//   requests  / then character, charakuru, animation, vfx, sfx: nothing asked of the effect library or the vendor files;
+//   requests  / then character, charakuru, animation, vfx, sfx, motions: nothing asked of the effect library or the vendor files;
 //   docks     at 1920x1080 the bottom panel starts open where it holds a tool, not where it holds Hiệu năng or the agent's
 //             progress alone; asked for there it opens in that workspace, and no choice touches another's;
 //   words     a number and a sentence can be selected, a tab and a row cannot, and a drag from the picture or a panel's edge takes
@@ -39,7 +39,7 @@ const TABLE = {
 const FIXED = { top: 48, transport: 40, status: 32 }
 /** Between the cards, and from the last one to the window's edge (UX4). */
 const gapAt = (w) => (w < 1280 ? 4 : 8)
-const WORKSPACES = ['character', 'charakuru', 'animation', 'vfx', 'sfx', 'library']
+const WORKSPACES = ['character', 'charakuru', 'animation', 'vfx', 'sfx', 'library', 'motions']
 const MIN = [560, 360]
 /** The picture's least height beside a dock the user opened in a low window. */
 const LOW = 240
@@ -198,9 +198,11 @@ export async function shell({ open, browser, base, outDir, errors }) {
   }
 
   // The rail scrolls without a scrollbar, so a button under its edge is one nobody finds: each is in sight down to the 410 px
-  // a browser leaves of that screen at 150 %, with the words in the rail too, and none is under 28 px high.
+  // a browser leaves of that screen at 150 %, with the words in the rail too, and none is under 28 px high. Harbour has no
+  // Training room, so its button is shown for this: a project can have all eight.
   {
     const page = await open(1366, 768)
+    await page.evaluate(() => { document.querySelector('#studio [data-ui="ws:arena"]').hidden = false })
     for (const words of [false, true]) {
       if (words) await page.evaluate(() => window.__studio.commands.run('rail.labels'))
       for (const [w, h] of [[1366, 768], [1366, 600], [1366, 560], [1366, 520], [1093, 500], [911, 410]]) {
@@ -210,7 +212,7 @@ export async function shell({ open, browser, base, outDir, errors }) {
           return { buttons: all.length, under: all.filter(([, r]) => r.bottom > innerHeight).map(([id]) => id), least: Math.round(Math.min(...all.map(([, r]) => r.height))) }
         })
         report.small[`rail ${w}x${h}${words ? ', words' : ''}`] = rail
-        assert(rail.buttons > WORKSPACES.length && !rail.under.length && rail.least >= 28, `${w}x${h}${words ? ' with words' : ''}: the rail ${JSON.stringify(rail)}`)
+        assert(rail.buttons > WORKSPACES.length + 1 && !rail.under.length && rail.least >= 28, `${w}x${h}${words ? ' with words' : ''}: the rail ${JSON.stringify(rail)}`)
       }
       await page.setViewportSize({ width: 1366, height: 768 })
     }
@@ -231,7 +233,7 @@ export async function shell({ open, browser, base, outDir, errors }) {
       }
       return r
     }
-    const tools = { character: true, animation: true, vfx: true }, quiet = { charakuru: false, sfx: false, library: false }
+    const tools = { character: true, animation: true, vfx: true }, quiet = { charakuru: false, sfx: false, library: false, motions: false }
     report.docks = { first: await docks() }
     await page.evaluate(() => { window.__studio.ui.show('ws:sfx'); window.__studio.ui.show('dock:performance') })
     report.docks.asked = await docks()
@@ -427,9 +429,9 @@ export async function shell({ open, browser, base, outDir, errors }) {
   assert.deepEqual((await grid(page)).boxes, full.boxes, 'Ctrl+\\ twice does not bring the layout back')
   report.keys.bare = round({ viewport: bare.boxes.viewport })
   const byAlt = []
-  for (const n of [1, 2, 4, 5, 6, 7, 3]) { await page.keyboard.press('Alt+' + n); await wait(150); byAlt.push((await grid(page)).ws) }
+  for (const n of [1, 2, 4, 5, 6, 7, 8, 3]) { await page.keyboard.press('Alt+' + n); await wait(150); byAlt.push((await grid(page)).ws) }
   report.keys.alt = byAlt
-  assert.deepEqual(byAlt, ['character', 'charakuru', 'vfx', 'sfx', 'library', 'library', 'animation'], 'Alt+1..7: ' + byAlt)
+  assert.deepEqual(byAlt, ['character', 'charakuru', 'vfx', 'sfx', 'library', 'library', 'motions', 'animation'], 'Alt+1..8: ' + byAlt)
   // Esc closes the floating layers, the last opened first, and no docked panel.
   const layer = (id) => ev((id) => !!document.querySelector(`#studio [data-ui="panel:${id}"][data-hook="pop"]`)?.checkVisibility(), id)
   await ui('show', 'panel:scene'); await ui('show', 'panel:audio'); await wait(120)

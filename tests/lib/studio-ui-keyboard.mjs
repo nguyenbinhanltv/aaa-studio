@@ -385,7 +385,7 @@ export async function keyboard({ open, outDir, errors }) {
   const want = await guideTable(english), have = docTable()
   await english.close()
   const here = have.map((row) => row
-    .replace(/^\| Alt\+1 … Alt\+7 \| (.*), Training room \(/, '| Alt+1 … Alt+6 | $1 (')
+    .replace(/^(\| Alt\+1 … Alt\+8 \| .*), Training room, /, '$1, ')
     .replace(/^\| 1 … 3 \| Shared stage, .* \| Stage \|$/, '| 1 | Shared stage | Stage |'))
   report.docTable = { rows: want.length - 2, less: here.filter((row, i) => row !== have[i]).length }
   assert.deepEqual(want, here, 'docs/studio/guide.md key table differs from the guide: node tools/studio/keys-doc.mjs <build> --write')

@@ -72,7 +72,8 @@ export function pageCommands(o: {
         // động tác to the grid of motions. In Xưởng nhân vật an image open large is the stage: it gives way to all the images.
         else {
           const at = document.activeElement as HTMLElement | null;
-          if (at && at !== document.body && at.tagName !== "CANVAS" && at.dataset.hook !== "avatar-art") release(at);
+          // The buttons of a trial are of the stage: Esc gives the motion back from there too.
+          if (at && at !== document.body && at.tagName !== "CANVAS" && at.dataset.hook !== "avatar-art" && !at.closest('[data-ui="trying"]')) release(at);
           else {
             release();
             const ws = sh.ws.peek();
@@ -143,7 +144,7 @@ export function shellCommands(o: {
         else showTarget(at);
       },
     },
-    // Studio v2 L4: workspaces (Alt+1 .. Alt+7 since Studio v3 W1), the panels, and F6 between the regions.
+    // Studio v2 L4: workspaces (Alt+1 .. Alt+8), the panels, and F6 between the regions.
     {
       id: "ws.show",
       title: t("Open a workspace by id"),

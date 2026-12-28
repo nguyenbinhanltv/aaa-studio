@@ -179,6 +179,7 @@ export function motionPassing(o: {
       return !!c;
     },
     clipOf,
+    toSave,
     nameOf,
     notGiven,
     stays,

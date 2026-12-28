@@ -37,7 +37,7 @@ export function thumbGrid<T>(o: {
   card(item: T): HTMLElement;
   pick(item: T): void;
   /** Shown when there is no item. */
-  empty: string;
+  empty: string | Node;
 }): ThumbGrid<T> {
   const gap = o.gap ?? 8;
   let rowH = o.cell.height + o.caption + gap,

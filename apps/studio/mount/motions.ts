@@ -120,8 +120,10 @@ export function motionBench(o: {
     const { item } = cast;
     await cast.standing(item);
     if (cast.item.id !== item.id || !here()) return false;
-    const stays = !!taker()?.ready,
-      from: From | undefined = stays || empty() ? undefined : { item: item.id, ...now() },
+    const stays = !!taker()?.ready;
+    // In Hoạt ảnh one of the list plays from there.
+    if (!page && stays && has(id)) return end(false), o.tl()!.pick(id);
+    const from: From | undefined = stays || empty() ? undefined : { item: item.id, ...now() },
       done = (stays || (await figure())) && here() && (await tryOn(row, from, among?.flatMap((x) => rows.get(x) ?? [])));
     if (done && from) toast(t("{name} takes no motions, so the grey figure shows this one", { name: item.name }));
     if (!done && page && sh.ws.peek() === "motions" && !trial.peek() && !coming.peek()) o.grid();
@@ -299,7 +301,7 @@ export function motionBench(o: {
   /** Something of the character's list is new. */
   const rev = signal(0);
   onGiven(() => rev.set(rev.peek() + 1));
-  /** Item and clip, written by each(). */
+  /** Item, clip and what is wrong with it there, written by each(). */
   const at = signal("|");
   const onBar = (id?: unknown): Row | undefined => {
     const clip = typeof id === "string" ? id : o.tl()?.clip;
@@ -512,8 +514,12 @@ export function motionBench(o: {
     all,
     has,
     nameOf,
-    /** Something of a character's list is new. */
-    changed: rev as Read<number>,
+    /** Who stands there, what plays, the character's list or the project's files: something of it is new. */
+    seen,
+    /** Who stands there takes motions. */
+    takes: () => !!taker(),
+    /** How long it is on who stands there, and the first rule of the library it breaks on that body. */
+    says: (id: string) => ((c) => ({ dur: c?.dur, wrong: c?.written?.wrong[0] }))(pass.toSave(id)),
     /** One comes in to be tried. */
     coming: coming as Read<Row | null>,
     /** Under the search of the clip list. */
@@ -536,10 +542,11 @@ export function motionBench(o: {
     /** Each frame: another item, or another clip on the bar, ends the trial. */
     each() {
       const clip = o.tl()?.clip ?? "",
-        key = `${cast.item.id}|${clip}|${!!taker()?.ready}`,
         is = trial.peek();
       if (is && !keeping.peek() && (is.item !== cast.item.id || is.row.id !== clip)) end(false);
-      const feet = trial.peek() && taker()?.hidden(clip)?.written?.slides;
+      const on = trial.peek() ? taker()?.hidden(clip)?.written : undefined,
+        feet = on?.slides,
+        key = `${cast.item.id}|${clip}|${!!taker()?.ready}|${on?.wrong[0] ?? ""}`;
       slides.set(feet ? `${feet.here}|${feet.there}` : "");
       if (key !== at.peek()) at.set(key);
     },

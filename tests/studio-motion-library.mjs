@@ -1,0 +1,344 @@
+// The page of the workspace Thư viện động tác (docs/planning/motion-library.md, ML8): the cards of the library and of the project's motion files,
+// one of them tried on who stands on the stage, kept or given back. On harbour, a build served by vite preview, a temporary AAA_HOME,
+// headless Chrome with --mute-audio.
+//   node tests/studio-motion-library.mjs <buildDir> [page|try|keys|list|found]
+//   page    a card for every entry and as many as the groups say; two pictures, of at most 1.5 MB, asked for when the page opens and not
+//           before; at 1366 x 768 at least 12 cards whole, and a scroll of 120 frames has a median frame of at most 17.5 ms. Each tag finds its
+//           motions by its words in both languages; words that a group does not hold lead to all of them; a reload keeps the group
+//   try     from Character to a kept pose in three presses, in a project where nobody stands: the grey figure does it. Nothing is
+//           written before Keep; Esc gives one back and brings the cards; in Animation it goes on. For the keeper, who takes no motion, the grey
+//           figure stands in, and Back returns to him and his clip
+//   keys    the same without the pointer: the keyboard goes from the card to Keep and back to the card
+//   list    what the tab says of a motion, a file's maker and licence among it; Use as, up, down and Take out in the character's list,
+//           each one step back with undo; a motion that is tried is saved as a file; a file that comes in gets its card
+//   found   Ctrl+K finds a motion by what it does and opens it on the page; one the character has is there once, as its clip
+import './lib/harbour.mjs'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { buildDir, launch } from './lib/studio-page.mjs'
+import { temporary } from './lib/tmp.mjs'
+import { vrma } from './lib/vrma.mjs'
+
+const PARTS = ['page', 'try', 'keys', 'list', 'found']
+const outDir = buildDir(`node tests/studio-motion-library.mjs <buildDir> [${PARTS.join('|')}]`, true)
+const part = process.argv[3], does = (name) => !part || part === name
+if (part && !PARTS.includes(part)) throw Error('unknown part ' + part)
+process.env.STUDIO_NOTES_DIR = temporary('studio-notes-').path
+const say = (...a) => console.log('[studio-motion-library]', ...a), same = assert.deepEqual
+
+const { build } = await import('esbuild')
+const { TAGS: WORDS, GROUPS } = await (async () => {
+  const out = await build({ stdin: { contents: "export { TAGS } from './packages/animation/tags'; export { GROUPS } from './packages/animation/shelf/groups'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error' })
+  return import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64'))
+})()
+const shelf = (name) => Object.keys(JSON.parse(readFileSync(`packages/animation/shelf/${name}.json`, 'utf8')))
+const TAGS = JSON.parse(readFileSync('packages/animation/shelf/tags.json', 'utf8')), BASES = shelf('base'), POSES = shelf('poses'), ALL = BASES.length + POSES.length
+
+const { preview } = await import('vite')
+const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14477, strictPort: false }, logLevel: 'error' })
+const base = server.resolvedUrls.local[0]
+const post = async (to, body, type = 'application/json') => {
+  const r = await fetch(base + to, { method: 'POST', headers: { 'X-Studio': '1', 'Content-Type': type }, body })
+  assert.ok(r.ok, `${to}: ${r.status}`)
+  return r.json()
+}
+const made = async (name) => (await post('__studio/projects', JSON.stringify({ name }))).id
+const shelve = async (project, name, rights = {}) => (await post(`studio-api/v1/projects/${project}/avatars/motions?${new URLSearchParams({ name, ...rights })}`, new Uint8Array(vrma()), 'application/octet-stream')).id
+const browser = await launch(), errors = []
+const ready = async (p) => {
+  await p.waitForFunction(() => window.__studio?.ready && document.querySelector('canvas[data-ready]'), null, { timeout: 60000 })
+  await p.evaluate(() => window.__studio.ready)
+}
+const open = async (project, query = '&ws=motions&item=figure', o = {}) => {
+  const p = await browser.newPage({ viewport: { width: 1366, height: 768 }, acceptDownloads: true, ...o })
+  p.on('pageerror', (e) => errors.push(e.message))
+  p.asked = []
+  p.on('response', (r) => p.asked.push(r))
+  await p.goto(`${base}editor.html?project=${project}${query}`)
+  await ready(p)
+  if (query.includes('ws=motions')) await p.waitForSelector(CARD)
+  return p
+}
+const PAGE = '#studio [data-main="motions"]', CARD = PAGE + ' [data-hook="card"]', TAB = '#studio [data-hook="motion-facts"]', OWN = '#studio [data-hook="motions-own"]'
+const run = (p, id, args) => p.evaluate(([id, args]) => window.__studio.commands.run(id, args), [id, args])
+const frames = (p, n = 3) => p.evaluate(async (n) => { while (n--) await new Promise(requestAnimationFrame) }, n)
+const plays = (p, clip) => p.waitForFunction((c) => window.__studio.now().name === c && window.__studio.tl.clip === c, clip, { timeout: 40000 })
+const listed = (p) => p.evaluate(() => window.__studio.tl.list().map((c) => c.name))
+const has = (p, id, yes = true) => p.waitForFunction(([id, yes]) => window.__studio.tl.list().some((c) => c.name === id) === yes, [id, yes], { timeout: 20000 })
+const unsaved = (p) => p.evaluate(() => !document.querySelector('#studio [data-hook="unsaved"]').hidden)
+const state = (p) => p.evaluate(() => { const s = window.__studio.snapshot(); return [s.ws, s.item] })
+/** The cards show, or the stage. */
+const cards = (p, yes = true) => p.waitForFunction(([sel, yes]) => (document.querySelector(sel)?.checkVisibility() ?? false) === yes, [PAGE + ' [data-hook="thumb-grid"]', yes], { timeout: 10000 })
+const count = (p) => p.locator(PAGE + ' [data-hook="count"]').evaluate((e) => +e.textContent.match(/\d+/)[0])
+const card = (p, id) => p.locator(`${CARD}[data-motion="${id}"]`)
+const seek = async (p, words) => (await p.fill(PAGE + ' [data-hook="motions-search"]', words), await frames(p))
+const at = (p) => p.evaluate(() => { const e = document.activeElement; return e.dataset.cmd ?? e.dataset.hook ?? e.tagName })
+const fact = (p, name) => p.locator(`${TAB} [data-fact="${name}"]`).textContent()
+
+try {
+  if (does('page')) {
+    const id = await made('Các thẻ'), p = await open(id, '')
+    const pictures = () => p.asked.filter((r) => /\/(base|poses)-[^/]+\.webp$/.test(new URL(r.url()).pathname))
+    await p.waitForTimeout(500)
+    same([pictures().length, p.asked.some((r) => /\/assets\/page-/.test(r.url()))], [0, false], 'the page is asked for before it opens')
+    await p.click('#studio [data-ui="rail"] [data-ui="ws:motions"]')
+    await p.waitForSelector(CARD)
+
+    // As many as the shelves have, in each group.
+    const groups = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('#studio [data-cmd="motions.group"][data-group]')].map((b) => [b.dataset.group, +b.querySelector('small').textContent])))
+    same(groups, { all: ALL, project: 0, poses: POSES.length, base: BASES.length, ...Object.fromEntries(Object.entries(GROUPS).flatMap(([shelf, list]) => list.map((g) => [`${shelf}:${g.id}`, g.has.length]))) })
+    same(await count(p), ALL)
+    const seen = await p.evaluate(async (sel) => {
+      const grid = document.querySelector('#studio [data-main="motions"] [data-hook="thumb-grid"]'), seen = new Map()
+      for (let y = 0; y <= grid.scrollHeight; y += 200) {
+        grid.scrollTop = y
+        await new Promise(requestAnimationFrame)
+        await new Promise(requestAnimationFrame)
+        for (const c of document.querySelectorAll(sel)) seen.set(c.dataset.motion, [!!c.querySelector('.has-atlas'), c.querySelector('[data-hook="card-name"]').textContent])
+      }
+      grid.scrollTop = 0
+      return [...seen]
+    }, CARD)
+    same([seen.map(([id]) => id).sort(), seen.filter(([, [picture, name]]) => !picture || !name)], [[...BASES, ...POSES].sort(), []], 'a card without its picture or its name')
+    await p.waitForLoadState('networkidle')
+    const sizes = await Promise.all(pictures().map(async (r) => (await r.body()).length))
+    assert.ok(sizes.length === 2 && sizes.every((n) => n > 20_000 && n <= 1.5e6), 'the pictures: ' + sizes)
+    const whole = await p.evaluate((sel) => {
+      const g = document.querySelector('#studio [data-main="motions"] [data-hook="thumb-grid"]').getBoundingClientRect()
+      return [...document.querySelectorAll(sel)].filter((c) => { const r = c.getBoundingClientRect(); return r.top >= g.top - 0.5 && r.bottom <= g.bottom + 0.5 }).length
+    }, CARD)
+    assert.ok(whole >= 12, 'whole cards in view at 1366 x 768: ' + whole)
+    const scroll = await p.evaluate(() => new Promise((done) => {
+      const g = document.querySelector('#studio [data-main="motions"] [data-hook="thumb-grid"]'), gaps = []
+      let last = performance.now()
+      const step = (now) => {
+        gaps.push(now - last); last = now; g.scrollTop += 24
+        if (gaps.length < 120) return requestAnimationFrame(step)
+        g.scrollTop = 0
+        done(+gaps.sort((a, b) => a - b)[60].toFixed(1))
+      }
+      requestAnimationFrame(step)
+    }))
+    assert.ok(scroll <= 17.5, 'scrolling: ' + scroll)
+
+    // By what they do, in both languages.
+    const shown = async (words) => {
+      await seek(p, words)
+      return p.evaluate(async (sel) => {
+        const grid = document.querySelector('#studio [data-main="motions"] [data-hook="thumb-grid"]'), ids = new Set()
+        for (let y = 0; y <= grid.scrollHeight; y += 400) {
+          grid.scrollTop = y
+          await new Promise(requestAnimationFrame)
+          await new Promise(requestAnimationFrame)
+          for (const c of document.querySelectorAll(sel)) ids.add(c.dataset.motion)
+        }
+        return [...ids]
+      }, CARD)
+    }
+    for (const [tag, { en, vi }] of Object.entries(WORDS)) for (const words of [en, vi]) {
+      const found = await shown(words)
+      same(Object.keys(TAGS).filter((x) => TAGS[x].includes(tag) && !found.includes(x)), [], `"${words}" does not find all that ${tag}`)
+    }
+    // Nothing of the group: the way to all of them.
+    await p.click('#studio [data-group="base:people"]')
+    await seek(p, WORDS[TAGS[POSES[0]][0]].vi)
+    if (!(await count(p))) {
+      await p.click(PAGE + ' [data-hook="motions-none"] [data-cmd="motions.group"]')
+      assert.ok((await count(p)) > 0)
+    }
+    await seek(p, 'không có gì như vậy')
+    same([await count(p), await p.locator(PAGE + ' [data-hook="motions-none"]').isVisible(), await p.locator(PAGE + ' [data-hook="motions-none"] button').isVisible()], [0, true, false])
+    await seek(p, '')
+    await p.click('#studio [data-group="poses:low"]')
+    await p.reload()
+    await ready(p)
+    if ((await state(p))[0] !== 'motions') await run(p, 'ws.show', 'motions')
+    await p.waitForSelector(CARD)
+    same([await count(p), await p.locator('#studio [data-group="poses:low"]').getAttribute('aria-pressed')], [GROUPS.poses.find((g) => g.id === 'low').has.length, 'true'], 'the group after a reload')
+    await p.close()
+    say(`page: ${ALL} cards, ${whole} whole at 1366 x 768, pictures of ${sizes.map((n) => Math.round(n / 1000)).join(' and ')} kB, ${scroll} ms a frame while it scrolls, ${Object.keys(WORDS).length} tags in two languages`)
+  }
+
+  const pose = 'chair-1', other = 'seiza-1'
+  if (does('try')) {
+    const p = await open(await made('Ba lần bấm'), '')
+    // One, two, three.
+    await p.click('#studio [data-ui="rail"] [data-ui="ws:motions"]')
+    await card(p, pose).click()
+    await plays(p, pose)
+    await cards(p, false)
+    same([await state(p), await listed(p).then((l) => l.includes(pose)), await unsaved(p)], [['motions', 'figure'], false, false], 'only tried')
+    await p.click('[data-cmd="clip.keep"]')
+    await has(p, pose)
+    same([await state(p), await p.evaluate(() => window.__studio.tl.clip)], [['motions', 'figure'], pose], 'it stays there after Keep')
+    await p.waitForFunction(() => !document.querySelector('#studio [data-hook="unsaved"]').hidden)
+    await p.click('#studio [data-ui="viewport"] [data-cmd="motions.grid"]')
+    await cards(p)
+    same(await p.evaluate((sel) => [...document.querySelectorAll(sel)].filter((c) => !c.querySelector('[data-hook="card-given"]').hidden).map((c) => c.dataset.motion), CARD), [pose], 'the mark on what the character has')
+
+    // Esc gives one back.
+    await card(p, other).click()
+    await plays(p, other)
+    await p.evaluate(() => document.activeElement?.blur())
+    await p.keyboard.press('Escape')
+    await cards(p)
+    await plays(p, pose)
+    same([(await listed(p)).includes(other), await p.evaluate(() => document.querySelector('[data-ui="trying"]').hidden)], [false, true])
+    await p.keyboard.press('Escape')
+    await frames(p)
+    await cards(p)
+    // It goes on in Animation, and goes when another workspace opens.
+    await card(p, other).click()
+    await plays(p, other)
+    await run(p, 'ws.show', 'animation')
+    await frames(p, 6)
+    same(await p.evaluate(() => [window.__studio.tl.clip, document.querySelector('[data-ui="trying"]').dataset.motion]), [other, other], 'tried on in Animation')
+    await run(p, 'ws.show', 'character')
+    await plays(p, pose)
+    await p.close()
+
+    const k = await open('harbour', '&ws=motions&item=keeper')
+    await k.waitForFunction(() => window.__studio.snapshot().item === 'keeper')
+    same(await k.locator(OWN).isVisible(), false, 'the keeper takes no motions')
+    await card(k, pose).click()
+    await plays(k, pose)
+    same([await state(k), await k.locator('[data-ui="toasts"]').textContent().then((x) => /người mẫu xám làm thay/.test(x))], [['motions', 'figure'], true])
+    await k.click('[data-cmd="clip.back"]')
+    await k.waitForFunction(() => window.__studio.snapshot().item === 'keeper', null, { timeout: 40000 })
+    await cards(k)
+    await k.close()
+    say('try: three presses from Character to a kept pose; Esc gives one back; the grey figure stands in for the keeper')
+  }
+
+  if (does('keys')) {
+    const p = await open(await made('Bàn phím'), '')
+    await p.keyboard.press('Alt+8')
+    await p.waitForSelector(CARD)
+    for (let n = 0; n < 8 && !(await p.evaluate((s) => !!document.activeElement.closest(s), PAGE)); n++) await p.keyboard.press('F6')
+    same(await at(p), 'motions-search', 'F6 comes to the search of the page')
+    await p.keyboard.press('ArrowDown')
+    same(await at(p), 'thumb-grid')
+    await p.keyboard.press('ArrowRight')
+    await p.keyboard.press('Enter')
+    await p.waitForFunction(() => document.activeElement.dataset.cmd === 'clip.keep', null, { timeout: 40000 })
+    const id = await p.evaluate(() => window.__studio.tl.clip)
+    assert.ok(POSES.includes(id), id)
+    await p.keyboard.press('Enter')
+    await has(p, id)
+    await p.keyboard.press('Escape')
+    await cards(p)
+    same(await at(p), 'thumb-grid', 'back at the card')
+    await p.keyboard.press('ArrowRight')
+    await p.keyboard.press('Enter')
+    await p.waitForFunction(() => document.activeElement.dataset.cmd === 'clip.keep', null, { timeout: 40000 })
+    const next = await p.evaluate(() => window.__studio.tl.clip)
+    await p.keyboard.press('Escape')
+    await cards(p)
+    same([await at(p), next !== id, (await listed(p)).includes(next)], ['thumb-grid', true, false])
+    await p.close()
+    say('keys: Alt+8, F6, the arrows and Enter to a kept pose, Esc back to its card')
+  }
+
+  if (does('list')) {
+    const id = await made('Danh sách'), RIGHTS = { author: 'Người thử', source: 'https://example.org/motions', licence: 'CC-BY-4.0' }
+    const file = await shelve(id, 'Vẫy thử', { scope: 'redistributable', ...RIGHTS })
+    const p = await open(id)
+    await p.waitForFunction(() => window.__studio.snapshot().item === 'figure' && window.__studio.tl.clip, null, { timeout: 40000 })
+    // What is said of one of the library and of a file.
+    await card(p, pose).click()
+    await plays(p, pose)
+    same([await fact(p, 'length'), await fact(p, 'author'), await fact(p, 'licence')], ['Giữ yên, có nhịp thở', 'AAA Studio', 'CC0-1.0'])
+    same([await p.locator(TAB + ' [data-cmd="clip.useAs"]').isDisabled(), await p.locator(TAB + ' [data-cmd="clip.saveFile"]').isDisabled()], [true, false], 'tried: saved as a file, not yet a way to stand')
+    const [saved] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), p.click(TAB + ' [data-cmd="clip.saveFile"]')])
+    assert.match(saved.suggestedFilename(), /\.vrma$/)
+    await p.click('[data-cmd="clip.keep"]')
+    await has(p, pose)
+    await run(p, 'motions.try', other)
+    await plays(p, other)
+    await p.click('[data-cmd="clip.keep"]')
+    await has(p, other)
+    await run(p, 'motions.grid')
+    await cards(p)
+    await p.click('#studio [data-group="project"]')
+    same([await count(p), await card(p, file).locator('.has-atlas').count()], [1, 0], 'the file has its card, without a picture')
+    await card(p, file).click()
+    await plays(p, file)
+    same([await fact(p, 'author'), await fact(p, 'licence'), await p.locator(TAB + ' [data-fact="source"] a').getAttribute('href')], [RIGHTS.author, RIGHTS.licence, RIGHTS.source])
+    await p.click('[data-cmd="clip.back"]')
+    await cards(p)
+
+    // The character's own list.
+    const own = () => p.locator(OWN + ' li').evaluateAll((l) => l.map((x) => x.dataset.own))
+    await p.waitForFunction(([s, n]) => document.querySelectorAll(s).length === n, [OWN + ' li', 2])
+    same(await own(), [pose, other])
+    const button = (id, cmd) => p.locator(`${OWN} [data-own="${id}"] [data-cmd="${cmd}"]`)
+    same([await button(pose, 'clip.up').isDisabled(), await button(other, 'clip.down').isDisabled()], [true, true])
+    await button(other, 'clip.up').focus()
+    await p.keyboard.press('Enter')
+    await p.waitForFunction(([s, id]) => document.querySelector(s).dataset.own === id, [OWN + ' li', other])
+    same([await own(), await p.evaluate(() => document.activeElement.closest('li')?.dataset.own)], [[other, pose], other], 'the keyboard stays with the row it moved')
+    await run(p, 'history.undo')
+    await p.waitForFunction(([s, id]) => document.querySelector(s).dataset.own === id, [OWN + ' li', pose])
+    // On the stage by its name in the list; then the way to stand.
+    await button(pose, 'motions.try').click()
+    await plays(p, pose)
+    await cards(p, false)
+    const useAs = p.locator(TAB + ' [data-cmd="clip.useAs"]')
+    await useAs.click()
+    await p.waitForFunction((s) => document.querySelector(s).getAttribute('aria-pressed') === 'true', TAB + ' [data-cmd="clip.useAs"]')
+    await run(p, 'history.undo')
+    await p.waitForFunction((s) => document.querySelector(s).getAttribute('aria-pressed') === 'false', TAB + ' [data-cmd="clip.useAs"]')
+    await button(pose, 'clip.takeOut').click()
+    await has(p, pose, false)
+    await p.waitForFunction(([s, n]) => document.querySelectorAll(s).length === n, [OWN + ' li', 1])
+    await run(p, 'history.undo')
+    await has(p, pose)
+    // One that comes on the shelf meanwhile has its card when the page opens again.
+    const late = await shelve(id, 'Vẫy sau')
+    await run(p, 'ws.show', 'character')
+    await run(p, 'ws.show', 'motions')
+    await card(p, late).waitFor({ timeout: 10000 })
+    same(await count(p), 2)
+    await p.close()
+    say('list: facts, a file with its maker, saved as a file; order, way to stand and Take out, each undone')
+  }
+
+  if (does('found')) {
+    const p = await open(await made('Ô tìm'), '&item=figure')
+    await p.waitForFunction(() => window.__studio.snapshot().item === 'figure' && window.__studio.tl.list().length, null, { timeout: 40000 })
+    const find = async (words) => {
+      await run(p, 'palette.open')
+      await p.fill('[data-dialog="palette"] [data-hook="command-input"]', words)
+    }
+    const rows = () => p.locator('[data-dialog="palette"] [data-hook="command-item"]:not([hidden])').evaluateAll((l) => l.map((e) => e.textContent.replace(/\s+/g, ' ').trim()))
+    const name = await p.evaluate(async () => { await window.__studio.commands.run('ws.show', 'motions'); for (let n = 0; n < 200 && !document.querySelector('[data-main="motions"] [data-motion="seiza-1"]'); n++) await new Promise(requestAnimationFrame); const e = document.querySelector('[data-main="motions"] [data-motion="seiza-1"] [data-hook="card-name"]').textContent; await window.__studio.commands.run('ws.show', 'character'); return e })
+    await find(name)
+    const row = p.locator('[data-dialog="palette"] [data-hook="command-item"]:not([hidden])', { hasText: name }).first()
+    await row.waitFor({ timeout: 10000 })
+    assert.match(await row.textContent(), /Động tác · Dáng/)
+    await row.click()
+    await plays(p, other)
+    await cards(p, false)
+    same(await state(p), ['motions', 'figure'])
+    await p.click('[data-cmd="clip.keep"]')
+    await has(p, other)
+    // What it has is a clip of its own list, once. By what it does, in the other language, it is found as well.
+    await run(p, 'ws.show', 'animation')
+    await find(name)
+    await p.waitForTimeout(600)
+    const twice = (await rows()).filter((x) => x.includes(name) && /(Clip|Động tác) · /.test(x))
+    assert.ok(twice.length === 1 && /Clip · /.test(twice[0]), 'found once: ' + JSON.stringify(twice))
+    await p.keyboard.press('Escape')
+    await find(WORDS[TAGS[pose][0]].en)
+    await p.waitForFunction(() => [...document.querySelectorAll('[data-dialog="palette"] [data-hook="command-item"]:not([hidden])')].some((e) => /Động tác · Dáng/.test(e.textContent)), null, { timeout: 10000 })
+    await p.keyboard.press('Escape')
+    await p.close()
+    say('found: by name and by what it does, on the page; what the character has once')
+  }
+  same(errors, [])
+} finally {
+  await browser.close()
+  await server.close()
+}
+say('ok')
+process.exit(0)

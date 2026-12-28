@@ -4,7 +4,7 @@ This page records only upcoming work. What exists and the decisions still in for
 
 ## Done
 
-Studio v3 is complete (startup and the error screen, the game removed from the page, the shared stage, seven workspaces, no errors on a sweep, Vietnamese text and accessibility, the move to the `apps/`, `packages/`, `projects/` structure). The standalone editor now creates local projects with a neutral stage, import, playback, the character workshop, save and restore. The optional Studio Demo package supplies the arena and game content. See the [ownership checks](planning/studio-demo.md).
+Studio v3 is complete (startup and the error screen, the game removed from the page, the shared stage, the workspaces, no errors on a sweep, Vietnamese text and accessibility, the move to the `apps/`, `packages/`, `projects/` structure). The standalone editor now creates local projects with a neutral stage, import, playback, the character workshop, save and restore. The optional Studio Demo package supplies the arena and game content. See the [ownership checks](planning/studio-demo.md).
 
 ## Next
 
