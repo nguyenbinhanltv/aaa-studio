@@ -622,6 +622,14 @@ try {
     same([said.scope, said.author, said.licence], ['private', 'AAA Studio', 'CC0-1.0'], 'nobody said more of it here')
     const mine = q.locator('[data-ui="clip-motion"] [data-cmd="clip.give"]')
     same(await mine.getAttribute('aria-disabled') ?? String(await mine.isDisabled()), 'true', 'everybody has it')
+    // Who sits down goes back with the hips and keeps the feet where they are, so "In place" must not hold the hips of its file.
+    const inPlace = []
+    for (const id of ['sit-down-1', 'start-1', 'walk-1']) {
+      await run(q, 'clip.play', id)
+      await plays(q, id)
+      inPlace.push((await save(q)).is.notes.inPlace ?? null)
+    }
+    same(inPlace, [false, null, null], 'only the file of who sits down says that "In place" leaves it alone')
     await q.close()
     say(`file: the boathook in the hand, what it was made from, the same turns within ${most.toFixed(4)} rad, the library's own`)
   }
