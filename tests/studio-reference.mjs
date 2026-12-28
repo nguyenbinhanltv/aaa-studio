@@ -563,7 +563,8 @@ try {
   if (does('picture')) {
     // ---- picture ----
     await page.context().close()
-    await ask(`__studio/projects/${project}/references`, { action: 'remove', item, clip: 'Đi' })
+    // The part before this one leaves its film.
+    for (const clip of ['Xoay', 'Đi']) await ask(`__studio/projects/${project}/references`, { action: 'remove', item, clip })
     page = await visit('Đi')
     const tmp = fs.mkdtempSync(path.join(process.env.AAA_HOME, 'pictures-'))
     let cdp = await page.context().newCDPSession(page)
