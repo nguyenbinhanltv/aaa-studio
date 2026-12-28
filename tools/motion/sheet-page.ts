@@ -229,7 +229,8 @@ function cards({ shelf, w, h, cols }: Pick<Asked, "shelf" | "w" | "h" | "cols">)
       // Who goes is seen from the side, and goes the way one reads.
       angle = ((motion.speed ? -62 : 30) * Math.PI) / 180,
       far = HIGH / (2 * Math.tan((camera.fov * Math.PI) / 360)),
-      right = new T.Vector3(Math.cos(angle), 0, -Math.sin(angle));
+      right = new T.Vector3(Math.cos(angle), 0, -Math.sin(angle)),
+      towards = new T.Vector3(Math.sin(angle), 0, Math.cos(angle));
     side = Math.sign(angle);
     Object.assign(cells[entry.id], { frames: last, ...(motion.speed && { speed: +motion.speed.toFixed(2) }) });
     renderer.setSize(w * wide, h);
@@ -240,9 +241,12 @@ function cards({ shelf, w, h, cols }: Pick<Asked, "shelf" | "w" | "h" | "cols">)
     pen.rect(x * w, y * h, w * wide, h);
     pen.clip();
     for (const [n, frame] of moments.entries()) {
-      const across = at(frame).map((p) => p.dot(right)),
+      const seen = at(frame).map((p) => ({ x: p.dot(right), edge: (camera.aspect * HIGH * (far - p.dot(towards))) / (2 * far) - 0.02 })),
+        across = seen.map(({ x }) => x),
         // The middle of what is seen, and with several of them, each in its share of the card.
-        middle = (Math.min(...across) + Math.max(...across)) / 2 - ((n + 0.5) / moments.length - 0.5) * camera.aspect * HIGH * 0.92;
+        share = (Math.min(...across) + Math.max(...across)) / 2 - ((n + 0.5) / moments.length - 0.5) * camera.aspect * HIGH * 0.92,
+        // No hand and no point of a blade is cut off at the edge of the card.
+        middle = Math.min(Math.max(share, ...seen.map(({ x, edge }) => x - edge)), ...seen.map(({ x, edge }) => x + edge));
       camera.position.set(Math.sin(angle), 0, Math.cos(angle)).multiplyScalar(far).addScaledVector(right, middle);
       camera.position.y = LOW + HIGH / 2;
       camera.lookAt(camera.position.clone().sub(new T.Vector3(Math.sin(angle), 0, Math.cos(angle))));

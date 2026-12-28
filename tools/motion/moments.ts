@@ -10,7 +10,7 @@ const CHOSEN: Record<string, readonly number[]> = {
   "wave-1": [0.3, 0.66, 0.9, 1.14],
   "bow-1": [0, 0.35, 1.2, 2.45],
   // A sword takes the room of a fourth.
-  "sword-slash-1": [0.2, 0.3, 0.43],
+  "sword-slash-1": [0.2, 0.42],
   "sword-backhand-1": [0.12, 0.25, 0.37],
   "sword-thrust-1": [0.2, 0.35, 0.8],
   "sword-heavy-1": [0, 0.68, 0.8],
