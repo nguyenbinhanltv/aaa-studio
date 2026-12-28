@@ -4,7 +4,8 @@
 //   node tests/studio-motion-library.mjs <buildDir> [page|try|keys|list|found]
 //   page    a card for every entry and as many as the groups say; two pictures, of at most 1.5 MB, asked for when the page opens and not
 //           before; at 1366 x 768 at least 12 cards whole, and a scroll of 120 frames has a median frame of at most 17.5 ms. Each tag finds its
-//           motions by its words in both languages; words that a group does not hold lead to all of them; a reload keeps the group
+//           motions by its words in both languages, and each base motion is found by its name in both; words that a group does not hold lead
+//           to all of them; a reload keeps the group
 //   try     from Character to a kept pose in three presses, in a project where nobody stands: the grey figure does it. Nothing is
 //           written before Keep; Esc gives one back and brings the cards; in Animation it goes on. For the keeper, who takes no motion, the grey
 //           figure stands in, and Back returns to him and his clip
@@ -33,6 +34,8 @@ const { TAGS: WORDS, GROUPS } = await (async () => {
   return import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64'))
 })()
 const shelf = (name) => Object.keys(JSON.parse(readFileSync(`packages/animation/shelf/${name}.json`, 'utf8')))
+/** The base motions by their names in both languages, as the grey figure lists them. */
+const NAMES = JSON.parse(readFileSync('apps/api/library.json', 'utf8')).items.find((x) => x.id === 'figure').clips
 const TAGS = JSON.parse(readFileSync('packages/animation/shelf/tags.json', 'utf8')), BASES = shelf('base'), POSES = shelf('poses'), ALL = BASES.length + POSES.length
 
 const { preview } = await import('vite')
@@ -77,6 +80,8 @@ const count = (p) => p.locator(PAGE + ' [data-hook="count"]').evaluate((e) => +e
 const card = (p, id) => p.locator(`${CARD}[data-motion="${id}"]`)
 const seek = async (p, words) => (await p.fill(PAGE + ' [data-hook="motions-search"]', words), await frames(p))
 const at = (p) => p.evaluate(() => { const e = document.activeElement; return e.dataset.cmd ?? e.dataset.hook ?? e.tagName })
+/** The keyboard is on the cards again: the page gives it to them in the frame after they show. */
+const onCards = (p) => p.waitForFunction(() => document.activeElement.dataset.hook === 'thumb-grid', null, { timeout: 10000 })
 const fact = (p, name) => p.locator(`${TAB} [data-fact="${name}"]`).textContent()
 
 try {
@@ -145,6 +150,8 @@ try {
       const found = await shown(words)
       same(Object.keys(TAGS).filter((x) => TAGS[x].includes(tag) && !found.includes(x)), [], `"${words}" does not find all that ${tag}`)
     }
+    same(NAMES.map((c) => c.name).sort(), [...BASES].sort(), 'apps/api/library.json is older than the shelf: tools/studio/contents.mjs')
+    for (const { name: id, label, labelVi } of NAMES) for (const words of [label, labelVi]) assert.ok((await shown(words)).includes(id), `"${words}" does not find ${id}`)
     // Nothing of the group: the way to all of them.
     const people = GROUPS.base.find((g) => g.id === 'people').has, others = Object.entries(WORDS).find(([tag]) => !people.some((x) => TAGS[x].includes(tag)) && POSES.some((x) => TAGS[x].includes(tag)))
     await p.click('#studio [data-group="base:people"]')
@@ -163,7 +170,7 @@ try {
     await p.waitForSelector(CARD)
     same([await count(p), await p.locator('#studio [data-group="poses:low"]').getAttribute('aria-pressed')], [GROUPS.poses.find((g) => g.id === 'low').has.length, 'true'], 'the group after a reload')
     await p.close()
-    say(`page: ${ALL} cards, ${whole} whole at 1366 x 768, pictures of ${sizes.map((n) => Math.round(n / 1000)).join(' and ')} kB, ${scroll} ms a frame while it scrolls, ${Object.keys(WORDS).length} tags in two languages`)
+    say(`page: ${ALL} cards, ${whole} whole at 1366 x 768, pictures of ${sizes.map((n) => Math.round(n / 1000)).join(' and ')} kB, ${scroll} ms a frame while it scrolls, ${Object.keys(WORDS).length} tags and ${NAMES.length} names in two languages`)
   }
 
   const pose = 'chair-1', other = 'seiza-1', third = 'akimbo-1'
@@ -262,14 +269,15 @@ try {
     await has(p, id)
     await p.keyboard.press('Escape')
     await cards(p)
-    same(await at(p), 'thumb-grid', 'back at the card')
+    await onCards(p)
     await p.keyboard.press('ArrowRight')
     await p.keyboard.press('Enter')
     await p.waitForFunction(() => document.activeElement.dataset.cmd === 'clip.keep', null, { timeout: 40000 })
     const next = await p.evaluate(() => window.__studio.tl.clip)
     await p.keyboard.press('Escape')
     await cards(p)
-    same([await at(p), next !== id, (await listed(p)).includes(next)], ['thumb-grid', true, false])
+    await onCards(p)
+    same([next !== id, (await listed(p)).includes(next)], [true, false])
     await p.close()
     say('keys: Alt+8, F6, the arrows and Enter to a kept pose, Esc back to its card')
   }
@@ -283,7 +291,9 @@ try {
     await card(p, pose).click()
     await plays(p, pose)
     same([await fact(p, 'length'), await fact(p, 'author'), await fact(p, 'licence')], ['Giữ yên, có nhịp thở', 'AAA Studio', 'CC0-1.0'])
-    same([await p.locator(TAB + ' [data-cmd="clip.useAs"]').isDisabled(), await p.locator(TAB + ' [data-cmd="clip.saveFile"]').isDisabled()], [true, false], 'tried: saved as a file, not yet a way to stand')
+    // The tab is drawn again a moment after the motion plays.
+    await p.locator(TAB + ' [data-cmd="clip.saveFile"]:enabled').waitFor({ timeout: 10000 })
+    same(await p.locator(TAB + ' [data-cmd="clip.useAs"]').isDisabled(), true, 'tried: saved as a file, not yet a way to stand')
     const [saved] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), p.click(TAB + ' [data-cmd="clip.saveFile"]')])
     assert.match(saved.suggestedFilename(), /\.vrma$/)
     await p.click('[data-cmd="clip.keep"]')
