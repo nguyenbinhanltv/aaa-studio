@@ -85,7 +85,11 @@ function hollow(body: Body, hand: Side): T.Vector3 {
         tip = third.clone().add(body.offset.get(c)!.clone().multiplyScalar(0.8).applyQuaternion(bent.get(c)!));
       return first.add(second).add(third).add(tip).divideScalar(4);
     });
-    return rings.reduce((sum, ring) => sum.add(ring), new T.Vector3()).divideScalar(rings.length);
+    // The hilt is pressed into the palm by the fingers: nearer to the hand than the middle, and to the wrist.
+    return rings
+      .reduce((sum, ring) => sum.add(ring), new T.Vector3())
+      .divideScalar(rings.length)
+      .add(new T.Vector3(-0.005 * sign(hand), 0.004, 0).multiplyScalar(body.k));
   }
   const wrist = body.at.get(`${hand}Hand`)!,
     tpose = body.tpose.get(`${hand}Hand`)!,

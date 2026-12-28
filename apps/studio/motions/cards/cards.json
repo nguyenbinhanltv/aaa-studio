@@ -71,7 +71,7 @@
     "cells": {
       "sword-slash-1": {"at": [0,0], "wide": 2, "frames": 62, "of": "a08d8e48"},
       "sword-backhand-1": {"at": [2,0], "wide": 2, "frames": 56, "of": "e546c73d"},
-      "sword-thrust-1": {"at": [4,0], "wide": 2, "frames": 64, "of": "8dc04eff"},
+      "sword-thrust-1": {"at": [4,0], "wide": 2, "frames": 64, "of": "f41f76cf"},
       "sword-heavy-1": {"at": [6,0], "wide": 2, "frames": 108, "of": "988d855c"},
       "sword-whirl-1": {"at": [8,0], "wide": 2, "frames": 96, "of": "78925716"},
       "sword-dodge-1": {"at": [0,1], "wide": 2, "frames": 48, "of": "cbb73e40"},
