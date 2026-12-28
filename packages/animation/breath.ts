@@ -39,8 +39,8 @@ export function breathing({ pose, sway = 0.3 }: Held) {
     };
   };
 }
-/** What of that goes on in a loop of `n` frames that is written by its keys: it says itself where its weight and its eyes are. By how much each
- *  is moved in a frame, and how far a hanging hand goes to the outside, up and to the front, in lengths of the arm. */
+/** What of that goes on in a loop of `n` frames that is written by its keys: it says itself where its weight and its eyes are. By
+ *  how much each is moved in a frame, and how far a hanging hand goes to the outside, up and to the front, in lengths of the arm. */
 export function breathOver(n: number) {
   const times = Math.max(1, Math.round(n / BREATH));
   return (i: number) => {

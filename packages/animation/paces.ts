@@ -322,8 +322,9 @@ function turning(turn: number, stood: Pose, body: Body, n: number, stands: Recor
     last = Math.max(...SIDES.map((side) => stands[side].at(-1)![0])),
     [first, second] = SHARES[halfTurns(turn) as 2 | 4],
     shares = turn > 0 ? { left: first, right: second } : { left: second, right: first },
-    /** How far round a foot stands or will stand next. */
-    share = (side: Side, i: number) => shares[side][stands[side].filter(([from]) => from <= i).length - 1],
+    /** Which of its places a foot stands on, or stood on last, and how far round that is. */
+    place = (side: Side, i: number) => stands[side].filter(([from]) => from <= i).length - 1,
+    share = (side: Side, i: number) => shares[side][place(side, i)],
     lands = SIDES.flatMap((side) => stands[side].slice(1).map(([from]) => from)).sort((a, b) => a - b),
     /** How far the trunk has come round: between the feet whenever one of them lands. */
     comes = bump([2, 0], ...lands.slice(0, -1).map((i) => [i, (share("left", i) + share("right", i)) / 2] as const), [last + 4, 1]),
@@ -347,7 +348,7 @@ function turning(turn: number, stood: Pose, body: Body, n: number, stands: Recor
     /** Where the toes are over the floor, between two places while the foot is in the air. */
     toes = (side: Side, i: number): Way => {
       const leg = side === "left" ? stood.l : stood.r,
-        s = stands[side].findLastIndex(([from]) => from <= i),
+        s = place(side, i),
         [, leaves] = stands[side][s],
         next = stands[side][s + 1];
       const [a, b] = [s, next ? s + 1 : s].map((s) => about([leg.toe![0], leg.toe![1]], turn * shares[side][s])),
