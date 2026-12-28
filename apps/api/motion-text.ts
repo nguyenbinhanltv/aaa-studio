@@ -139,8 +139,10 @@ function ends({ keys, loop, goes }: z.output<typeof Moving>, c: z.RefinementCtx)
 function steps({ stand, start, stop, turn }: z.output<typeof Paces>, c: z.RefinementCtx) {
   const { L, R, l, r, sits, down, wall } = { ...library().stand, ...stand.pose }, gait = start ?? stop
   if ([start, stop, turn].filter((x) => x !== undefined).length !== 1) c.addIssue('"stand" goes with "start", "stop" or "turn", one of the three')
-  if (sits || down || wall || [L, R].some((arm) => arm.from !== 'shoulder' || arm.rest || !arm.elbow || !arm.wrist || arm.curl === undefined) || [l, r].some((leg) => !leg.toe || leg.yaw === undefined))
-    c.addIssue({ code: 'custom', path: ['stand', 'pose'], message: 'Steps begin or end in a plain stand: both arms hang ("from": "shoulder", with "elbow", "wrist" and "curl") and both feet stand ("toe" and "yaw")' })
+  const hangs = (arm: z.output<typeof Arm>) => arm.from === 'shoulder' && arm.elbow && arm.wrist && arm.curl !== undefined && !(arm.rest || arm.shape || arm.lift || arm.behind)
+  const flat = (leg: z.output<typeof Leg>) => leg.toe && leg.yaw !== undefined && !(leg.pitch || leg.tip)
+  if (sits || down || wall || ![L, R].every(hangs) || ![l, r].every(flat))
+    c.addIssue({ code: 'custom', path: ['stand', 'pose'], message: 'Steps begin or end in a plain stand: both arms hang ("from": "shoulder", with "elbow", "wrist" and "curl", and nothing else) and both feet are flat on the floor ("toe" and "yaw")' })
   if (gait && (gait.run || gait.back || gait.aside || gait.stance > 0.75 || gait.frames < 40 || gait.frames > 120 || gait.speed < 0.1))
     c.addIssue({ code: 'custom', path: [start ? 'start' : 'stop'], message: 'These steps are of a walk ahead: "stance" 0.5 to 0.75, "frames" 40 to 120, "speed" at least 0.1, without "run", "back" and "aside"' })
   if (turn !== undefined && Math.abs(turn) < 1) c.addIssue({ code: 'custom', path: ['turn'], message: 'It turns nowhere: 1 to 180 degrees, + to its left' })
@@ -211,6 +213,10 @@ export function framesOf(text: MotionText) {
   if ('gait' in text) return text.gait.frames
   if ('keys' in text) return frameOf(text.keys.at(-1)!.t)
   if (!('stand' in text)) return HELD
-  // As packages/animation/paces.ts has them: the first step of a walk and half of its cycle, the last one, and two or four round.
-  return 'start' in text ? 38 + text.start.frames / 2 : 'stop' in text ? 58 : 29 + 40 * Math.ceil(Math.abs(text.turn) / 100)
+  // As packages/animation/paces.ts has them: the first step of a walk and half of its cycle; the last one, which lands later where a
+  // slow walk leaves the floor late; and two or four round.
+  if ('start' in text) return 38 + text.start.frames / 2
+  if ('turn' in text) return 29 + 40 * Math.ceil(Math.abs(text.turn) / 100)
+  const { frames, stance } = text.stop
+  return Math.max(32, Math.floor(stance * frames) - frames / 2 + 17) + 26
 }

@@ -21,6 +21,8 @@ test('every motion of the library passes the form, and is the same after it was 
 })
 
 const { gait: WALK } = libraryMotions().find((m) => m.id === 'walk-1')!.text as Extract<MotionText, { gait: unknown }>
+/** An arm that hangs and may go on into steps. */
+const HANGS = { from: 'shoulder', at: [0.2, -0.9, 0.05], elbow: [0.3, 0, -1], wrist: { roll: 0, bend: [0, 0] }, curl: 0.3 }
 /** A hand that comes after the other one. */
 const WAITS = [{ from: 'otherHand' }, { rest: 'arm' }, { rest: 'hand' }, { from: 'otherHand', rest: 'hand' }]
 
@@ -74,12 +76,14 @@ test('what is wrong with a text is said in words', () => {
     [{ stand: { pose: {} }, turn: 270 }, /turn/],
     [{ stand: { pose: { L } }, turn: 90 }, /stand\.pose.*both arms hang/],
     [{ stand: { pose: { sits: true } }, turn: 90 }, /stand\.pose.*in a plain stand/],
+    [{ stand: { pose: { L: { ...HANGS, shape: 'point' } } }, turn: 90 }, /stand\.pose.*and nothing else/],
+    [{ stand: { pose: { r: { toe: [-0.1, 0.1], yaw: 0, pitch: 20 } } }, turn: 90 }, /stand\.pose.*both feet are flat on the floor/],
     [{ stand: { pose: {} }, start: { ...WALK, run: true } }, /start.*These steps are of a walk ahead/],
     [{ stand: { pose: {} }, stop: { ...WALK, speed: 0 } }, /stop.*"speed" at least 0\.1/],
   ] as const)
     assert.match(says(text), why, JSON.stringify(text))
   // What stands on the shelves, written by somebody else.
-  for (const text of [{ keys: [{ t: 0, pose: {} }, { t: 1, pose }, { t: 2, pose: { hips: [0, -0.012, 0] } }], loop: true }, { keys: [{ t: 0, pose: {} }, { t: 1, pose: { hips: [0.5, -0.012, 0] } }], goes: [0.5, 0] }, { pose: { L: { ...L, from: 'hips', behind: 'near' } } }, { gait: { ...WALK, aside: 'right', surge: 0.02, bent: 0.5, loose: 10, hands: { roll: 20, bend: [0, 0] } } }, { stand: { pose: { hips: [0, -0.02, 0] } }, turn: -120 }])
+  for (const text of [{ keys: [{ t: 0, pose: {} }, { t: 1, pose }, { t: 2, pose: { hips: [0, -0.012, 0] } }], loop: true }, { keys: [{ t: 0, pose: {} }, { t: 1, pose: { hips: [0.5, -0.012, 0] } }], goes: [0.5, 0] }, { pose: { L: { ...L, from: 'hips', behind: 'near' } } }, { gait: { ...WALK, aside: 'right', surge: 0.02, bent: 0.5, loose: 10, hands: { roll: 20, bend: [0, 0] } } }, { stand: { pose: { hips: [0, -0.02, 0], L: HANGS } }, turn: -120 }])
     assert.equal(says(text), '', JSON.stringify(text))
   // One hand may wait for the other, whichever it is.
   for (const one of WAITS) for (const [a, b] of [['L', 'R'], ['R', 'L']]) assert.equal(says({ pose: { [a]: { ...L, ...one }, [b]: { ...L, rest: 'trunk' } } }), '', `${a} ${JSON.stringify(one)}`)

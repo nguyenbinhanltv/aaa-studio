@@ -218,6 +218,14 @@ for (const [name, body] of Object.entries(bodies)) {
   }
   check(back(grey) > 0.05 && back(bodies.coat) > back(grey) + 0.01, `the hand is ${back(grey)} behind the hips of the figure, ${back(bodies.coat)} on a coat`)
 }
+// Steps out of a stand, into it and round are as long as the server says.
+{
+  const { gait } = libraryMotions().find(({ id }) => id === 'walk-1').text, stand = { pose: {} }
+  for (const steps of [{ start: gait }, { start: { ...gait, frames: 80 } }, { stop: gait }, { turn: 40 }, { turn: 100 }, { turn: -101 }, { turn: 180 }]) {
+    const is = MotionText.parse({ stand, ...steps }), long = motionOf(whole(is), grey).frames.length - 1
+    check(long === framesOf(is), `${JSON.stringify(steps).slice(0, 40)} has ${long} frames, and the server says ${framesOf(is)}`)
+  }
+}
 // The hips of somebody who kneels sink to the floor, however high they are written.
 {
   const { pose } = libraryMotions().find(({ id }) => id === 'seiza-1').text, high = (y) => motionOf({ pose: { ...pose, hips: [0, y, 0] } }, grey).frames[0].at.get('hips').y
