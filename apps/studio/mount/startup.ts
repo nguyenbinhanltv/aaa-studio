@@ -15,7 +15,7 @@ import { toast } from "../toast";
 import { commands } from "../ui/commands";
 import { report } from "../ui/errors";
 import { effect } from "../ui/store";
-import { STAGE_ITEM, workspace, workspaceOf, type WorkspaceId } from "../workspaces";
+import { FIGURE_ITEM, STAGE_ITEM, workspace, workspaceOf, type WorkspaceId } from "../workspaces";
 import type { Cast } from "./cast";
 import type { Camera, Item, Shell, Stage } from "./parts";
 
@@ -63,7 +63,7 @@ export function startUp(o: {
   // U2.3: the saved models follow the project's document: each one the Studio accepts (read once the address is
   // applied, saved, reset or replaced in Tài nguyên) brings their items up to date.
   session.own(cast.followDocument());
-  const opening = ITEMS.find((i) => i.id === first) ?? ITEMS[0];
+  const opening = cast.find(first) ?? ITEMS[0];
   // A project with nothing in it has no clip to look at: it opens in Nhân vật, where its first model will stand.
   if (opening.id === STAGE_ITEM && !Object.keys(asked).length) asked.ws = "character";
   // Studio v2 A1: the other arenas (the old one with the construct it shows), their backgrounds and every weapon of the
@@ -103,7 +103,7 @@ export function startUp(o: {
     // on, or the address, has put one there.
     if (onlyLook() && cast.item.id === STAGE_ITEM) {
       await Promise.all([cast.documentNow(), cast.made.refresh()]);
-      await o.pick(ITEMS.find((i) => i.id !== STAGE_ITEM));
+      await o.pick(ITEMS.find((i) => i.id !== STAGE_ITEM && i.id !== FIGURE_ITEM));
     }
     if (opened.has("manage") && !onlyLook()) await (await import("../project/panel")).openProject(true).catch((e) => report(t("Project"), e));
   }).then(() => ({ item: cast.item.id, set: { ...host.items } }));

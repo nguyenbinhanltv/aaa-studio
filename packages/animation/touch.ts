@@ -3,7 +3,7 @@
 // it, and opens its fingers as far as the part asks for.
 import * as T from "three";
 import { carry, isHand, moved, placeOf, type Body, type Carried, type Frame, type Spot } from "./body";
-import { fingersOf } from "./fingers";
+import { alike, fingersOf } from "./fingers";
 import { SIDES, type Human, type Side } from "./human";
 import type { Part } from "./text";
 
@@ -117,7 +117,7 @@ export function handSkin(body: Body, side: Side, curl: number) {
   const hand: Human = `${side}Hand`,
     turn = new Map<Human, T.Quaternion>([[hand, new T.Quaternion()]]),
     at = new Map<Human, T.Vector3>([[hand, new T.Vector3()]]);
-  for (const [bone, q] of fingersOf(side, curl)) {
+  for (const [bone, q] of fingersOf(side, alike(curl))) {
     if (!body.at.has(bone)) continue;
     const up = body.up.get(bone)!;
     at.set(bone, body.offset.get(bone)!.clone().applyQuaternion(turn.get(up)!).add(at.get(up)!));

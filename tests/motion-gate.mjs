@@ -1,74 +1,108 @@
 // The gate of the Motion library (docs/planning/motion-library.md, "The gate every entry passes"), in Node: no browser, no
 // build, no model file. The package is bundled in memory by esbuild.
-//   node tests/motion-gate.mjs            the check, about 20 s
-//   node tests/motion-gate.mjs --write    writes the numbers beside the shelf (packages/animation/shelf/base.json) anew
+//   node tests/motion-gate.mjs            the check, about 25 s: each body has a thread of its own
+//   node tests/motion-gate.mjs --write    writes the numbers beside the shelves (packages/animation/shelf/*.json) anew
 //   node tests/motion-gate.mjs --table    shows every number
 //   node tests/motion-gate.mjs --bodies <file>   measures real characters too: a list {"name": "path of a VRM"} that stays
 //                                         on this computer, work/motion-library/bodies.json when there is one
-// Proves: every motion of the shelf passes every rule on five bodies made in code, read on the clip as it plays; the
+// Proves: every motion and pose of the shelves passes every rule on five bodies made in code and on the grey figure of the
+// cards, read on the clip as it plays; the
 // arithmetic the rules read the skin by is what three.js draws, within 0.1 mm; a broken example of each rule fails that
 // rule, and what cannot be read fails too; a character is read alike when it was turned and moved, when its clothes took the
 // place of its skin, when they have few faces, and when it holds something; hands lie on the skin and the clothes they should
-// touch, and whoever sits is on the seat; each of the five bodies shows the faults its shoes and clothes were made for, when
-// a foot is held at its toe joint and the arms get no room; the numbers and the places of hands, feet, hips and head are
-// those kept beside the shelf, so a change of the solver that moves an approved motion shows; ids, names and rights are as
+// touch, and whoever sits, kneels or leans is on seat, floor or wall; each of the five bodies shows the faults its shoes and clothes were made for, when
+// a foot is held at its toe joint and the arms get no room; the numbers and the places of hands, feet, hips and head and
+// the tags are those kept beside the shelf, so a change of the solver that moves an approved motion shows; ids, names and rights are as
 // the library needs them. Rules that come with a later round are named and not counted as passed. A real character is
 // measured only where its file lies; what breaks a rule on it is said and stops nothing, since its clothes and its skin are
 // not the library's.
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 
-const PINS = 'packages/animation/shelf/base.json'
-const out = await build({ entryPoints: ['packages/animation/gate/index.ts'], bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error' })
-const gate = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64'))
-const { BASE, BODIES, BROKEN, LIMITS, LATER } = gate
+const PINS = (shelf) => `packages/animation/shelf/${shelf}.json`
+/** What each entry of all shelves is found by: a file of its own, because the Studio reads it. */
+const TAGGED = 'packages/animation/shelf/tags.json'
+const code = isMainThread
+  ? (await build({ entryPoints: ['packages/animation/gate/index.ts'], bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error' })).outputFiles[0].contents
+  : workerData.code
+const gate = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
+const { SHELVES, BODIES, BROKEN, LIMITS, LATER } = gate
+const BASE = SHELVES.base, ALL = Object.values(SHELVES).flat()
 const say = (...a) => console.log('[motion-gate]', ...a)
+const round = (x) => (x === null ? null : Math.round(x * 100) / 100 + 0)
+
+// ---- one body, in a thread of its own: what the rules say of every entry on it
+if (!isMainThread) {
+  const { name, file } = workerData
+  const body = gate.dressed(file ? await gate.fileRig(readFileSync(file)) : name === 'grey' ? gate.figure() : BODIES[name]())
+  const found = {}
+  for (const entry of ALL) {
+    const { motion, verdicts } = gate.tried(entry, body)
+    found[entry.id] = { frames: motion.frames.length - 1, verdicts, ...(name === 'figure' && { places: gate.placesOf(motion), tags: gate.tagsOf(motion, body) }) }
+  }
+  parentPort.postMessage({ k: body.k, room: body.room, found })
+  process.exit(0)
+}
+const on = (name, file) =>
+  new Promise((done, fail) => {
+    const thread = new Worker(new URL(import.meta.url), { workerData: { code, name, file } })
+    thread.once('message', done).once('error', fail).once('exit', (code) => code && fail(new Error(`the thread of ${name} ended with ${code}`)))
+  })
+
 const bad = []
 const check = (ok, text) => ok || bad.push(text)
 const told = ({ rule, worst, limit, at, side }) => `${rule} ${worst === null ? 'could not be read' : `${+worst.toFixed(3)} ${LIMITS[rule].unit}`} (at most ${limit})${at === undefined ? '' : ` at frame ${at}`}${side ? `, ${side}` : ''}`
 
-// ---- the shelf itself
-assert.equal(new Set(BASE.map((e) => e.id)).size, BASE.length, 'two entries have one id')
-for (const e of BASE) {
+// ---- the shelves themselves
+assert.equal(new Set(ALL.map((e) => e.id)).size, ALL.length, 'two entries have one id')
+for (const e of ALL) {
   assert.match(e.id, /^[a-z]+(-[a-z]+)*-\d+$/, `${e.id}: a word and a number`)
   assert.ok(e.name.en && e.name.vi, `${e.id} has no name in both languages`)
 }
-for (const use of ['stand', 'walk', 'run']) assert.equal(BASE.filter((e) => e.as === use).length, 1, `one entry is what a character uses to ${use}`)
-assert.deepEqual(BASE.map((e) => e.order), BASE.map((e) => e.order).sort((a, b) => a - b), 'the shelf is not in its order')
+for (const lang of ['en', 'vi']) assert.equal(new Set(ALL.map((e) => e.name[lang])).size, ALL.length, `two entries have one name (${lang})`)
+for (const use of ['stand', 'walk', 'run']) assert.equal(ALL.filter((e) => e.as === use).length, 1, `one entry is what a character uses to ${use}`)
+for (const shelf of Object.values(SHELVES)) assert.deepEqual(shelf.map((e) => e.order), shelf.map((e) => e.order).sort((a, b) => a - b), 'a shelf is not in its order')
 
-// ---- every motion on every body
-const bodies = Object.fromEntries(Object.entries(BODIES).map(([name, make]) => [name, gate.dressed(make())]))
-const round = (x) => (x === null ? null : Math.round(x * 100) / 100 + 0)
-const now = {}
-for (const entry of BASE) {
-  const kept = (now[entry.id] = { frames: 0, gate: {}, places: {} })
-  for (const [name, body] of Object.entries(bodies)) {
-    const { motion, verdicts } = gate.tried(entry, body)
-    for (const v of verdicts) check(v.ok, `${entry.id} on ${name}: ${told(v)}`)
-    assert.ok(!kept.frames || kept.frames === motion.frames.length - 1, `${entry.id} has another length on ${name}`)
-    kept.frames = motion.frames.length - 1
-    kept.gate[name] = Object.fromEntries(verdicts.filter((v) => v.rule !== 'source').map((v) => [v.rule, round(v.worst)]))
-    if (name === 'figure') kept.places = gate.placesOf(motion)
-  }
-}
-const rules = Object.keys(LIMITS).filter((r) => r !== 'source')
-function table(name, body, of) {
-  console.log(`\n${name}: leg ${(body.k * 0.767).toFixed(2)} m, arms out ${Math.round(body.room * 100)} cm`)
-  console.log(['', ...rules].map((x) => x.padStart(9)).join(' '))
-  for (const { id } of BASE) console.log([id, ...rules.map((r) => String(of(id)[r]))].map((x) => x.padStart(9)).join(' '))
-}
-if (process.argv.includes('--table')) for (const [name, body] of Object.entries(bodies)) table(name, body, (id) => now[id].gate[name])
-
-// ---- real characters, on the computer that has them
+// ---- every motion on every body, and on real characters where the computer has them
 const asked = process.argv.indexOf('--bodies')
 const listed = asked > 0 ? process.argv[asked + 1] : 'work/motion-library/bodies.json'
 const real = asked > 0 || existsSync(listed) ? Object.entries(JSON.parse(readFileSync(listed, 'utf8'))) : []
+const names = Object.keys(BODIES)
+const threads = await Promise.all([...[...names, 'grey'].map((name) => on(name)), ...real.map(([name, file]) => on(name, file))])
+const made = Object.fromEntries(names.map((name, i) => [name, threads[i]]))
+const rules = Object.keys(LIMITS).filter((r) => r !== 'source')
+const numbers = (verdicts) => Object.fromEntries(verdicts.filter((v) => v.rule !== 'source').map((v) => [v.rule, round(v.worst)]))
+const now = {}, found = {}
+for (const { id } of ALL) {
+  const { frames, places, tags } = made.figure.found[id]
+  now[id] = { frames, gate: {}, places }
+  found[id] = tags
+  for (const [name, { found: all }] of [...Object.entries(made), ['the grey figure', threads[names.length]]]) {
+    for (const v of all[id].verdicts) check(v.ok, `${id} on ${name}: ${told(v)}`)
+    assert.equal(all[id].frames, frames, `${id} has another length on ${name}`)
+    if (made[name]) now[id].gate[name] = numbers(all[id].verdicts)
+  }
+  check(tags.length, `${id} has no tag, so no search by what it does finds it`)
+}
+function table(name, { k, room, found }) {
+  console.log(`\n${name}: leg ${(k * 0.767).toFixed(2)} m, arms out ${Math.round(room * 100)} cm`)
+  console.log(['', ...rules].map((x, i) => x.padStart(i ? 9 : 18)).join(' '))
+  for (const { id } of ALL) {
+    const of = numbers(found[id].verdicts)
+    console.log([id, ...rules.map((r) => String(of[r]))].map((x, i) => x.padStart(i ? 9 : 18)).join(' '))
+  }
+}
+if (process.argv.includes('--table')) for (const [name, thread] of Object.entries(made)) table(name, thread)
+for (const [i, [name]] of real.entries()) {
+  const thread = threads[names.length + 1 + i]
+  if (process.argv.includes('--table') || asked > 0) table(name, thread)
+  for (const [id, { verdicts }] of Object.entries(thread.found)) for (const v of verdicts) if (!v.ok) say(`${id} breaks a rule on ${name}: ${told(v)}`)
+}
+const bodies = Object.fromEntries(names.map((name) => [name, gate.dressed(BODIES[name]())]))
 for (const [name, file] of real) {
   const body = gate.dressed(await gate.fileRig(readFileSync(file)))
-  const found = Object.fromEntries(BASE.map((e) => [e.id, gate.tried(e, body).verdicts]))
-  table(name, body, (id) => Object.fromEntries(found[id].map((v) => [v.rule, round(v.worst)])))
-  for (const [id, verdicts] of Object.entries(found)) for (const v of verdicts) if (!v.ok) say(`${id} breaks a rule on ${name}: ${told(v)}`)
   for (const id of ['walk-1', 'run-1']) {
     const apart = gate.skinApart(gate.tried(BASE.find((e) => e.id === id), body).clip, body)
     check(apart < 0.1, `${id} on ${name}: the rules read the skin ${apart.toFixed(3)} mm beside what three.js draws`)
@@ -125,30 +159,40 @@ for (const [name, body] of Object.entries(bodies)) {
   if (name === 'robe' || name === 'coat') check(clothes.worst > 2, `arms without room do not show on ${name}: ${told(clothes)}`)
 }
 
-// ---- the numbers beside the shelf
-if (process.argv.includes('--write')) {
-  const line = (o) => JSON.stringify(o).replaceAll(',"', ', "').replaceAll('":', '": ')
-  const block = (o) => Object.entries(o).map(([k, v]) => `      ${JSON.stringify(k)}: ${line(v)}`).join(',\n')
-  writeFileSync(PINS, '{\n' + Object.entries(now).map(([id, e]) => `  ${JSON.stringify(id)}: {\n    "frames": ${e.frames},\n    "gate": {\n${block(e.gate)}\n    },\n    "places": {\n${block(e.places)}\n    }\n  }`).join(',\n') + '\n}\n')
-  say(`wrote ${PINS}`)
-} else {
-  const kept = JSON.parse(readFileSync(PINS, 'utf8'))
-  check(Object.keys(kept).join() === Object.keys(now).join(), `${PINS} has other entries than the shelf`)
-  // Another processor rounds the last digit another way. A braid that lies down on a floor makes more of that than a bone does.
-  const near = (a, b, by) => (typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) <= by : a === b)
-  /** The names in a part of the file, each with the names in it: a new rule or a new body has no number there yet. */
-  const names = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? Object.entries(o).map(([k, v]) => `${k}(${names(v)})`).join() : Array.isArray(o) ? o.flat().length : '')
+// ---- the numbers beside the shelves
+// Another processor rounds the last digit another way.
+const near = (a, b, by) => (typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) <= by : a === b)
+/** The names in a part of the file, each with the names in it: a new rule or a new body has no number there yet. */
+const inside = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? Object.entries(o).map(([k, v]) => `${k}(${inside(v)})`).join() : Array.isArray(o) ? o.flat().length : '')
+for (const [shelf, entries] of Object.entries(SHELVES)) {
+  const pins = PINS(shelf), ids = entries.map((e) => e.id)
+  if (process.argv.includes('--write')) {
+    const line = (o) => JSON.stringify(o).replaceAll(',"', ', "').replaceAll('":', '": ')
+    const block = (o) => Object.entries(o).map(([k, v]) => `      ${JSON.stringify(k)}: ${line(v)}`).join(',\n')
+    writeFileSync(pins, '{\n' + ids.map((id) => `  ${JSON.stringify(id)}: {\n    "frames": ${now[id].frames},\n    "gate": {\n${block(now[id].gate)}\n    },\n    "places": {\n${block(now[id].places)}\n    }\n  }`).join(',\n') + '\n}\n')
+    say(`wrote ${pins}`)
+    continue
+  }
+  const kept = JSON.parse(readFileSync(pins, 'utf8'))
+  check(Object.keys(kept).join() === ids.join(), `${pins} has other entries than the shelf`)
   for (const [id, was] of Object.entries(kept)) {
     const is = now[id]
     if (!is) continue
-    if (names(was) !== names(is)) { check(false, `${id} has other bodies, rules or places than ${PINS}: --write`); continue }
+    if (inside(was) !== inside(is)) { check(false, `${id} has other bodies, rules or places than ${pins}: --write`); continue }
     check(is.frames === was.frames, `${id} has ${is.frames} frames, ${was.frames} are kept`)
-    for (const [body, rules] of Object.entries(was.gate)) for (const [rule, x] of Object.entries(rules)) check(near(is.gate[body]?.[rule], x, rule === 'drape' ? 0.5 : 0.02), `${id} on ${body}: ${rule} is ${is.gate[body]?.[rule]}, ${x} is kept`)
+    for (const [body, rules] of Object.entries(was.gate)) for (const [rule, x] of Object.entries(rules)) check(near(is.gate[body]?.[rule], x, 0.02), `${id} on ${body}: ${rule} is ${is.gate[body]?.[rule]}, ${x} is kept`)
     for (const [bone, at] of Object.entries(was.places)) check(at.flat().every((x, i) => near(is.places[bone].flat()[i], x, 1)), `${id}: ${bone} is not where it was: ${JSON.stringify(is.places[bone])}, kept ${JSON.stringify(at)}`)
   }
 }
 
+if (process.argv.includes('--write')) writeFileSync(TAGGED, '{\n' + ALL.map(({ id }) => `  ${JSON.stringify(id)}: ${JSON.stringify(found[id]).replaceAll(',"', ', "')}`).join(',\n') + '\n}\n')
+else {
+  const kept = JSON.parse(readFileSync(TAGGED, 'utf8'))
+  check(Object.keys(kept).join() === Object.keys(found).join(), `${TAGGED} has other entries than the shelves`)
+  for (const [id, was] of Object.entries(kept)) if (found[id]) check(found[id].join() === was.join(), `${id} is found by ${found[id].join(', ')}, kept is ${was.join(', ')}`)
+}
+
 for (const text of bad) say('FAIL', text)
-say(`${BASE.length} motions on ${Object.keys(bodies).length} bodies made in code and ${real.length || 'no'} real ${real.length === 1 ? 'one' : 'ones'}, ${Object.keys(BROKEN).length} broken examples. Not checked yet: ${Object.entries(LATER).map(([what, when]) => `${what} (${when})`).join(', ')}`)
+say(`${BASE.length} motions and ${SHELVES.poses.length} poses on ${names.length} bodies made in code and ${real.length || 'no'} real ${real.length === 1 ? 'one' : 'ones'}, ${Object.keys(BROKEN).length} broken examples. Not checked yet: ${Object.entries(LATER).map(([what, when]) => `${what} (${when})`).join(', ')}`)
 if (bad.length) process.exit(1)
 say('ok')

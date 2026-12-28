@@ -4,14 +4,14 @@
 import * as T from "three";
 import { VRMHumanBoneList, type VRM } from "@pixiv/three-vrm";
 import { bodyOf, type Frame } from "../../../packages/animation/body";
-import { clipOf, FPS, motionOf, timesOf } from "../../../packages/animation/clip";
+import { clipOf, FPS, motionOf, timesOf, type Motion } from "../../../packages/animation/clip";
 import { roomOf } from "../../../packages/animation/clothes";
 import { fileOf, openMotion, stricter, type Filed, type Notes } from "../../../packages/animation/file";
 import { aboutOf, aboutRecorded, judging, playing, type About, type Verdict } from "../../../packages/animation/gate/rules";
 import { SIDES } from "../../../packages/animation/human";
 import { recordingOf } from "../../../packages/animation/recorded";
-import type { Seat } from "../../../packages/animation/seat";
-import { putSeat } from "../../../packages/animation/springs";
+import { outOf, outOfWall } from "../../../packages/animation/seat";
+import { putThing } from "../../../packages/animation/springs";
 import type { Entry } from "../../../packages/animation/text";
 import { slidesOf } from "../../../packages/animation/told";
 import { giving } from "../../../packages/animation/transfer";
@@ -19,7 +19,8 @@ import { rigOf } from "../../../packages/animation/vrm";
 import { t } from "../lang";
 import type { Clip } from "../timeline";
 import { eyesOf } from "./eyes";
-import { seatFor } from "./seat";
+import "./poses";
+import { thingsFor } from "./things";
 import { told } from "./words";
 
 export interface Solved {
@@ -30,8 +31,8 @@ export interface Solved {
   cycles: number;
   /** It begins again where it ends. */
   loop: boolean;
-  /** What it sits on. */
-  seat?: Seat;
+  /** What it sits on and leans against. */
+  on: Things;
   /** Its hips go somewhere inside the clip. */
   goes?: boolean;
   /** "In place" holds them. */
@@ -45,6 +46,7 @@ export interface Laid extends Pick<Filed, "recorded" | "notes"> {
   /** What the file says of the face and the eyes. */
   face: T.KeyframeTrack[];
 }
+export type Things = Pick<Motion, "seat" | "wall">;
 export type Motions = ReturnType<typeof motionsOn>;
 
 type Of = Entry | Laid;
@@ -76,13 +78,17 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
     waiting: Generator<unknown, void>[] = [];
   let gone = false,
     asked = false,
-    /** What the character sits on now, and what takes that from under its hair and cloth. */
-    sat: Seat | null = null,
-    bare = () => {};
-  /** Hair and cloth lie on the seat, but not while the rules read another motion on the same springs. */
+    /** What the character sits on or leans against now, and what takes that from its hair and cloth. */
+    now: Things = {},
+    bare: (() => void)[] = [];
+  /** Hair and cloth lie on seat and wall, but not while the rules read another motion on the same springs. */
   function cover(on: boolean) {
-    bare();
-    bare = on && sat && body.loose.length ? putSeat(vrm.springBoneManager!, vrm.scene, body.space, sat) : () => {};
+    for (const take of bare.splice(0)) take();
+    const { seat, wall } = now,
+      put = (outside: Parameters<typeof putThing>[3]) => bare.push(putThing(vrm.springBoneManager!, vrm.scene, body.space, outside));
+    if (!on || !body.loose.length) return;
+    if (seat) put((p) => outOf(seat, p));
+    if (wall !== undefined) put((p) => outOfWall(wall, p));
   }
 
   /** The rules read the clip as it plays on the character itself. It stands as before whenever a picture is drawn. */
@@ -100,7 +106,7 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
     asked = false;
     if (gone) return;
     const until = performance.now() + Math.max(GO, left() - GO);
-    if (sat) cover(false);
+    cover(false);
     do {
       try {
         if (waiting[0].next().done) waiting.shift();
@@ -109,7 +115,7 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
         console.warn("A motion could not be checked:", e);
       }
     } while (waiting.length && performance.now() < until);
-    if (sat) cover(true);
+    cover(true);
     ask();
   }
   function ask() {
@@ -121,7 +127,7 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
   function* solving(of: Of): Generator<undefined, Solved | null> {
     try {
       const motion = isLaid(of) ? yield* giving(of.recorded, body) : motionOf(of.is, body),
-        { frames, speed, loop, seat } = motion,
+        { frames, speed, loop, seat, wall } = motion,
         clip = clipOf(of.id, motion, body),
         about = isLaid(of) ? aboutRecorded(of.recorded, motion) : { ...aboutOf(of, motion), elsewhere: true as const };
       if (!clip.tracks.every(({ values }) => values.every((x) => Number.isFinite(x)))) throw Error("a bone would be nowhere");
@@ -133,7 +139,7 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
         speed,
         cycles: about.kind === "run" ? 2 : about.kind === "walk" ? 3 : 1,
         loop,
-        seat,
+        on: { seat, wall },
         goes: isLaid(of) && !speed && goes(frames),
         held: isLaid(of) && of.notes.inPlace !== false,
       };
@@ -250,12 +256,12 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
     },
     /** The skin of the hair and the cloth, which lies on the floor of the stand. */
     loose: body.loose,
-    /** A plain seat under the character, on `ground`, for a motion that sits; none for any other. */
-    sit(seat: Seat | undefined, ground: T.Object3D) {
+    /** A plain seat under the character and a wall behind it, on `ground`, for a motion that has them; none for any other. */
+    furnish(on: Things, ground: T.Object3D) {
       away();
-      sat = seat ?? null;
+      now = on;
       cover(true);
-      away = seat ? seatFor(seat, vrm.scene, body.space, ground) : () => {};
+      away = thingsFor(on, vrm.scene, body.space, ground);
     },
     /** The character goes: nothing is read of it any more. */
     drop() {

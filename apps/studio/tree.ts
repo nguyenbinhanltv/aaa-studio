@@ -117,7 +117,7 @@ export function itemTree(items: Row[], choose: (id: string) => void, kindOf: (id
       },
     },
     { id: "tree.clearFind", title: t("Clear the item search"), group: t("Items"), enabled: () => !!find.value, run: () => ((find.value = ""), draw(), find.focus()) },
-    { id: "item.choose", title: t("Choose an item"), group: t("Items"), run: (id) => typeof id === "string" && rows.has(id) && choose(id) },
+    { id: "item.choose", title: t("Choose an item"), group: t("Items"), run: (id) => typeof id === "string" && choose(id) },
     {
       id: "tree.fold",
       title: t("Open or close a group"),

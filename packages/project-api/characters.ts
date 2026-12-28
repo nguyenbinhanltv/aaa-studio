@@ -15,8 +15,8 @@ export interface CharacterEntry {
   item?: string
   /** Asset manifest keys; the first one is the visible body. A local model has its file name. */
   files: string[]
-  /** `project`: a character finished in Xưởng nhân vật, read from the project's index. */
-  origin: 'repo' | 'local' | 'project'
+  /** `project`: a character finished in Xưởng nhân vật, read from the project's index. `studio`: the grey figure. */
+  origin: 'repo' | 'local' | 'project' | 'studio'
   /** The root bone of the skeleton that drives the visible body (glTF names, before GLTFLoader drops dots). */
   rigRoot?: string
   sockets?: string[]

@@ -21,8 +21,8 @@ Add this to the project's local Codex config (kept out of Git), using this machi
 
 ```toml
 [mcp_servers.aivis_local]
-command = "D:/METAGRIT/aaa-game-threejs/work/voice/.venv/Scripts/python.exe"
-args = ["D:/METAGRIT/aaa-game-threejs/pipelines/voice/aivis/server.py"]
+command = "D:/METAGRIT/aaa-studio/work/voice/.venv/Scripts/python.exe"
+args = ["D:/METAGRIT/aaa-studio/pipelines/voice/aivis/server.py"]
 enabled_tools = ["engine_status", "list_voices", "render_take"]
 tool_timeout_sec = 90
 ```

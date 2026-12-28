@@ -50,7 +50,8 @@ interface Entry extends Row {
   stays?: boolean;
   /** Its hips go somewhere, and the camera goes with them. */
   goes?: boolean;
-  seat?: Solved["seat"];
+  /** What it sits on and leans against. */
+  on?: Solved["on"];
 }
 /** A file of the project as it came. */
 interface Read {
@@ -78,6 +79,8 @@ export interface Motley {
   arms(): number | undefined;
   /** The bytes of a file; it throws words. */
   bytes(id: string): Promise<ArrayBuffer>;
+  /** The character itself, where it is made here and has no file. */
+  model?(): Promise<VRM>;
   /** The rows changed, or one of them says something new. */
   heard(): void;
 }
@@ -285,12 +288,13 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     const first = more?.opens()[0],
       stance = first && more.list().some((r) => r.id === first && !r.entry) ? animOf(first).then((anim) => [first, anim] as const) : null;
     loading = Promise.all([
-      Promise.resolve(source()).then((from) =>
-        loadVrm(from, { loader, trim: true, stage: true }).catch(async (e) => {
-          // HU19: a file that is here is told in the words of Assets.
-          throw typeof from === "string" ? e : new SaidError(await whyNotOpened(e, from));
-        }),
-      ),
+      more?.model?.() ??
+        Promise.resolve(source()).then((from) =>
+          loadVrm(from, { loader, trim: true, stage: true }).catch(async (e) => {
+            // HU19: a file that is here is told in the words of Assets.
+            throw typeof from === "string" ? e : new SaidError(await whyNotOpened(e, from));
+          }),
+        ),
       Promise.all(
         files.map((file) =>
           loadVrma(character.motion(file), loader).then(
@@ -414,12 +418,12 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
   const springs = () => [...(vrm?.springBoneManager?.joints ?? [])] as unknown as { bone: T.Object3D; _currentTail?: T.Vector3; _prevTail?: T.Vector3 }[];
 
   /** A motion that was worked out for this body as a row that plays. */
-  const rowOf = (name: string, { clip, speed, cycles, loop, seat, goes, held }: Solved): Entry => ({
+  const rowOf = (name: string, { clip, speed, cycles, loop, on, goes, held }: Solved): Entry => ({
     ...entryOf({ name, label: name, loop, files: [], speed, cycles }, [partOf(clip)]),
     written: true,
     stays: !goes || !held,
     goes,
-    seat,
+    on,
   });
 
   /** Pose the playing entry at the clock and place the body. */
@@ -505,7 +509,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
   }
   /** At its place on the stand, with the face and the hair at rest. */
   function still() {
-    motions?.sit(undefined, holder);
+    motions?.furnish({}, holder);
     vrm!.expressionManager?.resetValues();
     body.position.set(0, body.position.y, 0);
     floor.position.z = 0;
@@ -551,8 +555,8 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     size.wide = e.speed ? 1.6 : character.size.wide;
     if (program) size.wide = rig!.width(name);
     pose(0);
-    // In its first frame it stands where it sits.
-    motions?.sit(e.seat, holder);
+    // In its first frame it stands where its seat has to be.
+    motions?.furnish(e.on ?? {}, holder);
     if (!program) vrm?.springBoneManager?.reset();
     return true;
   }
@@ -635,7 +639,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
             say = { name, label: row.label, group: row.group ?? character.name };
           return isLost(e) ? { ...say, ...lostRow(e) } : { ...say, fps: e.fps ?? 30, dur: e.dur, ...e.marks };
         });
-      return [...of("base"), ...own, ...of("project")];
+      return [...of("base"), ...own, ...of("poses"), ...of("project")];
     },
     /** One that it tries, which the list leaves out. */
     hidden(name: string): Clip | undefined {
@@ -650,7 +654,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
       const is = filed.get(name);
       if (is && isLaid(is)) await motions!.soon(is);
     },
-    /** Its file: the address, or the bytes. */
+    /** Its file: the address, or the bytes; "" for one that has none. */
     source: () => character.source(),
     /** It has motions beside its own rows. */
     takes: !!more,

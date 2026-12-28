@@ -47,7 +47,7 @@ export function* giving(recorded: Recorded, body: Body): Generator<undefined, Mo
     return { turn, at };
   });
   if (loop) out.push(out[0]);
-  return { frames: out, loop, speed: speed * body.k, stands, free, rests: recorded.rests, sits: [] };
+  return { frames: out, loop, speed: speed * body.k, stands, free, rests: recorded.rests, sits: [], down: [], leans: [] };
 }
 /** Where the hips are: the middle between the legs is as high over the ankles as it was, by the length of the leg. */
 function hipsOf(recorded: Recorded, body: Body) {

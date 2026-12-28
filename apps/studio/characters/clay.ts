@@ -47,6 +47,9 @@ const holed = new WeakMap<T.Material, Map<string, T.Material>>();
 /** Draws nothing. */
 export const nothing = new T.MeshBasicMaterial({ name: "studio_clay", visible: false });
 
+/** The same light on a colour of its own, for a body that is made here. */
+export const matt = (color: T.ColorRepresentation, side: T.Side) => new T.MeshMatcapMaterial({ color, side, matcap: (ball ??= lit()), fog: false });
+
 /** The clay in place of `m`; `m` itself when it is no surface. Not drawn (`visible` false): a drawn edge, and what lets more than
  *  half of the light through, as a blush on a cheek does: solid, it would be a mask over the face. */
 export function clayOf(m: T.Material): T.Material {

@@ -101,7 +101,7 @@ export function floor(sweeps: Record<StageMode, T.Texture>, scene: T.Scene) {
       uCentre: middle,
     },
   });
-  flat(R.grid, 96, gridMaterial, 0.001, 1);
+  const grid = flat(R.grid, 96, gridMaterial, 0.001, 1);
   const shadow = new T.ShadowMaterial({ opacity: FLOOR.light.shade });
   const shade = flat(R.shade, 96, shadow, 0.002, 2);
   shade.receiveShadow = true;
@@ -122,6 +122,8 @@ export function floor(sweeps: Record<StageMode, T.Texture>, scene: T.Scene) {
   return {
     group,
     setMode: (m: StageMode) => void (mode = m),
+    /** The lines on it. */
+    lines: (on: boolean) => void (grid.visible = on),
     /** The grid fades round this ground point (world x, z). */
     centre(x: number, z: number) {
       middle.value.set(x, z);

@@ -53,7 +53,8 @@ export function itemBrowser(o: {
   const itemKind = (id: string) => (isModelItem(id) ? "local" : kindOf(id, host.bosses.includes(id)));
   const tree = itemTree([...ITEMS, ...o.skills.rows], (id) => {
     if (id.startsWith("skill:")) return void o.skills.show(id.slice(6));
-    o.choose(cast.find(id)!);
+    const it = cast.find(id);
+    return !!it && o.choose(it);
   }, (id) => itemKind(id), (id) => pictures.of(id));
   // UX7: the grid of pictures where the tree has the browser to itself (Nhân vật).
   effect(() => {

@@ -2,7 +2,7 @@
 // bones shares out the same way between them.
 import * as T from "three";
 import type { Body, Frame } from "./body";
-import { fingersOf } from "./fingers";
+import { alike, fingersOf } from "./fingers";
 import { FINGERS, HUMANS, JOINTS, SIDES, THUMB, type Human } from "./human";
 import type { Recorded } from "./recorded";
 
@@ -20,7 +20,7 @@ export function turnsFor({ offset }: Pick<Recorded, "offset">, body: Body): Turn
     has = (bone: Human) => body.at.has(bone),
     shares = [...shared(BACK, "hips", had, has), ...shared(NECK, last(BACK, had) ?? "hips", had, has)],
     along = new Map(shares.map((share) => [share.bone, share])),
-    straight = new Map([...pointing(offset, body), ...SIDES.flatMap((side) => fingersOf(side, LOOSE)).filter(([bone]) => !had(bone.replace(/(Proximal|Intermediate|Distal)$/, "Proximal") as Human))]),
+    straight = new Map([...pointing(offset, body), ...SIDES.flatMap((side) => fingersOf(side, alike(LOOSE))).filter(([bone]) => !had(bone.replace(/(Proximal|Intermediate|Distal)$/, "Proximal") as Human))]),
     // What the source does not have goes with the bone it hangs on.
     stands = (bone: Human): Human => {
       if (had(bone)) return bone;

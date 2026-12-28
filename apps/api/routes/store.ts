@@ -166,8 +166,8 @@ const owned = z.strictObject({
   bones: count.optional(),
   clips: count.optional(),
 })
-/** What a project contains (contents.ts). The lists up to the effects are projects/<id>/catalog/contents.json; the effects,
- *  the same in every project, are apps/api/library.json. */
+/** What a project contains (contents.ts). The lists up to the effects are projects/<id>/catalog/contents.json; the effects and the
+ *  grey figure, the last of the items, are the same in every project and in apps/api/library.json. */
 export const Contents = z
   .strictObject({
     project: z.string(),

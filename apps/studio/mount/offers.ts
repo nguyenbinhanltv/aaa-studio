@@ -23,7 +23,7 @@ export function paletteRows(o: {
   session: ProjectSession;
   sh: Pick<Shell, "ws">;
   host: Pick<ShellHost, "boss" | "clips">;
-  cast: Pick<Cast, "items" | "item" | "find" | "isBoss" | "weaponOf" | "avatarOn" | "localOn" | "own" | "local" | "showcase">;
+  cast: Pick<Cast, "figure" | "items" | "item" | "find" | "isBoss" | "weaponOf" | "avatarOn" | "localOn" | "own" | "local" | "showcase">;
   moves: Pick<Moves, "of">;
   opens: Pick<ReturnType<typeof targets>, "uiChoices">;
   opponents: PracticeCapability["opponents"];
@@ -40,7 +40,7 @@ export function paletteRows(o: {
   const { audio: sounds } = session.caps;
   // A workspace the project does not have stands once, locked with its reason (its own command); nothing else leads there.
   const { has } = workspaceAccess(session);
-  const { items: ITEMS, isBoss, weaponOf, avatarOn, localOn, own, local, showcase: AVATAR } = cast;
+  const { items: ITEMS, figure, isBoss, weaponOf, avatarOn, localOn, own, local, showcase: AVATAR } = cast;
   // Ctrl+K (apps/studio/ui/palette.ts): every command; those that take an argument list their choices here.
   const all = palette();
   const choicesOf = (list: readonly (readonly [unknown, string])[]) => () => list.map(([args, label]) => ({ args, label }));
@@ -48,7 +48,7 @@ export function paletteRows(o: {
   offer("theme.set", choicesOf(Object.entries(THEME_NAMES)));
   // Studio v3 F2: the two commands the keyboard could not reach from Ctrl+K, choosing an item and stopping a long job
   // ("Đo tất cả"), with a row per choice.
-  offer("item.choose", () => ITEMS.map((i) => ({ args: i.id, label: i.sub ? `${i.name} (${i.sub})` : i.name })));
+  offer("item.choose", () => [...ITEMS, ...(ITEMS.includes(figure) ? [] : [figure])].map((i) => ({ args: i.id, label: i.sub ? `${i.name} (${i.sub})` : i.name })));
   offer("model.download", modelFiles);
   offer("task.cancel", () => taskInfo().map((t) => ({ args: t.id, label: t.label })));
   offer("ui.show", () => o.opens.uiChoices(has));

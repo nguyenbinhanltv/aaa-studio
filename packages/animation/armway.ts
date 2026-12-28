@@ -2,6 +2,7 @@
 // hand that lies on something goes with it.
 import * as T from "three";
 import { ease, runs, smoothly, softly } from "./curve";
+import { alike, CLOSED, type Closed } from "./fingers";
 import { SIDES, type Side } from "./human";
 import { armsOn, hanging, hangsFrom, needs, reachOut, type Standing } from "./solve";
 import { held, layOn } from "./touch";
@@ -10,8 +11,10 @@ import type { Arm, Key } from "./text";
 /** An arm in numbers that can go from any place to any other without a jump: how far the hand is from the shoulder, in lengths of
  *  the arm; which way, as a turn from the way to the front and outside, whose other end lies inside the back, where no hand
  *  goes; how far the elbow goes round; the wrist; and how much room it leaves the clothes. */
-const NUMBERS = ["far", "out", "up", "elbow", "roll", "bendUp", "bendFront", "curl", "room"] as const;
+const NUMBERS = ["far", "out", "up", "elbow", "roll", "bendUp", "bendFront", "room", "liftUp", "liftFront", ...CLOSED] as const;
 type Numbers = Record<(typeof NUMBERS)[number], number>;
+/** What does not take up the speed of a hand that glides. */
+const STEADY: ReadonlySet<keyof Numbers> = new Set(["elbow", "room", "liftUp", "liftFront", ...CLOSED]);
 /** Frames from one look at what a hand glides over to the next, and over which the arms make room for the clothes. */
 const GLIDE = 5,
   WIDE = 8;
@@ -32,14 +35,14 @@ const chestOf = (on: Standing) => on.turn.get(on.chest)!;
 const fromShoulder = (on: Standing, side: Side, ends: T.Vector3) =>
   ends.clone().sub(hangsFrom(on, side)).applyQuaternion(chestOf(on).clone().invert()).divideScalar(on.length(`${side}LowerArm`) + on.length(`${side}Hand`));
 /** Reads an arm: where its hand is from the shoulder, where its elbow points, and what reachOut() says of its wrist. */
-function read(on: Standing, side: Side, hand: T.Vector3, { out, wrist, curl = 0.28 }: Omit<ReturnType<typeof reachOut>, "swing"> & { curl?: number }, room = 0): Numbers {
+function read(on: Standing, side: Side, hand: T.Vector3, { out, wrist, closed = alike(0), lift: [liftUp, liftFront] = [0, 0] }: Omit<ReturnType<typeof reachOut>, "swing"> & { closed?: Closed; lift?: Arm["lift"] }, room = 0): Numbers {
   const { front, a, b } = AXES[side],
     turn = new T.Quaternion().setFromUnitVectors(front, hand.clone().normalize()),
     axis = new T.Vector3(turn.x, turn.y, turn.z).normalize().multiplyScalar(2 * Math.acos(Math.min(1, turn.w))),
     open = out.clone().applyQuaternion(chestOf(on).clone().invert());
   return {
     far: hand.length(), out: axis.dot(a), up: axis.dot(b), elbow: Math.atan2(open.dot(b.clone().applyQuaternion(turn)), open.dot(a.clone().applyQuaternion(turn))),
-    roll: wrist.roll, bendUp: wrist.bend[0], bendFront: wrist.bend[1], curl, room,
+    roll: wrist.roll, bendUp: wrist.bend[0], bendFront: wrist.bend[1], room, liftUp, liftFront, ...closed,
   };
 }
 /** Where the elbow points. */
@@ -72,7 +75,10 @@ function armOf(at: readonly number[], on: Standing[], side: Side, keys: Put[]) {
   for (let j = 1; j < own.length; j++) own[j].elbow -= Math.round((own[j].elbow - own[j - 1].elbow) / (2 * Math.PI)) * 2 * Math.PI;
   const through = (name: keyof Numbers, slopes?: ReadonlyMap<number, number>) => smoothly(at, own.map((key) => key[name]), slopes),
     elbows = through("elbow"),
-    closes = through("curl"),
+    // The fingers of a hand that lies on something are closed alike.
+    closes = through("middle"),
+    [up, front] = [through("liftUp"), through("liftFront")],
+    lifted = (i: number) => [up(i), front(i)] as const,
     // From key to key on the same part.
     lying = runs(keys, ({ text }, j) => text.rest && text.rest === keys[j + 1]?.text.rest).map(([a, b]) => [a, b + 1] as const),
     lies = new Map<number, Numbers>();
@@ -82,8 +88,8 @@ function armOf(at: readonly number[], on: Standing[], side: Side, keys: Put[]) {
       for (let i = at[j]; i <= at[j + 1]; i++) {
         const { ends, turn, curl } = glides(i),
           { out, up } = read(on[i], side, fromShoulder(on[i], side, ends), { out: new T.Vector3(0, 1, 0), wrist: { roll: 0, bend: [0, 0] } }),
-          is = reachOut(on[i], side, ends, { elbow: pole(on[i], side, { out, up, elbow: elbows(i) }), hand: () => turn, curl }, 0);
-        lies.set(i, read(on[i], side, fromShoulder(on[i], side, on[i].place(`${side}Hand`)), { ...is, curl }));
+          is = reachOut(on[i], side, ends, { elbow: pole(on[i], side, { out, up, elbow: elbows(i) }), hand: () => turn, closed: alike(curl), lift: lifted(i) }, 0);
+        lies.set(i, read(on[i], side, fromShoulder(on[i], side, on[i].place(`${side}Hand`)), { ...is, closed: alike(curl), lift: lifted(i) }));
       }
     }
 
@@ -95,7 +101,7 @@ function armOf(at: readonly number[], on: Standing[], side: Side, keys: Put[]) {
         return [[at[a], by(at[a])] as const, [at[b], by(at[b] - 1)] as const];
       }),
     );
-  const goes = Object.fromEntries(NUMBERS.map((name) => [name, through(name, /elbow|curl|room/.test(name) ? undefined : speed(name))])) as Record<keyof Numbers, (i: number) => number>,
+  const goes = Object.fromEntries(NUMBERS.map((name) => [name, through(name, STEADY.has(name) ? undefined : speed(name))])) as Record<keyof Numbers, (i: number) => number>,
     free = on.map((frame, i) => {
       const now = Object.fromEntries(NUMBERS.map((name) => [name, goes[name](i)])) as Numbers,
         hand = AXES[side].front.clone().applyQuaternion(wayTo(side, now.out, now.up)).multiplyScalar(now.far);
@@ -105,7 +111,7 @@ function armOf(at: readonly number[], on: Standing[], side: Side, keys: Put[]) {
     near = (i: number) => Math.min(...lying.flatMap(([a, b]) => [Math.abs(i - at[a]), Math.abs(i - at[b])]), WIDE + 4),
     room = softly(free.map(({ need }) => need), WIDE).map((much, i) => much * ease(near(i) / (WIDE + 4)));
   for (const [i, { now, hand }] of free.entries())
-    if (!lies.has(i)) reachOut(on[i], side, hanging(on[i], side, hand, room[i]), { elbow: pole(on[i], side, now), wrist: { roll: now.roll, bend: [now.bendUp, now.bendFront] }, curl: now.curl }, 0);
+    if (!lies.has(i)) reachOut(on[i], side, hanging(on[i], side, hand, room[i]), { elbow: pole(on[i], side, now), wrist: { roll: now.roll, bend: [now.bendUp, now.bendFront] }, closed: now, lift: [now.liftUp, now.liftFront] }, 0);
 }
 /** A hand that lies on a part at two keys, from frame `from` to frame `to`: it goes from one place to the other on the skin. */
 function glide(on: Standing[], side: Side, one: Put, two: Put, from: number, to: number, closes: (i: number) => number) {

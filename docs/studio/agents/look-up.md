@@ -15,17 +15,17 @@ Several sounds can fit what the user said (one hook that swings, one that strike
 
 ## Without the tools
 
-The project's id stands in the address the user has open. A package keeps the same lists in a file, except for the models the user added; the effects are the same in every project. The clips as item, name, label, frame rate and seconds, then the effects, then the sounds:
+The project's id stands in the address the user has open. A package keeps the same lists in a file, except for the models the user added; the effects and the grey figure (`figure`, a plain person to try motions on) are the same in every project. The clips as item, name, label, frame rate and seconds, then the effects, then the sounds:
 
 ```bash
-node -e 'for (const i of JSON.parse(fs.readFileSync("projects/harbour/catalog/contents.json")).items) for (const c of i.clips) console.log([i.id, c.name, c.label, c.fps, c.seconds].join(" | "))'
+node -e 'for (const f of ["projects/harbour/catalog/contents.json", "apps/api/library.json"]) for (const i of JSON.parse(fs.readFileSync(f)).items) for (const c of i.clips) console.log([i.id, c.name, c.label, c.fps, c.seconds].join(" | "))'
 node -e 'for (const e of JSON.parse(fs.readFileSync("apps/api/library.json")).effects) console.log([e.id, e.name, e.group, e.seconds, e.placeable ? "can be placed" : "-"].join(" | "))'
 node -e 'for (const s of JSON.parse(fs.readFileSync("projects/harbour/catalog/contents.json")).sounds) console.log([s.id, s.name, s.level ?? "-"].join(" | "))'
 ```
 
 Each prints a long list: add `| grep -i <word>`.
 
-A project made in the Studio has no such file. Its page gives the items, and with an `item` in the address the clips of that one, with frame rate and seconds:
+A project made in the Studio has no such file. Its page gives the items, the grey figure only once it is on the stage, and with an `item` in the address the clips of that one, with frame rate and seconds:
 
 ```bash
 node tools/studio/look.mjs '?project=harbour&item=keeper' --run 'return { items: [...new Set([...document.querySelectorAll("[data-item]")].map((e) => e.dataset.item))], clips: studio.timeline.list().map((c) => [c.name, c.fps, c.dur]) }'

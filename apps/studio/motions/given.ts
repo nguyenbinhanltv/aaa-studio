@@ -1,6 +1,6 @@
 // The motions of the characters that the project made or saved (docs/planning/motion-library.md, "How it is kept"). Every one
-// has the base motions of the library by itself; what the user changed is kept: a motion from the project's shelf of files, one
-// moved in the list, the way to stand, how far the arms hang from the body. Kept in this browser as the user goes and saved
+// has the base motions of the library by itself; what the user changed is kept: a pose of the library or a motion from the
+// project's shelf of files, one moved in the list, the way to stand, how far the arms hang from the body. Kept in this browser as the user goes and saved
 // with the project ("motion.given", apps/studio/project/parts.ts), a map: "<item> <id of the motion>" for a motion, the item
 // alone for the arms. An entry this build cannot read, such as a motion written as text, stays as it is and is not in the list.
 import { BASE } from "../../../packages/animation/shelf/base";
@@ -27,7 +27,7 @@ interface Fit extends OnItem {
 /** One motion in the list of a character. Its clip on the stage is called as its id. */
 export interface Row {
   id: string;
-  shelf: "base" | "project" | "file";
+  shelf: "base" | "poses" | "project" | "file";
   /** What it says of its name; for a file the shelf may know a newer one (./shelf.ts). */
   name: string;
   /** The place within its shelf. */
@@ -39,8 +39,8 @@ export interface Row {
 }
 
 /** The groups of the list and of the chooser. */
-export const SHELVES: Record<Row["shelf"], string> = { file: t("From the file"), project: t("In this project"), base: t("Base motions") };
-const LIBRARY: ReadonlyMap<string, Entry> = new Map(BASE.map((e) => [e.id, e]));
+export const SHELVES: Record<Row["shelf"], string> = { file: t("From the file"), project: t("In this project"), poses: t("Poses"), base: t("Base motions") };
+const LIBRARY = new Map<string, Entry>(BASE.map((e) => [e.id, e]));
 const USES: readonly unknown[] = ["stand", "walk", "run", "jump"] satisfies Use[];
 /** The most the arms may hang from the body, cm. */
 export const ARMS_MOST = 20;
@@ -72,15 +72,27 @@ const saidOf = (item: string) => [...store.all()].flatMap(([key, p]) => (isGiven
 const inOrder = (a: Pick<Row, "order" | "id">, b: Pick<Row, "order" | "id">) => a.order - b.order || (a.id < b.id ? -1 : 1);
 
 /** An entry of the library as a row that no character was given. */
-const ofLibrary = (entry: Entry): Row => ({ id: entry.id, shelf: "base", name: named(entry.name), order: entry.order, entry });
+const ofLibrary = (shelf: Row["shelf"]) => (entry: Entry): Row => ({ id: entry.id, shelf, name: named(entry.name), order: entry.order, entry });
 export const ofFile = (id: string, name: string): Row => ({ id, shelf: "project", name, order: 0 });
 /** What every character has by itself. */
-export const BASES: readonly Row[] = BASE.map(ofLibrary).sort(inOrder);
+export const BASES: readonly Row[] = BASE.map(ofLibrary("base")).sort(inOrder);
+/** The poses, which a character has once they were given to it. They come later (./poses.ts). */
+export let POSES: readonly Row[] = [];
+/** By which words an entry of the library is found beside its name: what it does, in both languages. */
+const does = new Map<string, string>();
+export const doing = (id: string) => does.get(id) ?? "";
+export function stock(poses: readonly Entry[], words: Iterable<readonly [id: string, words: string]>) {
+  for (const e of poses) LIBRARY.set(e.id, e);
+  for (const [id, say] of words) does.set(id, say);
+  POSES = poses.map(ofLibrary("poses")).sort(inOrder);
+}
 
-/** The motions of a character: the base motions, then those of the project, each in the order of the list. */
+/** The motions of a character: the base motions, then the poses and the files it was given, each in the order of the list. */
 export function motionsOf(item: string): Row[] {
-  const files = saidOf(item).flatMap(({ file, name, order }): Row[] => (file ? [{ ...ofFile(file, name ?? file), order }] : []));
-  return [...BASES.map((r) => ({ ...r, order: said(item, r.id)?.order ?? r.order })).sort(inOrder), ...files.sort(inOrder)];
+  const given = saidOf(item),
+    files = given.flatMap(({ file, name, order }): Row[] => (file ? [{ ...ofFile(file, name ?? file), order }] : [])),
+    poses = given.flatMap(({ motion, order }) => POSES.flatMap((r) => (r.id === motion ? [{ ...r, order }] : [])));
+  return [...BASES.map((r) => ({ ...r, order: said(item, r.id)?.order ?? r.order })).sort(inOrder), ...poses.sort(inOrder), ...files.sort(inOrder)];
 }
 const usual = (as: Use) => BASE.find((e) => e.as === as)!.id;
 /** The motions a character uses to stand, the first that can be played there: what the user chose, then the library's. */
@@ -102,8 +114,8 @@ export const armsOf = (item: string) => {
 };
 export const setArms = (item: string, arms: number | undefined, step: Step) => void change([[item, arms === undefined ? null : { item, arms }]], step);
 
-/** An entry with nothing in it that the library does not say itself is none. */
-const worth = (id: string, p: Given): Given | null => (p.motion && !p.as && p.order === LIBRARY.get(id)?.order ? null : p);
+/** An entry of a base motion with nothing in it that the library does not say itself is none. */
+const worth = (id: string, p: Given): Given | null => (!p.as && p.order === BASES.find((r) => r.id === id)?.order ? null : p);
 const asSaid = (item: string, { id, name, order, entry }: Row): Given => said(item, id) ?? (entry ? { item, motion: id, order } : { item, file: id, name, order });
 
 /** Give the character a motion it has not, at the end of its shelf's list. */
@@ -111,7 +123,7 @@ export function give(item: string, row: Row, step: Step) {
   const last = Math.max(0, ...motionsOf(item).flatMap((r) => (r.shelf === row.shelf ? [r.order] : [])));
   change([[keyOf(item, row.id), { ...asSaid(item, row), order: last + STEP }]], step);
 }
-/** Take a motion from the project off the character. What lies on its clip stays, for when it is given again. */
+/** Take a pose or a motion from the project off the character. What lies on its clip stays, for when it is given again. */
 export const takeOff = (item: string, id: string, step: Step) => change([[keyOf(item, id), null]], step);
 
 /** The character stands in this motion from now on, and in no other. */

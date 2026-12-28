@@ -45,7 +45,8 @@ mkdirSync(work)
 const { createServer } = await import('vite')
 const server = await createServer({ logLevel: 'error', clearScreen: false, cacheDir: join(tmp, 'deps'), server: { host: '127.0.0.1', port: 14283, strictPort: true, hmr: false, watch: null } })
 await server.listen()
-const shipped = { ...JSON.parse(readFileSync(`projects/${P}/catalog/contents.json`, 'utf8')), ...JSON.parse(readFileSync('apps/api/library.json', 'utf8')) }
+const [mine, library] = [`projects/${P}/catalog/contents.json`, 'apps/api/library.json'].map((f) => JSON.parse(readFileSync(f, 'utf8')))
+const shipped = { ...mine, ...library, items: [...mine.items, ...library.items] }
 // A name that is not there opens the Studio all the same, with something else on the stage.
 for (const [address] of text.matchAll(/\/?\?project=[^\s'`]+/g)) {
   const q = new URLSearchParams(address.replace(/^\/?\?/, '')), item = shipped.items.find((i) => i.id === q.get('item'))
@@ -78,7 +79,7 @@ try {
   assert.deepEqual(sounds, shipped.sounds.map((s) => [s.id, s.name, s.level ?? '-']), 'sounds')
   // The page itself, for a project without such a file: every item of the list, and the clips of the one on the stage.
   const shown = JSON.parse(outs.find((o) => o.includes('"items"')))
-  assert.deepEqual(shipped.items.map((i) => i.id).filter((id) => !shown.items.includes(id)), [], 'items the page leaves out')
+  assert.deepEqual(shipped.items.map((i) => i.id).filter((id) => !shown.items.includes(id)), ['figure'], 'the page leaves out the grey figure alone, until somebody asks for it')
   assert.deepEqual(shown.clips.map((c) => c[0]).sort(), shipped.items.find((i) => i.id === 'keeper').clips.map((c) => c.name).sort(), 'the clips of the page')
   assert.ok(shown.clips.every(([, fps, seconds]) => fps > 0 && seconds > 0), 'the clips of the page have no length')
   for (const picture of ['look.png', 'effect.png', 'film.mp4', 'film.jpg']) assert.ok(statSync(join(work, picture)).size > 20000, picture)

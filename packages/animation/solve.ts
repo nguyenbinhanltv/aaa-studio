@@ -2,7 +2,7 @@
 // count, so a hand that is told to lie on the knee lies on this knee, and a foot stands on the floor whatever the leg is.
 import * as T from "three";
 import type { Body, Frame } from "./body";
-import { fingersOf } from "./fingers";
+import { alike, closedAs, fingersOf, type Closed } from "./fingers";
 import { HUMANS, SIDES, type Human, type Side } from "./human";
 import { rollOf, shoeOf, toesOver, type Shoe } from "./shoe";
 import { held, layOn, type Grip } from "./touch";
@@ -155,8 +155,6 @@ export function stand(pose: Omit<Pose, "L" | "R">, body: Body): Standing {
   for (const [side, leg] of [["left", pose.l], ["right", pose.r]] as const) {
     const sg = side === "left" ? 1 : -1,
       hip = on.place(`${side}UpperLeg`),
-      yaw = leg.yaw ?? sg * 8,
-      pitch = leg.pitch ?? 0,
       goal = ankleOf(body, side, leg);
     const { mid, end, out } = reach(hip, goal, on.length(`${side}LowerLeg`), on.length(`${side}Foot`), v(leg.knee ?? [sg * 0.12, 0, 1]), 0.9995);
     const thigh = mid.clone().sub(hip),
@@ -166,8 +164,9 @@ export function stand(pose: Omit<Pose, "L" | "R">, body: Body): Standing {
       BACK = new T.Vector3(0, 0, -1);
     on.set(`${side}UpperLeg`, turnTo(DOWN, BACK, thigh, behind));
     on.set(`${side}LowerLeg`, turnTo(DOWN, BACK, shin, thigh.clone().cross(behind).cross(shin)));
-    on.set(`${side}Foot`, turned([pitch, yaw, 0]));
-    on.set(`${side}Toes`, turned([leg.toes ?? toesOver(shoesOf(body).shoes[side], pitch), yaw, 0]));
+    const [foot, toes] = shoeTurns(body, side, leg);
+    on.set(`${side}Foot`, foot);
+    on.set(`${side}Toes`, toes);
   }
   return on;
 }
@@ -212,15 +211,18 @@ export interface Bent {
   wrist?: Wrist;
   hand?(low: T.Vector3): T.Quaternion;
   much?: number;
-  curl?: number;
+  closed?: Closed;
+  /** The shoulder, over what the arm asks of it: up and to the front, degrees. */
+  lift?: Arm["lift"];
 }
 /** What a text says of that. */
 export function bentAs(side: Side, arm: Arm): Bent {
   const sg = side === "left" ? 1 : -1,
     elbow = v(arm.elbow ?? [sg * 0.4, -0.6, -0.7]);
-  if (arm.wrist) return { elbow, wrist: arm.wrist, curl: arm.curl };
+  const also = { closed: closedAs(arm), lift: arm.lift };
+  if (arm.wrist) return { elbow, wrist: arm.wrist, ...also };
   const hand = (low: T.Vector3) => turnTo(new T.Vector3(sg, 0, 0), new T.Vector3(0, -1, 0), arm.fingers ? v(arm.fingers) : low, v(arm.palm ?? [-sg, 0, 0]));
-  return { elbow, hand, curl: arm.curl };
+  return { elbow, hand, ...also };
 }
 
 const OF_ARM = Object.fromEntries(SIDES.map((side) => [side, HUMANS.filter((bone) => bone.startsWith(side) && !/Leg|Foot|Toes/.test(bone))])) as Record<Side, Human[]>;
@@ -239,7 +241,8 @@ export function reachOut(on: Standing, side: Side, ends: T.Vector3, bent: Bent, 
   if (body.at.has(`${side}Shoulder`)) {
     const rests = turn.get(on.top)!,
       level = body.offset.get(upper)!.clone().applyQuaternion(rests).add(on.place(`${side}Shoulder`)).y;
-    on.set(`${side}Shoulder`, rests.clone().multiply(turned([0, 0, sg * 22 * between((ends.y - level) / (0.45 * body.k), 0, 1)])));
+    const [up, front] = bent.lift ?? [0, 0];
+    on.set(`${side}Shoulder`, rests.clone().multiply(turned([0, -sg * front, sg * (up + 22 * between((ends.y - level) / (0.45 * body.k), 0, 1))])));
   }
   const shoulder = on.place(upper),
     line = ends.clone().sub(shoulder).normalize();
@@ -265,13 +268,12 @@ export function reachOut(on: Standing, side: Side, ends: T.Vector3, bent: Bent, 
         if (cost < least) (least = cost), (best = now), (found = way);
       }
   }
-  const wrist = possible(best.wrist),
-    curl = bent.curl ?? 0.28;
+  const wrist = possible(best.wrist);
   on.set(upper, turnTo(new T.Vector3(sg, 0, 0), new T.Vector3(0, 0, 1), best.up, best.open));
   on.set(lower, best.fore.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), wrist.roll * FOREARM * RAD)));
   on.set(hand, best.fore.clone().multiply(wristTurn(wrist, side)));
   const holds = turn.get(hand)!;
-  for (const [bone, closes] of fingersOf(side, curl)) on.set(bone, holds.clone().multiply(closes));
+  for (const [bone, closes] of fingersOf(side, bent.closed ?? closedAs({}))) on.set(bone, holds.clone().multiply(closes));
   return { swing: found, out: best.out, wrist };
 }
 /** What the solver found for an arm: how far its elbow goes round, by reachOut(), and how its hand lies on what it touches. */
@@ -280,7 +282,8 @@ export interface Found {
   grip?: Grip;
 }
 interface Armed extends Found, ReturnType<typeof reachOut> {
-  curl?: number;
+  closed: Closed;
+  lift?: Arm["lift"];
 }
 /** Both arms of a pose on a trunk and legs that stand. `found`: from a moment solved before, so that the elbows of one motion do
  *  not look for their place anew in every frame, and a hand stays on its spot. */
@@ -289,25 +292,27 @@ export function armsOn(on: Standing, pose: Pick<Pose, "L" | "R">, found?: Record
   // A hand that holds on to the other one comes after it.
   const arms = ([["left", pose.L], ["right", pose.R]] as [Side, Arm][]).sort(([, a], [, b]) => +(a.from === "otherHand") - +(b.from === "otherHand"));
   for (const [side, arm] of arms) {
-    const was = found?.[side];
-    out[side] = was?.grip ? holds(on, side, bentAs(side, arm).elbow, was.grip, was.swing) : { ...reachOut(on, side, wristAt(on, side, arm), bentAs(side, arm), was?.swing), curl: arm.curl };
+    const was = found?.[side],
+      bent = bentAs(side, arm);
+    out[side] = was?.grip ? holds(on, side, bent, was.grip, was.swing) : { ...reachOut(on, side, wristAt(on, side, arm), bent, was?.swing), closed: closedAs(arm), lift: arm.lift };
   }
   whole(on);
   for (const [side, arm] of arms) if (arm.rest && !found?.[side].grip) out[side] = lays(on, side, arm, arm.rest);
   return out;
 }
 /** The arm of a hand that stays where it lies. */
-export function holds(on: Standing, side: Side, elbow: T.Vector3, grip: Grip, swing?: number): Armed {
-  const { ends, turn } = held(on, grip);
-  return { ...reachOut(on, side, ends, { elbow, hand: () => turn, curl: grip.curl }, swing), curl: grip.curl, grip };
+export function holds(on: Standing, side: Side, { elbow, lift }: Pick<Bent, "elbow" | "lift">, grip: Grip, swing?: number): Armed {
+  const { ends, turn } = held(on, grip),
+    closed = alike(grip.curl);
+  return { ...reachOut(on, side, ends, { elbow, hand: () => turn, closed, lift }, swing), closed, lift, grip };
 }
 /** Lays a hand down: about where the text says, then as the wrist lets it. */
 function lays(on: Standing, side: Side, arm: Arm, part: NonNullable<Arm["rest"]>): Armed {
-  const { elbow } = bentAs(side, arm),
+  const bent = bentAs(side, arm),
     hand: Human = `${side}Hand`,
     lay = (curl: number, leans: boolean) => layOn(on.body, whole(on), side, part, on.place(hand), on.turn.get(hand)!, curl, leans);
-  let is = holds(on, side, elbow, lay(arm.curl ?? 0.28, true));
-  is = holds(on, side, elbow, lay(is.curl!, false), is.swing);
+  let is = holds(on, side, bent, lay(arm.curl ?? 0.28, true));
+  is = holds(on, side, bent, lay(is.grip!.curl, false), is.swing);
   whole(on);
   return is;
 }
@@ -341,6 +346,11 @@ export function headroom(pose: Omit<Pose, "L" | "R">, body: Body) {
   return least / body.k;
 }
 
+/** How foot and toes are turned. Toes of a foot that lies are straight. */
+export function shoeTurns(body: Body, side: Side, { yaw = side === "left" ? 8 : -8, pitch = 0, tip = 0, toes, lies }: Leg) {
+  const over = side === "left" ? -tip : tip;
+  return [pitch, toes ?? (lies ? pitch : toesOver(shoesOf(body).shoes[side], pitch))].map((is) => turned([is, yaw, over]));
+}
 /** Where the ankle has to be for what the text says of the foot. */
 export function ankleOf(body: Body, side: Side, leg: Leg) {
   const { k } = body,

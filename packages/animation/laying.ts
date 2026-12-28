@@ -6,7 +6,7 @@ import { carry, type Body, type Frame } from "./body";
 import { easeWrist, handTo, turnHand, whole } from "./armsover";
 import { curlOf, nearOf } from "./contacts";
 import { ease, runs, smoothly } from "./curve";
-import { fingersOf } from "./fingers";
+import { alike, fingersOf } from "./fingers";
 import { SIDES, type Human, type Side } from "./human";
 import type { Span } from "./keys";
 import { standsAt, type Recorded } from "./recorded";
@@ -255,7 +255,7 @@ class Laying {
       return {
         ends: ends.add(new T.Vector3(x, y, z).applyQuaternion(carries)),
         turn: turn.multiply(new T.Quaternion().setFromAxisAngle(much ? axis.divideScalar(much) : axis.set(1, 0, 0), much)),
-        fingers: closes ? new Map(fingersOf(side, curl).filter(([bone]) => this.body.at.has(bone))) : undefined,
+        fingers: closes ? new Map(fingersOf(side, alike(curl)).filter(([bone]) => this.body.at.has(bone))) : undefined,
       };
     };
   }
