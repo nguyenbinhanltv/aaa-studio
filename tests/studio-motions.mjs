@@ -629,6 +629,14 @@ try {
     same([said.scope, said.author, said.licence], ['private', 'AAA Studio', 'CC0-1.0'], 'nobody said more of it here')
     const mine = q.locator('[data-ui="clip-motion"] [data-cmd="clip.give"]')
     same(await mine.getAttribute('aria-disabled') ?? String(await mine.isDisabled()), 'true', 'everybody has it')
+    // Who sits down goes back with the hips and keeps the feet where they are, so "In place" must not hold the hips of its file.
+    const inPlace = []
+    for (const id of ['sit-down-1', 'start-1', 'walk-1']) {
+      await run(q, 'clip.play', id)
+      await plays(q, id)
+      inPlace.push((await save(q)).is.notes.inPlace ?? null)
+    }
+    same(inPlace, [false, null, null], 'only the file of who sits down says that "In place" leaves it alone')
     await q.close()
     say(`file: the boathook in the hand, what it was made from, the same turns within ${most.toFixed(4)} rad, the library's own`)
   }
@@ -866,7 +874,7 @@ try {
     const sunk = await judged(SUNK), first = sunk.find((x) => x.rule === 'floor')
     assert.ok(first && first.side === 'left' && first.much > first.limit && first.unit === 'mm' && first.frame >= 0 && first.frame <= 288 && /foot is in the floor/.test(first.says), 'the foot in the floor: ' + JSON.stringify(sunk))
     const clean = await judged(STAND), nobody = await judged(ODD)
-    same([clean.filter((x) => !x.unread), nobody.map((x) => [x.rule, x.much, x.unread])], [[], [['all', null, true]]], 'nothing of the way to stand, and nobody can look at the broken one')
+    same([clean.filter((x) => !x.unread), nobody.map((x) => [x.rule, x.says, x.much, x.unread])], [[], [['all', 'its text cannot be solved: a motion by keys has two of them at least', null, true]]], 'nothing of the way to stand, and why nobody can look at the broken one')
     await p.waitForFunction((id) => /chân trái lún/.test(document.querySelector(`[data-clip="${id}"]`).innerText), SUNK)
 
     // The grey figure has another version by now; who takes it takes the one it saw.

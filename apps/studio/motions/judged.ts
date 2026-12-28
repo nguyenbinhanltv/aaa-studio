@@ -34,7 +34,8 @@ export interface Judged {
   unit: string;
   unread?: true;
 }
-export const NOBODY: readonly Judged[] = [{ rule: "all", says: "the motion cannot be worked out or looked at on this body", much: null, limit: 0, unit: "", unread: true }];
+/** `why`: what is amiss with its text, on every body. */
+export const nobody = (why: string | null): readonly Judged[] => [{ rule: "all", says: why ? `its text cannot be solved: ${why}` : "the motion cannot be worked out or looked at on this body", much: null, limit: 0, unit: "", unread: true }];
 /** What is wrong, the worst first, then what nobody could look at. `fps`: the rate of the clip. */
 export function judgedOf(verdicts: readonly Verdict[], fps: number): Judged[] {
   const { wrong, unread } = sorted(verdicts),

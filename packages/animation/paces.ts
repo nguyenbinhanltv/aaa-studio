@@ -36,8 +36,9 @@ interface Plan {
 // ---- When the feet stand, which is alike on every body ---------------------------------------------------------------------
 /** The first step: after how many frames the foot leaves, and how many it is in the air. */
 const FIRST = { waits: 17, flies: 21 },
-  /** The last one, from where the loop begins: when the other foot lands beside the one that stands, and when all is still. */
-  LAST = { lands: 32, still: 58 },
+  /** The last one, from where the loop begins: when the other foot lands beside the one that stands, later where a slow walk leaves the
+   *  floor so late that it would be in the air for less than it `flies`, and after how many more frames all is still. */
+  LAST = { lands: 32, flies: 17, settles: 26 },
   /** Round on the spot: when the first foot leaves, how long each is in the air, how long both stand, and what is left at the
    *  end. */
   ROUND = { waits: 11, flies: 17, both: 3, settles: 18 },
@@ -56,8 +57,11 @@ export function timesOfPaces(text: Paces): { frames: number; stands: Record<Side
     return { frames: end, stands: { left: [[0, end - n + Math.floor(stance * n)], [end, end]], right: [[0, FIRST.waits], [lands, end]] } };
   }
   if ("stop" in text) {
-    const { frames: n, stance } = text.stop;
-    return { frames: LAST.still, stands: { left: [[0, LAST.still]], right: [[0, Math.floor(stance * n) - n / 2], [LAST.lands, LAST.still]] } };
+    const { frames: n, stance } = text.stop,
+      leaves = Math.floor(stance * n) - n / 2,
+      lands = Math.max(LAST.lands, leaves + LAST.flies),
+      end = lands + LAST.settles;
+    return { frames: end, stands: { left: [[0, end]], right: [[0, leaves], [lands, end]] } };
   }
   const { waits, flies, both, settles } = ROUND,
     count = halfTurns(text.turn),

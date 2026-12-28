@@ -3,6 +3,7 @@
 // first played, and what the library's rules say of it there. The stand (../vrm-stand.ts) plays them and says which ones they are.
 import * as T from "three";
 import { VRMHumanBoneList, type VRM } from "@pixiv/three-vrm";
+import { amiss } from "../../../packages/animation/amiss";
 import { bodyOf, type Frame } from "../../../packages/animation/body";
 import { clipOf, FPS, motionOf, timesOf, type Motion } from "../../../packages/animation/clip";
 import { roomOf } from "../../../packages/animation/clothes";
@@ -20,7 +21,7 @@ import { t } from "../lang";
 import type { Clip } from "../timeline";
 import { eyesOf } from "./eyes";
 import { isOwn } from "./given";
-import { judgedOf, NOBODY, type Judged } from "./judged";
+import { judgedOf, nobody, type Judged } from "./judged";
 import "./poses";
 import { thingsFor } from "./things";
 import { told } from "./words";
@@ -74,12 +75,19 @@ function timesIn(is: Text) {
   try {
     const times = timesOf(is),
       { frames, stands } = times,
-      at = "keys" in is ? is.keys.map(({ t }) => Math.round(t * FPS)) : [0],
-      goesOn = at.every((frame, i) => (i ? frame > at[i - 1] : frame === 0)),
       inside = SIDES.every((side) => stands[side].every(([from, to]) => from >= 0 && to <= 2 * frames));
-    return Number.isInteger(frames) && frames > 0 && frames <= LONGEST * FPS && goesOn && inside ? times : null;
+    return Number.isInteger(frames) && frames > 0 && frames <= LONGEST * FPS && inside && !amiss(is) ? times : null;
   } catch {
     return null;
+  }
+}
+
+/** What is amiss with a text, in English; null where that is only on this body. */
+function whyNot(is: Text) {
+  try {
+    return amiss(is);
+  } catch {
+    return "it has not the form of a motion";
   }
 }
 
@@ -125,7 +133,7 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
       found.set(of, { ...told(verdicts), judged: judgedOf(verdicts, isLaid(of) ? of.fps : FPS) });
     } catch (e) {
       console.warn("A motion could not be checked:", e);
-      found.set(of, { wrong: [], unread: [], judged: NOBODY });
+      found.set(of, { wrong: [], unread: [], judged: nobody(null) });
     }
     heard();
   }
@@ -262,8 +270,11 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
     /** One of them as a file. `said`: what the shelf says of it, and the stricter word counts. */
     file(of: Of, said?: Notes["rights"]) {
       if (!isLaid(of)) {
-        const { author, source, licence } = of.from;
-        return fileOf(recordingOf(motionOf(of.is, body), body), { rights: { scope: isOwn(of.id) ? "private" : "redistributable", author, source, licence } });
+        const motion = motionOf(of.is, body),
+          { frames, speed, aside, way } = motion,
+          { author, source, licence } = of.from;
+        // Who sits down goes back with the hips while the feet stay: "In place" leaves that alone here, and has to do so in the file.
+        return fileOf(recordingOf(motion, body), { rights: { scope: isOwn(of.id) ? "private" : "redistributable", author, source, licence }, ...(!speed && !aside && !way && goes(frames) && { inPlace: false }) });
       }
       const { rights, ...notes } = of.notes;
       return fileOf(of.recorded, { ...notes, rights: said ? { scope: stricter(rights.scope, said.scope), author: said.author || rights.author, source: said.source || rights.source, licence: said.licence || rights.licence } : rights });
@@ -293,7 +304,7 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
         await soon(of);
         const { judged } = found.get(of) ?? {};
         if (judged) return judged;
-        if (gone || solved.get(of) === null) return NOBODY;
+        if (gone || solved.get(of) === null) return nobody(isLaid(of) ? null : whyNot(of.is));
         // The arms may hang another way meanwhile: then it is worked out once more.
         await new Promise((r) => setTimeout(r, 50));
       }
