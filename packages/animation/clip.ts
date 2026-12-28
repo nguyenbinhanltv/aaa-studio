@@ -33,11 +33,14 @@ export interface Motion {
   /** When it leans on a wall, and how far behind the middle that stands. */
   wall?: number;
   leans: Span[];
+  /** The hand that holds a sword, and the frames in which its blows land. */
+  sword?: Side;
+  hits?: readonly number[];
 }
 
 /** What a text says of its time before it is solved, alike on every body. */
 export function timesOf(text: Text): Omit<Motion, "frames" | "speed" | "seat" | "wall"> & { frames: number } {
-  if ("keys" in text) return timesOfKeys(text.keys);
+  if ("keys" in text) return { ...timesOfKeys(text.keys), sword: text.sword };
   if ("pose" in text) {
     const { L, R, l, r, sits, down, wall } = text.pose,
       always: Span[] = [[0, BREATHS]],
@@ -47,7 +50,7 @@ export function timesOf(text: Text): Omit<Motion, "frames" | "speed" | "seat" | 
       stands: { left: l.ankle ? [] : always, right: r.ankle ? [] : always },
       free: { left: L.from === "shoulder" ? always : [], right: R.from === "shoulder" ? always : [] },
       rests: { left: lying(L), right: lying(R) },
-      sits: sits ? always : [], down: down ? always : [], leans: wall ? always : [],
+      sits: sits ? always : [], down: down ? always : [], leans: wall ? always : [], sword: text.sword,
     };
   }
   const { frames: n, stance, back } = text.gait,

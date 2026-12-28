@@ -14,8 +14,8 @@ export interface Wrist {
   roll: number;
   bend: readonly [up: number, front: number];
 }
-/** One finger points, two make a V, the thumb is up, all five stand apart. */
-export type HandShape = "point" | "two" | "thumb" | "spread";
+/** One finger points, two make a V, the thumb is up, all five stand apart, or the hand is closed round a hilt. */
+export type HandShape = "point" | "two" | "thumb" | "spread" | "grip";
 /** What a hand can lie on: either leg, the other arm, the other hand. */
 export type Part = "head" | "trunk" | "leg" | "arm" | "hand" | "floor";
 export interface Arm {
@@ -122,6 +122,8 @@ export interface Gait {
 export interface Held {
   pose: Pose;
   sway?: number;
+  /** The hand that holds a sword (weapon.ts). */
+  sword?: Side;
 }
 /** A motion by its key poses, `t` seconds from its beginning. Between two of them everything goes over evenly. A foot with a
  *  `toe` stands there from the first pose that says so to the last one, and rolls as its pitch changes; one with an `ankle` is
@@ -129,8 +131,14 @@ export interface Held {
 export interface Key {
   t: number;
   pose: Pose;
+  /** Here a blow lands. */
+  hit?: true;
 }
-export type Text = Held | { gait: Gait } | { keys: readonly Key[] };
+export interface Keyed {
+  keys: readonly Key[];
+  sword?: Side;
+}
+export type Text = Held | { gait: Gait } | Keyed;
 
 /** Who made it and under which licence, by the names the record of a saved model has (apps/api/rights.ts): `source` is the
  *  page. `seen` names the picture or film a text was written after, and keeps it out of the library. */
