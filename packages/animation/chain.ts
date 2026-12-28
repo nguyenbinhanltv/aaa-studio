@@ -8,7 +8,7 @@ import { runs } from "./curve";
 import type { Side } from "./human";
 import type { Span } from "./keys";
 import type { Moveset, Press } from "./moveset";
-import { Player, swingsOf } from "./playset";
+import { learning, Player, swingsOf } from "./playset";
 import { FPS } from "./text";
 
 /** A motion lies in the chain from that frame up to the one before `to`, and is in its own frame `at` where it begins. */
@@ -28,15 +28,23 @@ export interface Chain {
   swings: Span[];
   leaves: number[];
 }
-/** So many frames in the stance before the first press and after all is over, and that a guard is held. */
+/** So many frames in the stance before the first press and after all is over, and that a guard is held. It is a number and not "until
+ *  only the stance is seen": then a chain is as long on every body, and a list can say so before one is worked out. The way back into
+ *  the stance takes 17 frames. */
 const RESTS = 24,
   HOLDS = 48;
 
-/** The same in steps of at most so many frames, for a page that draws pictures in the meantime. */
-export function* chaining(set: Moveset, body: Body, motionOf: (id: string) => Motion, presses: readonly Press[], _most: number): Generator<undefined, Chain> {
-  return chainOf(set, body, motionOf, presses);
-}
 export function chainOf(set: Moveset, body: Body, motionOf: (id: string) => Motion, presses: readonly Press[]): Chain {
+  const steps = chaining(set, body, motionOf, presses, Infinity);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
+/** The same in steps, for a page that draws pictures in the meantime: first the motions that are needed, one after another, then at
+ *  most so many frames of the chain at once. */
+export function* chaining(set: Moveset, body: Body, motionOf: (id: string) => Motion, presses: readonly Press[], most: number): Generator<undefined, Chain> {
+  for (const id of new Set([set.stance, ...reached(set, presses).map((move) => set.moves[move].motion)])) yield* learning(body, () => motionOf(id));
   const player = new Player(set, body, motionOf, HERE),
     frames: Frame[] = [player.frame()],
     stood = [player.now.stands],
@@ -68,7 +76,9 @@ export function chainOf(set: Moveset, body: Body, motionOf: (id: string) => Moti
     if (began.length) press(Math.max(now.counts, loop ? (i + HOLDS) / FPS : 0));
     // The last one led nowhere.
     else if (next < presses.length && now.open && i / FPS >= asked) press((i + 1) / FPS);
-    else if (now.seen.length === 1 && i - since >= RESTS + (now.move === null ? 0 : set.moves[now.move].stays ? own.length : Infinity)) break;
+    else if (i - since >= RESTS + (now.move === null ? 0 : set.moves[now.move].stays ? own.length : Infinity)) break;
+    // Where a move begins, its blend was measured.
+    if (began.length || i % most === 0) yield;
   }
   parts[parts.length - 1].to = frames.length;
   const none = () => ({ left: [], right: [] }),
@@ -85,6 +95,19 @@ export function chainOf(set: Moveset, body: Body, motionOf: (id: string) => Moti
       return Math.min(part.to, part.from + (leaves !== undefined ? Math.round(leaves * FPS) : loop ? 0 : own.length - 1));
     }),
   };
+}
+/** The moves that such presses can lead to, one out of another. */
+function reached({ begins, moves }: Moveset, presses: readonly Press[]): string[] {
+  const names = new Set<string>(),
+    leads = (by: Moveset["begins"] = {}) =>
+      presses.forEach((press) => {
+        const name = by[press];
+        if (name === undefined || names.has(name)) return;
+        names.add(name);
+        leads(moves[name].next);
+      });
+  leads(begins);
+  return [...names];
 }
 const placeIn = ({ from, at }: Part, frame: number) => from + frame - at;
 /** Where that frame of a motion lies in the chain: once for each time the motion plays, and not where it was left before. */

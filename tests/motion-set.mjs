@@ -9,17 +9,23 @@
 // a millimetre, no arm is in the body, no shin in the other and no forearm wrung; the arms with the sword over walk and run pass the
 // rules of the gate; the sword hangs in the hand of every body where the package says it does. And in fights made up by chance: no
 // joint jumps when something changes, nobody drags a foot or turns it against his hips, every fight ends in the stance.
+// For the Studio: the chain worked out in steps is the chain in one go, it is as long on every body as the file beside the set says and
+// ends with nothing but the stance; a sword goes through a file and comes back within 1 mm and 0.1 degrees, and what the file says of it is
+// what is read off a character that plays; one frame put on the bones is the clip at that moment; after a warm-up no press solves anything.
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { build } from 'esbuild'
 
 const out = await build({ entryPoints: ['packages/animation/gate/set.ts'], bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error' })
 const gate = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64'))
-const { BODIES, chainOf, inChain, known, KEPT, movesetOf, Player, SWORD_SET, wayOf } = gate
+const { BODIES, chainOf, chaining, inChain, known, KEPT, movesetOf, Player, SWORD_SET, wayOf } = gate
 const say = (...a) => console.log('[motion-set]', ...a)
 const show = process.argv.includes('--table') ? (...a) => console.log(...a) : () => {}
 const bad = []
 const check = (ok, text) => ok || bad.push(text)
 const near = (a, b, by = 1e-6) => Math.abs(a - b) <= by
+/** Degrees between two turns. */
+const turned = (a, b) => (360 / Math.PI) * Math.acos(Math.min(1, Math.abs(a.dot(b))))
 
 // ---- the data
 const set = movesetOf(JSON.parse(JSON.stringify(SWORD_SET)), known)
@@ -145,7 +151,6 @@ for (const [name, fight] of Object.entries(fights)) {
 // ---- fights by chance
 {
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = (list) => list[Math.floor(rnd() * list.length)]
-  const turned = (a, b) => (360 / Math.PI) * Math.acos(Math.min(1, Math.abs(a.dot(b))))
   for (const name of ['figure', 'robe']) {
     const body = name === 'figure' ? figure : gate.dressed(BODIES[name]()), motionOf = name === 'figure' ? onFigure : gate.library(body)
     const own = Math.max(...['walk-1', 'run-1', ...Object.values(set.moves).map(({ motion }) => motion)].map((id) => gate.slips(body, motionOf(id))))
@@ -194,7 +199,59 @@ for (const [name, fight] of Object.entries(fights)) {
   }
 }
 
+// ---- before somebody plays
+{
+  const body = gate.dressed(BODIES.small()), motionOf = gate.library(body)
+  let asked = 0
+  const counts = (id) => (asked++, motionOf(id)), one = new Player(set, body, counts), other = new Player(set, body, motionOf)
+  let steps = 0
+  for (const _ of gate.warm(one)) steps++
+  const before = asked
+  for (const p of [one, other]) for (const [at, does, x] of FIGHT) p[does](x, at)
+  let off = 0
+  for (let i = 1; i <= 390; i++) { for (const p of [one, other]) p.stepTo(i / FPS); off = Math.max(off, apart(one.frame(), other.frame())); check(one.now.swing === other.now.swing, `frame ${i}: a player that was warmed up cuts at other moments`) }
+  check(steps >= 3 * 12, `the warm-up of the set takes only ${steps} steps`)
+  check(before > 0 && asked === before, `after the warm-up ${asked - before} motions are asked for in a fight`)
+  check(off === 0, `a player that was warmed up goes ${off} m another way`)
+}
+
+// ---- the chain beside the set, for a list that shows it before it is worked out
+const PINNED = JSON.parse(readFileSync('packages/animation/shelf/sword-set.json', 'utf8'))
+/** How far the last frame of a chain is from its last motion alone, wherever it stands on the floor and looks: degrees at the worst bone. */
+function endsIn({ motion, parts }, motionOf) {
+  const part = parts.at(-1), own = motionOf(part.motion), n = own.frames.length - 1, at = part.at + motion.frames.length - 1 - part.from
+  const [is, says] = [motion.frames.at(-1), own.frames[own.loop ? at % n : Math.min(at, n)]].map(({ turn }) => { const back = turn.get('hips').clone().invert(); return new Map(Array.from(turn, ([bone, q]) => [bone, back.clone().multiply(q)])) })
+  return Math.max(...Array.from(is, ([bone, q]) => turned(q, says.get(bone))))
+}
+function chainsAlike(name, body, motionOf) {
+  const chain = chainOf(set, body, motionOf, PINNED.presses)
+  const says = JSON.stringify(gate.pinned(chain, PINNED.presses))
+  check(says === JSON.stringify(PINNED), `${name}: the chain is ${says}, and packages/animation/shelf/sword-set.json says something else: node tools/motion/chain.mjs --write`)
+  for (const presses of [PINNED.presses, ...Object.keys(set.begins).map((press) => [press])]) {
+    const made = presses === PINNED.presses ? chain : chainOf(set, body, motionOf, presses), off = endsIn(made, motionOf)
+    check(off < 0.01, `${name}: a chain of ${presses} ends ${off.toFixed(2)} degrees beside ${made.parts.at(-1).motion}`)
+  }
+  return chain
+}
+{
+  // the grey figure of the page, and the steps
+  const body = gate.dressed(gate.figure()), chain = chainsAlike('the grey figure', body, gate.library(body))
+  for (const most of [1, 8]) {
+    // Solved anew, so that nothing is left over from the chain in one go.
+    const steps = chaining(set, body, gate.library(body), PINNED.presses, most)
+    let count = 0, step = steps.next()
+    for (; !step.done; step = steps.next()) count++
+    const { motion, ...rest } = step.value, { motion: whole, ...said } = chain
+    check(count > PINNED.frames / most + 10, `the chain in steps of ${most} frames stops only ${count} times`)
+    check(JSON.stringify(rest) === JSON.stringify(said) && motion.frames.length === whole.frames.length, `the chain in steps of ${most} frames says something else`)
+    const other = motion.frames.findIndex((frame, i) => ['at', 'turn'].some((what) => Array.from(frame[what]).some(([bone, is]) => !is.equals(whole.frames[i][what].get(bone)))))
+    check(other < 0, `the chain in steps of ${most} frames has another frame ${other}`)
+  }
+}
+
 // ---- on every body
+/** The note of the first body, which the others are given. */
+const noted = {}
 /** The gate's own limits hold in a blend too, but for two of its rules, which are asked in another way. A foot that stands may turn on
  *  its ball, and that moves its rim, which `planted` reads: here the spot under the ball may go a millimetre. And a cut that is
  *  broken off stops at once, so `even` allows 16 cm as in a cut. Neither may be laid to the blend where one of its two motions does
@@ -211,8 +268,20 @@ for (const [name, make] of Object.entries(BODIES)) {
   check(off < 1e-3, `${name}: the sword on the bone is ${(off * 1000).toFixed(2)} mm from where the package says`)
   check(grip > 0.02 && grip < 0.14, `${name}: the grip lies ${(grip * 100).toFixed(1)} cm from the wrist`)
 
+  for (const hand of ['left', 'right']) {
+    const { note, mm, deg, says } = gate.noted(body, motionOf('sword-slash-1'), hand, noted[hand])
+    noted[hand] ??= note
+    show(name.padEnd(7), `a file says how the ${hand} hand holds it: ${mm.toFixed(4)} mm and ${deg.toFixed(4)} degrees off`)
+    check(mm < 1 && deg < 0.1, `${name}: a sword in the ${hand} hand comes ${mm.toFixed(2)} mm and ${deg.toFixed(2)} degrees off out of a file`)
+    check(says === `${hand}, on its bone, true,true,false`, `${name}: the file says of the sword in the ${hand} hand: ${says}`)
+  }
+  for (const [id, at] of [['sword-slash-1', 18], ['sword-whirl-1', 40], ['sword-dodge-1', 20], ['walk-1', 13]]) {
+    const { off, moved } = gate.posed(body, motionOf(id), at)
+    check(off < 1e-4 && moved > 5, `${name}: frame ${at} of ${id} on the bones is ${off} beside its clip, and turns a bone by ${moved.toFixed(1)} degrees`)
+  }
+
   // the chain: by the rules of the gate, and by seeking
-  const chain = chainOf(set, body, motionOf, ['attack', 'attack', 'attack']), { motion, parts } = chain
+  const chain = chainsAlike(name, body, motionOf), { motion, parts } = chain
   const { body: rules, blade } = gate.verdicts(body, motion, 'cut')
   for (const verdict of [...rules.filter(({ rule }) => ['planted', 'even', ...HOLDS].includes(rule)), ...blade]) check(verdict.ok, `${name}, the chain: ${fails(verdict)}`)
   check(parts.map((part) => part.move ?? '-').join() === '-,slash,backhand,thrust,-', `${name}: the chain is ${parts.map((part) => part.move ?? '-')}`)
@@ -322,4 +391,4 @@ for (const [name, make] of Object.entries(BODIES)) {
 }
 
 if (bad.length) { console.error(bad.map((text) => `  ${text}`).join('\n')); console.error(`[motion-set] FAIL: ${bad.length}`); process.exit(1) }
-say(`ok: ${Object.keys(broken).length} broken sets, ${strikes.length} blows at five step sizes, ${Object.keys(BODIES).length} bodies`)
+say(`ok: ${Object.keys(broken).length} broken sets, ${strikes.length} blows at five step sizes, a chain of ${PINNED.frames} frames, ${Object.keys(BODIES).length} bodies`)
