@@ -83,7 +83,14 @@ export function motionOf(text: Text, body: Body): Motion {
     return { ...times, frames, speed: 0, ...thingsOf(times, frames, body) };
   }
   if ("keys" in text) {
-    const frames = play(text.keys.map((key) => ({ ...key, pose: settled(apart(key.pose, body), body) })), body, text.loop);
+    const { keys, goes: [left] = [0, 0] } = text,
+      /** A foot that has landed for good has the middle where all of it has gone. */
+      middles = (own: (pose: Pose) => Leg) => {
+        const up = keys.map(({ pose }) => !!own(pose).ankle).lastIndexOf(true);
+        return keys.map((_, i) => (i > up ? left : 0));
+      },
+      [lefts, rights] = [middles(({ l }) => l), middles(({ r }) => r)],
+      frames = play(keys.map((key, i) => ({ ...key, pose: settled(apart(key.pose, body, { left: lefts[i], right: rights[i] }), body) })), body, text.loop);
     return { ...times, frames, speed: 0, ...(text.goes && { way: wayOf(frames, text.goes, body) }), ...thingsOf(times, frames, body) };
   }
   if ("stand" in text) {
@@ -126,8 +133,9 @@ function thingsOf({ sits: [sat], leans: [leant] }: Pick<Motion, "sits" | "leans"
   const then = ([from, to]: Span) => carry(body, frames[from ? to : 0]);
   return { seat: sat && seatOf(body, then(sat)), wall: leant && (backOf(body, then(leant)) ?? undefined) };
 }
-/** Wide shoes on short legs stand further apart than the text says: neither the shoe nor its heel goes over the middle. */
-function apart(pose: Pose, body: Body): Pose {
+/** Wide shoes on short legs stand further apart than the text says: neither the shoe nor its heel goes over the middle, which may
+ *  be another one for each foot while the body goes to the side. */
+function apart(pose: Pose, body: Body, middle: Record<Side, number> = { left: 0, right: 0 }): Pose {
   const leg = (is: Leg, side: Side): Leg => {
     if (!is.toe) return is;
     const sg = side === "left" ? 1 : -1,
@@ -136,7 +144,7 @@ function apart(pose: Pose, body: Body): Pose {
       turned = Math.sin(((sg * (is.yaw ?? sg * 8)) / 180) * Math.PI),
       // A heel is narrower than the ball.
       least = Math.max(shoe + 0.012, 0.75 * shoe + 0.004 + heel * turned);
-    return { ...is, toe: [sg * Math.max(sg * is.toe[0], least), is.toe[1]] };
+    return { ...is, toe: [middle[side] + sg * Math.max(sg * (is.toe[0] - middle[side]), least), is.toe[1]] };
   };
   return { ...pose, l: leg(pose.l, "left"), r: leg(pose.r, "right") };
 }
