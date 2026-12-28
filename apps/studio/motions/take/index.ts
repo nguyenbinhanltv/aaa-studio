@@ -46,7 +46,7 @@ export async function taking({ stand, set, keys, cam, host, transport, off, over
   function look(right: number, up: number, away = 0) {
     // Not from under the ground, however far away it stands.
     const { pitch } = cam.state(),
-      least = -Math.asin(Math.min(1, Math.max(0, cam.seen.target.y - LOW) / (cam.away * Math.exp(away))));
+      least = -Math.asin(Math.min(1, Math.max(0, cam.seen.target.y - stand.holder.position.y - LOW) / (cam.away * Math.exp(away))));
     cam.step(-right / ROUND, (Math.max(pitch + up, least) - pitch) / UP, away / AWAY);
     if (calm.matches) cam.cut();
   }
