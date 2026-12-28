@@ -556,7 +556,7 @@ export function motionBench(o: {
     /** Who stands there takes motions. */
     takes: () => !!taker(),
     /** How long it is on who stands there, the first rule of the library it breaks on that body, and which sword is in its hand. */
-    says: (id: string) => ((c, who) => ({ dur: c?.dur, wrong: c?.written?.wrong[0], sword: who && who.now().name === id ? who.sword() : null }))(pass.toSave(id), taker()),
+    says: (id: string) => ((c, who) => ({ dur: c?.dur, wrong: c?.written?.wrong[0], sword: who && o.tl()?.at().name === id ? who.sword() : null }))(pass.toSave(id), taker()),
     /** One comes in to be tried. */
     coming: coming as Read<Row | null>,
     /** Under the search of the clip list. */
