@@ -5,7 +5,7 @@ import * as T from "three";
 import { VRMHumanBoneList, type VRM } from "@pixiv/three-vrm";
 import { bodyOf } from "../../../packages/animation/body";
 import { chaining } from "../../../packages/animation/chain";
-import { clipOf, FPS, motionOf, timesOf, type Motion } from "../../../packages/animation/clip";
+import { clipOf, FPS, motionOf, posedBy, timesOf, type Motion } from "../../../packages/animation/clip";
 import { roomOf } from "../../../packages/animation/clothes";
 import { fileOf, openMotion, stricter, type Filed, type Notes } from "../../../packages/animation/file";
 import { judgeBlade } from "../../../packages/animation/gate/blade";
@@ -13,7 +13,7 @@ import { aboutOf, aboutRecorded, judging, playing, type About } from "../../../p
 import { SIDES } from "../../../packages/animation/human";
 import type { Span } from "../../../packages/animation/keys";
 import type { Moveset, Press } from "../../../packages/animation/moveset";
-import { swingsOf } from "../../../packages/animation/playset";
+import { Player, swingsOf, warm } from "../../../packages/animation/playset";
 import { recordingOf } from "../../../packages/animation/recorded";
 import { outOf, outOfWall } from "../../../packages/animation/seat";
 import chained from "../../../packages/animation/shelf/sword-set.json";
@@ -30,7 +30,7 @@ import { eyesOf } from "./eyes";
 import { entryOf, movesOf, SETS } from "./given";
 import "./poses";
 import { swordsOn } from "./sword";
-import { thingsFor } from "./things";
+import { thingsFor, toGround } from "./things";
 import { told } from "./words";
 
 export interface Solved {
@@ -243,6 +243,21 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
     }
   }
 
+  /** The set in somebody's hands, in steps: its motions solved, and all read of them that a press needs. Where the arms are hung anew
+   *  meanwhile, from the beginning. */
+  function* handing(of: Moveset): Generator<undefined, Player> {
+    for (;;) {
+      const { room } = body;
+      for (const id of new Set([...movesOf(of), ...[of.walk, of.run].flatMap(({ legs, arms }) => [legs, arms])])) {
+        moveOn(id);
+        yield;
+      }
+      const player = new Player(of, body, moveOn);
+      yield* warm(player);
+      if (room === body.room) return player;
+    }
+  }
+
   let away = () => {};
   /** When its feet stand and how long it is, which is known before it is worked out. */
   const timesIn = (of: Entry | Laid) => (isLaid(of) ? { frames: of.recorded.frames.length - 1, stands: of.recorded.stands } : timesOf(of.is));
@@ -309,6 +324,9 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
       waiting.push(preparing(of));
       ask();
     },
+    handing,
+    /** Puts the body as it is in a frame of a motion that is made while it plays, without a clip. */
+    put: posedBy(body),
     /** A file whose motion can be put on this body: it says how a whole person moves. Null for any other. `clip`: what three-vrm
      *  made of it here. */
     open(id: string, bytes: ArrayBuffer, clip: T.AnimationClip, fps: number): Laid | null {
@@ -360,6 +378,13 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
       now = on;
       cover(true);
       away = thingsFor(on, vrm.scene, body.space, ground);
+    },
+    /** A group on `ground` that lies in the axes of the character as it stands there now. */
+    axesOn(ground: T.Object3D) {
+      const axes = new T.Group();
+      axes.applyMatrix4(toGround(vrm.scene, body.space, ground));
+      ground.add(axes);
+      return axes;
     },
     /** The sword of the motion that plays. */
     sword: swords,

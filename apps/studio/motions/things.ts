@@ -9,20 +9,23 @@ import type { Things } from "./onbody";
 /** The wall, metres. */
 const WALL = { wide: 2.6, tall: 2.4, thick: 0.1 };
 
-/** Puts them on `ground` where the character `root` is; `space` is the turn from the axes of `root` to the character's own.
- *  What this gives back takes them away. */
-export function thingsFor({ seat, wall }: Things, root: T.Object3D, space: T.Matrix4, ground: T.Object3D) {
-  const blocks: T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>[] = [],
-    toGround = new T.Matrix4();
+/** From the axes of the character `root` to those of `ground`, as it stands there now; `space` is the turn from the axes of `root` to
+ *  the character's own. */
+export function toGround(root: T.Object3D, space: T.Matrix4, ground: T.Object3D) {
   root.updateWorldMatrix(true, false);
   ground.updateWorldMatrix(true, false);
-  toGround.copy(ground.matrixWorld).invert().multiply(root.matrixWorld).multiply(space.clone().invert());
+  return ground.matrixWorld.clone().invert().multiply(root.matrixWorld).multiply(space.clone().invert());
+}
+/** Puts them on `ground` where the character `root` is. What this gives back takes them away. */
+export function thingsFor({ seat, wall }: Things, root: T.Object3D, space: T.Matrix4, ground: T.Object3D) {
+  const blocks: T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>[] = [],
+    there = toGround(root, space, ground);
   const put = (name: string, shape: T.BufferGeometry, y: number, z: number) => {
     const block = new T.Mesh(shape, new T.MeshStandardMaterial({ name: "stage-" + name, color: TURNTABLE.light.colour, roughness: 0.85 }));
     block.name = name;
     block.userData.floor = true;
     block.castShadow = block.receiveShadow = true;
-    toGround.clone().multiply(new T.Matrix4().makeTranslation(0, y, z)).decompose(block.position, block.quaternion, block.scale);
+    there.clone().multiply(new T.Matrix4().makeTranslation(0, y, z)).decompose(block.position, block.quaternion, block.scale);
     ground.add(block);
     blocks.push(block);
   };

@@ -52,8 +52,8 @@ export interface Clip {
    *  in, and the seconds in which it is drawn; all of the clip when left out. The Studio writes it into the file of the motion,
    *  so that another character can hold a blade alike. */
   blade?: { node: string; hand: 'left' | 'right'; drawn?: [from: number, to: number][] }
-  /** It grows as the user plays it: what comes next is not known, so it cannot be read ahead. */
-  open?: boolean
+  /** It grows as the user plays it, out of these clips: what comes next is not known, so it cannot be read ahead. */
+  open?: readonly string[]
 }
 
 /** A row of the Studio's item tree. Its kind comes from its id (apps/studio/workspaces.ts kindOf) and, for a boss, from

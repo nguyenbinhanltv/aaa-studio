@@ -59,6 +59,10 @@ export function playback(o: {
       return o && "hidden" in o ? o.hidden(name) : undefined;
     },
     now: () => own()!.now(),
+    open() {
+      const o = own();
+      return o && "open" in o ? o.open() : null;
+    },
     play: (name) => void own()!.play(name),
     seek: (t) => own()!.seek(t),
     inPlace(on) {

@@ -54,7 +54,7 @@ export function effectPlayer(o: {
   rooms: NonNullable<EffectsCapability["rooms"]>;
   now(): Now;
   /** What plays on the subject (apps/studio/mount/playback.ts). */
-  playback: Pick<ReturnType<typeof playback>, "clips" | "hidden" | "borrowed" | "seek" | "says">;
+  playback: Pick<ReturnType<typeof playback>, "clips" | "hidden" | "open" | "borrowed" | "seek" | "says">;
   /** The dummy stands in front of the subject. */
   dummy: { readonly on: boolean };
   tl(): Timeline | null;
@@ -89,12 +89,14 @@ export function effectPlayer(o: {
     return way.add(from).setY(from.y + 1);
   }
 
-  /** The clip on the bar, while it plays and is one of the subject's own, also one that is only tried. Asked for in each picture,
-   *  and to find out goes through the whole list: only when the bar has another. */
+  /** The clip on the bar, while it plays and is one of the subject's own, also one that is only tried; while the user plays a set, what
+   *  comes of that. Asked for in each picture, and to find out goes through the whole list: only when the bar has another. */
   let ours: { clip: Clip; item: unknown } | null = null;
   function barClip(): Clip | null {
-    const clip = o.tl()?.current,
+    const open = o.playback.open(),
+      clip = o.tl()?.current,
       { item } = cast;
+    if (open) return open;
     if (!clip || clip.name !== o.now().name) return null;
     if (ours?.clip === clip && ours.item === item) return clip;
     const its = o.playback.clips().some((x) => x.name === clip.name) || (!o.playback.borrowed() && !!o.playback.hidden(clip.name));
@@ -117,7 +119,7 @@ export function effectPlayer(o: {
   };
   // The practice arena is the game's own: what a character does there it does with the game's effects. Whoever only looks at
   // the project sees them too, where the library itself does not open.
-  const placed = o.placedEffects({ stage: place, item: () => cast.item.id, on: () => sh.ws.peek() !== "arena", fps: () => o.tl()?.fps ?? 30, clipSays: o.playback.says, cost: (r) => perf.cost(r), toast, own: session.own });
+  const placed = o.placedEffects({ stage: place, item: () => cast.item.id, on: () => sh.ws.peek() !== "arena", fps: () => o.playback.open()?.fps ?? o.tl()?.fps ?? 30, clipSays: o.playback.says, cost: (r) => perf.cost(r), toast, own: session.own });
 
   // U2.2: the scrubbable source that started last (the player's began).
   let begun = "";

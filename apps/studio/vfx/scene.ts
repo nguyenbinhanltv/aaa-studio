@@ -207,7 +207,9 @@ export function sceneEffects(o: SceneHost) {
         if (other || says) (bar = its), places.clear();
         [item, clip, on, changed] = [here, name, shows, false];
         turn++;
-        wanted = on ? [...placements()].flatMap(([id, p]) => (plays(p) && known(p.effect) ? [id] : [])) : [];
+        // What the user may do next is built before he does it.
+        const comes = (p: Placement) => plays(p) || (p.item === item && !!p.clip && !!bar?.open?.includes(p.clip));
+        wanted = on ? [...placements()].flatMap(([id, p]) => (comes(p) && known(p.effect) ? [id] : [])) : [];
         for (const id of wanted) if (live.has(id)) live.get(id)!.used = turn;
         void next();
         if (other || says) tell();
