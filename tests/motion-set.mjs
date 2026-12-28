@@ -322,6 +322,8 @@ for (const [name, make] of Object.entries(BODIES)) {
     show(name.padEnd(7), `a file says how the ${hand} hand holds it: ${mm.toFixed(4)} mm and ${deg.toFixed(4)} degrees off`)
     check(mm < 1 && deg < 0.1, `${name}: a sword in the ${hand} hand comes ${mm.toFixed(2)} mm and ${deg.toFixed(2)} degrees off out of a file`)
     check(says === `${hand}, on its bone, true,true,false`, `${name}: the file says of the sword in the ${hand} hand: ${says}`)
+    const rough = gate.noted(body, motionOf('sword-slash-1'), hand, { ...note, turn: note.turn.map((x) => x * 1.009) })
+    check(rough.mm < 1 && rough.deg < 0.1, `${name}: a note whose turn is 1.009 long lays the sword in the ${hand} hand ${rough.mm.toFixed(2)} mm and ${rough.deg.toFixed(2)} degrees off`)
   }
   for (const [id, at] of [['sword-slash-1', 18], ['sword-whirl-1', 40], ['sword-dodge-1', 20], ['walk-1', 13]]) {
     const { off, moved } = gate.posed(body, motionOf(id), at)
