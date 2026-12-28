@@ -39,8 +39,11 @@ export function tagsOf(motion: Motion, body: Body): Tag[] {
     [left, ahead] = way?.[last] ?? [0, 0],
     far = Math.hypot(left, ahead);
   if (speed || aside) found.set(motion.stands.left.some(([from, to]) => to - from > last / 2) ? "goes" : "runs", LOOKS);
-  // From a stand into a walk and back. Who hops or dodges is in the air for a while.
-  else if (far > 0.1 * body.k && !found.has("air")) found.set("goes", LOOKS);
+  // From a stand into a walk and back: a stride is no wide stance. Who hops or dodges is in the air for a while.
+  else if (far > 0.1 * body.k && !found.has("air")) {
+    found.set("goes", LOOKS);
+    found.delete("wide");
+  }
   if (aside || Math.abs(left) > 0.7 * Math.max(0.1 * body.k, far)) found.set("aside", LOOKS);
   if (turns) found.set("turns", LOOKS);
   // What is over in a moment is on the way to something else.
@@ -83,6 +86,7 @@ function at({ frames, sits, down, leans, rests, stands, speed, aside }: Motion, 
   if (SIDES.some((side) => on(side, "trunk") && Math.abs(seen(`${side}Hand`, "hips").x) > 0.13 && seen(`${side}Hand`, "hips").y < 0.2)) tags.push("onHip");
   if (SIDES.some((side) => on(side, "arm")) && seen("leftHand", "hips").x < 0.02 && seen("rightHand", "hips").x > -0.02) tags.push("folded");
   if (SIDES.some((side) => on(side, "head"))) tags.push("toFace");
-  if (SIDES.every((side) => seen(`${side}Hand`, "hips").z < -0.1 && seen(`${side}Hand`, "hips").y < 0.2) && !lying) tags.push("behind");
+  // Arms that swing back have the hands apart.
+  if (SIDES.every((side) => seen(`${side}Hand`, "hips").z < -0.1 && seen(`${side}Hand`, "hips").y < 0.2) && place("leftHand").distanceTo(place("rightHand")) < 0.25 && !lying) tags.push("behind");
   return tags;
 }

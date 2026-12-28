@@ -10,7 +10,7 @@ import { cardAt } from "../../packages/animation/gate/rules";
 import { BASE } from "../../packages/animation/shelf/base";
 import { POSES } from "../../packages/animation/shelf/poses";
 import type { Entry } from "../../packages/animation/text";
-import { momentsOf } from "./moments";
+import { momentsOf, seenOf } from "./moments";
 
 export interface Asked {
   shelf: "base" | "poses";
@@ -32,8 +32,9 @@ interface Stood {
   rig: Rig;
   body: Body;
 }
-/** Which side the light comes from, as the eye does. */
-let side = 1;
+/** Which side the light comes from, as the eye does, and whether both look from behind. */
+let side = 1,
+  behind = false;
 const SHELVES = { base: BASE, poses: POSES };
 
 const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -104,8 +105,8 @@ function frame(points: readonly T.Vector3[], tall: number, degrees: number, w: n
 /** The figure in the entry, on its seat or against its wall: it gives the function that brings one frame of it, with the skin's places. */
 function play({ id, is }: Entry, { rig, body }: Stood) {
   const motion = motionOf(is, body),
-    mixer = new T.AnimationMixer(rig.root);
-  mixer.clipAction(clipOf(id, motion, body)).play();
+    mixer = new T.AnimationMixer(rig.root),
+    action = mixer.clipAction(clipOf(id, motion, body)).play();
   seat.visible = !!motion.seat;
   if (motion.seat) {
     const { top, z, wide } = motion.seat;
@@ -121,10 +122,12 @@ function play({ id, is }: Entry, { rig, body }: Stood) {
         points: T.Vector3[] = [],
         middle = motion.frames[frame].at.get("hips")!;
       let spot = 0;
-      mixer.setTime(frame / FPS);
+      // Not the mixer's own clock: that goes round, and shows the first frame for the last one.
+      action.time = frame / FPS;
+      mixer.update(0);
       rig.follow?.();
       body.skin(() => true, (s) => void (spot++ % 5 || points.push(placeOf(s, carried, s.at.clone()))));
-      sun.position.set(1.6 * side, 4.5, middle.z + 3.2);
+      sun.position.set(1.6 * side, 4.5, middle.z + (behind ? -3.2 : 3.2));
       sun.target.position.set(0, middle.y, middle.z);
       return points;
     },
@@ -170,31 +173,38 @@ function draw({ shelf, ids, from, to, on, views, w, h, cols, lang }: Asked) {
   return { picture: sheet.toDataURL("image/jpeg", 0.9), drawn: chosen.length };
 }
 
-/** Which way it goes: forwards and backwards look alike in a picture. */
-function arrow(pen: CanvasRenderingContext2D, x: number, y: number, long: number) {
+/** Which way it goes: forwards and backwards look alike in a picture. `round`: it turns on the spot, and its near side goes that way. */
+function arrow(pen: CanvasRenderingContext2D, x: number, y: number, long: number, round = false) {
   const tip = x + long / 2,
     back = Math.sign(long) * 9;
   pen.strokeStyle = "#8a92a6";
   pen.lineWidth = 3;
   pen.lineCap = pen.lineJoin = "round";
   pen.beginPath();
-  pen.moveTo(x - long / 2, y);
-  pen.lineTo(tip, y);
-  pen.moveTo(tip - back, y - 6);
-  pen.lineTo(tip, y);
-  pen.lineTo(tip - back, y + 6);
+  if (round) {
+    const top = y - 12;
+    pen.moveTo(x - long / 2, top);
+    pen.quadraticCurveTo(x, y + 12, tip, top);
+    pen.moveTo(tip - back * 1.2, top + 1);
+    pen.lineTo(tip, top);
+    pen.lineTo(tip - back * 0.2, top + 11);
+  } else {
+    pen.moveTo(x - long / 2, y);
+    pen.lineTo(tip, y);
+    pen.moveTo(tip - back, y - 6);
+    pen.lineTo(tip, y);
+    pen.lineTo(tip - back, y + 6);
+  }
   pen.stroke();
 }
 /** The Studio's cards, a shelf on one sheet without a ground: one camera at the height of the hips for all of them, so that who sits is
- *  as small as who sits beside somebody who stands. What is held is one picture, what moves is one twice as wide with four moments. */
+ *  as small as who sits beside somebody who stands (moments.ts names the few that are seen another way). What is held is one picture, what
+ *  moves is one twice as wide with four moments. */
 function cards({ shelf, w, h, cols }: Pick<Asked, "shelf" | "w" | "h" | "cols">) {
   const who = stand("figure"),
     sheet = document.createElement("canvas"),
     cells: Record<string, { at: [column: number, row: number]; wide: 1 | 2; text: string; frames?: number; speed?: number; aside?: number; way?: number[]; turns?: number }> = {},
-    all = SHELVES[shelf].map((entry) => ({ entry, wide: ("pose" in entry.is ? 1 : 2) as 1 | 2 })).sort((a, b) => b.wide - a.wide),
-    /** What a card shows of the room, metres. */
-    HIGH = 2.2,
-    LOW = -0.2;
+    all = SHELVES[shelf].map((entry) => ({ entry, wide: ("pose" in entry.is ? 1 : 2) as 1 | 2 })).sort((a, b) => b.wide - a.wide);
   let column = 0,
     row = 0;
   for (const { entry, wide } of all) {
@@ -216,14 +226,21 @@ function cards({ shelf, w, h, cols }: Pick<Asked, "shelf" | "w" | "h" | "cols">)
       } = cells[entry.id],
       { motion, at, end } = play(entry, who),
       last = motion.frames.length - 1,
-      moments = wide === 1 ? [cardAt(last, motion.loop)] : momentsOf(entry, last),
-      // Who goes is seen from the side, and goes the way one reads.
-      angle = ((motion.speed ? -62 : 30) * Math.PI) / 180,
-      far = HIGH / (2 * Math.tan((camera.fov * Math.PI) / 360)),
-      right = new T.Vector3(Math.cos(angle), 0, -Math.sin(angle));
+      moments = wide === 1 ? [cardAt(last, motion.loop)] : momentsOf(entry, motion),
+      { speed, aside = 0, way, turns } = motion,
+      ends = way?.at(-1)!.map((far) => +far.toFixed(2)),
+      /** The way it goes, to its left and ahead. */
+      [left, ahead] = speed || aside ? [aside, speed] : ends ?? [0, 0],
+      // Who goes ahead or back is seen from the side, and goes the way one reads.
+      { from = Math.abs(ahead) > Math.abs(left) ? -62 : 30, low, high } = seenOf(entry),
+      angle = (from * Math.PI) / 180,
+      room = high - low,
+      far = room / (2 * Math.tan((camera.fov * Math.PI) / 360)),
+      right = new T.Vector3(Math.cos(angle), 0, -Math.sin(angle)),
+      across = room * ((w * wide) / h),
+      goes = left * right.x + ahead * right.z;
     side = Math.sign(angle);
-    const { speed, aside, way, turns } = motion,
-      ends = way?.at(-1)!.map((far) => +far.toFixed(2));
+    behind = Math.cos(angle) < 0;
     Object.assign(cells[entry.id], { frames: last, ...(speed && { speed: +speed.toFixed(2) }), ...(aside && { aside: +aside.toFixed(2) }), ...(ends?.some(Boolean) && { way: ends }), ...(turns && { turns }) });
     renderer.setSize(w * wide, h);
     camera.aspect = (w * wide) / h;
@@ -233,16 +250,20 @@ function cards({ shelf, w, h, cols }: Pick<Asked, "shelf" | "w" | "h" | "cols">)
     pen.rect(x * w, y * h, w * wide, h);
     pen.clip();
     for (const [n, frame] of moments.entries()) {
-      const across = at(frame).map((p) => p.dot(right)),
+      const spots = at(frame).map((p) => p.dot(right)),
+        [a, b] = [Math.min(...spots), Math.max(...spots)],
+        // How far from the middle of the card one can be and still be whole.
+        most = Math.max(0, across / 2 - (b - a) / 2 - 0.03),
         // The middle of what is seen, and with several of them, each in its share of the card.
-        middle = (Math.min(...across) + Math.max(...across)) / 2 - ((n + 0.5) / moments.length - 0.5) * camera.aspect * HIGH * 0.92;
+        middle = (a + b) / 2 - T.MathUtils.clamp(((n + 0.5) / moments.length - 0.5) * across * 0.92, -most, most);
       camera.position.set(Math.sin(angle), 0, Math.cos(angle)).multiplyScalar(far).addScaledVector(right, middle);
-      camera.position.y = LOW + HIGH / 2;
+      camera.position.y = (low + high) / 2;
       camera.lookAt(camera.position.clone().sub(new T.Vector3(Math.sin(angle), 0, Math.cos(angle))));
       renderer.render(scene, camera);
       pen.drawImage(renderer.domElement, x * w, y * h, w * wide, h);
     }
-    if (motion.speed) arrow(pen, (x + wide / 2) * w, (y + 1) * h - 9, Math.sign(motion.speed) * w * 0.3);
+    // Seen from the front, who turns to the left brings the near side to the right.
+    if (goes || turns) arrow(pen, (x + wide / 2) * w, (y + 1) * h - 9, Math.sign(goes || turns!) * w * 0.3, !goes);
     pen.restore();
     end();
   }
