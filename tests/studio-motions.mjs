@@ -18,8 +18,8 @@
 //            out; put back on the shelf it plays again
 //   full     a full browser store refuses in words, the motion stays tried, and nothing kept before is lost
 //   set      a set of moves: Keep the set writes one row and one Undo leaves the document as it was, byte for byte; its chain and its
-//            moves are there after a reload and in a link; no effect and no sound can be laid on it before it is kept; a move kept alone before is in the list once, and there by itself again when
-//            the set is taken out; its stance as the way to stand outlives it; the menu and the card say why a move does not go by
+//            moves are there after a reload and in a link; no effect and no sound can be laid on it before it is kept; a move kept
+//            alone before is in the list once, and there by itself again when the set is taken out; its stance as the way to stand outlives it; the menu and the card say why a move does not go by
 //            itself; a set that nobody here knows stays in the document and is not in the list; a full store writes nothing of it; the
 //            set, and one of its moves, given to another character
 //   give     a clip of the keeper's rig is given to another character: it stands there with the same turns, the bar says how far
