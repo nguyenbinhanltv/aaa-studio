@@ -107,20 +107,25 @@
   width: fit-content;
   max-width: 94vw;
 }
-/* The reference video (apps/studio/refvideo.ts): on the stage, under the panels, never in the way of a click. */
-video.st-ref {
+/* The reference video or picture (apps/studio/refvideo.ts): on the stage, under the panels, never in the way of a click. */
+.st-ref {
   position: fixed;
+  max-width: none;
   object-fit: contain;
   pointer-events: none;
   border-radius: var(--st-radius-md);
   background: var(--background);
 }
-video.st-ref.over {
+/* A picture may have nothing behind its figure: a grey that ink and chalk both show on, in either theme. */
+img.st-ref {
+  background: color-mix(in srgb, var(--foreground), var(--background));
+}
+.st-ref.over {
   border-radius: 0;
   box-shadow: none;
   background: none;
 }
-/* The crown and the heel are pressed on it (apps/studio/refmarks.ts): over the video as it fills the stage, under the panels. */
+/* The crown and the heel are pressed on it (apps/studio/refmarks.ts): over it as it fills the stage, under the panels. */
 #studio .st-ref-marks {
   position: fixed;
   overflow: hidden;

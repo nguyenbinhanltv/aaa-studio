@@ -89,11 +89,15 @@ export function entriesOf(part: Part | undefined): Record<string, unknown> | und
   }
   return data && typeof data === 'object' && !Array.isArray(data) ? (data as Record<string, unknown>) : undefined
 }
-/** Whether no entry of a part is over the limit it may have. */
+/** Whether no entry of a part is over the limit it may have. One so deep that it could be read and never be written again is. */
 export function entriesFit(id: string, part: Part): boolean {
   const most = own(ENTRY_LIMITS, id)
-  if (!most || (typeof part.data === 'string' && part.data.length <= most)) return true
-  return Object.values(entriesOf(part) ?? {}).every((entry) => (JSON.stringify(entry)?.length ?? 0) <= most)
+  if (!most) return true
+  try {
+    return Object.values(entriesOf(part) ?? {}).every((entry) => (JSON.stringify(entry)?.length ?? 0) <= most)
+  } catch {
+    return false
+  }
 }
 
 function resolver<V>({ choices, same: alike = same }: Pick<Rules, 'choices' | 'same'>) {

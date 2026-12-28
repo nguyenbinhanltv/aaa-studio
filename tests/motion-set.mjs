@@ -18,6 +18,7 @@
 // wound to their last one in one call, and the time that takes is written down.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { Worker } from 'node:worker_threads'
 import { build } from 'esbuild'
 
 const out = await build({ entryPoints: ['packages/animation/gate/set.ts'], bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error' })
@@ -28,6 +29,8 @@ const show = process.argv.includes('--table') ? (...a) => console.log(...a) : ()
 const bad = []
 const check = (ok, text) => ok || bad.push(text)
 const near = (a, b, by = 1e-6) => Math.abs(a - b) <= by
+/** Metres between two bodies at their worst joint. */
+const apart = (a, b) => Math.max(...Array.from(a.at, ([bone, at]) => at.distanceTo(b.at.get(bone))))
 /** Degrees between two turns. */
 const turned = (a, b) => (360 / Math.PI) * Math.acos(Math.min(1, Math.abs(a.dot(b))))
 
@@ -51,6 +54,11 @@ const broken = {
   'left before the blow': [(s) => ((s.moves.heavy.takes = 0.1), (s.moves.heavy.leaves = 0.2)), 'times', 'moves.heavy.leaves'],
   'left before it takes a press': [(s) => (s.moves.slash.takes = 0.5), 'times', 'moves.slash.takes'],
   'left after its end': [(s) => (s.moves.slash.leaves = 9), 'times', 'moves.slash.leaves'],
+  'closed before it may be left': [(s) => (s.moves.slash.closes = 0.4), 'times', 'moves.slash.closes'],
+  'a time before its beginning': [(s) => (s.moves.slash.takes = -0.1), 'times', 'moves.slash.takes'],
+  'a blend that goes on and on': [(s) => (s.moves.hurt.fade = 2), 'times', 'moves.hurt.fade'],
+  'an aim nobody knows': [(s) => (s.moves.slash.aims = 'head'), 'form', 'moves.slash.aims'],
+  'a last frame of something that goes on': [(s) => (s.moves.guard.stays = true), 'loop', 'moves.guard.stays'],
   'an attack that never ends': [(s) => (s.begins.attack = 'guard'), 'loop', 'begins.attack'],
   'a guard that ends': [(s) => (s.begins.guard = 'slash'), 'loop', 'begins.guard'],
   'no moves': [(s) => (s.moves = {}), 'form', 'moves'],
@@ -125,6 +133,17 @@ check(plays([[from, 'press', 'attack'], [from + 0.1, 'press', 'hurt']], 3).hits.
   check(began.join() === 'slash,block,answer' && p.now.does === 'stance', `a guard that follows a cut, and a cut that follows the guard: ${began}, then ${p.now.does}`)
 }
 {
+  // motions that somebody else named: "walk" and "run" are ids like any other
+  const plain = JSON.parse(JSON.stringify(SWORD_SET)), ids = { walk: 'sword-guard-1', run: 'sword-slash-1' }
+  plain.moves.guard.motion = 'walk'
+  plain.moves.slash.motion = 'run'
+  const other = movesetOf(plain, (id) => known(ids[id] ?? id)), p = new Player(other, figure, (id) => onFigure(ids[id] ?? id)), q = player()
+  let far = 0
+  for (const one of [p, q]) for (const [at, does, x] of [[0.1, 'press', 'guard'], [1, 'release', 'guard'], [1.1, 'press', 'attack'], [2, 'go', { x: 0, z: 1 }]]) one[does](x, at)
+  for (let i = 1; i <= 180; i++) { for (const one of [p, q]) one.stepTo(i / FPS); far = Math.max(far, apart(p.frame(), q.frame())) }
+  check(far === 0, `a set whose own motions are called walk and run goes ${far.toFixed(2)} m another way`)
+}
+{
   // what a page may tell by mistake
   const keys = { x: 0, z: 1 }, p = player()
   p.go(keys); p.stepTo(0.5); keys.z = 0
@@ -133,6 +152,27 @@ check(plays([[from, 'press', 'attack'], [from + 0.1, 'press', 'hurt']], 3).hits.
   check(p.now.does === 'walk', 'the page changes its own keys and he stops')
   p.go({ x: NaN, z: 0 }); p.stepTo(2)
   check(p.now.does === 'stance' && Number.isFinite(p.now.at.x), 'a stick that says NaN is taken for a way')
+  // In a thread, since a machine that waits for that second waits for ever.
+  const thread = new Worker(`import('data:text/javascript;base64,${Buffer.from(out.outputFiles[0].contents).toString('base64')}').then(({ BODIES, dressed, library, Player, SWORD_SET }) => {
+    const body = dressed(BODIES.figure()), p = new Player(SWORD_SET, body, library(body)), told = []
+    for (const [does, x] of [['press', 'attack'], ['go', { x: 0, z: 1 }], ['release', 'guard']]) { p[does](x, NaN); told.push(...p.step(0.05).began.map(({ move }) => move)) }
+    require('node:worker_threads').parentPort.postMessage(told.join())
+  })`, { eval: true })
+  const said = await Promise.race([new Promise((done) => (thread.once('message', done), thread.once('error', done))), new Promise((done) => setTimeout(done, 30000, 'nothing within 30 s').unref())])
+  await thread.terminate()
+  check(said === 'slash', `something told at a time that is no number: ${said}`)
+}
+{
+  // a guard that is the stance itself, to the last bit: nothing changes, and that takes no time
+  const still = JSON.parse(JSON.stringify(SWORD_SET)), { frames, ...stand } = onFigure('stand-1')
+  still.stance = still.moves.guard.motion = 'stand-1'
+  for (let f = 0; f < 10; f++) {
+    const same = { ...stand, frames: frames.map(() => frames[f]) }, p = new Player(still, figure, (id) => (id === still.stance ? same : onFigure(id)))
+    p.press('guard', 0.1); p.release('guard', 0.5)
+    let far = Infinity
+    try { p.stepTo(0.3); far = apart(p.frame(), same.frames[0]); p.stepTo(1) } catch (error) { far = error.message }
+    check(far < 1e-6 && p.now.does === 'stance', `a guard that is frame ${f} of the stance: ${far}, then ${p.now.does}`)
+  }
 }
 
 // ---- each blow once, whatever the steps are
@@ -144,12 +184,25 @@ const blows = ({ hits }) => hits.map((h) => `${h.move} ${h.blow} ${h.at.toFixed(
 const strikes = fights[60].began.filter((move) => known(set.moves[move].motion).hits?.length)
 check(fights[60].hits.map((h) => h.move).join() === strikes.join(), `blows ${blows(fights[60])} of ${fights[60].began}`)
 check(strikes.length >= 5, `the fight has only ${strikes.length} blows`)
-/** Metres between two bodies at their worst joint. */
-const apart = (a, b) => Math.max(...Array.from(a.at, ([bone, at]) => at.distanceTo(b.at.get(bone))))
 for (const [name, fight] of Object.entries(fights)) {
   check(blows(fight) === blows(fights[60]), `with ${name} steps a second: ${blows(fight)}`)
   check(fight.began.join() === fights[60].began.join(), `with ${name} steps a second it plays ${fight.began}`)
   check(apart(fight.player.frame(), fights[60].player.frame()) < 1e-4, `with ${name} steps a second the body ends ${apart(fight.player.frame(), fights[60].player.frame())} m away`)
+}
+{
+  // blows on the first frame, on the last one, and two of them
+  const hits = [0, 20, known('sword-slash-1').frames], text = (id) => (id === 'sword-slash-1' ? { ...known(id), hits } : known(id)), slash = { ...onFigure('sword-slash-1'), hits }, motionOf = (id) => (id === 'sword-slash-1' ? slash : onFigure(id))
+  const more = JSON.parse(JSON.stringify(SWORD_SET))
+  for (const time of ['takes', 'leaves', 'closes']) delete more.moves.slash[time]
+  const other = movesetOf(more, text), says = hits.map((hit, blow) => `${blow} ${(0.1 + hit / FPS).toFixed(5)}`).join()
+  for (const steps of [1 / 60, 1 / 30, 1 / 2, 3]) {
+    const p = new Player(other, figure, motionOf), landed = []
+    p.press('attack', 0.1)
+    for (let i = 1; i * steps <= 3 + 1e-9; i++) landed.push(...p.stepTo(i * steps).hits)
+    check(landed.map(({ blow, at }) => `${blow} ${at.toFixed(5)}`).join() === says, `blows at ${hits}, in steps of ${steps.toFixed(3)} s: ${landed.map(({ blow, at }) => `${blow} ${at.toFixed(5)}`)}`)
+  }
+  const { motion, parts } = chainOf(other, figure, motionOf, ['attack'])
+  check(motion.hits.join() === hits.map((hit) => parts[1].from + hit).join(), `a chain with blows at ${hits} from ${parts[1].from} on has them at ${motion.hits}`)
 }
 
 // ---- fights by chance
@@ -467,6 +520,8 @@ for (const [name, make] of Object.entries(BODIES)) {
     show(name.padEnd(7), `a file says how the ${hand} hand holds it: ${mm.toFixed(4)} mm and ${deg.toFixed(4)} degrees off`)
     check(mm < 1 && deg < 0.1, `${name}: a sword in the ${hand} hand comes ${mm.toFixed(2)} mm and ${deg.toFixed(2)} degrees off out of a file`)
     check(says === `${hand}, on its bone, true,true,false`, `${name}: the file says of the sword in the ${hand} hand: ${says}`)
+    const rough = gate.noted(body, motionOf('sword-slash-1'), hand, { ...note, turn: note.turn.map((x) => x * 1.009) })
+    check(rough.mm < 1 && rough.deg < 0.1, `${name}: a note whose turn is 1.009 long lays the sword in the ${hand} hand ${rough.mm.toFixed(2)} mm and ${rough.deg.toFixed(2)} degrees off`)
   }
   for (const [id, at] of [['sword-slash-1', 18], ['sword-whirl-1', 40], ['sword-dodge-1', 20], ['walk-1', 13]]) {
     const { off, moved } = gate.posed(body, motionOf(id), at)
@@ -504,6 +559,8 @@ for (const [name, make] of Object.entries(BODIES)) {
     check(chained(set, 'attack', 'guard', 'heavy') === '-,slash,guard,heavy,- true true', `a chain with a guard: ${chained(set, 'attack', 'guard', 'heavy')}`)
     check(chained(set, 'win') === '-,win true true', `a chain that ends in a pose: ${chained(set, 'win')}`)
     check(chained(set, 'attack', 'hurt', 'attack') === '-,slash,hurt,slash,- true true', `a chain that is broken off: ${chained(set, 'attack', 'hurt', 'attack')}`)
+    const off = chainOf(set, body, motionOf, ['attack', 'hurt'])
+    check(JSON.stringify(off.swings) === JSON.stringify([[off.parts[1].from + 12, off.parts[1].to - 1]]), `a cut that is broken off at ${off.parts[1].to} goes on cutting: ${JSON.stringify(off.swings)}`)
     const goes = JSON.parse(JSON.stringify(SWORD_SET))
     goes.moves.guard.motion = 'walk-1'
     check(chained(goes, 'attack', 'guard', 'heavy') === '-,slash,guard,heavy,- true true', `a chain with a guard that walks: ${chained(goes, 'attack', 'guard', 'heavy')}`)

@@ -2,7 +2,7 @@
 // moved in the list, taken out, and chosen as the way to stand; how far the arms hang is corrected by hand. On harbour, a build
 // served by vite preview, a temporary AAA_HOME, headless Chrome with --mute-audio. The bodies are made from
 // packages/avatar/sample-vrm.mjs and the motion files in tests/lib/vrma.mjs; no private model is read.
-//   node tests/studio-motions.mjs <buildDir> [try|keep|order|arms|windows|version|lost|full|set|give|file|open]
+//   node tests/studio-motions.mjs <buildDir> [try|keep|order|arms|windows|version|lost|full|set|give|file|open|text]
 //   try      the window lists the project's files before the base motions and finds them by name; a press plays one there and
 //            writes nothing: no store, no unsaved work, the clip before in a link. Previous and Next go through the files, Back
 //            and Esc give the clip and its frame back, and so do another workspace and another item. A model that is no
@@ -33,6 +33,13 @@
 //            made it, with what the file says filled in, and makes one file of the shelf that names the file it came from; a
 //            .vrma is kept as it came; an .fbx can be dropped on the stage; what is no motion of a person, or stands beside a
 //            character that takes none, is refused in one sentence and changes nothing
+//   text     a motion that another program wrote as text for the project: the window lists it once, it is tried and kept like the
+//            others and is there after a reload; a link opens it where the project was never open; a file of it is only for here.
+//            Written anew under its id it goes on from the same frame, on whoever plays or tries it, and so does the text before
+//            when that is put back. One that nobody can read says so and plays nothing, and the others play; a first key within
+//            half a frame of the start is at the start, as the server has it. What the library's rules find in one is told in
+//            English, with its frame. Given to another character it is the text of who gives it, also where the grey figure has
+//            another version under the same id
 import './lib/harbour.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -49,7 +56,7 @@ import { temporary } from './lib/tmp.mjs'
 import { bodyVRM, longer } from './lib/vrm-bodies.mjs'
 import { vrma } from './lib/vrma.mjs'
 
-const PARTS = ['try', 'keep', 'order', 'arms', 'windows', 'version', 'lost', 'full', 'set', 'give', 'file', 'open']
+const PARTS = ['try', 'keep', 'order', 'arms', 'windows', 'version', 'lost', 'full', 'set', 'give', 'file', 'open', 'text']
 const outDir = buildDir(`node tests/studio-motions.mjs <buildDir> [${PARTS.join('|')}]`, true)
 const part = process.argv[3], does = (name) => !part || part === name
 if (part && !PARTS.includes(part)) throw Error('unknown part ' + part)
@@ -521,6 +528,17 @@ try {
     await run(p, 'history.redo')
     await there(SET)
 
+    // One of its list pressed on the library's page is tried too, with no Keep: in Animation an effect or a sound is laid on it as on any clip.
+    await run(p, 'ws.show', 'motions')
+    await run(p, 'motions.try', CUT)
+    await plays(p, CUT)
+    await run(p, 'ws.show', 'animation')
+    await laying('')
+    await run(p, 'time.sound')
+    await p.waitForFunction(() => document.querySelector('#studio').dataset.ws === 'sfx', null, { timeout: 20000 })
+    same(await p.evaluate(() => window.__studio.tl.clip), CUT, 'and lies on it, not on the clip before')
+    await run(p, 'ws.show', 'animation')
+
     // The card and the menu of one of its moves.
     await run(p, 'clip.play', CUT)
     await plays(p, CUT)
@@ -579,7 +597,7 @@ try {
       await p.waitForFunction((i) => window.__studio.state().item === i, second, { timeout: 30000 })
       await plays(p, id)
       await shows(p, id)
-      same(await p.locator('[data-ui="trying"] [data-cmd="clip.keep"]').innerText(), says)
+      same([await p.locator('[data-ui="trying"] [data-cmd="clip.keep"]').innerText(), await p.evaluate((i) => window.__studio.characters.saved.stand(i).sword(), second)], [says, 'grey'], 'with the sword in the hand')
       await p.click('[data-cmd="clip.keep"]')
       await there(id)
     }
@@ -898,6 +916,127 @@ try {
     rmSync(dir, { recursive: true, force: true })
     say(`open: the hand at most ${Math.max(...beside).toFixed(2)} cm beside our own file's in .fbx, .glb and .gltf; a list, who made it, a .vrma as it came, a drop, and four refusals`)
   }
+  if (does('text')) {
+    const { stand } = JSON.parse(readFileSync('apps/api/motion-library.json', 'utf8')), ID = 'own-0a1b2c3d', ODD = 'own-0dd0dd00', SUNK = 'own-50000000', NOW = 'own-11111111'
+    const seen = 'f'.repeat(64), from = { author: 'Claude Code', source: '', licence: '', seen }
+    const raises = (high) => {
+      const up = (at) => ({ ...stand, R: { from: 'shoulder', at, elbow: [-0.8, -0.7, 0], fingers: [0.03, 1, 0.05], palm: [0.05, 0, 1], curl: 0.1 } })
+      return { keys: [{ t: 0, pose: stand }, { t: 1, pose: up([-0.36, high, 0.32]) }, { t: 2, pose: up([-0.36, high, 0.32]) }, { t: 3, pose: stand }] }
+    }
+    const HIGH = raises(0.6), LOW = raises(-0.2)
+    /** Another program writes rows of the document. */
+    const write = async (rows) => {
+      const { state, revision } = await localEditor(), was = JSON.parse(state.extensions['motion.given']?.data || '{}')
+      await localEditor({ action: 'save', base: revision, state: { ...state, extensions: { ...state.extensions, 'motion.given': { version: 1, data: JSON.stringify({ ...was, ...rows }) } } } })
+    }
+    const row = (item, id, text, name = 'Chào cao', order = 1000) => ({ [`${item} ${id}`]: { item, text, name, from, order } })
+    const second = await upload('second.vrm', sampleVRM({ name: 'Second' }))
+    await write(row('figure', ID, HIGH))
+    // A link to it, in a browser that never had the project open.
+    const fresh = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+    fresh.on('pageerror', (e) => errors.push(e.message))
+    await fresh.goto(demoURL(base + `?ws=animation&item=figure&clip=${ID}&t=1.5`))
+    await ready(fresh)
+    await plays(fresh, ID)
+    same(await fresh.evaluate(() => Math.round(window.__studio.now().t * 60)), 90, 'the link opens it at its frame')
+    await fresh.close()
+    const p = await open()
+    await p.click('[data-cmd="clip.add"]')
+    const box = p.locator('[data-dialog="motions"]'), its = box.locator(`[data-motion="${ID}"]`)
+    await its.waitFor()
+    same([await its.count(), (await its.innerText()).split('\n').filter(Boolean)], [1, ['Chào cao', 'Viết cho dự án này']])
+    await its.click()
+    await plays(p, ID)
+    await shows(p, ID)
+    // Its hand over the shoulder at a frame, and which frame that is.
+    const hand = async () => {
+      await frames(p)
+      return [((await bone(p, 'rightHand'))[1] - (await bone(p, 'rightUpperArm'))[1]) > 0 ? 'high' : 'low', await p.evaluate(() => [window.__studio.tl.clip, Math.round(window.__studio.now().t * 60)])]
+    }
+    await p.evaluate(() => (window.__studio.tl.stop(true), window.__studio.tl.seek(1.5)))
+    same([await hand(), await kept(p)], [['high', [ID, 90]], { [ID]: { item: 'figure', text: HIGH, name: 'Chào cao', from, order: 1000 } }], 'tried from the grey figure\'s row, and nothing is written')
+    // While it is tried it is written anew on the figure.
+    const turnsTo = (want) => p.waitForFunction((want) => {
+      const S = window.__studio, { vrm } = S.characters.saved.stand(S.state().item), at = (b) => vrm.humanoid.getRawBoneNode(b).getWorldPosition(vrm.scene.position.clone()).y
+      return at('rightHand') > at('rightUpperArm') === (want === 'high')
+    }, want, { timeout: 30000 })
+    await write(row('figure', ID, LOW))
+    await turnsTo('low')
+    same(await hand(), ['low', [ID, 90]], 'the one that is tried goes on from its frame')
+    await p.click('[data-cmd="clip.keep"]')
+    await p.waitForFunction((id) => window.__studio.tl.list().some((c) => c.name === id), ID)
+    same((await p.evaluate(() => Object.values(localStorage).flatMap((v) => { try { return Object.entries(JSON.parse(v)) } catch { return [] } }).filter(([k]) => k.startsWith('model:') && / own-/.test(k)).map(([, v]) => v))), [{ item: BODY, text: LOW, name: 'Chào cao', from, order: 1000 }], 'kept as it is written now')
+    await plays(p, ID)
+
+    const link = await p.evaluate(() => (window.__studio.tl.stop(true), window.__studio.tl.seek(1.5), new Promise(requestAnimationFrame).then(() => window.__studio.link())))
+    await p.goto(link)
+    await ready(p)
+    await plays(p, ID)
+    same([await hand(), await files(p), await label(p, ID)], [['low', [ID, 90]], [ID], 'Chào cao'], 'after a reload')
+    await save(p)
+    // On the character itself: written anew, and put back.
+    await write(row(BODY, ID, HIGH))
+    await turnsTo('high')
+    same([await hand(), await files(p), await bar(p)], [['high', [ID, 90]], [ID], null], 'written anew')
+    await write(row(BODY, ID, LOW))
+    await turnsTo('low')
+    same(await hand(), ['low', [ID, 90]], 'put back')
+    // Another name is no other motion.
+    await write(row(BODY, ID, LOW, 'Chào thấp'))
+    await p.waitForFunction((id) => window.__studio.tl.list().find((c) => c.name === id)?.label === 'Chào thấp', ID, { timeout: 30000 })
+    same(await hand(), ['low', [ID, 90]])
+
+    const [d] = await Promise.all([p.waitForEvent('download', { timeout: 40000 }), p.click('[data-ui="clip-motion"] [data-cmd="clip.saveFile"]')])
+    const file = readFileSync(await d.path()), { extras } = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString())
+    same([d.suggestedFilename(), extras.motion.rights], ['Chào thấp.vrma', { scope: 'private', author: 'Claude Code', source: '', licence: '' }], 'a file of it is only for here')
+
+    // One that says nothing of itself, two that never end, and one no body can do; the others play.
+    const MARKUP = '<img src="x" onerror="odd = 1">', Foot = { pose: { ...stand, l: { ankle: [0.1, 0.05, 0.05], yaw: 13 } } }, never = { keys: [{ t: 0, pose: stand }, { t: 1e9, pose: stand }, { t: 1, pose: stand }] }
+    const ROUND = 'own-77777777', round = { stand: { pose: stand }, turn: 1e9 }, HILT = 'own-88888888'
+    await write({ ...row(BODY, ROUND, round, 'Xoay mãi', 1000), ...row(BODY, HILT, { pose: stand, sword: 'both\nitem: keeper' }, 'Hai kiếm', 1500), [`${BODY} own-99999999`]: { item: BODY, set: 'one-handed-sword-1', text: LOW, name: 'Cả hai', order: 1 }, ...row(BODY, ODD, { keys: [] }, 'Hỏng', 2000), ...row(BODY, NOW, never, 'Không dứt', 3000), ...row(BODY, SUNK, Foot, 'Lún sàn', 4000), ...row(BODY, 'own-22222222', { pose: { L: {}, R: {}, l: {}, r: {} } }, 'Thiếu', 5000), ...row(BODY, 'own-44444444\nitem: model:boss', LOW, 'Lạ', 7000), ...row(BODY, 'own-66666666', LOW, MARKUP, 8000) })
+    await p.waitForFunction(() => window.__studio.tl.list().some((c) => c.name === 'own-22222222'), null, { timeout: 30000 })
+    // What stands under an id that no server gives is no motion, and a name is only words.
+    same(await p.evaluate(() => [window.__studio.tl.list().flatMap((c) => (/^own-[469]/.test(c.name) ? [[c.name, c.label]] : [])), document.querySelectorAll('#studio [src="x"]').length, window.odd]), [[['own-66666666', MARKUP]], 0, undefined], 'an id with a line of its own, or a name that is markup')
+    for (const id of [ODD, NOW, ROUND, HILT]) {
+      const its = p.locator(`[data-clip="${id}"]`)
+      assert.match(await its.innerText(), /(Hỏng|Không dứt|Xoay mãi|Hai kiếm)\s+Không đọc được động tác này\./)
+      same(await its.isDisabled(), true)
+    }
+    // No body can do it, which shows when somebody wants to see it.
+    await run(p, 'clip.play', 'own-22222222')
+    await p.waitForFunction(() => /Không hợp cơ thể này: không tính được trên bộ xương này/.test(document.querySelector('[data-clip="own-22222222"]').innerText))
+    await plays(p, ID)
+    await run(p, 'clip.play', SUNK)
+    await plays(p, SUNK)
+    const judged = (id) => p.evaluate(([item, id]) => window.__studio.characters.saved.stand(item).judged(id), [BODY, id])
+    const sunk = await judged(SUNK), first = sunk.find((x) => x.rule === 'floor')
+    assert.ok(first && first.side === 'left' && first.much > first.limit && first.unit === 'mm' && first.frame >= 0 && first.frame <= 288 && /foot is in the floor/.test(first.says), 'the foot in the floor: ' + JSON.stringify(sunk))
+    const clean = await judged(STAND), nobody = await judged(ODD)
+    same([clean.filter((x) => !x.unread), nobody.map((x) => [x.rule, x.says, x.much, x.unread])], [[], [['all', 'its text cannot be solved: a motion by keys has two of them at least', null, true]]], 'nothing of the way to stand, and why nobody can look at the broken one')
+    await p.waitForFunction((id) => /chân trái lún/.test(document.querySelector(`[data-clip="${id}"]`).innerText), SUNK)
+
+    // The grey figure has another version by now; who takes it takes the one it saw.
+    const EARLY = 'own-33333333'
+    await write({ ...row('figure', ID, HIGH), ...row(BODY, EARLY, { keys: HIGH.keys.map((k, i) => (i ? k : { ...k, t: 0.004 })) }, 'Sớm', 6000) })
+    await p.waitForFunction((id) => window.__studio.tl.list().some((c) => c.name === id), EARLY, { timeout: 30000 })
+    await run(p, 'clip.play', EARLY)
+    await plays(p, EARLY)
+    await run(p, 'clip.play', ID)
+    await plays(p, ID)
+    await run(p, 'clip.give', { to: second })
+    await p.waitForFunction((i) => window.__studio.state().item === i, second, { timeout: 40000 })
+    await plays(p, ID)
+    await shows(p, ID)
+    await p.evaluate(() => (window.__studio.tl.stop(true), window.__studio.tl.seek(1.5)))
+    same(await hand(), ['low', [ID, 90]], 'as who gave it has it')
+    await p.click('[data-cmd="clip.keep"]')
+    await shows(p, null)
+    same(await p.evaluate(([item, id]) => Object.values(localStorage).flatMap((v) => { try { return JSON.parse(v)[`${item} ${id}`]?.text ?? [] } catch { return [] } }), [second, ID]), [LOW], 'and that one is kept')
+    await p.close()
+    await back()
+    say(`text: tried, kept, written anew and put back at the same frame; four that nobody can read; a foot ${first.much} mm in the floor`)
+  }
+
   same(errors, [])
 } finally {
   await browser.close()

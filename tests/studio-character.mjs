@@ -479,18 +479,18 @@ try {
   // ---- 9. a file dropped on the picture ----
   {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-drop-')), cdp = await page.context().newCDPSession(page)
-    const files = { 'Hộp.glb': clipGlb(), 'Mẫu.vrm': sampleVRM({ name: 'Mẫu' }), 'ảnh.png': 'not a model' }
+    const files = { 'Hộp.glb': clipGlb(), 'Mẫu.vrm': sampleVRM({ name: 'Mẫu' }), 'ghi chú.txt': 'not a model', 'ảnh.png': png(40, 60) }
     for (const [name, bytes] of Object.entries(files)) fs.writeFileSync(path.join(tmp, name), bytes)
     const veil = () => ev(() => document.querySelector('#studio [data-hook="model-drop"]')?.checkVisibility() ?? false)
     report.drop = {}
-    for (const [ws, name] of [['animation', 'Hộp.glb'], ['vfx', 'Mẫu.vrm'], ['character', 'ảnh.png']]) {
+    for (const [ws, name] of [['animation', 'Hộp.glb'], ['vfx', 'Mẫu.vrm'], ['character', 'ghi chú.txt'], ['character', 'ảnh.png']]) {
       await tab(page, 'ws:' + ws)
       const [x, y] = await ev(() => { const r = window.__studio.ui.viewport(); return [r.x + 60, r.y + 90] })
       const drag = (type) => cdp.send('Input.dispatchDragEvent', { type, x, y, data: { items: [], files: [path.join(tmp, name)], dragOperationsMask: 1 } })
       await drag('dragEnter'); await drag('dragOver'); await page.waitForTimeout(150)
       const over = await veil()
       await drag('drop'); await page.waitForTimeout(2500)
-      const now = await ev(() => ({ item: document.title.split(' · ')[0], kind: window.__studio.state().item.split(':')[0], drawn: window.__studio.characters.model().meshes > 0, clips: window.__studio.tl.list().length, said: [...document.querySelectorAll('[data-ui="toasts"] [role="alert"]')].at(-1)?.textContent ?? '' }))
+      const now = await ev(() => ({ item: document.title.split(' · ')[0], kind: window.__studio.state().item.split(':')[0], drawn: window.__studio.characters.model().meshes > 0, clips: window.__studio.tl.list().length, said: [...document.querySelectorAll('[data-ui="toasts"] [role="alert"]')].at(-1)?.textContent ?? '', picture: window.__studio.ref.state().picture && window.__studio.ref.state().name }))
       report.drop[name] = { over, after: await veil(), ws: await ev(() => document.documentElement.dataset.studioWs), tabs: page.context().pages().length, ...now }
     }
     // Where nothing takes a file.
@@ -517,11 +517,14 @@ try {
     assert.deepEqual([report.refused.charakuru.over[0], report.refused.charakuru.over[1] !== 'none', report.refused.charakuru.said, report.refused.charakuru.stays], [true, true, '', true], 'Xưởng nhân vật no longer takes its files')
     fs.rmSync(tmp, { recursive: true, force: true })
     say('drop', JSON.stringify(report.drop))
-    const { 'Hộp.glb': glb, 'Mẫu.vrm': vrm, 'ảnh.png': png } = report.drop
+    const { 'Hộp.glb': glb, 'Mẫu.vrm': vrm, 'ghi chú.txt': note, 'ảnh.png': picture } = report.drop
     assert.deepEqual([glb.over, glb.after, glb.ws, glb.item, glb.kind, glb.drawn, glb.clips], [true, false, 'animation', 'Hộp.glb', 'local', true, 2], 'a .glb dropped on the picture')
     assert.deepEqual([vrm.over, vrm.after, vrm.ws, vrm.item, vrm.kind, vrm.drawn], [true, false, 'vfx', 'Mẫu.vrm', 'local', true], 'a .vrm dropped on the picture')
-    assert.deepEqual([png.item, png.said], ['Mẫu.vrm', 'Không mở được ảnh.png: chỉ nhận .glb, .gltf hoặc .vrm tự chứa'], 'another file dropped on the picture')
-    assert.deepEqual([glb.tabs, vrm.tabs, png.tabs], [1, 1, 1], 'the browser opened the dropped file itself')
+    assert.deepEqual([note.item, note.ws, note.said], ['Mẫu.vrm', 'character', 'Không mở được ghi chú.txt: chỉ nhận .glb, .gltf hoặc .vrm tự chứa'], 'another file dropped on the picture')
+    // A picture is what a clip is compared with: Tham khảo has it, in the workspace that has that tab.
+    assert.deepEqual([picture.item, picture.ws, picture.picture, picture.after], ['Mẫu.vrm', 'animation', 'ảnh.png', false], 'a picture dropped on the picture')
+    assert.deepEqual([glb.tabs, vrm.tabs, note.tabs, picture.tabs], [1, 1, 1, 1], 'the browser opened the dropped file itself')
+    await ev(() => window.__studio.commands.run('ref.close'))
     await pick(page, 'keeper')
   }
   // ---- 10. letters in a choice box ----

@@ -206,12 +206,13 @@ q node tests/studio-vfx-hosts.mjs "$HARBOUR" # U4.3: the VFX player's two hosts,
 run node tests/project-extensions.mjs # a tool's part of a project's document, kept with and without the tool
 q node tests/project-storage.mjs "$HARBOUR" # P6: browser data keyed by project, old data adopted once by the package that claims it
 run node tests/motion-gate.mjs # ML1a: every motion of the library on five bodies made in code, a broken example of each rule, and the numbers kept beside the shelf
+run node tests/motion-text.mjs # ML9: the texts, numbers and signs of the page for agents who write a motion, on six bodies, and the library as data
 run node tests/motion-joins.mjs # ML12: a motion begins and ends where the loop before and after it goes on, on the same bodies
 run node tests/motion-transfer.mjs # ML4, ML5: recorded motion of ten kinds of skeletons on five bodies, a motion as a file there and back, broken files refused
 run node tests/motion-set.mjs # ML10: a set of moves: its data, presses, blows at any step size, blends and the chain on five bodies
 run node tests/motion-kept.mjs # ML10: a set of moves as one row of a character's list and one step of Undo, and a sentence for each rule and refusal
 run node tests/project-rebase.mjs # U4.5: two windows' edits of one project joined field by field, and what counts as another view
-q node tests/studio-agent.mjs "$HARBOUR" # AX6: a window the user opened to agents: the switch, Esc, silence, the marks of every command
+q node tests/studio-agent.mjs "$HARBOUR" # AX6: a window the user opened to agents: the switch, Esc, silence, the marks of every command; ML9: their reference picture beside the stage, the library's rules in check_motion
 q node tests/studio-agent-camera.mjs "$HARBOUR" # HU6: an agent's pictures from four sides, from the spot of an earlier one and at a note's place; hands and feet on four kinds of skeleton; the user's camera is given back
 q node tests/studio-ask.mjs "$HARBOUR" # AX9: Ask an agent: the text for each kind of place in both languages, a private model's id alone, the window by the keys
 q node tests/studio-faults.mjs "$HARBOUR" # MC1, MC2: the motion check, on a figure whose arms go wrong where the test says: the stage as it was, since last time, meant, VRM, Mixamo and VRoid names, agents
@@ -221,6 +222,7 @@ q node tests/studio-motion-library.mjs "$HARBOUR" # ML8: the page of the motions
 q node tests/studio-motions.mjs "$HARBOUR" # ML3: a motion tried on a character, kept, moved, taken out, the way to stand, the arms; two windows, a new version, a file that is gone, a full store, a set of moves
 q node tests/studio-sword.mjs "$HARBOUR" # ML10: the sword in the hand: the ten moves, their chain, a weapon of the character's own, files, what the row of a set says of its moves
 q node tests/studio-chain.mjs "$HARBOUR" # ML10: effects and sounds of a cut in the chain, the trail on the grey blade, rows that stay where they lie, eighteen effects at once
+q node tests/studio-give-motion.mjs "$HARBOUR" # ML9: an agent writes a motion through the real MCP server, sees and corrects it, and gives it to a workshop character, while the user looks on; each change undone
 q node tests/studio-hands.mjs # ML11: who has the keys: what the page still does while a set has them, and every way they come back
 q node tests/studio-control.mjs # ML11: the character in the user's hands: keys, mouse, the way back, the last run, the bar, the post, effects and sounds, what a picture costs
 q node tests/clip-versions.mjs "$HARBOUR" # CP3: a clip as it was, over or beside the one it is: one clock, what differs, notes, a file, a VRM
@@ -291,7 +293,7 @@ q node tests/studio-video.mjs "$HARBOUR" # VD1: a clip as an MP4: every frame, t
 q node tests/studio-drags.mjs "$HARBOUR" # HU3: exact values with the mouse, Esc and a broken-off drag give the first value back, the code of a colour
 q node tests/timeline-effects.mjs "$HARBOUR" # TL2: effects as rows of the timeline: drag, keys, undo, the real rate of a saved model
 q node tests/timeline-sounds.mjs "$HARBOUR" # TL3: sounds on frames of a clip: their start against its clock at three speeds, mute, hold, rows, library, kept
-q node tests/studio-reference.mjs "$HARBOUR" # CP1, CP2, HU16: a reference video kept with a clip, laid over the figure by two marks, and beside the stage for an agent
+q node tests/studio-reference.mjs "$HARBOUR" # CP1, CP2, HU16, ML9: a reference video or picture kept with a clip, laid over the figure by two marks, and beside the stage for an agent
 q node tests/vfx-library.mjs "$HARBOUR" # Studio v2 V4: the reference card grid, its thumbnails, "Đặt vào cảnh", effect cost; U1.2: blocked chunks, fast picks
 q node tests/vfx-prism.mjs "$HARBOUR" # Studio v2 V9: Bàn phối, three material samples, every room in turn, 1024 x 768
 q node tests/studio-kit.mjs "$HARBOUR"

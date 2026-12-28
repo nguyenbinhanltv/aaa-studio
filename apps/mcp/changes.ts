@@ -3,11 +3,14 @@
 // for themself has no tool: sharing, publishing, approving, deleting for good, resetting, and whether agents may edit.
 import { z } from 'zod'
 import { CHANGES, type changesInput } from '../api/changes.ts'
+import { GIVING, goesTogether } from '../api/giving.ts'
+import { OWN_ID } from '../api/motions.ts'
 import { STATUS } from '../api/notes.ts'
 import { PLACING, SETTINGS, SOUNDING } from '../api/placing.ts'
 import { ShaderPreset, SkillPreset } from '../api/presets.ts'
+import { asVrma, isMotionFile } from './foreign.ts'
 import { ask } from './reach.ts'
-import { CLIP, CLIPS, Change, Told, chosen, clipIn, inWords, link, project, seconds, told, tool, type Tool } from './tools.ts'
+import { CLIP, CLIPS, Change, Told, chosen, clipIn, inWords, link, privately, project, seconds, told, tool, type Tool } from './tools.ts'
 
 const test = z.boolean().default(false).describe('Dry run.')
 const Made = {
@@ -86,7 +89,8 @@ export const CHANGING: Tool[] = [
     name: 'save_preset',
     title: 'Save a look under a name',
     description: 'Saves a preset under a name the user picks it by: "skill", the speed, layers and colours of one move (Skill VFX panel), or "shader", values held by material and uniform (Shader panel). One of that name is replaced; "value": null deletes it. Begin from one that is there (read_settings with its name) and change what you mean to: only the open Studio knows the keys of a shader preset.' + ONLY,
-    input: preset(z.enum(['skill', 'shader']), z.union([SkillPreset, ShaderPreset])),
+    // The form of a preset is long, and nobody writes one without having read one.
+    input: z.object({ ...preset(z.enum(['skill', 'shader']), z.union([SkillPreset, ShaderPreset])).shape, value: z.union([SkillPreset, ShaderPreset]).nullable().meta({ description: 'The whole preset, of that kind; null deletes it.', sameAs: 'The whole preset, as read_settings gives it with its name; null deletes it.' }) }),
     example: SKILL.example,
     formFor: ({ kind }) => (kind === 'shader' ? SHADER : kind === 'skill' ? SKILL : undefined),
     output: again,
@@ -163,6 +167,49 @@ export const CHANGING: Tool[] = [
     output: again,
     changes: 'sets',
     run: (a, by) => change(a, [{ change: 'effect', effect: a.effect, settings: a.settings }], by),
+  }),
+  tool({
+    name: 'give_motion',
+    title: 'Give a character a motion',
+    description: 'Gives a character, or the grey figure ("figure"), a motion as a clip of its own: one of the library, a set of moves, a file, or a "text" you write in key poses; or takes it off. How a text is written is on the page docs/studio/agents/poses.md: read it first. Write on the figure, then take_picture and check_motion, and give the same "motion" to the character. Never a sexual pose, and nothing taken over in bulk from a gallery.' + ONLY,
+    input: z
+      .object({
+        item: GIVING.item,
+        motion: GIVING.motion.describe('The id of a motion ("motions" of list_contents, or "own-…" of a text), or a motion file in the inbox. With "text": the own one it corrects.'),
+        set: GIVING.set.describe('In its place: the id of a set of moves.'),
+        text: GIVING.text.meta({ sameAs: 'One pose or key poses, as the page says.' }),
+        name: GIVING.name.describe('What the user calls it.'),
+        reference: GIVING.reference.describe('The "id" of the reference picture the text was written after.'),
+        rights: GIVING.rights.meta({ sameAs: 'Of a file: author, source, licence, as for add_model.' }),
+        remove: GIVING.remove.describe('Takes it off "item".'),
+        try: test,
+        project,
+      })
+      .superRefine(goesTogether(isMotionFile)),
+    // The first text of that page.
+    example: { item: 'figure', name: 'Hand up', text: { pose: { head: [0, 4, 8], R: { from: 'shoulder', at: [-0.4, 0.4, 0.3], elbow: [-1, -1, 0], palm: [0, 0, 1], curl: 0.1 } } } },
+    output: z.strictObject({
+      ...Again,
+      clip: z.string().optional().describe('What the motion is called as a clip of the item, and as "motion" here.'),
+      says: z.string().optional().describe('What to tell the user.'),
+      open: z.string().optional().describe('The link that plays it, once the Studio runs (npm run dev).'),
+    }),
+    changes: 'sets',
+    async run({ project: at, try: only, ...c }, by) {
+      const id = await chosen(at)
+      const { r, name } = await asVrma(id, c, async (c) => ({ r: await change({ project: id, try: only }, [{ change: 'given', ...c }], by), name: c.name ?? c.motion?.replace(/\.vrma$/i, '') }))
+      if (c.remove) return r
+      const kept = privately(await ask('contents', id))(c.item)
+      // Where nothing changed the item has it already.
+      const has = async () => (await ask('changes.read', id)).motions.filter((m) => m.item === c.item && (m.id === c.motion || (m.kind !== 'library' && m.name === name)))
+      const clip = r.changes[0]?.id?.split(' ')[1] ?? c.set ?? (c.motion && (OWN_ID.test(c.motion) || !isMotionFile(c.motion)) ? c.motion : (await has())[0]?.id)
+      return {
+        ...r,
+        ...(clip && { clip }),
+        ...(kept && { says: 'The user keeps this character to themself, so there is no picture, film or check of it. Give them the link and ask what they see.' }),
+        ...(clip && !only && { open: link(id, { item: c.item, clip }) }),
+      }
+    },
   }),
   tool({
     name: 'add_model',

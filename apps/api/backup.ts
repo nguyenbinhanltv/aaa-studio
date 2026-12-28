@@ -4,6 +4,7 @@ import { mkdirSync, existsSync, readFileSync, statSync, renameSync } from 'node:
 import { randomUUID } from 'node:crypto'
 import { ensure, hash, nameOf, objectOf, type Tx } from './db.ts'
 import { atomic, createFile, guardPath, home, LocalStore } from './local.ts'
+import { KEPT } from './reference-kinds.ts'
 import { releaseOf, checkRelease, reconcile } from './release.ts'
 import { expire } from './jobs.ts'
 
@@ -11,8 +12,8 @@ const extraFile =
   /^projects\/[a-z0-9][a-z0-9_-]{0,63}\/(annotations\/(notes\.(md|json)|shots\/n\d{8}-\d{6}-[a-z0-9]{3}\.jpg)|backups\/[a-f0-9-]{36}\.json)$/
 // The characters' own folders (apps/api/avatar/store), whatever they hold; not a file that is just being written.
 const avatarFile = /^projects\/[a-z0-9][a-z0-9_-]{0,63}\/avatars\/(?!.*\.(?:tmp|part)$)[^\\\0]+$/
-/** The videos kept with clips (references.ts). */
-const referenceFile = /^projects\/[a-z0-9][a-z0-9_-]{0,63}\/references\/[a-f0-9]{64}\.(json|mp4|webm)$/
+/** The videos and pictures kept with clips (references.ts). */
+const referenceFile = new RegExp(`^projects/[a-z0-9][a-z0-9_-]{0,63}/references/(?:[a-f0-9]{64}\\.json|${KEPT})$`)
 const plain = (file: string) => file.split('/').every((part) => part && part !== '.' && part !== '..')
 async function flatFiles(s: Tx) {
   const result = new Map<string, string>()

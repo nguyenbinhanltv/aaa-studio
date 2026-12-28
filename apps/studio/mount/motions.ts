@@ -7,14 +7,14 @@ import { t, tn } from "../lang";
 import { armsField } from "../motions/armsfield";
 import { askCredit, type Credit } from "../motions/asking";
 import { chooser } from "../motions/chooser";
-import { BASES, canMove, entryOf, give, motionsOf, move, ofFile, onGiven, POSES, SETS, standIn, standsIn, SWORDPLAY, takeOff, type Row } from "../motions/given";
+import { asNow, BASES, canMove, entryOf, give, motionsOf, move, ofFile, ownOnes, POSES, SETS, standIn, standsIn, SWORDPLAY, takeOff, type Row } from "../motions/given";
 import { motionPassing } from "../motions/give";
 import { heldOf, isHeld, letGo } from "../motions/held";
 import { LAST, lastShows } from "../motions/last";
 import { opened, openFiles, picker, wasKept } from "../motions/opening";
 import { files, readShelf, shelve } from "../motions/shelf";
 import { savedSides, type Eye } from "../motions/sides";
-import { trial, type Before, type From } from "../motions/trying";
+import { listed, owned, trial, type Before, type From } from "../motions/trying";
 import type { ShellHost } from "../project/host";
 import { onlyLook } from "../project/shared";
 import type { subjects } from "../subject";
@@ -68,7 +68,7 @@ export function motionBench(o: {
     return s && "takes" in s && s.takes ? s : null;
   };
   /** All there is. Every character has the base motions, so what it may not have comes first. */
-  const all = () => [...opened(), ...(files() ?? []).map((m) => ofFile(m.id, m.name)), ...POSES, ...SETS, ...SWORDPLAY, ...BASES];
+  const all = () => [...opened(), ...ownOnes(cast.item.id), ...(files() ?? []).map((m) => ofFile(m.id, m.name)), ...POSES, ...SETS, ...SWORDPLAY, ...BASES];
   const has = (id: string) => motionsOf(cast.item.id).some((r) => r.id === id);
   const why = () =>
     onlyLook() ?? (!taker() ? t("only for a character of the Character workshop and for a saved VRM") : !taker()!.ready ? t("the character is not on the stage yet") : undefined);
@@ -110,7 +110,7 @@ export function motionBench(o: {
     trial.set({ item, row, among, before: mine ? last.before : now(), from: from ?? (mine ? last.from : undefined) });
     if (o.tl()!.pick(row.id)) return true;
     const lost = who.hidden(row.id)?.written;
-    toast(t("Could not play {name}: {why}", { name: row.name, why: lost?.lost ?? lost?.wrong[0] ?? t("it cannot be worked out on these bones") }), { error: true });
+    toast(lost?.broken ? t("This motion could not be read.") : t("Could not play {name}: {why}", { name: row.name, why: lost?.lost ?? lost?.wrong[0] ?? t("it cannot be worked out on these bones") }), { error: true });
     if (last) trial.set(last);
     else end(true);
     return false;
@@ -261,7 +261,7 @@ export function motionBench(o: {
         keeping.set(false);
       }
     }
-    give(item, row, { label: t("Add {name} to the list", { name }) });
+    give(item, asNow(item, row), { label: t("Add {name} to the list", { name }) });
     // Something else may be on the bar by now: it stays there, and the motion is in the list.
     if (trial.peek() !== is) return true;
     const { t: at } = o.tl()!.at(),
@@ -278,8 +278,6 @@ export function motionBench(o: {
   }
   const canStep = (by: -1 | 1) => ((x) => !!x && !!x.among[x.among.findIndex((r) => r.id === x.row.id) + by])(trial.peek());
   const tried = () => !!trial.peek();
-  /** What is tried is in the character's list already: a base motion, or one that was kept before. */
-  const owned = () => !!trial.peek() && has(trial.peek()!.row.id);
   const notTried = () => (tried() ? undefined : t("no motion is being tried"));
 
   /** How far the feet slide in what is tried, here and in the original, mm: "<here>|<there>". */
@@ -303,11 +301,8 @@ export function motionBench(o: {
       box,
     );
   sh.over(bar);
-  /** Something of the character's list is new. */
-  const rev = signal(0);
-  onGiven(() => rev.set(rev.peek() + 1));
   effect(() => {
-    void rev();
+    void listed();
     const is = trial(),
       waits = coming(),
       keeps = keeping(),
@@ -366,7 +361,7 @@ export function motionBench(o: {
     lastSays = h("p", { class: "m-0 text-sm text-dim [&[hidden]]:hidden", data: { hook: "last-run" } }, t("It is kept until this page is closed. Save it as a file to keep it."));
   const arms = armsField({ item: () => cast.item.id, off: { group, ...off } });
   const card = h("section", { class: "flex flex-col gap-2 pt-2", hidden: true, data: { ui: "clip-motion" } }, playRow, lastSays, row, pass.row, arms.root);
-  const seen = computed(() => `${at()}|${rev()}|${trial()?.row.id ?? ""}|${files()?.length}`);
+  const seen = computed(() => `${at()}|${listed()}|${trial()?.row.id ?? ""}|${files()?.length}`);
   effect(() => {
     void seen();
     const who = taker(),
@@ -543,8 +538,14 @@ export function motionBench(o: {
     seen,
     /** Who stands there takes motions. */
     takes: () => !!taker(),
-    /** How long it is on who stands there, the first rule of the library it breaks on that body, and which sword is in its hand. */
-    says: (id: string) => ((c, who) => ({ dur: c?.dur, wrong: c?.written?.wrong[0], sword: who && who.now().name === id ? who.sword() : null }))(pass.toSave(id), taker()),
+    /** How long it is on who stands there, the first rule of the library it breaks on that body, whether nobody can read it, and which
+     *  sword is in its hand. Of a text of the project that is known before anybody tries it. */
+    says(id: string) {
+      const who = taker(),
+        its = ownOnes(cast.item.id).find((r) => r.id === id),
+        c = pass.toSave(id) ?? (its && who?.saysOf(its));
+      return { dur: c?.dur, wrong: c?.written?.wrong[0], broken: c?.written?.broken, sword: who && o.tl()?.at().name === id ? who.sword() : null };
+    },
     /** The button that gives the keys to who stands there. */
     control: o.control.button,
     /** One comes in to be tried. */
@@ -558,14 +559,15 @@ export function motionBench(o: {
     given: (id: string) => (onBar(id)?.shelf ?? "base") !== "base",
     /** The place a link or a saved view names while something is tried: the one before. */
     before: () => (trial.peek()?.item === cast.item.id ? trial.peek()!.before : null),
-    /** Another workspace opens. From the library's page to Hoạt ảnh it goes on. */
+    /** Another workspace opens. From the library's page to Hoạt ảnh it goes on, and there one of the character's own list is a clip like
+     *  any other: what is laid on it from a library lies on it. */
     leave(to: WorkspaceId) {
       if (to === "animation" && sh.ws.peek() === "motions") return;
       // One on its way is called off (tryHere).
       if (!trial.peek()) return coming.set(null);
       // The workshop and the fight hold the clock.
       const rate = host.rate();
-      end(true);
+      end(!(owned() && sh.ws.peek() === "animation"));
       if (!rate) host.rate(0);
     },
     /** Each frame: another item, or another clip on the bar, ends the trial. */
@@ -575,7 +577,9 @@ export function motionBench(o: {
       if (is && !keeping.peek() && (is.item !== cast.item.id || is.row.id !== clip)) end(false);
       const on = trial.peek() ? taker()?.hidden(clip)?.written : undefined,
         feet = on?.slides,
-        key = `${cast.item.id}|${clip}|${!!taker()?.ready}|${on?.wrong[0] ?? ""}`;
+        // Also of one that is kept: its row is looked at after it began to play.
+        wrong = (on ?? o.tl()?.current?.written)?.wrong[0],
+        key = `${cast.item.id}|${clip}|${!!taker()?.ready}|${wrong ?? ""}`;
       slides.set(feet ? `${feet.here}|${feet.there}` : "");
       lastShows.set(clip === LAST);
       if (key !== at.peek()) at.set(key);

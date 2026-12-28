@@ -10,23 +10,24 @@ Work with the **tools of the MCP server `aaa-studio`** and begin with `studio_st
 
 | Work | Page |
 |---|---|
-| Find characters, clips, frames, effects, sounds; give the user a link | [agents/look-up.md](agents/look-up.md) |
+| Find characters, clips, frames, effects, sounds; give a link | [agents/look-up.md](agents/look-up.md) |
 | Take a picture; ask the page something no tool answers | [agents/pictures.md](agents/pictures.md) |
 | See what is wrong; compare | [agents/sides.md](agents/sides.md); in clay: [agents/looks.md](agents/looks.md) |
 | Make a film of a clip | [agents/film.md](agents/film.md) |
-| Find what is wrong in a character's motion; check a clip you made or changed | [agents/motion.md](agents/motion.md) |
+| Find what is wrong in a motion, also in one you made | [agents/motion.md](agents/motion.md) |
+| Write a pose or a motion; give a character one | [agents/poses.md](agents/poses.md) |
 | Put an effect on a character, change its look | [agents/effects.md](agents/effects.md) |
-| Put a sound on a frame of a clip | [agents/sounds.md](agents/sounds.md) |
+| Put a sound on a frame | [agents/sounds.md](agents/sounds.md) |
 | Sound levels, names, presets, the project's note | [agents/settings.md](agents/settings.md) |
 | The user's notes: read, answer, write | [agents/notes.md](agents/notes.md) |
 | Work in the window the user has open | [agents/window.md](agents/window.md) |
-| Add a model from a file; make a project | [agents/models.md](agents/models.md) |
-| Send a project from this computer online | [agents/online.md](agents/online.md), and [when it says no](agents/online-refusals.md) |
-| Bring one from online to this computer | [agents/back.md](agents/back.md) |
+| Add a model or a motion from a file; make a project | [agents/models.md](agents/models.md) |
+| Send a project online | [agents/online.md](agents/online.md), and [when it says no](agents/online-refusals.md) |
+| Bring one back to this computer | [agents/back.md](agents/back.md) |
 | A Studio on a server | [agents/server.md](agents/server.md) |
 | Something said no | [agents/refusals.md](agents/refusals.md) |
-| Write a program of your own | [The HTTP API](../reference/http-api.md), then the page of one group of calls |
-| Make a model, motion or effect | The skills in `.agents/skills`; the result goes through a pull request |
+| Write a program of your own | [The HTTP API](../reference/http-api.md), then the page of one group |
+| Make a model or an effect | The skills in `.agents/skills`, then a pull request |
 
 `read_page` takes the whole path, such as `docs/studio/agents/notes.md`.
 

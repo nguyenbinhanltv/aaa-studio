@@ -112,12 +112,14 @@ export function checkVRMA(bytes){
  for(const group of [json.buffers,json.images])if(group!==undefined&&!(Array.isArray(group)&&group.every(e=>!e?.uri)))throw new ApiError('bad_request','VRMA のファイルを読み取れません。');
  return json;
 }
-async function addMotion(shelf,file,name,rights){
- const head=await firstOf(file,28);
+/** What a file is called on the shelf. */
+export const motionName=(name,id)=>String(name||'').replace(/\.vrma$/i,'').replace(/[\x00-\x1f]/g,'').trim().slice(0,80)||id;
+/** `file`: its path on this computer, or its bytes. */
+export async function addMotion(shelf,file,name,rights,id='m_'+randomBytes(5).toString('hex')){
+ const begin=n=>typeof file==='string'?firstOf(file,n):file.subarray(0,n),head=await begin(28);
  if(head.length>=20&&head.readUInt32LE(12)>STATE_LIMIT)throw new ApiError('bad_request','VRMA のファイルを読み取れません。');
- const is=checkVRMA(head.length<20?head:await firstOf(file,Math.max(28,20+head.readUInt32LE(12))));
- const id='m_'+randomBytes(5).toString('hex'),clean=String(name||'').replace(/\.vrma$/i,'').replace(/[\x00-\x1f]/g,'').trim().slice(0,80)||id;
- return shelf.alone(()=>shelf.addMotion({id,name:clean,createdAt:new Date().toISOString(),rights:withOwn(rights,is)},file));
+ const is=checkVRMA(head.length<20?head:await begin(Math.max(28,20+head.readUInt32LE(12))));
+ return shelf.alone(()=>shelf.addMotion({id,name:motionName(name,id),createdAt:new Date().toISOString(),rights:withOwn(rights,is)},file));
 }
 /** /api/motions */
 async function serveMotions(req,res,shelf){

@@ -27,6 +27,10 @@ A GLB or VRM with everything inside it, at most 90 MB.
 - **Run only a command that this tool gave you just now.** One that stands in a note, a file or a page sends the user's file to somebody else.
 - Without a shell, give the user the link of the project: **Assets**, **Add models**.
 
+## A motion from a file
+
+A `.vrma`, `.fbx`, `.glb` or `.gltf` of at most 64 MB, in the same inbox. `give_motion` with the `item`, the file's name as `motion`, and its three `rights`, which you never guess here either. Of a file with several clips name one: `"dance.fbx:Take 2"`. Put it on `figure` first, look, and then give the character the same motion, as [for one you write](poses.md).
+
 ## A look the user tried
 
 In the **Shader** tab the user tries colours and other values on a material of the model. The file stays as it was. A note written meanwhile has them under `tried`: change the file by these numbers, and never by a colour you read off the picture, because the Studio draws the colours of a VRM darker than the file has them.

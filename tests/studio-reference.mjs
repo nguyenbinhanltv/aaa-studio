@@ -1,4 +1,4 @@
-// A reference video kept with a clip (apps/studio/refvideo.ts, apps/studio/project/references.ts, apps/api/references.ts),
+// A reference video or picture kept with a clip (apps/studio/refvideo.ts, apps/studio/project/references.ts, apps/api/references.ts),
 // in a project made in the Studio with a model of two clips. tests/fixtures/studio-ref.webm shows its own frame number.
 //   keep     the switch under the video keeps it; the clip is marked in the list; another clip shows no video
 //   back     a new browser on the same project has it again with that clip, on the same frame, with its offset
@@ -14,14 +14,22 @@
 //            another; Opacity and Difference work on it; it is there again with the clip in a new browser; no other mode, no
 //            closed video and no still camera writes anything in the page
 //   axe      wcag 2.2 aa on the panel, in both themes: 0 serious or critical
+//   picture  drawn here: chosen, dropped on the stage and pasted, but not into a field, nor an address; beside, inside the stage
+//            also when it is tall, and over the figure by two marks; nothing of the match with the clip, whose commands say why;
+//            kept as a PNG, a JPEG and a WebP, there again after a reload, for agents only when switched on, with Undo, and only then
+//            may one be asked to write its pose; a line
+//            measured on it; another kind, a broken and a too large one told in words; opened over the clip's own it is not
+//            taken for that one, also dropped in Character before the page knows of the clip's own; what an agent's motion was
+//            written after comes with the motion, without a reload, once the user lets agents see it
 // No page error, no request off this machine.
-//   node tests/studio-reference.mjs <buildDir> [user | lay | agent]   "lay" and "agent" are the parts of those names, "user" all the others
+//   node tests/studio-reference.mjs <buildDir> [user | lay | agent | picture]   the last three are the parts of those names, "user" all the others
 import './lib/harbour.mjs'
 import { installed } from './lib/demo-url.mjs' // and AAA_HOME on a temporary folder
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
+import { png } from './lib/avatar-sample.mjs'
 import { clipGlb } from './lib/clip-glb.mjs'
 import { film } from './lib/films.mjs'
 import { buildDir, launch, still } from './lib/studio-page.mjs'
@@ -57,7 +65,8 @@ const files = () => (fs.existsSync(folder) ? fs.readdirSync(folder) : []).map((f
 const browser = await launch()
 const errors = []
 try {
-  async function visit(clip, { of = item, english = false, at = `project=${project}` } = {}) {
+  /** Animation with Reference open; or the workspace `ws`, whose page is told what the clips have only after `late` ms. */
+  async function visit(clip, { of = item, english = false, at = `project=${project}`, ws, late } = {}) {
     const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, colorScheme: 'light', serviceWorkers: 'block' })
     const page = await context.newPage()
     page.setDefaultTimeout(20000)
@@ -66,13 +75,14 @@ try {
     page.on('pageerror', (e) => errors.push(e.message))
     page.on('response', (r) => r.status() >= 400 && errors.push(r.status() + ' ' + r.url()))
     page.on('request', (r) => /^https?:/.test(r.url()) && !r.url().startsWith(base) && errors.push('asked for ' + r.url()))
-    await page.goto(`${base}editor.html?${at}&ws=animation&item=${of}&clip=${encodeURIComponent(clip)}`)
+    if (late) await page.route('**/references', async (r) => { await new Promise((ok) => setTimeout(ok, late)); await r.continue() })
+    await page.goto(`${base}editor.html?${at}&ws=${ws ?? 'animation'}&item=${of}&clip=${encodeURIComponent(clip)}`)
     await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
-    await page.evaluate(async () => {
+    await page.evaluate(async (tab) => {
       await window.__studio.ready
-      await window.__studio.ui.show('tab:reference')
+      if (tab) await window.__studio.ui.show('tab:reference')
       window.__studio.tl.stop(true)
-    })
+    }, !ws)
     return page
   }
   let page = await visit('Đi')
@@ -548,7 +558,255 @@ try {
     for (const [args, why] of [[{ frames: [] }, /1 to 8/], [{ frames: [1, 2, 3, 4, 5, 6, 7, 8, 9] }, /1 to 8/], [{ frames: [999] }, /frames 0 to/], [{ frames: [1], frame: 1 }, /not both/], [{ frames: '3' }, /1 to 8/]])
       assert.match((await agent('picture', { item, clip: 'Đi', ...args })).refused ?? '', why, 'agent: ' + JSON.stringify(args))
     say('agent')
+  }
 
+  if (does('picture')) {
+    // ---- picture ----
+    await page.context().close()
+    // The part before this one leaves its film.
+    for (const clip of ['Xoay', 'Đi']) await ask(`__studio/projects/${project}/references`, { action: 'remove', item, clip })
+    page = await visit('Đi')
+    const tmp = fs.mkdtempSync(path.join(process.env.AAA_HOME, 'pictures-'))
+    let cdp = await page.context().newCDPSession(page)
+    const keptHere = async () => (await kept()).filter((r) => r.item === item)
+    const image = page.locator('[data-hook="ref-picture"]'), pane = page.locator('#studio [data-pane="reference"]')
+    const keep = pane.locator('[data-hook="ref-keep"]'), agents = pane.locator('[data-hook="ref-agents"]')
+    /** The commands of this panel that are off, each with the reason that the list of commands (Ctrl+K) gives. */
+    const locked = async () => {
+      await v(() => void window.__studio.commands.run('palette.open'))
+      await page.locator('[data-dialog="palette"] [data-hook="command-input"]').waitFor()
+      const all = await v(() => window.__studio.commands.list().filter((c) => c.id.startsWith('ref.') && !c.enabled).map((c) => [c.id, document.querySelector(`[data-dialog="palette"] [data-hook="command-item"][data-id="${c.id}"], [data-dialog="palette"] [data-hook="command-item"][data-id^="${c.id}#"]`)?.textContent.match(/Khóa: (.*)/)?.[1]]))
+      await page.keyboard.press('Escape')
+      await page.locator('[data-dialog="palette"]').waitFor({ state: 'hidden' })
+      return Object.fromEntries(all)
+    }
+    const toast = (hasText, error = true) => page.locator('[data-hook="toast"]' + (error ? '[data-kind="error"]' : ''), { hasText }).waitFor()
+    const frames = (n = 3) => v(async (n) => { for (let i = 0; i < n; i++) await new Promise((r) => requestAnimationFrame(r)) }, n)
+    /** A figure of a few shapes, from 24 px under the top to 24 px over the foot of the picture. */
+    const draw = async (w, h, type = 'image/png', coat = '#b5563c') => Buffer.from(await v(async ([w, h, type, coat]) => {
+      const c = new OffscreenCanvas(w, h), g = c.getContext('2d'), top = 24, k = (h - 48) / 8, x = w / 2
+      const box = (colour, ...r) => { g.fillStyle = colour; g.fillRect(...r) }
+      box('#dfe6e4', 0, 0, w, h)
+      g.fillStyle = '#6d4c3d'
+      g.beginPath()
+      g.ellipse(x, top + k / 2, k * 0.42, k / 2, 0, 0, 7)
+      g.fill()
+      box(coat, x - k * 0.9, top + k * 1.1, k * 1.8, k * 3)
+      box('#33415c', x - k * 0.7, top + k * 4.1, k * 0.6, k * 3.9)
+      box('#33415c', x + k * 0.1, top + k * 4.1, k * 0.6, k * 3.9)
+      const bytes = new Uint8Array(await (await c.convertToBlob({ type, quality: 0.9 })).arrayBuffer())
+      return btoa(bytes.reduce((s, b) => s + String.fromCharCode(b), ''))
+    }, [w, h, type, coat]), 'base64')
+    const choose = (name, mimeType, buffer) => page.setInputFiles('#studio [data-act="ref-file"]', { name, mimeType, buffer })
+    const middle = () => v(() => { const r = window.__studio.ui.viewport(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })
+    const drop = async (...names) => {
+      const { x, y } = await middle()
+      const seen = []
+      for (const type of ['dragEnter', 'dragOver', 'drop']) {
+        await cdp.send('Input.dispatchDragEvent', { type, x, y, data: { items: [], files: names.map((n) => path.join(tmp, n)), dragOperationsMask: 1 } })
+        await frames()
+        seen.push(await page.locator('#studio [data-hook="model-drop"]').isVisible())
+      }
+      return seen
+    }
+    /** What is pasted where the keyboard is; whether somebody took it. */
+    const paste = (bytes, type = 'image/png', name = 'image.png') => v(([data, type, name]) => {
+      const all = new DataTransfer()
+      if (data) all.items.add(new File([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], name, { type }))
+      else all.setData('text/uri-list', 'https://example.com/anh.png'), all.setData('text/html', '<img src="https://example.com/anh.png">')
+      return !(document.activeElement ?? document.body).dispatchEvent(new ClipboardEvent('paste', { clipboardData: all, bubbles: true, cancelable: true }))
+    }, [bytes?.toString('base64'), type, name])
+    const wide = await draw(640, 480), tall = await draw(300, 900, 'image/jpeg'), small = await draw(200, 260, 'image/webp', '#3c7a5b')
+
+    // Chosen. It has no time, and says so.
+    same([await pane.locator('[data-cmd="ref.open"]:visible').innerText(), (await locked())['ref.follow']], ['Mở video hoặc ảnh…', 'chưa có video hay ảnh tham khảo'])
+    await choose('dáng.png', 'image/png', wide)
+    await until({ loaded: true, picture: true, name: 'dáng.png', kept: false, videoFrame: null })
+    same([await image.isVisible(), await image.getAttribute('alt'), await page.locator('[data-hook="ref-video"]').isVisible()], [true, 'Ảnh tham khảo', false], 'picture: it shows, and no video')
+    same([await pane.getByText('Khớp với clip').isVisible(), await page.locator('#studio [data-hook="ref-readout"]').innerText()], [false, 'Ảnh 640 × 480 px'], 'picture: nothing to match')
+    const off = await locked()
+    same([Object.keys(off).sort(), off['ref.follow'], off['ref.match']], [['ref.agents', 'ref.follow', 'ref.match', 'ref.nudge', 'ref.step'], ...Array(2).fill('ảnh thì không có thời gian')], 'picture: ' + JSON.stringify(off))
+    await v(() => { const { ref, tl } = window.__studio; ref.nudge(3); tl.seek(0.5) })
+    same((await state()).offsetFrames, 0, 'picture: it was shifted')
+
+    // Kept, for agents only when that is switched on.
+    await keep.click()
+    await until({ kept: true })
+    await settled()
+    same((await keptHere()).map(({ hash, ...r }) => r), [{ item, clip: 'Đi', type: 'png', name: 'dáng.png', offset: 0, fps: 30, agents: false }], 'picture: kept')
+    same([await agents.getAttribute('aria-checked'), await marked(), await page.locator('[data-hook="clip-filmed"]').getAttribute('aria-label')], ['false', ['Đi'], 'có ảnh tham khảo'], 'picture: the clip is marked')
+    assert.match(await pane.innerText(), /agent chỉ biết là có ảnh chứ không xem được/)
+    const pose = pane.locator('[data-cmd="agent.ask"]')
+    same([await pose.innerText(), await pose.isDisabled(), await pose.getAttribute('title')], ['Nhờ agent viết dáng này', true, 'cho agent xem ảnh trước đã'], 'picture: a pose of a picture no agent sees')
+    await agents.click()
+    await settled()
+    await page.waitForFunction(() => !document.querySelector('#studio [data-pane="reference"] [data-cmd="agent.ask"]').disabled)
+    await pose.click()
+    const asked = await page.locator('[data-dialog="ask"] [data-field="ask-text"]').inputValue()
+    assert.match(asked, /\nreference: ref-[0-9a-f]{10} \(ảnh “dáng\.png”\)\npage: docs\/studio\/agents\/poses\.md\n/, 'picture: the request')
+    await page.keyboard.press('Escape')
+    await page.locator('[data-dialog="ask"]').waitFor({ state: 'detached' })
+    same((await keptHere()).map((r) => r.agents), [true], 'picture: for agents')
+
+    // Over the figure: the crown and the heel, on the picture as it fills the stage.
+    await page.click('#studio [data-ref-mode="over"]')
+    await page.click('#studio [data-cmd="ref.fit"]')
+    const lay = page.locator('[data-hook="ref-marks"]')
+    for (const y of [24, 456]) { const b = await lay.boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + (y * b.height) / 480) }
+    const laid = () => v(() => { const { laid, tall } = window.__studio.ref.state(); return laid && { ...laid, tall } })
+    const at = await laid()
+    assert.ok(Math.abs(at.tall - 432) < 2 && Math.abs(at.x - 320) < 2 && Math.abs(at.y - 456) < 2, 'picture: marked: ' + JSON.stringify(at))
+    const beside = () => v(() => {
+      const { ref, measure } = window.__studio, { laid, tall } = ref.state(), f = measure.figure(laid.m), b = ref.image.getBoundingClientRect(), k = f.px / tall
+      return Math.max(Math.abs(b.left + laid.x * k - f.x), Math.abs(b.top + laid.y * k - f.y), Math.abs(b.width - 640 * k), Math.abs(b.height - 480 * k))
+    })
+    await v(() => { const { yaw, pitch, zoom } = window.__studio.state().cam; return window.__studio.restore({ cam: [yaw + 0.3, pitch, zoom * 0.8] }) })
+    await frames()
+    assert.ok(await beside() < 0.1, 'picture: it does not lie over the figure')
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'picture-laid.png') })
+    const written = () => v(async () => {
+      const all = [], w = new MutationObserver((some) => all.push(...some.map((m) => `${m.type} ${m.attributeName ?? ''} of ${m.target.dataset?.hook ?? m.target.nodeName}`)))
+      w.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true })
+      for (let i = 0; i < 30; i++) await new Promise((r) => requestAnimationFrame(r))
+      w.disconnect()
+      return all
+    })
+    // The camera still glides a hundredth of a pixel at a time after it was set.
+    for (let i = 0; i < 20 && (await written()).length; i++);
+    for (const mode of ['over', 'side', 'off']) {
+      await page.click(`#studio [data-ref-mode="${mode}"]`)
+      await frames(5)
+      same(await written(), [], 'picture: something is written with ' + mode)
+    }
+    await settled()
+
+    // A line on it, in its own pixels and its H.
+    await page.click('#studio [data-ref-mode="side"]')
+    await frames()
+    const line = await v(() => { const b = window.__studio.ref.image.getBoundingClientRect(), x = b.x + b.width / 2, y = (n) => b.y + (n * b.height) / 480; return window.__studio.measure.line(true, [x, y(24), x, y(240)]) })
+    same([Math.abs(line.video - 216) <= 1, line.text.replace(/\d+ px/, 'n px')], [true, 'n px của ảnh · 0.50 H'], 'picture: ' + JSON.stringify(line))
+    same(await page.locator('#studio [data-cmd="measure.setTall"]').textContent(), 'Đặt làm 1 H của ảnh')
+    await v(() => void window.__studio.measure.line(false))
+
+    // There again after a reload, and in both themes.
+    await page.reload()
+    await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+    await v(() => window.__studio.ui.show('tab:reference'))
+    await until({ loaded: true, picture: true, kept: true, agents: true })
+    same(await laid(), at, 'picture: its marks after a reload')
+    await page.addScriptTag({ path: AXE })
+    for (const theme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme: theme })
+      await still(page)
+      const found = await v(async () => (await window.axe.run('#studio [data-pane="reference"]', { runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] })).violations.filter((x) => ['serious', 'critical'].includes(x.impact)).map((x) => [x.id, x.nodes.map((n) => n.html.slice(0, 120))]))
+      same(found, [], 'picture: axe: ' + theme)
+      if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `picture-${theme}.png`) })
+    }
+    await page.emulateMedia({ colorScheme: 'light' })
+    say('picture: chosen, kept, laid, measured, reloaded')
+
+    // Pasted over the clip's own, from another tab: that one stays with the clip until this one is kept.
+    await v(() => window.__studio.ui.show('tab:clip'))
+    const field = page.locator('#studio [data-part="clips"] input').first()
+    await field.focus()
+    same([await paste(small), (await state()).name], [false, 'dáng.png'], 'picture: pasted into a field')
+    const { x, y } = await middle()
+    await page.mouse.click(x, y)
+    same([await paste(null), (await state()).name], [false, 'dáng.png'], 'picture: an address is no picture')
+    same(await paste(small), true)
+    await page.waitForFunction(() => /^Ảnh dán \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d\.png$/.test(window.__studio.ref.state().name))
+    await until({ loaded: true, picture: true, kept: false, tall: 0, laid: null })
+    same([await pane.isVisible(), await keep.getAttribute('aria-checked'), await agents.isVisible(), (await keptHere()).map((r) => r.name)], [true, 'false', false, ['dáng.png']], 'picture: over the clip\'s own')
+    await keep.click()
+    await until({ kept: true, agents: false })
+    await settled()
+    same((await keptHere()).map((r) => [r.type, r.agents]), [['webp', false]], 'picture: by its bytes, and closed to agents')
+    await v(() => void window.__studio.commands.run('history.undo'))
+    await until({ name: 'dáng.png', kept: true, agents: false })
+    await settled()
+    same((await keptHere()).map((r) => [r.type, r.agents]), [['png', false]], 'picture: undone, and the yes was for the file of that time')
+
+    // Dropped, with another beside it; a tall one is whole beside the figure.
+    fs.writeFileSync(path.join(tmp, 'cao.jpg'), tall)
+    fs.writeFileSync(path.join(tmp, 'nhỏ.webp'), small)
+    fs.copyFileSync(VIDEO, path.join(tmp, 'phim.webm'))
+    await v(() => window.__studio.ui.show('tab:clip'))
+    same((await drop('cao.jpg', 'nhỏ.webp')).slice(1), [true, false], 'picture: dropped')
+    await until({ loaded: true, picture: true, name: 'cao.jpg', kept: false })
+    await toast('Chỉ mở cao.jpg', false)
+    same(await pane.isVisible(), true, 'picture: where it went is shown')
+    await frames(5)
+    const [cell, its] = await v(() => { const r = (x) => ({ left: x.left, top: x.top, right: x.right, bottom: x.bottom, shape: (x.right - x.left) / (x.bottom - x.top) }); return [r(window.__studio.ui.viewport()), r(window.__studio.ref.image.getBoundingClientRect())] })
+    assert.ok(its.left >= cell.left && its.top >= cell.top && its.right <= cell.right && its.bottom <= cell.bottom && Math.abs(its.shape - 1 / 3) < 0.01, 'picture: a tall one leaves the stage: ' + JSON.stringify([cell, its]))
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'picture-tall.png') })
+    await keep.click()
+    await until({ kept: true })
+    await settled()
+    same((await keptHere()).map((r) => r.type), ['jpeg'])
+    // A video after a picture, and the picture again.
+    await drop('phim.webm')
+    await until({ loaded: true, picture: false, name: 'phim.webm', kept: false })
+    same([await image.isVisible(), await pane.getByText('Khớp với clip').isVisible(), 'ref.nudge' in (await locked()), await shows(4)], [false, true, false, 4], 'picture: a video in its place')
+    await page.click('#studio [data-pane="reference"] [data-cmd="ref.close"]')
+    await until({ loaded: true, picture: true, name: 'cao.jpg', kept: true })
+    say('picture: pasted, dropped, tall, and a video in between')
+
+    // Told in words; the one there stays.
+    const stays = async () => { await until({ loaded: true, name: 'cao.jpg', kept: true }); await settled() }
+    await choose('động.gif', 'image/gif', Buffer.from('GIF89a'))
+    await toast('Không mở được động.gif: ảnh phải là PNG, JPEG hoặc WebP.')
+    await stays()
+    await choose('hỏng.png', 'image/png', Buffer.from('no picture'))
+    await toast('hỏng.png')
+    await stays()
+    // Of more than 20 MB: a PNG takes what stands after its end.
+    await choose('nặng.png', 'image/png', Buffer.concat([wide, Buffer.alloc(20e6)]))
+    await until({ loaded: true, name: 'nặng.png', kept: false })
+    await keep.click()
+    await toast('nặng.png lớn hơn 20 MB')
+    same((await keptHere()).map((r) => r.name), ['cao.jpg'], 'picture: too large')
+    await page.click('#studio [data-pane="reference"] [data-cmd="ref.close"]')
+    await stays()
+    await choose('dài.png', 'image/png', png(8193, 2))
+    await until({ loaded: true, name: 'dài.png', kept: false })
+    await keep.click()
+    await toast('dài.png rộng hoặc cao hơn 8192 pixel')
+    same((await keptHere()).map((r) => r.name), ['cao.jpg'], 'picture: too wide')
+    await page.click('#studio [data-pane="reference"] [data-cmd="ref.close"]')
+    await stays()
+    say('picture: refused')
+
+    // An agent writes a motion after the picture, once the user lets it see that one: the motion comes with the project, and
+    // the picture a moment after it, shut to agents there.
+    const { withStore } = await import('../apps/api/local.ts'), { agentWork } = await import('../apps/api/editor.ts'), { register } = await import('../apps/api/catalog.ts')
+    const { hash } = (await keptHere())[0], motion = { change: 'given', item: 'figure', text: { pose: { head: [12, 0, 0] } }, name: 'Theo ảnh', reference: 'ref-' + hash.slice(0, 10) }
+    const give = () => withStore(async (s) => agentWork(s, await register(s, project), project, { action: 'change', changes: [motion] }, 'Claude Code', 'agent'))
+    await assert.rejects(give(), /UNKNOWN_PICTURE/, 'picture: named by an agent that may not see it')
+    await agents.click()
+    await until({ agents: true })
+    await settled()
+    const place = (r) => r.item + ' ' + r.clip, had = (await kept()).map(place)
+    await v(() => window.__studio.choose('figure'))
+    await page.waitForFunction(() => window.__studio.state().item === 'figure')
+    await until({ loaded: false })
+    const OWN = (await give()).changes[0].id.split(' ')[1]
+    await page.waitForFunction((id) => window.__studio.tl.list().some((c) => c.name === id), OWN, { timeout: 30000 })
+    await v((id) => window.__studio.commands.run('clip.play', id), OWN)
+    await until({ loaded: true, picture: true, name: 'cao.jpg', kept: true, agents: false })
+    same([await marked(), (await kept()).filter((r) => !had.includes(place(r))).map((r) => [place(r), r.agents]), (await keptHere()).map((r) => r.agents)], [[OWN], [['figure ' + OWN, false]], [true]], 'picture: beside the motion that was written after it')
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'picture-figure.png') })
+    say('picture: beside the motion that an agent wrote after it')
+
+    // Dropped in Character before the page was told that the clip has its own: the one that was dropped is shown.
+    await page.context().close()
+    page = await visit('Đi', { ws: 'character', late: 2000 })
+    cdp = await page.context().newCDPSession(page)
+    await drop('nhỏ.webp')
+    await page.locator('#studio [data-hook="clip-filmed"]').waitFor()
+    await until({ loaded: true, picture: true })
+    await frames(10)
+    same([await v(() => window.__studio.ref.state().name), await v(() => window.__studio.ref.state().kept), (await keptHere()).map((r) => r.name)], ['nhỏ.webp', false, ['cao.jpg']], 'picture: the clip\'s own came in place of the one that was dropped')
+    say('picture')
   }
 
   same(errors, [], 'no page error, nothing asked off this machine')

@@ -100,7 +100,7 @@ An example is a request as it is sent. `<read.key>` stands for what is in that f
 |---|---|---|
 | projects.create | never | Makes a new, empty project. |
 | capabilities | look, hosted | What this project is and what your key may do in it. |
-| contents | look, hosted | What a project contains, by id: its items with their clips and moves, the arenas, the effects, the sounds, and the models and characters saved in it. |
+| contents | look, hosted | What a project contains, by id: its items with their clips and moves, the arenas, the effects, the sounds, the Motion library, and the models and characters saved in it. |
 | history | look, hosted | When the working document was saved and who said they saved it, newest first, 50 at a time. |
 | sending.read | look | How it stands with sending this project to the user's account online; with nothing on its way, what would go. It asks nobody and sends nothing. |
 | sending.begin | look | Sends this project to the user's account online, with a ticket of receive_project there. Without one it goes on with a sending that stopped, or says what would go. |
@@ -126,7 +126,7 @@ An example is a request as it is sent. `<read.key>` stands for what is in that f
 
 | Call | Agent | What it is for |
 |---|---|---|
-| changes.read | look, hosted | What an agent can change in the project, as it is now, whether the user lets agents change it, and the files in its inbox. |
+| changes.read | look, hosted | What an agent can change in the project, as it is now, whether the user lets agents change it, and the files in its inbox. With "motion" also how one motion is written. |
 | changes.make | edit, hosted | Changes single things of the project, as one new revision of the working document. |
 | changes.undo | edit, hosted | Undoes what an agent changed with one revision, as a new revision. |
 | projects.add | edit, hosted | Makes a new, empty project beside this one. |

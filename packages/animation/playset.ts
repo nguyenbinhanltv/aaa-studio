@@ -69,8 +69,8 @@ export function* learning(body: Body, motionOf: () => Motion): Generator<undefin
  *  of each move is felt. */
 export function* warm(player: Player): Generator<undefined, void> {
   const { set, body } = player,
-    ids = [set.stance, ...Object.values(set.moves).map(({ motion }) => motion), "walk", "run"];
-  for (const id of new Set(ids)) yield* learning(body, () => player.motion(id));
+    all = [set.stance, ...Object.values(set.moves).map(({ motion }) => motion), set.walk, set.run];
+  for (const one of new Set(all)) yield* learning(body, () => player.motion(one));
 }
 
 // ---- What it is told, and what it says ---------------------------------------------------------------------------------------------
@@ -215,7 +215,7 @@ export class Player {
   private readonly heard: Input[] = [];
   /** All that it has laid so far, the stance first. */
   readonly laid: Laid[];
-  private readonly motions = new Map<string, Motion>();
+  private readonly motions = new Map<string | Carries, Motion>();
   constructor(
     readonly set: Moveset,
     readonly body: Body,
@@ -239,7 +239,8 @@ export class Player {
   }
   private input(input: Input) {
     // What happened by itself up to now came before it. That little later it comes after that once more when the run is played again.
-    input.at = Math.max(input.at, this.t + TINY);
+    // A time that is no number counts as now, too: a step would never come to its end.
+    input.at = input.at > this.t + TINY ? input.at : this.t + TINY;
     let i = this.inputs.length;
     while (i > 0 && this.inputs[i - 1].at > input.at) i--;
     this.inputs.splice(i, 0, input);
@@ -371,6 +372,8 @@ export class Player {
       keys = x || z ? Math.atan2(x, z) : undefined;
     this.lay({ does: "move", move: name, id: motion, fade, yaw: aims === "body" ? (to ?? keys) : undefined, way: aims === "way" ? keys : undefined, sudden: press === "hurt" });
     this.told.began.push({ move: name, motion, at: this.t });
+    // A blow on its first frame lands as it begins; `passes` says those that come later.
+    this.top.motion.hits?.forEach((hit, blow) => hit === this.top.from && this.told.hits.push({ move: name, motion, blow, at: this.t }));
     this.open = false;
     this.follows = { next, closes: this.held && closes === undefined ? undefined : this.when(closes) };
     return true;
@@ -389,7 +392,7 @@ export class Player {
       now = along(path, this.t - path.since),
       yaw = Math.atan2(x, z);
     if (this.top.does === does) this.top.path = this.way(this.top.motion, this.frameOf(this.top), now, yaw);
-    else this.lay({ does, move: null, id: does, fade: FADES.go, turns: yaw });
+    else this.lay({ does, move: null, id: this.set[does].legs, fade: FADES.go, turns: yaw });
     this.open = true;
   }
 
@@ -399,7 +402,7 @@ export class Player {
   private lay({ does, move, id, fade, yaw, turns, way, sudden }: Pick<Layer, "does" | "move" | "id" | "fade"> & { yaw?: number; turns?: number; way?: number; sudden?: boolean }) {
     const { body, t } = this,
       { k } = body,
-      motion = this.motion(id),
+      motion = this.motion(does === "walk" || does === "run" ? this.set[does] : id),
       now = this.posture(),
       { path } = this.top,
       { yaw: looks } = along(path, t - path.since),
@@ -425,7 +428,7 @@ export class Player {
       { x, z } = places.reduce((a, b) => (cost(b) < cost(a) - TINY ? b : a)),
       there = placed(postureAt(body, motion, from), { x, z, yaw: faces }),
       layer: Layer = {
-        does, move, id: does === "walk" || does === "run" ? this.set[does].legs : id, motion, from, since: t, fade,
+        does, move, id, motion, from, since: t, fade,
         path: this.way(motion, from, { x, z, yaw: faces }, turns ?? faces), aside, rounds: NOBODY, stays: staying(body, now, there),
       },
       // Both motions go on in the meantime: how long it takes hangs on how long it takes. Somebody who turns about goes round the way
@@ -440,6 +443,8 @@ export class Player {
   /** How many seconds a motion takes at least to be laid over what plays now, for feet, hands and blade to stay even. An arm goes round
    *  its shoulder and a body that turns round its middle: such a step changes its way too, so it is measured and not reckoned. */
   private needs(layer: Layer, about: number): number {
+    // Nothing changes at all, and a share of no time is no number.
+    if (!about) return 0;
     const { body } = this,
       { k } = body,
       sword = this.top.motion.sword,
@@ -498,13 +503,12 @@ export class Player {
     }
     return best;
   }
-  /** A motion by its id; "walk" and "run" are made of the legs of one and the arms of another. */
-  motion(id: string): Motion {
-    let is = this.motions.get(id);
+  /** A motion by its id, or the legs of one with the arms of another. */
+  motion(of: string | Carries): Motion {
+    let is = this.motions.get(of);
     if (!is) {
-      const over = ({ legs, arms, free }: Carries) => armsOver(this.body, this.motionOf(legs), this.motionOf(arms), { free });
-      is = id === "walk" || id === "run" ? over(this.set[id]) : this.motionOf(id);
-      this.motions.set(id, is);
+      is = typeof of === "string" ? this.motionOf(of) : armsOver(this.body, this.motionOf(of.legs), this.motionOf(of.arms), { free: of.free });
+      this.motions.set(of, is);
     }
     return is;
   }

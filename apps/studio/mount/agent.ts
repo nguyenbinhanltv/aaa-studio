@@ -26,7 +26,7 @@ export function agentWindow(o: {
   sh: Pick<Shell, "lead" | "stage" | "ws">;
   /** The clips on its list; what plays, to stand still for a picture. */
   tl: Pick<Timeline, "list" | "at" | "hold" | "stopped" | "reset">;
-  cast: Pick<Cast, "item" | "find">;
+  cast: Pick<Cast, "item" | "find" | "own">;
   cam: Pick<Camera, "seen" | "part" | "keep" | "lend" | "lent" | "closeTo" | "around" | "stand" | "degrees" | "spot" | "spin" | "flatten" | "bent">;
   /** The arms and the feet of the item, by the names of its bones; and it stands as it does without a clip. */
   figure: Parameters<typeof partView>[1] & { settle(): void };
@@ -132,6 +132,10 @@ export function agentWindow(o: {
     stage: () => o.sh.stage(true),
     cost: () => ({ ...o.perf.live(), gpuBytes: o.perf.memory().gpuBytes }),
     faults: o.motion.faults.check,
+    async judged(clip) {
+      const who = o.cast.own();
+      return who && "judged" in who ? who.judged(clip) : [];
+    },
     camera,
     parts: () => PARTS.map((p) => p.id).filter(see),
     look: o.look,

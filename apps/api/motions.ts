@@ -10,6 +10,7 @@
 import { z } from 'zod'
 import { entriesOf, type Part, type Parts } from '../../packages/project-api/join.ts'
 import { digest } from './db.ts'
+import type { WholeText } from './motion-text.ts'
 import { rights, SCOPES, UNSAID, type Rights } from './rights.ts'
 
 export const MOTION_ID = /^m_[0-9a-f]{10}$/
@@ -75,6 +76,19 @@ const Given = z.object({
   as: z.enum(['stand', 'walk', 'run', 'jump']).optional(),
   order: z.number(),
 })
+/** The id of a motion that was written for the project, and of its clip. */
+export const OWN_ID = /^own-[0-9a-f]{8}$/
+/** The row of such a motion, as an agent's change writes it (giving.ts). The same text has the same id on every item. */
+export interface Written {
+  item: string
+  text: WholeText
+  name: string
+  /** `author`: the program that wrote it. `seen`: the SHA-256 of the picture it was written after, which no link tells. */
+  from: { author: string; source: string; licence: string; seen?: string }
+  /** Its place among the motions of the project. */
+  order: number
+  as?: 'stand' | 'walk' | 'run' | 'jump'
+}
 /** How far the arms of a character hang from its body, in centimetres, corrected by hand: under the item alone. */
 const Fit = z.object({ item: word, arms: z.number() })
 
@@ -98,6 +112,8 @@ export function withoutFiles(parts: Parts): Parts {
   }
   return out
 }
+/** The entries of the part, none where it cannot be read. */
+export const givenIn = (parts: Parts): Record<string, unknown> => (parts[GIVEN]?.version === 1 && entriesOf(parts[GIVEN])) || {}
 /** The part with these entries and no others. */
 export const asPart = (part: Part, entries: [string, unknown][]): Part => ({ ...part, data: entries.length ? JSON.stringify(Object.fromEntries(entries)) : '' })
 /** The motions of these items for somebody who only looks: what this server knows of a row and nothing else. */

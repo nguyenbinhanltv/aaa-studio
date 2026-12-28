@@ -82,12 +82,13 @@ try {
   assert.equal(await alive(), false, `port ${PORT} is taken`)
   const a = await connect()
   const { tools } = await a.client.listTools()
-  const CHANGE = ['set_sound_levels', 'rename_model', 'edit_project_note', 'save_preset', 'place_effect', 'place_sound', 'adjust_effect', 'add_model', 'undo_changes', 'add_note', 'answer_note', 'make_project', 'workshop_request']
+  const CHANGE = ['set_sound_levels', 'rename_model', 'edit_project_note', 'save_preset', 'place_effect', 'place_sound', 'adjust_effect', 'give_motion', 'add_model', 'undo_changes', 'add_note', 'answer_note', 'make_project', 'workshop_request']
   const WINDOW = ['window_state', 'window_open', 'window_run', 'take_picture', 'take_video', 'check_motion', 'window_cost']
   assert.deepEqual(tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name), [...CHANGE, 'send_project', 'receive_project', 'window_run'])
   assert.deepEqual(tools.filter((t) => t.annotations.openWorldHint).map((t) => t.name), ['send_project'], 'what leaves this computer')
   assert.deepEqual(tools.slice(-7).map((t) => t.name), WINDOW)
-  assert.ok(tools.length <= 32, `${tools.length} tools`)
+  // ML9 brought one more, and gives its place in the list back by what the forms of the presets took.
+  assert.ok(tools.length <= 33, `${tools.length} tools`)
   for (const t of tools) {
     assert.ok(t.title && t.description.length > 60, t.name + ' is not described')
     assert.ok(t.annotations.readOnlyHint || t.annotations.destructiveHint === false, t.name)
@@ -149,6 +150,18 @@ try {
     ['save_preset', { kind: 'skill', name: 'Slow', value: { blade: { uGloss: 0.6 } } }, /"value\..*Example: \{"kind":"skill"/],
     ['save_preset', { kind: 'skill', name: 'Slow', value: { ...SLOW, version: 2 } }, /"value\.version" is 2: it has to be 1/],
     ['save_preset', { name: 'Slow', value: null }, /"kind" is missing/],
+    // A motion written as text: what is wrong with it is said by its place in the text, and what goes with what in words.
+    ['give_motion', { item: 'figure', name: 'Up', text: { poses: {} } }, /There is no "poses" in "text": the name is "pose"\..*Example: \{"item":"figure"/],
+    ['give_motion', { item: 'figure', name: 'Up', text: { pose: { R: { from: 'knee', at: [0, 0, 0] } } } }, /"text\.pose\.R\.from" is the text "knee": it has to be floor, hips, chest, shoulder, head, leftKnee, rightKnee or otherHand\./],
+    ['give_motion', { item: 'figure', name: 'Up', text: { pose: { l: { toe: [0.1, 0.1], ankle: [0.1, 0.2, 0] } } } }, /"text\.pose\.l".*A foot stands \("toe"\) or is in the air \("ankle"\): give one of the two/],
+    ['give_motion', { item: 'figure', name: 'Clasped', text: { pose: { L: { at: [0, 0, 0.3], rest: 'hand' }, R: { at: [0, 0, 0], from: 'otherHand' } } } }, /"text\.pose".*Each hand waits for the other: only one of "L" and "R" can have "from": "otherHand", or "rest": "arm" or "hand"/],
+    ['give_motion', { item: 'figure', name: 'Up', text: { keys: [{ t: 0, pose: {} }, { t: 1, pose: {} }, { t: 0.5, pose: {} }] } }, /"text\.keys\.2\.t".*Key 3 is not after key 2/],
+    ['give_motion', { item: 'figure', name: 'Up', text: { pose: { head: [200, 0, 0] } } }, /"text\.pose\.head\.0": .*<=180/],
+    ['give_motion', { item: 'figure', text: { pose: {} } }, /A new text needs a "name"/],
+    ['give_motion', { item: 'figure', motion: 'folded-1', remove: true, name: 'Folded' }, /"remove" goes with "motion" or "set" alone/],
+    ['give_motion', { item: 'figure', motion: 'one-handed-sword-1' }, /"motion".*This is a set of moves: give it as "set"/],
+    ['give_motion', { item: 'figure', set: 'one-handed-sword-1', name: 'Mine' }, /"set" goes with "item" alone/],
+    ['give_motion', { item: 'figure', motion: 'dance.fbx' }, /A file needs its "rights": author, source and licence, "not stated" where nobody says/],
     ['describe_item', {}, /"item" is missing \(text\)\./],
     ['describe_item', { item: 'keeper', clip: 'HBR_H1', frame: '40' }, /"frame" is the text "40": it has to be a whole number\./],
   ])
@@ -170,7 +183,9 @@ try {
     }
     return all
   }
-  for (const list of ['items', 'effects', 'sounds', 'arenas', 'rooms']) assert.deepEqual((await every('list_contents', { list }, 'entries')).map((e) => e.id), shipped[list].map((e) => e.id), list)
+  const { motions: texts, sets } = read('apps/api/motion-library.json')
+  shipped.motions = [...texts, ...sets]
+  for (const list of ['items', 'effects', 'sounds', 'arenas', 'rooms', 'motions']) assert.deepEqual((await every('list_contents', { list }, 'entries')).map((e) => e.id), shipped[list].map((e) => e.id), list)
   for (const item of shipped.items) {
     const clips = await every('describe_item', { item: item.id }, 'clips')
     assert.deepEqual(clips.map((c) => [c.name, c.fps, c.frames, c.hits]), item.clips.map((c) => [c.name, c.fps, c.frames, c.hits]), item.id)
@@ -336,6 +351,7 @@ try {
     [{ item: 'keeper', camera: 'back', round: [0] }, /"back", which is a side itself: 180/],
     [{ item: 'keeper', camera: 'portrait', spot: SPOT }, /^"spot" does not go with "camera"\. It is the camera of one picture/],
     [{ item: 'keeper', clip: 'idle', frames: [1, 2], reference: true, spot: SPOT }, /^"spot" does not go with "frames" and "reference"/],
+    [{ item: 'keeper', clip: 'idle', reference: 'pose.png' }, /^"reference" is true, for what the user keeps with the clip, or the "id" of a picture/],
     [{ item: 'keeper', spot: [0, 0, 0, 0, 0, 0] }, /six numbers that an earlier picture gave/],
     [{ note: written[0].id, item: 'keeper', frame: 3 }, /^"note" does not go with "item" and "frame"\. The note brings its own/],
     [{ note: written[0].id, round: [0] }, /^"round" does not go|^"note" does not go with "round"/],
@@ -354,6 +370,12 @@ try {
   // A Studio from before says nothing of them, and its picture is not the one asked for; a camera it takes for an angle too.
   for (const [args, word] of [[{ item: 'keeper', round: [0, 90] }, 'round'], [{ item: 'keeper', spot: SPOT }, 'spot'], [{ note: written[0].id }, 'note'], [{ item: 'keeper', show: 'clay' }, 'show']])
     assert.match((await w.call('take_picture', args)).refused, new RegExp(`older one and does not know "${word}"\\. Ask the user to start it again`))
+  // From before ML9: it knows "true" alone, and that for a video.
+  for (const more of [{ round: [0, 90], reference: true }, { reference: 'ref-0123456789' }, { frames: [1, 2], reference: 'ref-0123456789' }]) {
+    at1 = more.round ? { sides: [{ degrees: 0, from: 'from the front', spot: SPOT }] } : more.frames ? { moments: [{ frame: 1 }, { frame: 2 }] } : {}
+    assert.match((await w.call('take_picture', { item: 'keeper', clip: 'idle', ...more })).refused, /older one and does not know a reference picture\. Ask the user to start it again/)
+  }
+  at1 = {}
   no1 = 'There is no camera angle "left_hand". Its choices: full, portrait, back, left_arm, right_arm.'
   for (const tool of ['take_picture', 'window_open', 'window_cost']) assert.match((await w.call(tool, { item: 'keeper', camera: 'left_hand' })).refused, /older one and does not know the camera "left_hand"/, tool)
   no1 = undefined
@@ -362,6 +384,15 @@ try {
   const sided = await w.call('take_picture', { item: 'keeper', clip: 'idle', frame: 30, round: [0, 90], camera: 'left_hand' })
   assert.deepEqual([heard.at(-1).args.round, heard.at(-1).args.camera, sided.data.sides.length, sided.pictures.length], [[0, 90], 'left_hand', 2, 1])
   assert.match(sided.data.shown, /^Below: X at frame 30 of idle, from 2 sides in one picture \(0°: from the front; 90°: from its left side\), on the light ground\./)
+  // ML9: the user's reference picture after the sides, by its id on whatever clip it lies.
+  at1.beside = { id: 'ref-0123456789', name: 'pose.jpg' }
+  const compared = await w.call('take_picture', { item: 'keeper', clip: 'idle', frame: 30, round: [0, 90], reference: 'ref-0123456789' })
+  assert.deepEqual([heard.at(-1).args.reference, compared.data.beside], ['ref-0123456789', at1.beside])
+  assert.match(compared.data.shown, /, on the light ground, and beside them the user's picture "pose\.jpg"\. Taken in the user's window\./)
+  delete at1.beside
+  at1.reference = { open: true, name: 'pose.jpg', picture: true, id: 'ref-0123456789' }
+  assert.deepEqual((await w.get('window_state')).reference, at1.reference)
+  delete at1.reference
   // In another look, said in words; the user's own mode is named without being asked, and "original" is not taken for it.
   at1.drawn = 'in clay'
   const clay = await w.call('take_picture', { item: 'keeper', clip: 'idle', frame: 30, round: [0, 90], show: 'clay' })
@@ -413,7 +444,7 @@ try {
   const TOLD = /SECRET|leftHand|\b1010\b|put away|"frame"|"clip"|"sides"|"spot"/
   const STAGE = {
     clip: { name: 'SECRET_ultimate', frame: 15, frames: 96, fps: 60, playing: false }, move: { id: 'SECRET_move', step: 3 }, source: 'spec:SECRET', camera: 'left_arm', view: 'from behind, close to one part', ground: 'dark',
-    drawn: 'in the weights of the bone leftHand', away: '2 parts of the model put away', reference: { open: true, name: 'SECRET.mp4' }, surroundings: 'SECRET', effects: [{ placed: 'a1', effect: 'fireball', name: 'SECRET', shows: true, meshes: 2 }],
+    drawn: 'in the weights of the bone leftHand', away: '2 parts of the model put away', reference: { open: true, name: 'SECRET.png', picture: true, id: 'ref-5EC2E70000' }, surroundings: 'SECRET', effects: [{ placed: 'a1', effect: 'fireball', name: 'SECRET', shows: true, meshes: 2 }],
     running: [{ name: 'Measure SECRET_ultimate', done: 3, of: 12 }], open: `http://x/?project=${P}&item=${secret}&clip=SECRET_ultimate&mode=weight&bone=leftHand`, spot: SPOT, sides: [{ degrees: 0, from: 'x', spot: SPOT }], newer: 'SECRET',
   }
   const LISTED = [
@@ -575,6 +606,20 @@ if (/tools.studio.look\\.mjs$/.test(process.argv[1] ?? '')) {
     assert.equal(films().length, had, tool + ' left a file')
   }
   assert.equal(films().length, 4, 'the two pictures and the film that were given')
+  // What the rules of the Motion library read of motions written as text (ML9), in words and in rows.
+  const { faultsTold } = await at2('apps/mcp/window.ts')
+  const slid = { clip: 'own-0a1b2c3d', rule: 'planted', says: 'a foot slides', frame: 40, side: 'left', much: 31, limit: 20, unit: 'mm' }, blind = { clip: 'own-1a1b2c3d', rule: 'all', says: 'its text cannot be solved', much: null, limit: 0, unit: '', unread: true }
+  const unhurt = faultsTold({ checked: 1, places: [], ruled: ['own-0a1b2c3d'] }), wrong = faultsTold({ checked: 9, places: [], rules: [slid, blind], ruled: ['own-0a1b2c3d', 'own-1a1b2c3d'], unruled: ['own-2a1b2c3d'] })
+  assert.match(unhurt.said, /^No fault of the arms in 1 clip\. The motion written as text was also read for the feet, .*: no rule is broken\. No check sees a hand that stops short/)
+  assert.match(wrong.said, /The 2 motions written as text were .*: 1 rule is broken, under "rules"\. Look at each: .* One could not be looked at: .* There was no time to read own-2a1b2c3d: name them as "clips"\. Of the other clips only the arms were checked: not the cloth/)
+  assert.deepEqual([wrong.rules, unhurt.rules], [[slid, blind], undefined])
+  // Of a set the move is named, and the declared form of the answer has it.
+  const inSet = { ...slid, clip: 'one-handed-sword-1', move: 'sword-whirl-1', rule: 'under', unit: 'cm' }, form = OPEN.find((t) => t.name === 'check_motion').output.shape.rules
+  assert.deepEqual(form.parse([inSet, blind]), [inSet, blind])
+  const crowd = faultsTold({ checked: 60, places: [], rules: Array(60).fill(slid), ruled: Array(60).fill(slid.clip) })
+  assert.deepEqual([crowd.rules.length, /60 rules are broken, .* The first 40 are listed\./.test(crowd.said)], [40, true])
+  assert.match(faultsTold({ checked: 0, places: [], rules: [blind], ruled: [blind.clip] }).said, /^Nothing could be played, so no arm was looked at\. .*: no rule is broken\. One could not be looked at/)
+  assert.match(faultsTold({ checked: 3, places: [], ruled: [] }).said, /^No fault of the arms in 3 clips\. Only the arms were checked: not the cloth, the hair, the blade or the feet\.$/)
   // A note's place: whatever private model it names.
   const beside = await post('studio-notes', { item: 'keeper', text: 'Beside the crate' })
   await store.change((all) => (all.find((n) => n.id === beside.id).state = { item: 'keeper', src: secret }))
@@ -636,6 +681,8 @@ if (/tools.studio.look\\.mjs$/.test(process.argv[1] ?? '')) {
     ['place_effect', { effect: 'fireball', item: 'keeper', clip: 'HBR_H1', frame: 20 }],
     ['place_sound', { sound: sound.id, item: 'keeper', clip: 'HBR_H1', frame: 20 }],
     ['adjust_effect', { effect: 'eteru-haste-amber', settings: { rate: 0.5 } }],
+    ['give_motion', { item: 'figure', motion: 'folded-1' }],
+    ['give_motion', { item: 'figure', motion: 'walk.fbx', rights: { author: 'not stated', source: 'not stated', licence: 'not stated' } }],
     ['add_model', { file: 'crate.glb', name: 'Crate', author: 'not stated', source: 'not stated', licence: 'not stated' }],
     ['undo_changes', { revision: 1 }],
     ['add_note', { item: 'keeper', text: 'Here' }],
@@ -781,6 +828,60 @@ if (/tools.studio.look\\.mjs$/.test(process.argv[1] ?? '')) {
     for (const { unread } of [tried, added]) assert.ok(unread.length === 1 && says.test(unread[0]), `${k}: ${unread}`)
     assert.doesNotMatch(await unsaid(), /unread|Draco|leftHand|bend/, k)
     assert.equal('unread' in (await agent.get('undo_changes', { revision: added.revision })), false)
+  }
+  // ML9: a motion written as text goes on the grey figure, is corrected there, and then to a character; each is one undo.
+  {
+    const { example: up } = CHANGING.find((t) => t.name === 'give_motion'), clipsOf = async (item) => (await every('describe_item', { item }, 'clips')).slice(shipped.items.find((i) => i.id === item).clips.length)
+    assert.deepEqual(up.text, JSON.parse(/^```json\n(.+)$/m.exec(readFileSync(join(repo, 'docs/studio/agents/poses.md'), 'utf8').replaceAll('\r\n', '\n'))[1]), 'the example of the tool is the first text of the page')
+    const hand = await agent.get('give_motion', { ...up, try: true }), given = await change('give_motion', up)
+    assert.deepEqual([hand.saved, hand.changes, hand.clip, 'open' in hand], [false, given.changes, given.clip, false])
+    assert.match(given.clip, /^own-[0-9a-f]{8}$/)
+    assert.deepEqual([...new URL(given.open).searchParams], [['project', P], ['item', 'figure'], ['clip', given.clip]])
+    assert.deepEqual((await clipsOf('figure')).map((c) => [c.name, c.label, c.group, c.fps]), [[given.clip, 'Hand up', 'In this project', 60]])
+    assert.deepEqual((await settings()).motions, [{ item: 'figure', id: given.clip, name: 'Hand up', kind: 'text' }])
+    assert.deepEqual((await settings({ motion: given.clip })).motion, { id: given.clip, name: 'Hand up', text: up.text })
+    assert.deepEqual((await settings({ motion: 'wave-1' })).motion.text.keys?.length > 2, true, 'one of the library is told too')
+    assert.match((await agent.call('read_settings', { motion: 'none' })).refused, /There is no such motion\./)
+    const better = { pose: { ...up.text.pose, head: [6, 4, 8] } }, corrected = await change('give_motion', { item: 'figure', motion: given.clip, text: better })
+    assert.deepEqual([corrected.clip, corrected.changes[0].how, (await settings({ motion: given.clip })).motion.text], [given.clip, 'changed', better])
+    const again = await agent.get('give_motion', { item: 'figure', motion: given.clip, text: better })
+    assert.deepEqual([again.saved, again.clip], [false, given.clip], 'the same once more')
+    // A character of the user's own, a saved VRM: it is given, and nothing of it can be looked at.
+    writeFileSync(join(inbox.folder, 'girl.vrm'), made4['without a hand'].bytes)
+    const girl = (await change('add_model', { file: 'girl.vrm', name: 'Girl', author: 'A. Maker', source: 'made here', licence: 'CC0' })).changes[0].id
+    const hers = await change('give_motion', { item: girl, motion: given.clip })
+    assert.match(hers.says, /^The user keeps this character to themself/)
+    assert.deepEqual([hers.clip, new URL(hers.open).searchParams.get('item')], [given.clip, girl])
+    assert.deepEqual((await settings()).motions, [{ item: 'figure', id: given.clip, name: 'Hand up', kind: 'text' }, { item: girl, id: given.clip, kind: 'text' }])
+    assert.match((await agent.call('give_motion', { item: it, motion: given.clip })).refused, /This item takes no motions\./)
+    const taken = await change('give_motion', { item: girl, motion: given.clip, remove: true })
+    assert.deepEqual([taken.changes[0].how, (await settings()).motions.length], ['removed', 1])
+    await change('undo_changes', { revision: taken.revision })
+    assert.equal((await settings()).motions.length, 2)
+    await change('undo_changes', { revision: hers.revision })
+    await change('undo_changes', { revision: corrected.revision })
+    assert.deepEqual((await settings({ motion: given.clip })).motion.text, up.text)
+    await change('undo_changes', { revision: given.revision })
+    assert.deepEqual([(await settings()).motions, await clipsOf('figure')], [[], []])
+    // A set of moves: one call and one undo for all of them.
+    const [{ id: SET, moves }] = sets, set = await change('give_motion', { item: 'figure', set: SET })
+    assert.deepEqual([set.clip, set.changes.length, (await clipsOf('figure')).map((c) => c.name)], [SET, 1, [SET, ...moves]])
+    assert.deepEqual([(await agent.get('give_motion', { item: 'figure', set: SET })).saved, (await settings()).motions], [false, [{ item: 'figure', id: SET, name: 'One-handed sword', kind: 'set' }]])
+    assert.match((await agent.call('give_motion', { item: 'figure', set: moves[0] })).refused, /There is no such set of moves\./)
+    await change('undo_changes', { revision: set.revision })
+    assert.deepEqual(await clipsOf('figure'), [])
+    // A file of another program is made into a motion for the call, and the inbox stays as the user left it.
+    cpSync(join(repo, 'tests/fixtures/motion-files/walk.fbx'), join(inbox.folder, 'walk.fbx'))
+    const files = readdirSync(inbox.folder).sort(), rights = { author: 'not stated', source: 'made here', licence: 'not stated' }
+    const triedFile = await agent.get('give_motion', { item: 'figure', motion: 'walk.fbx', rights, try: true }), walk = await change('give_motion', { item: 'figure', motion: 'walk.fbx', rights })
+    assert.deepEqual([walk.changes, walk.changes[0].name, readdirSync(inbox.folder).sort()], [triedFile.changes, 'walk', files])
+    assert.match(walk.clip, /^m_[0-9a-f]{10}$/)
+    assert.deepEqual((await clipsOf('figure')).map((c) => [c.name, c.label, c.frames > 30]), [[walk.clip, 'walk', true]])
+    assert.equal((await agent.get('give_motion', { item: 'figure', motion: 'walk.fbx', rights })).clip, walk.clip, 'the same file once more')
+    assert.match((await agent.call('give_motion', { item: 'figure', motion: 'walk.fbx:Run', rights })).refused, /^give_motion did nothing\. walk\.fbx has no clip "Run": "walk"\.$/)
+    assert.match((await agent.call('give_motion', { item: 'figure', motion: 'triangle.glb', rights })).refused, /triangle\.glb holds no motion for a character: its skeleton is not a person's/)
+    assert.match((await agent.call('give_motion', { item: 'figure', motion: 'none.fbx', rights })).refused, /There is no such file in the inbox/)
+    await change('undo_changes', { revision: walk.revision })
   }
   for (const file of ['../triangle.glb', '/etc/hosts', 'a/b.glb']) assert.ok((await agent.call('add_model', { file, name: 'X', author: 'x', source: 'x', licence: 'x' })).refused, 'taken from outside the inbox: ' + file)
 

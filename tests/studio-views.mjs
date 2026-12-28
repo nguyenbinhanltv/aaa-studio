@@ -282,8 +282,8 @@ try {
   await ev(() => window.__studio.ready)
   const again = await still()
   assert(again.every((x, i) => Math.abs(x - byKey[i]) < 0.004), `the link of a moved picture: ${again} for ${byKey}`)
-  // Nothing of the page is marked by Shift and the mouse, after a click on words.
-  await page.click('#studio [data-ui="clip-facts"]')
+  // Nothing of the page is marked by Shift and the mouse, after a click on words (below them stand buttons).
+  await page.click('#studio [data-ui="clip-facts"] > p')
   await drag(150, 40)
   assert.equal(await ev(() => getSelection().toString()), '', 'Shift and drag marks words of the page')
   assert.deepEqual(await ev(() => [...document.querySelectorAll('#studio [data-hook="status-hints"] span')].filter((e) => e.checkVisibility()).map((e) => e.textContent)), ['Kéo để xoay', 'Shift và kéo để dời', 'Cuộn để zoom'])

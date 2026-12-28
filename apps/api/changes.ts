@@ -8,21 +8,24 @@
 // all undo needs. Undoing puts back only what is still as the change left it: what somebody changed since stays.
 import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
-import { canonical, entriesOf, type Joinable } from '../../packages/project-api/join.ts'
+import { canonical, entriesFit, entriesOf, type Joinable } from '../../packages/project-api/join.ts'
 import { ensure, hash, id, nameOf, objectOf, type Store, type Tx } from './db.ts'
+import { inspect } from './catalog.ts'
 import type { Doc } from './editor.ts'
+import { clipsGiven, FIGURE, fromLibrary, Given, given, giving, inInbox, titleOf, writtenAs, VRMA, type Found, type Rows } from './giving.ts'
 import { finished, heldModel, modelHash } from './models.ts'
 import { PLACING, SETTINGS, SOUNDING, adjusting, placing, sounding, type Effect, type Placed, type PlacedSound, type Where } from './placing.ts'
 import { ShaderPreset, SkillPreset } from './presets.ts'
 import { STATE, shippedContents } from './registry.ts'
-import { rights } from './rights.ts'
+import { characterRights, gltfHead, rights, rightsOf } from './rights.ts'
+import { MOTION_LIMIT } from './shelving.ts'
 import { MODEL_LIMIT } from './uploads.ts'
 
 const short = z.string().trim().min(1).max(120)
 const file = z
   .string()
   .max(160)
-  .regex(/^[^\\/:*?"<>|\p{Cc}.][^\\/:*?"<>|\p{Cc}]*\.(glb|vrm)$/iu, 'The name of a .glb or .vrm file in the inbox, without a folder.')
+  .regex(inInbox('glb|vrm'), 'The name of a .glb or .vrm file in the inbox, without a folder.')
 const preset = short.describe('The name of the preset.')
 const { author, source, licence } = rights.shape
 
@@ -57,12 +60,13 @@ export const CHANGES = {
     effect: z.string().max(120).describe('The id of an effect with "colors".'),
     settings: SETTINGS.nullable().describe('What it has in this project, wherever it is shown: what you leave out stays, null is as made. null for all of it: the effect as made.'),
   }),
+  given: Given,
 } as const
 /** What is said of a model whose file comes to a hosted Studio by itself (deliveries.ts). */
 export const SENT = CHANGES.model.omit({ change: true, file: true })
 export type Sent = z.infer<typeof SENT>
-const one = z.discriminatedUnion('change', [CHANGES.level, CHANGES.name, CHANGES['skill-preset'], CHANGES['shader-preset'], CHANGES.note, CHANGES.model, CHANGES['placed-effect'], CHANGES['placed-sound'], CHANGES.effect])
-type Change = z.infer<typeof one>
+const one = z.discriminatedUnion('change', [CHANGES.level, CHANGES.name, CHANGES['skill-preset'], CHANGES['shader-preset'], CHANGES.note, CHANGES.model, CHANGES['placed-effect'], CHANGES['placed-sound'], CHANGES.effect, CHANGES.given])
+export type Change = z.infer<typeof one>
 
 const test = z.boolean().optional().describe('true: say what it would do, and save nothing.')
 /** An agent's own two calls. */
@@ -76,9 +80,8 @@ export const agentCommand = z.discriminatedUnion('action', [
 export type Work = z.infer<typeof agentCommand> | ({ action: 'change' } & z.infer<typeof changesInput>)
 
 /** What no tool changes, but a project that comes again does (delivery.ts): the name of an asset, whether an asset is in the
- *  project ("removed": it was taken out), the part of a tool as one value, a place of the motion check marked as meant, and a
- *  motion that a character was given. */
-const MORE = ['asset-name', 'asset', 'part', 'meant', 'given'] as const
+ *  project ("removed": it was taken out), the part of a tool as one value, and a place of the motion check marked as meant. */
+const MORE = ['asset-name', 'asset', 'part', 'meant'] as const
 /** One change as it is told and written down: what, of which thing, and from what to what where that is one value. */
 export const Told = z
   .strictObject({
@@ -217,7 +220,7 @@ function putEntries(doc: Doc, change: InMap, values: [string, unknown][]): Doc {
 type Sound = { id: string; name: string; level?: string }
 const sounds = (p: string): Sound[] => shippedContents(p)?.sounds ?? []
 const effects = (p: string): Effect[] => shippedContents(p)?.effects ?? []
-type Item = { id: string; name: string; clips?: { name: string; frames: number }[] }
+type Item = { id: string; name: string; private?: true; clips?: { name: string; frames: number }[] }
 const items = (p: string): Item[] => shippedContents(p)?.items ?? []
 /** Whether an item has a clip: one of the project's own by its list, a saved model or a finished character as it is said,
  *  for only the open Studio knows theirs. */
@@ -226,7 +229,24 @@ const whereIn = (t: Tx, p: string, doc: Doc): Where => async (item, clip) => {
   if (kind) return (kind === 'model' ? doc.models : await finished(t, p)).some((x) => x.id === id) ? {} : undefined
   const found = items(p).find((i) => i.id === item)
   if (!found?.clips?.length || clip === undefined) return found && {}
-  return found.clips.find((c) => c.name === clip)
+  // The clip of a motion it was given; how long a file is only the file says.
+  const rows = entries(doc, 'given')
+  return found.clips.find((c) => c.name === clip) ?? clipsGiven(rows, item, new Map()).find((c) => c.name === clip) ?? (given(rows).some((x) => x.item === item && x.id === clip && x.kind === 'file') ? {} : undefined)
+}
+/** Refuses an item that takes no motions: those that do are the grey figure, a character finished in the workshop, and a saved
+ *  model that is a VRM. */
+async function takesMotions(t: Tx, p: string, doc: Doc, item: string) {
+  ensure(await whereIn(t, p, doc)(item), 'UNKNOWN_ITEM')
+  const model = item.startsWith('model:') && doc.models.find((m) => 'model:' + m.id === item), { extensions = {} } = (model && (await gltfHead(t, p, await modelHash(t, p, model)))) || {}
+  ensure(item === FIGURE || item.startsWith('avatar:') || extensions.VRM || extensions.VRMC_vrm, 'NO_MOTIONS')
+}
+/** Whether the user keeps an item to themself: then no more is told of it than its name. */
+async function onlyHere(t: Tx, p: string, doc: Doc, item: string) {
+  const [, kind, id] = /^(model|avatar):(.+)$/.exec(item) ?? []
+  if (!kind) return !!items(p).find((i) => i.id === item)?.private
+  const model = doc.models.find((m) => m.id === id), character = kind === 'avatar' ? (await finished(t, p)).find((c) => c.id === id) : undefined
+  if (kind === 'model' ? !model : !character) return true
+  return (model && kind === 'model' ? await rightsOf(t, p, await inspect(t, p, model.id, model.rev)) : await characterRights(t, p, id, character!.used.hash)).scope === 'private'
 }
 const brief = (text: string) => (text.length > 200 ? text.slice(0, 199).replace(/[\ud800-\udbff]$/, '') + '…' : text)
 /** What differs of two texts: the words between what they begin and end with alike. */
@@ -284,8 +304,8 @@ function told(p: string, key: Key, was: any, now: any, models: Any['models'] = [
     }
     case 'given': {
       // Its key says whose it is and which, whatever stands under it; the item alone is how far the arms hang (motions.ts).
-      const [item, motion] = key.id.split(/ (.*)/s), { name } = (now ?? was ?? {}) as { name?: unknown }
-      return { ...say(motion && ((typeof name === 'string' && name) || motion), undefined, undefined), where: on(item) }
+      const [item, motion] = key.id.split(/ (.*)/s)
+      return { ...say(motion && titleOf({ id: motion, row: now ?? was ?? {} }), undefined, undefined), where: on(item) }
     }
     case 'effect':
       return say(effects(p).find((e) => e.id === key.id)?.name, undefined, undefined)
@@ -298,19 +318,19 @@ function told(p: string, key: Key, was: any, now: any, models: Any['models'] = [
 export const tell = (p: string, keys: Key[], a: Any, b: Any, characters?: Names) => keys.map((key) => told(p, key, read(a, key), read(b, key), b.models, characters))
 
 // ---- The inbox ------------------------------------------------------------------------------------------------------
-/** Where files for a project are put, for add_model to take one by its name: no tool takes a path. */
+/** Where files for a project are put, for add_model and give_motion to take one by its name: no tool takes a path. */
 export const inboxOf = (p: string) => nameOf(p, 'inbox')
 /** The files in it by their names; one in a folder of its own is not among them, nor is a link. */
 const lying = async (s: Tx, p: string) =>
   new Map((await s.files.list(inboxOf(p))).map((f) => [f.name.slice(inboxOf(p).length + 1), f] as const).filter(([name]) => !name.includes('/')))
 /** The files that changes ask for, by the name they are asked for by. */
 export async function inboxFiles(s: Store, p: string, changes: Change[]) {
-  const asked = new Set(changes.flatMap((c) => (c.change === 'model' ? [c.file] : [])))
+  const asked = new Map(changes.flatMap((c) => (c.change === 'model' ? [[c.file, MODEL_LIMIT]] : c.change === 'given' && !c.remove && c.motion && VRMA.test(c.motion) ? [[c.motion, MOTION_LIMIT]] : [])))
   const files = new Map<string, Buffer>()
   if (!asked.size) return files
   // A disk may write an accent in another way than whoever asks.
   const there = new Map([...(await lying(s, p))].map(([name, f]) => [name.normalize(), f]))
-  for (const name of asked) {
+  for (const [name, most] of asked) {
     const [, sent] = /^([0-9a-f]{64})\.(?:glb|vrm)$/.exec(name) ?? []
     if (sent && (await s.files.has(objectOf(p, sent)))) {
       files.set(name, await s.files.get(objectOf(p, sent)))
@@ -318,18 +338,22 @@ export async function inboxFiles(s: Store, p: string, changes: Change[]) {
     }
     const found = there.get(name.normalize())
     ensure(found, 'NOT_IN_INBOX')
-    ensure(found.bytes <= MODEL_LIMIT, 'BODY_LIMIT')
+    ensure(found.bytes <= most, 'BODY_LIMIT')
     files.set(name, await s.files.get(found.name))
   }
   return files
 }
+/** What add_model and give_motion take of what lies there. */
+const FILES = inInbox('glb|vrm|vrma|fbx|gltf')
 /** What lies there, and which of it the project has already. */
 async function inbox(s: Tx, p: string, doc: Doc) {
   const held = new Map<string, string>()
   for (const m of doc.models) held.set(await modelHash(s, p, m), m.id)
   const files: { name: string; bytes: number; tooLarge?: true; model?: string }[] = []
-  for (const [name, { name: at, bytes }] of [...(await lying(s, p))].filter(([name]) => file.safeParse(name).success).slice(0, 100)) {
-    if (bytes > MODEL_LIMIT) files.push({ name, bytes, tooLarge: true })
+  for (const [name, { name: at, bytes }] of [...(await lying(s, p))].filter(([name]) => name.length <= 160 && FILES.test(name)).slice(0, 100)) {
+    const isModel = file.safeParse(name).success
+    if (bytes > (isModel ? MODEL_LIMIT : MOTION_LIMIT)) files.push({ name, bytes, tooLarge: true })
+    else if (!isModel) files.push({ name, bytes })
     else {
       const model = held.size ? held.get(hash(await s.files.get(at))) : undefined
       files.push({ name, bytes, ...(model && { model }) })
@@ -352,10 +376,14 @@ export interface Desk extends Reads {
   /** Keeps a model's file, after checking that it is one: the entry for the document. With `test` it only checks. `nth`: which
    *  of the changes asks. */
   model(nth: number, bytes: Buffer, label: string, r: { author: string; source: string; licence: string }, replace: string | undefined, test: boolean): Promise<{ id: string; label: string; rev: number }>
+  /** What the change with this number names, a picture or a motion file, as it was found before (shelving.ts). */
+  found?(nth: number): Found | undefined
+  /** The motion that the change with this number gave; `seen`: the SHA-256 of the picture that its text was written after. */
+  gave?(nth: number, motion: string, seen?: string): void
 }
 
 /** Put one change on the document; what it touched. */
-async function apply(t: Tx, p: string, doc: Doc, c: Change, nth: number, files: Map<string, Buffer>, desk: Desk, test: boolean, head: number): Promise<{ doc: Doc; key: Key }> {
+async function apply(t: Tx, p: string, doc: Doc, c: Change, nth: number, files: Map<string, Buffer>, desk: Desk, test: boolean, head: number, by: string): Promise<{ doc: Doc; key: Key }> {
   const to = (id: string, value: unknown) => {
     const key = { change: c.change, id }
     return { doc: put(doc, key, value), key }
@@ -396,6 +424,14 @@ async function apply(t: Tx, p: string, doc: Doc, c: Change, nth: number, files: 
       const was = read(doc, { change: 'effect', id: c.effect }) as Parameters<typeof adjusting>[0]
       return to(c.effect, adjusting(was, c.settings, effects(p).find((e) => e.id === c.effect)))
     }
+    case 'given': {
+      if (!c.remove) await takesMotions(t, p, doc, c.item)
+      const { id, row } = giving(entries(doc, 'given'), c, desk.found?.(nth) ?? {}, by), done = to(`${c.item} ${id}`, row)
+      // A try is told so too: only a write looks at the whole document.
+      ensure(entriesFit(PART.given, done.doc.extensions[PART.given]), 'EXTENSION_LIMIT')
+      if (row) desk.gave?.(nth, id, (row.from as { seen?: string } | undefined)?.seen)
+      return done
+    }
     default: {
       const key = { change: c.change, id: c.name }
       ensure(c.value !== null || read(doc, key) !== undefined, 'UNKNOWN_PRESET')
@@ -431,7 +467,7 @@ export async function change(t: Tx, p: string, cmd: Exclude<Work, { action: 'age
   let left: Told[] | undefined
   if (cmd.action === 'change')
     for (const [nth, c] of cmd.changes.entries()) {
-      const done = await apply(t, p, doc, c, nth, files, desk, !!cmd.try, head)
+      const done = await apply(t, p, doc, c, nth, files, desk, !!cmd.try, head, by ?? 'agent')
       doc = done.doc
       keys.set(keyOf(done.key), done.key)
     }
@@ -460,9 +496,11 @@ export async function change(t: Tx, p: string, cmd: Exclude<Work, { action: 'age
     ensure(keys.size, left.length ? 'CHANGED_SINCE' : 'ALREADY_UNDONE')
     for (const m of doc.models) ensure(await heldModel(t, p, m), 'UNKNOWN_MODEL')
   }
+  // What the characters of the workshop are called stands in no document.
+  const characters: Names | undefined = [...keys.values()].some((k) => k.change === 'given' && k.id.startsWith('avatar:')) ? new Map((await finished(t, p)).map((c) => [c.id, { label: c.name }])) : undefined
   const changes = [...keys.values()].flatMap((key) => {
     const was = read(before, key), now = read(doc, key)
-    return isDeepStrictEqual(was, now) ? [] : [told(p, key, was, now, doc.models)]
+    return isDeepStrictEqual(was, now) ? [] : [told(p, key, was, now, doc.models, characters)]
   })
   const saved = !cmd.try && changes.length > 0
   const revision = saved ? await desk.write(doc, { action: cmd.action, changes, ...(by && { by }), ...(cmd.action === 'undo' && { undoes: cmd.revision }) }) : head
@@ -492,8 +530,16 @@ async function recent(s: Tx, p: string, desk: Reads) {
   return out
 }
 
-/** What can be changed, as it is now: for an agent, which may not read the document itself. `folder`: where the inbox is. */
-export async function settings(s: Tx, p: string, doc: Doc, revision: number, folder: string) {
+/** The motions the items were given, but for what every character has by itself. */
+async function motionsGiven(s: Tx, p: string, doc: Doc, rows: Rows) {
+  const all = given(rows).filter(({ id, kind }) => kind !== 'library' || !fromLibrary(id)?.base), kept = new Map<string, boolean>()
+  for (const { item } of all) if (!kept.has(item)) kept.set(item, await onlyHere(s, p, doc, item))
+  return all.map(({ item, id, kind, row }) => ({ item, id, ...(!kept.get(item) && { name: clean(titleOf({ id, row })) }), kind }))
+}
+/** What can be changed, as it is now: for an agent, which may not read the document itself. `folder`: where the inbox is.
+ *  `motion`: the one whose text is asked for. */
+export async function settings(s: Tx, p: string, doc: Doc, revision: number, folder: string, motion?: string) {
+  const rows = entries(doc, 'given'), asked = motion === undefined ? undefined : writtenAs(rows, motion)
   return {
     project: p,
     revision,
@@ -505,6 +551,8 @@ export async function settings(s: Tx, p: string, doc: Doc, revision: number, fol
     placedEffects: entries(doc, 'placed-effect'),
     placedSounds: entries(doc, 'placed-sound'),
     effects: entries(doc, 'effect'),
+    motions: await motionsGiven(s, p, doc, rows),
+    ...(asked && { motion: { id: asked.id, ...(!(asked.item && (await onlyHere(s, p, doc, asked.item))) && { name: asked.name }), text: asked.text } }),
     inbox: { folder, files: await inbox(s, p, doc) },
   }
 }

@@ -6,12 +6,13 @@ A part of [the API](../http-api.md), which says where the keys are and how to ca
 
 ## changes.read
 
-What an agent can change in the project, as it is now, whether the user lets agents change it, and the files in its inbox. The saved models are in the contents, the notes at studio-notes.
+What an agent can change in the project, as it is now, whether the user lets agents change it, and the files in its inbox. With "motion" also how one motion is written. The saved models are in the contents, the notes at studio-notes.
 
 - `GET /studio-api/v1/projects/{project}/settings`, with the key `owner` or `read`
 - On a hosted Studio: `GET /api/v1/projects/{project}/settings`
 - An agent: look
-- Get `{ project: string, revision: integer, agents: "look" | "edit", note: string, levels: { <string>: number }, skillPresets: { <string>: SkillPreset | any }, shaderPresets: { <string>: ShaderPreset | any }, placedEffects: { <string>: PlacedEffect | any }, placedSounds: { <string>: PlacedSound | any }, effects: { <string>: EffectSettings | any }, inbox: { folder: string, files: { name: string, bytes: integer, tooLarge?: true, model?: id }[] } }`
+- Query `motion` (may be left out): The id of a motion of the library, or of a text of this project. `string`
+- Get `{ project: string, revision: integer, agents: "look" | "edit", note: string, levels: { <string>: number }, skillPresets: { <string>: SkillPreset | any }, shaderPresets: { <string>: ShaderPreset | any }, placedEffects: { <string>: PlacedEffect | any }, placedSounds: { <string>: PlacedSound | any }, effects: { <string>: EffectSettings | any }, motions: ({ item: string, id: string, name?: string, kind: "library" | "set" | "file" | "text" })[], motion?: { id: string, name?: string, text: any }, inbox: { folder: string, files: { name: string, bytes: integer, tooLarge?: true, model?: id }[] } }`
   - `agents`: "edit": the user lets agents change this project.
   - `note`: The project's note.
   - `levels`: The sounds that are not as made, by their "level".
@@ -20,13 +21,17 @@ What an agent can change in the project, as it is now, whether the user lets age
   - `placedEffects`: The effects placed on items, by their ids.
   - `placedSounds`: The sounds placed on clips, by their ids.
   - `effects`: The effects that have colours or numbers of their own here, by their ids.
-  - `inbox.folder`: Where a model is put for the change "model".
-  - `inbox.files[].tooLarge`: Above 90 MB.
+  - `motions`: The motions given to characters, beside those that every character has; the moves of a set come with it and are not named. The clip is called as the id.
+  - `motions[].name`: Left out for an item the user keeps to themself.
+  - `motion`: The one that was asked for.
+  - `motion.text`: As the change "given" takes it: what a pose leaves out is as in standing.
+  - `inbox.folder`: Where a model is put for the change "model", and a .vrma for "given".
+  - `inbox.files[].tooLarge`: A model above 90 MB, or a motion file above 64 MiB.
   - `inbox.files[].model`: The saved model that has this very file.
-- Refused with `NEWER_PART`, `BAD_EXTENSION`
+- Refused with `NEWER_PART`, `BAD_EXTENSION`, `UNKNOWN_MOTION`
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/settings
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/settings?motion=own-0a1b2c3d
 Authorization: Bearer <read.key>
 ```
 
@@ -42,23 +47,25 @@ Authorization: Bearer <read.key>
   "placedEffects": {"5f0c2a71":{"effect":"fireball","item":"keeper","clip":"HBR_H1","frame":20,"offset":[0,0,0],"scale":0.5}},
   "placedSounds": {"91b3e0d4":{"sound":"slot:clang","item":"keeper","clip":"HBR_H1","frame":24,"level":1}},
   "effects": {"eteru-heavy-slash":{"rate":0.5}},
+  "motions": [{"item":"figure","id":"own-0a1b2c3d","name":"A nod","kind":"text"}],
+  "motion": {"id":"own-0a1b2c3d","name":"A nod","text":{"pose":{"head":[14,0,0]}}},
   "inbox": {"folder":"<AAA_HOME>/projects/harbour/inbox","files":[{"name":"crate.glb","bytes":48213}]}
 }
 ```
 
 ## changes.make
 
-Changes single things of the project, as one new revision of the working document. They are put on the newest document, so what the user saved in the meantime stays. All of them are made, or none. A model from the inbox is always private: only the user marks it "redistributable".
+Changes single things of the project, as one new revision of the working document. They are put on the newest document, so what the user saved in the meantime stays. All of them are made, or none. A model from the inbox is always private: only the user marks it "redistributable". So is a motion file, which goes on the project's shelf of motions.
 
 - `POST /studio-api/v1/projects/{project}/changes`, with the key `agent`
 - On a hosted Studio: `POST /api/v1/projects/{project}/changes`
 - An agent: edit
 - Header `X-Studio-By` (may be left out): who writes, percent-encoded, at most 80 characters; "agent" when left out
-- Send `{ changes: ({ change: "level", sound: string, level: number | null } | { change: "name", model: id, name: string } | { change: "skill-preset", name: string, value: SkillPreset | null } | { change: "shader-preset", name: string, value: ShaderPreset | null } | { change: "note", text: string, passage?: string } | { change: "model", file: string, name: string, author: string, source: string, licence: string, replace?: id } | { change: "placed-effect", placed?: string, remove?: true, effect?: string, item?: string, clip?: string | null, frame?: integer, anchor?: "socket" | "pos" | "clip" | null, bone?: string | null, offset?: [number, number, number], scale?: number } | { change: "placed-sound", sound?: string, item?: string, clip?: string, frame?: integer, level?: number, variant?: integer, placed?: string, remove?: true } | { change: "effect", effect: string, settings: { colors?: [string | null, string | null, string | null] | null, scale?: number | null, density?: number | null, turbulence?: number | null, rate?: number | null, seed?: integer | null } | null })[], try?: boolean }`
+- Send `{ changes: ({ change: "level", sound: string, level: number | null } | { change: "name", model: id, name: string } | { change: "skill-preset", name: string, value: SkillPreset | null } | { change: "shader-preset", name: string, value: ShaderPreset | null } | { change: "note", text: string, passage?: string } | { change: "model", file: string, name: string, author: string, source: string, licence: string, replace?: id } | { change: "placed-effect", placed?: string, remove?: true, effect?: string, item?: string, clip?: string | null, frame?: integer, anchor?: "socket" | "pos" | "clip" | null, bone?: string | null, offset?: [number, number, number], scale?: number } | { change: "placed-sound", sound?: string, item?: string, clip?: string, frame?: integer, level?: number, variant?: integer, placed?: string, remove?: true } | { change: "effect", effect: string, settings: { colors?: [string | null, string | null, string | null] | null, scale?: number | null, density?: number | null, turbulence?: number | null, rate?: number | null, seed?: integer | null } | null } | { change: "given", item: string, motion?: string, set?: string, text?: { pose?: MotionPose, sway?: number, sword?: "left" | "right", keys?: { t: number, pose: MotionPose, hit?: true }[], loop?: true, goes?: [number, number], gait?: MotionGait, stand?: { pose: MotionPose, sway?: number }, start?: MotionGait, stop?: MotionGait, turn?: number }, name?: string, reference?: string, rights?: { author: string, source: string, licence: string }, remove?: true })[], try?: boolean }`
   - `changes`: Made together, in this order, or not at all.
   - `try`: true: say what it would do, and save nothing.
 - Get `Changed`
-- Refused with `AGENTS_LOOK_ONLY`, `KEY_CONFLICT`, `NEWER_PART`, `NO_SUCH_PASSAGE`, `BAD_EXTENSION`, `EXTERNAL_URI`, `INVALID_GLB`, `NO_SUCH_FRAME`, `NOT_IN_INBOX`, `NOT_PLACED`, `TOO_MANY_PLACED`, `UNKNOWN_EFFECT`, `UNKNOWN_ITEM`, `UNKNOWN_MODEL`, `UNKNOWN_PRESET`, `UNKNOWN_SOUND`
+- Refused with `AGENTS_LOOK_ONLY`, `HAS_BY_ITSELF`, `KEY_CONFLICT`, `NEWER_PART`, `NO_SUCH_PASSAGE`, `EXTENSION_LIMIT`, `BAD_EXTENSION`, `EXTERNAL_URI`, `INVALID_GLB`, `NO_MOTIONS`, `NO_SUCH_FRAME`, `NOT_A_MOTION`, `NOT_GIVEN`, `NOT_IN_INBOX`, `NOT_PLACED`, `TOO_MANY_PLACED`, `UNKNOWN_EFFECT`, `UNKNOWN_ITEM`, `UNKNOWN_MODEL`, `UNKNOWN_MOTION`, `UNKNOWN_PICTURE`, `UNKNOWN_PRESET`, `UNKNOWN_SET`, `UNKNOWN_SOUND`
 
 ```http
 POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/changes
@@ -214,7 +221,7 @@ Content-Type: application/json
 
 ## Shapes
 
-- **Change**: One thing that was changed. `{ change: "level" | "name" | "skill-preset" | "shader-preset" | "note" | "model" | "placed-effect" | "placed-sound" | "effect" | "asset-name" | "asset" | "part" | "meant" | "given", id: string, name?: string, where?: { effect?: string, sound?: string, item: string, itemName?: string, clip?: string, frame?: integer }, how: "added" | "changed" | "removed", from?: string | number, to?: string | number }`
+- **Change**: One thing that was changed. `{ change: "level" | "name" | "skill-preset" | "shader-preset" | "note" | "model" | "placed-effect" | "placed-sound" | "effect" | "given" | "asset-name" | "asset" | "part" | "meant", id: string, name?: string, where?: { effect?: string, sound?: string, item: string, itemName?: string, clip?: string, frame?: integer }, how: "added" | "changed" | "removed", from?: string | number, to?: string | number }`
   - `id`: The sound's level, the model, the name of the preset, the id of the placed effect or sound, of the mark, or the effect; a motion given, as "`<item>` `<motion>`", or the item alone for how far its arms hang from the body; the asset; the part of a tool; "note" for the project's note.
   - `where`: Of a placed effect or sound: its id in the library, the item it is on, its clip, and the frame it begins at. Of a mark: the item, the clip and the worst frame. Of a motion given: the item.
   - `from`: What it was: a level, a name, a version, or the words of the note.
@@ -226,6 +233,10 @@ Content-Type: application/json
   - `unread[].model`: Its name.
 - **EffectSettings**: The colours and numbers an effect has in this project, where they differ from how it was made. `{ colors?: string[], scale?: number, density?: number, turbulence?: number, rate?: number, seed?: integer }`
   - `colors`: Its three colours.
+- **MotionArm**: Where a wrist is, seen from "from", and which way the elbow, the fingers and the palm point. `{ at: [number, number, number], from?: "floor" | "hips" | "chest" | "shoulder" | "head" | "leftKnee" | "rightKnee" | "otherHand", rest?: "head" | "trunk" | "leg" | "arm" | "hand" | "floor", elbow?: [number, number, number], fingers?: [number, number, number], palm?: [number, number, number], wrist?: { roll: number, bend: [number, number] }, curl?: number, shape?: "point" | "two" | "thumb" | "spread" | "grip", lift?: [number, number], behind?: true | "near" }`
+- **MotionGait**: A way of going: one cycle of two steps, which goes on and on. `{ frames: integer, speed: number, stance: number, front: number, wide: number, strike: number, off: number, lift: number, bob: number, low: number, mid: number, sway: number, yaw: number, list: number, lean: number, chest: number, twist: number, swing: number, run?: true, nod?: number, back?: true, hang?: true, surge?: number, aside?: "left" | "right", bent?: number, loose?: number, hands?: { roll: number, bend: [number, number] } }`
+- **MotionLeg**: Where a foot stands ("toe"), or where it is in the air ("ankle"). `{ toe?: [number, number], ankle?: [number, number, number], lies?: true, yaw?: number, pitch?: number, tip?: number, toes?: number, knee?: [number, number, number] }`
+- **MotionPose**: A pose: "L" and "R" are the arms, "l" and "r" the legs, metres and degrees. What is left out is as in standing. `{ hips?: [number, number, number], pelvis?: [number, number, number], chest?: [number, number, number], head?: [number, number, number], L?: MotionArm, R?: MotionArm, l?: MotionLeg, r?: MotionLeg, sits?: true, down?: true, wall?: true }`
 - **PlacedEffect**: An effect of the library on an item of the project. `{ effect: string, item: string, clip?: string, frame: integer, rated?: true, anchor?: "clip" | "pos" | "tip" | "hilt" | "socket", bone?: string, offset: number[], scale: number }`
   - `effect`: An id of "effects".
   - `item`: The item it stands on: an id of "items", "model:`<id>`" or "avatar:`<id>`".

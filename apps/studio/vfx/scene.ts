@@ -30,6 +30,8 @@ interface Live {
   at: Placement;
   anchor: Anchor;
   p: Placed;
+  /** Its best place is to be looked up again, once its clip plays. */
+  asks: boolean;
   /** When it was last on. */
   used: number;
   /** The tweak it was built with, as text. */
@@ -59,7 +61,11 @@ export interface SceneHost {
 }
 
 export function sceneEffects(o: SceneHost) {
-  const { stage } = o;
+  /** The clip that plays, where it is one of the item's own. */
+  let bar: Clip | null = null,
+    rate = 0;
+  // Once a clip has run out the character stands in the end of it, with what it has in its hand.
+  const stage: PlaceHost = { ...o.stage, clip: () => o.stage.clip?.() ?? (o.stage.now?.() ? null : bar) };
   const live = new Map<string, Live>();
   /** Those that did not load, and why: tried again when the placement changes. */
   const failed = new Map<string, string>();
@@ -72,9 +78,6 @@ export function sceneEffects(o: SceneHost) {
     /** Those that belong on the stage now. */
     wanted: string[] = [],
     building = "";
-  /** The clip that plays, where it is one of the item's own. */
-  let bar: Clip | null = null,
-    rate = 0;
   const places = new Map<Placement, On>();
   function onClip(p: Placement): On {
     const fps = o.fps();
@@ -110,7 +113,7 @@ export function sceneEffects(o: SceneHost) {
     const anchor = anchorOf(at, entry);
     const make = await loadEffect(entry);
     if (placements().get(id)?.effect !== at.effect) return;
-    const l: Live = { at, anchor, p: null!, used: turn, tweak: settings(entry)[1] },
+    const l: Live = { at, anchor, p: null!, asks: false, used: turn, tweak: settings(entry)[1] },
       follow = follower(entry, stage, anchor, () => onClip(l.at).spans);
     l.p = placeEffect(entry, make, stage, anchor, {
       follow,
@@ -151,6 +154,14 @@ export function sceneEffects(o: SceneHost) {
     live.delete(id);
   }
 
+  /** Look up the best place of those that ask for it: on its own clip, for another may have nothing in the hand. */
+  function lookUp() {
+    for (const l of live.values()) {
+      if (!l.asks || !plays(l.at)) continue;
+      l.asks = false;
+      Object.assign(l.anchor, anchorOf(l.at, l.p.entry));
+    }
+  }
   /** The placements are others: what is gone leaves, and the rest takes its new place and frame. */
   function follow() {
     changed = true;
@@ -162,10 +173,11 @@ export function sceneEffects(o: SceneHost) {
       if (!p || p.effect !== l.at.effect) drop(id);
       else if (p !== l.at) {
         l.at = p;
-        // The item's own best place is looked up again only when the choice went back to it.
-        Object.assign(l.anchor, p.item === item ? anchorOf(p, l.p.entry) : { offset: [...p.offset], scale: p.scale });
+        l.asks = p.item !== item || !p.anchor;
+        Object.assign(l.anchor, l.asks ? { offset: [...p.offset], scale: p.scale } : anchorOf(p, l.p.entry));
       }
     }
+    lookUp();
     tell();
   }
   /** An effect's own colours, size and so on are others (tweaks.ts). */
@@ -200,12 +212,13 @@ export function sceneEffects(o: SceneHost) {
         name = stage.now?.()?.name || (here === item ? clip : ""),
         shows = o.on(),
         other = here !== item || name !== clip,
-        its = stage.clip?.() ?? (other ? null : bar),
+        its = o.stage.clip?.() ?? (other ? null : bar),
         // Its row says something new.
         says = its !== bar;
       if (changed || other || says || shows !== on) {
         if (other || says) (bar = its), places.clear();
         [item, clip, on, changed] = [here, name, shows, false];
+        lookUp();
         turn++;
         // What the user may do next is built before he does it.
         const comes = (p: Placement) => plays(p) || (p.item === item && !!p.clip && !!bar?.open?.includes(p.clip));

@@ -90,7 +90,8 @@ export function effectPlayer(o: {
   }
 
   /** The clip on the bar, while it plays and is one of the subject's own, also one that is only tried; while the user plays a set, what
-   *  comes of that. Asked for in each picture, and to find out goes through the whole list: only when the bar has another. */
+   *  comes of that. Asked for in each picture, and to find out goes through the whole list: only when the bar has another, and
+   *  never for a borrowed one. */
   let ours: { clip: Clip; item: unknown } | null = null;
   function barClip(): Clip | null {
     const open = o.playback.open(),
@@ -99,7 +100,7 @@ export function effectPlayer(o: {
     if (open) return open;
     if (!clip || clip.name !== o.now().name) return null;
     if (ours?.clip === clip && ours.item === item) return clip;
-    const its = o.playback.clips().some((x) => x.name === clip.name) || (!o.playback.borrowed() && !!o.playback.hidden(clip.name));
+    const its = !o.playback.borrowed() && (o.playback.clips().some((x) => x.name === clip.name) || !!o.playback.hidden(clip.name));
     ours = its ? { clip, item } : null;
     return its ? clip : null;
   }

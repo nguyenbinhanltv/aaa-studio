@@ -10,7 +10,7 @@
 // arithmetic the rules read the skin by is what three.js draws, within 0.1 mm; a broken example of each rule fails that
 // rule, and what cannot be read fails too; a character is read alike when it was turned and moved, when its clothes took the
 // place of its skin, when they have few faces, when it has no toe bones, and when it holds something; what a text may say though
-// no entry says it yet is solved right, and one that nobody can solve says why; hands lie on the skin and the clothes they should
+// no entry says it yet is solved right, a foot that never comes down too, and one that nobody can solve says why; hands lie on the skin and the clothes they should
 // touch, and whoever sits, kneels or leans is on seat, floor or wall; each of the five bodies shows the faults its shoes and clothes were made for, when
 // a foot is held at its toe joint and the arms get no room; the numbers and the places of hands, feet, hips and head and
 // the tags are those kept beside the shelf, so a change of the solver that moves an approved motion shows; ids, names, rights and groups are as
@@ -223,6 +223,21 @@ for (const [why, texts] of Object.entries(WHY)) for (const is of texts) {
   let said = 'nothing'
   try { gate.motionOf(is, bodies.figure) } catch (error) { said = error.message }
   check(said.includes(why), `a text that cannot be solved says "${said}", not "${why}": ${JSON.stringify(is).slice(0, 90)}`)
+}
+
+// ---- a foot that never comes down, which no text of the shelves has
+{
+  const shifts = [-0.06, -0.03, 0], held = { ankle: [0.1, 0.16, -0.32], yaw: 8, pitch: 62 }, higher = { ankle: [0.1, 0.24, -0.34], yaw: 8, pitch: 70 }
+  const up = (sg, y, z) => ({ ankle: [sg * 0.1, y, z], pitch: 10 })
+  const UP = {
+    'one foot always up': keysOf([held, higher, held].map((l, t) => [t, { ...STAND, hips: shifts, l }])),
+    'both feet always up, on a seat': keysOf([[0, { ...SEAT, l: up(1, 0.25, 0.3), r: up(-1, 0.25, 0.3) }], [1.2, { ...SEAT, l: up(1, 0.32, 0.32), r: up(-1, 0.25, 0.3) }]]),
+  }
+  for (const [what, is] of Object.entries(UP)) for (const name of Object.keys(bodies)) {
+    try {
+      for (const v of textOn(name, is).verdicts) check(v.ok, `${what}, on ${name}: ${told(v)}`)
+    } catch (e) { check(false, `${what}, on ${name}: ${e.message}`) }
+  }
 }
 
 // ---- what the five bodies are for

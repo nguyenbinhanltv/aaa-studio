@@ -17,11 +17,15 @@ Whether an arm goes wrong anywhere in a character's clips. Use it when the user 
 
 - `also` names clips with the same frames: a chain of moves, or a piece cut from this clip. Repair the one in `clip`, and the others are right once they are built from it.
 - **A place is something to look at, not a verdict.** When the user says that one is meant, leave it, and ask them to tick **Meant** in its row (**Animation**, bottom panel, **Motion**): the mark is theirs to set. The tool then leaves the place out and says only how many there are (`meant`), until it gets worse.
-- Made after a video the user keeps with the clip? Compare the two as well: [beside the reference video](pictures.md#beside-the-users-reference-video).
-- **An empty list says nothing about** cloth, hair, the blade, the feet, or a fault of another kind. Look at the clip all the same: [which picture shows it](sides.md). What no picture showed is "not seen", not right.
+- Made after a video or a picture of the user's? Compare the two as well: [beside the reference video](pictures.md#beside-the-users-reference-video).
+- **An empty list says nothing about** cloth, hair, the blade, the feet (but see [below](#a-motion-written-as-text)), or a fault of another kind. Look at the clip all the same: [which picture shows it](sides.md). What no picture showed is "not seen", not right.
 - **It reads the clips of the Studio that runs** (`STUDIO`), and those of this checkout when none does. When you changed a clip in another worktree, let the Studio of that one run and name its address, or you check the old clip.
 - It needs a character whose arm bones the Studio knows: one from the Character workshop, a VRM, or a file with the bone names of one of these, of VRoid or of Mixamo. For another it says so.
 - Of a private model, or one the project does not list, nothing is told. The user checks it themself: **Animation**, bottom panel, **Motion**, **Check for faults**.
+
+## A motion written as text
+
+Those of [`give_motion`](poses.md) (`own-…`), and of the library what you name in `clips`, are read by the library's rules too, on this body. A set of moves is named by its own id: each of its moves is read, and `move` says which one breaks a rule. `ruled` names those that were read. `rules` lists what is wrong, the worst first (`says`, `much` against `limit`, `frame`, `side`): a foot that slides, hangs or sinks, a body off its seat, a hand off what it rests on or in the clothes, a leg in the other, a jerk, an end that misses its beginning, a blade in the body or under the floor. Look there, for a foot with `camera: "feet"`, and correct the text. `unread`: nobody could look. `unruled`: there was no time, so name them alone. **No rule sees** a hand that stops short, or a pose that is not the one meant.
 
 ## Without the tools
 
