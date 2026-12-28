@@ -290,17 +290,17 @@
   "hands-back-1": {
     "frames": 432,
     "gate": {
-      "figure": {"planted": 0.05, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -8.95, "touch": 0, "seat": 0, "wrist": -28.1, "behind": 0, "even": 0.02, "drape": -20, "card": -57.27},
-      "stiff": {"planted": 0.02, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -4.88, "touch": 0, "seat": 0, "wrist": -28.23, "behind": 0, "even": 0.03, "drape": -20, "card": -62.27},
-      "robe": {"planted": 0.25, "floor": 0.01, "loop": 0, "arms": 0, "clothes": -20, "legs": -9.39, "touch": 0, "seat": 0, "wrist": -28.8, "behind": 0, "even": 0.04, "drape": -0.03, "card": -59.84},
-      "small": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -0.68, "touch": 0.23, "seat": 0, "wrist": -7.59, "behind": 0, "even": 0.02, "drape": -20, "card": -15.95},
-      "coat": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -8.2, "touch": 0, "seat": 0, "wrist": -24.69, "behind": 0, "even": 0.02, "drape": -20, "card": -64.76}
+      "figure": {"planted": 0.05, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -8.95, "touch": 0, "seat": 0, "wrist": -27.2, "behind": 0, "even": 0.02, "drape": -20, "card": -57.41},
+      "stiff": {"planted": 0.02, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -4.88, "touch": 0, "seat": 0, "wrist": -27.28, "behind": 0, "even": 0.03, "drape": -20, "card": -62.44},
+      "robe": {"planted": 0.25, "floor": 0.01, "loop": 0, "arms": 0, "clothes": -20, "legs": -9.39, "touch": 0, "seat": 0, "wrist": -27.83, "behind": 0, "even": 0.04, "drape": -0.03, "card": -60.04},
+      "small": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -0.68, "touch": 0.23, "seat": 0, "wrist": -5.5, "behind": 0, "even": 0.02, "drape": -20, "card": -16.11},
+      "coat": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -8.2, "touch": 0, "seat": 0, "wrist": -23.91, "behind": 0, "even": 0.02, "drape": -20, "card": -65.01}
     },
     "places": {
       "hips": [[12,892,2],[-20,894,10],[-16,892,-14],[20,889,5]],
       "head": [[30,1396,-24],[-40,1398,-12],[-33,1396,-42],[45,1392,-28]],
-      "leftHand": [[71,983,-171],[29,988,-166],[37,988,-187],[83,979,-167]],
-      "rightHand": [[-52,951,-117],[-95,957,-113],[-87,957,-134],[-40,948,-114]],
+      "leftHand": [[71,983,-181],[28,988,-176],[37,988,-197],[83,979,-177]],
+      "rightHand": [[-52,952,-128],[-95,957,-124],[-86,957,-144],[-40,947,-124]],
       "leftFoot": [[89,75,23],[89,75,23],[89,75,23],[89,75,23]],
       "rightFoot": [[-85,75,3],[-85,75,3],[-85,75,3],[-85,75,3]]
     }

@@ -16,7 +16,7 @@
       "bow-1": {"at": [0,2], "wide": 2, "frames": 147, "of": "cfe22cba"},
       "guard-1": {"at": [2,2], "wide": 2, "frames": 288, "of": "641ceb1a"},
       "weary-1": {"at": [4,2], "wide": 2, "frames": 432, "of": "04c25230"},
-      "hands-back-1": {"at": [6,2], "wide": 2, "frames": 432, "of": "0fbedd82"},
+      "hands-back-1": {"at": [6,2], "wide": 2, "frames": 432, "of": "7a258e9b"},
       "look-about-1": {"at": [8,2], "wide": 2, "frames": 408, "of": "dbdbb978"},
       "side-left-1": {"at": [0,3], "wide": 2, "frames": 54, "aside": 0.44, "of": "f87b0215"},
       "side-right-1": {"at": [2,3], "wide": 2, "frames": 54, "aside": -0.44, "of": "fdff3af2"},
