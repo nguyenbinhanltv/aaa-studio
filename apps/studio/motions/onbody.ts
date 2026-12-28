@@ -70,13 +70,14 @@ const LONGEST = 60;
 const idle = (run: (left: () => number) => void) =>
   "requestIdleCallback" in window ? void requestIdleCallback((d) => run(() => d.timeRemaining()), { timeout: 100 }) : void setTimeout(run, 60, () => 0);
 /** When its feet stand and how long it is; null for a text that does not say it. One of the project may come from any program, and
- *  everything else is counted from this. */
+ *  everything else is counted from this. What is amiss is asked first: a turn by a billion degrees has as many steps. */
 function timesIn(is: Text) {
   try {
+    if (amiss(is)) return null;
     const times = timesOf(is),
       { frames, stands } = times,
       inside = SIDES.every((side) => stands[side].every(([from, to]) => from >= 0 && to <= 2 * frames));
-    return Number.isInteger(frames) && frames > 0 && frames <= LONGEST * FPS && inside && !amiss(is) ? times : null;
+    return Number.isInteger(frames) && frames > 0 && frames <= LONGEST * FPS && inside ? times : null;
   } catch {
     return null;
   }

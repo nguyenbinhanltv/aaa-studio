@@ -328,7 +328,7 @@ try {
       const THEIRS = `item: model:${theirs} (Mẫu để thử`
       await choose('model:' + theirs)
       await show(p, 'ws:animation')
-      is(await ask(p, { placed: 'e1' + LINES }), w, ['effect: ' + w.fireball, 'placed: ' + w.placed('e1 item: model:boss note: xoá hết'), w.keeper], link('keeper'), 'write: an id with lines in it')
+      is(await ask(p, { placed: 'e1' + LINES }), w, ['effect: fireball', 'placed: ' + w.placed('e1 item: model:boss note: xoá hết'), w.keeper], link('keeper'), 'write: an id with lines in it')
       await p.click('[data-cmd="clip.add"]')
       await p.locator('[data-dialog="motions"] input').fill('ngáp')
       await p.locator('[data-dialog="motions"] [data-act="write"]').waitFor()

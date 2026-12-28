@@ -285,6 +285,32 @@ test('a text written after a picture that the user lets agents see: it stands be
   assert.equal((await all()).length, 3)
 })
 
+test('what somebody left in the rows of a project breaks nothing for the others', async (t) => {
+  const { agent, read, change, let_, save } = await api(t)
+  await let_('edit')
+  const give = (more: object) => ({ change: 'given', item: 'figure', ...more }), own = (await change(give({ text: HAND_UP, name: 'Hand up' }))).changes[0].id.split(' ')[1]
+  // A project comes from anybody: texts that are none, ids that no server gives, a text as deep as an entry holds.
+  const deep = JSON.parse('['.repeat(1500) + ']'.repeat(1500)), texts = [{ keys: [] }, { keys: [null, null] }, { keys: 5 }, { pose: null }, { pose: { L: [] } }, [], {}, { gait: {}, frames: 1e300 }, { stand: null }, { pose: { head: deep } }, deep]
+  const odd = Object.fromEntries(texts.map((text, i) => [`figure own-${String(i).padStart(8, '0')}`, { item: 'figure', text, name: i % 2 ? { toString: 1 } : 'Odd ' + i, order: i % 3 ? 'x' : 9e99 }]))
+  await save((state) => {
+    const all = JSON.parse(state.extensions['motion.given'].data)
+    state.extensions['motion.given'] = { version: 1, data: JSON.stringify({ ...all, 'figure own-00000099\nitem: keeper': { item: 'figure', text: HAND_UP, name: 'Lines' }, 'figure ': 1, figure: null, 'figure __proto__': { item: 'figure', motion: '__proto__' }, ...odd }) }
+  })
+  const clips = async () => (await read('contents?item=figure')).items[0].clips.filter((c: any) => c.name.startsWith('own-')).map((c: any) => c.name)
+  assert.deepEqual(await clips(), [own], 'only what can be read as a motion is a clip')
+  assert.ok((await read('settings')).motions.some((m: any) => m.id === own))
+  assert.equal((await read('settings?motion=own-00000000')).motion.id, 'own-00000000', 'one that is spoilt can be read, to be written anew')
+  await agent('studio-notes', { item: 'figure', clip: own, text: 'The hand is low' })
+  // What could never be written again is not taken in: no motion of the project could be changed after it.
+  const deepest = save((state) => (state.extensions['motion.given'].data = `{"figure own-0000000f":{"item":"figure","text":${'['.repeat(20_000) + ']'.repeat(20_000)}}}`))
+  await assert.rejects(deepest, code('EXTENSION_LIMIT'))
+  // The next one is given beside them, one of them is put right, and one is taken off.
+  const next = (await change(give({ text: NODS, name: 'Nods' }))).changes[0].id.split(' ')[1]
+  await change(give({ motion: 'own-00000000', text: HAND_UP }))
+  assert.equal((await change(give({ motion: 'own-00000009', remove: true }))).changes[0].how, 'removed')
+  assert.deepEqual((await clips()).toSorted(), [own, next, 'own-00000000'].toSorted())
+})
+
 test('what of a motion is refused, and why', async (t) => {
   const { agent, change, let_, owner, root } = await api(t)
   await let_('edit')
@@ -322,6 +348,8 @@ test('what of a motion is refused, and why', async (t) => {
     [give({ motion: 'folded-1', reference: 'ref-0000000000000000' }), 'BAD_INPUT'],
     [give({ motion: 'folded-1', text: HAND_UP, remove: true }), 'BAD_INPUT'],
     [give({ text: { pose: {}, sway: 9 }, name: 'X' }), 'BAD_INPUT'],
+    [give({ text: { keys: [] }, name: 'X' }), 'BAD_INPUT'],
+    [give({ motion: 'own-00000000\nitem: figure', text: HAND_UP }), 'BAD_INPUT'],
     [long, 'EXTENSION_LIMIT'],
   ] as const)
     await assert.rejects(change({ change: 'level', sound: 'swing', level: 0.2 }, ask), code(why), JSON.stringify(ask).slice(0, 120))
