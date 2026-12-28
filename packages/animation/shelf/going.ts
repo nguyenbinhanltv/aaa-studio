@@ -12,7 +12,7 @@ const RIGHT: Gait = { ...LEFT, aside: "right" };
 /** Knees and back bent, the hands ready before the body. */
 const CROUCHED: Gait = {
   frames: 70, speed: 0.9, stance: 0.63, front: 0.3, wide: 0.11, strike: -8, off: 46, lift: 0.055,
-  bob: 0.012, low: -0.175, mid: 0.06, sway: 0.022, yaw: 8, list: 2, lean: 17, chest: 17, twist: 12, swing: 0.7, bent: 1.4, hands: { roll: 30, bend: [-6, 0] },
+  bob: 0.012, low: -0.175, mid: 0.06, sway: 0.022, yaw: 8, list: 2, lean: 17, chest: 17, twist: 14, swing: 1.05, bent: 1.2, loose: 10, hands: { roll: 22, bend: [-4, 0] },
 };
 /** The toes come down first and feel for the floor. */
 const SNEAKS: Gait = {
