@@ -144,7 +144,9 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   };
   const keepL = line(t("Keep with this clip"), "ref.keep", { hook: "ref-keep" }),
     agentL = line(t("Agents may see it"), "ref.agents", { hook: "ref-agents" });
-  const keepBox = h("div", { hidden: !references.can(), data: { hook: "ref-kept" } }, keepL.root, agentL.root);
+  // After a picture an agent writes the pose, once it may see it.
+  const askB = button({ variant: "outline", size: "sm", cmd: "agent.ask", attrs: { class: "mt-3 w-auto" } }, t("Ask an agent to write this pose"));
+  const keepBox = h("div", { hidden: !references.can(), data: { hook: "ref-kept" } }, keepL.root, agentL.root, askB);
 
   /** Typed keys stay with a field of the drawer, short of the fight's own listener. */
   const quiet = (e: Event) => e.stopPropagation();
@@ -643,6 +645,9 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     agentL.why.textContent = still()
       ? t("Off: an agent is told that there is a picture, and does not see it. On: the picture goes to the company that runs the agent’s model.")
       : t("Off: an agent is told that there is a video, and gets no picture of it. On: its pictures go to the company that runs the agent’s model.");
+    askB.hidden = !still();
+    offWhy(askB, mine ? !mine.agents && t("let agents see the picture first") : t("only one that is kept with a clip"));
+    if (mine) bind(askB, "agent.ask", { write: { picture: references.idOf(mine) } });
     said.textContent = failed ? t("Could not open {fileName}. Choose another file.", { fileName }) : fileName ? t("Opening {fileName}…", { fileName }) : t("Open the original video or a picture of the pose to compare it with the clip.");
     // The part that goes hands the keyboard's place to the one that comes.
     const had = (loaded ? empty : settings).contains(document.activeElement);

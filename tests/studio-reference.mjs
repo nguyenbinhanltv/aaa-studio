@@ -16,7 +16,8 @@
 //   axe      wcag 2.2 aa on the panel, in both themes: 0 serious or critical
 //   picture  drawn here: chosen, dropped on the stage and pasted, but not into a field, nor an address; beside, inside the stage
 //            also when it is tall, and over the figure by two marks; nothing of the match with the clip, whose commands say why;
-//            kept as a PNG, a JPEG and a WebP, there again after a reload, for agents only when switched on, with Undo; a line
+//            kept as a PNG, a JPEG and a WebP, there again after a reload, for agents only when switched on, with Undo, and only then
+//            may one be asked to write its pose; a line
 //            measured on it; another kind, a broken and a too large one told in words; opened over the clip's own it is not
 //            taken for that one, also dropped in Character before the page knows of the clip's own; what an agent's motion was
 //            written after comes with the motion, without a reload, once the user lets agents see it
@@ -634,8 +635,16 @@ try {
     same((await keptHere()).map(({ hash, ...r }) => r), [{ item, clip: 'Đi', type: 'png', name: 'dáng.png', offset: 0, fps: 30, agents: false }], 'picture: kept')
     same([await agents.getAttribute('aria-checked'), await marked(), await page.locator('[data-hook="clip-filmed"]').getAttribute('aria-label')], ['false', ['Đi'], 'có ảnh tham khảo'], 'picture: the clip is marked')
     assert.match(await pane.innerText(), /agent chỉ biết là có ảnh chứ không xem được/)
+    const pose = pane.locator('[data-cmd="agent.ask"]')
+    same([await pose.innerText(), await pose.isDisabled(), await pose.getAttribute('title')], ['Nhờ agent viết dáng này', true, 'cho agent xem ảnh trước đã'], 'picture: a pose of a picture no agent sees')
     await agents.click()
     await settled()
+    await page.waitForFunction(() => !document.querySelector('#studio [data-pane="reference"] [data-cmd="agent.ask"]').disabled)
+    await pose.click()
+    const asked = await page.locator('[data-dialog="ask"] [data-field="ask-text"]').inputValue()
+    assert.match(asked, /\nreference: ref-[0-9a-f]{10} \(ảnh “dáng\.png”\)\npage: docs\/studio\/agents\/poses\.md\n/, 'picture: the request')
+    await page.keyboard.press('Escape')
+    await page.locator('[data-dialog="ask"]').waitFor({ state: 'detached' })
     same((await keptHere()).map((r) => r.agents), [true], 'picture: for agents')
 
     // Over the figure: the crown and the heel, on the picture as it fills the stage.

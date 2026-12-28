@@ -5,7 +5,7 @@
 //   page    a card for every entry and as many as the groups say; two pictures, of at most 1.5 MB, asked for when the page opens and not
 //           before; at 1366 x 768 at least 12 cards whole, and a scroll of 120 frames has a median frame of at most 17.5 ms. Each tag finds its
 //           motions by its words in both languages, and each base motion is found by its name in both; words that a group does not hold lead
-//           to all of them; a reload keeps the group
+//           to all of them, words that nothing holds to a request for an agent, with the words in it; a reload keeps the group
 //   try     from Character to a kept pose in three presses, in a project where nobody stands: the grey figure does it. Nothing is
 //           written before Keep; Esc gives one back and brings the cards; in Animation it goes on. For the keeper, who takes no motion, the grey
 //           figure stands in, and Back returns to him and his clip
@@ -159,12 +159,17 @@ try {
     const people = GROUPS.base.find((g) => g.id === 'people').has, others = Object.entries(WORDS).find(([tag]) => !people.some((x) => TAGS[x].includes(tag)) && POSES.some((x) => TAGS[x].includes(tag)))
     await p.click('#studio [data-group="base:people"]')
     await seek(p, others[1].vi)
-    same([await count(p), await p.locator(PAGE + ' [data-hook="motions-none"] button').isVisible()], [0, true], 'nothing of "' + others[1].vi + '" in the group')
+    const offered = () => p.locator(PAGE + ' [data-hook="motions-none"] button:visible').evaluateAll((l) => l.map((b) => [b.dataset.cmd, b.textContent]))
+    same([await count(p), (await offered()).map(([cmd]) => cmd)], [0, ['motions.group']], 'nothing of "' + others[1].vi + '" in the group')
     await p.click(PAGE + ' [data-hook="motions-none"] [data-cmd="motions.group"]')
     assert.ok((await count(p)) > 0)
     same(await p.locator('#studio [data-group="all"]').getAttribute('aria-pressed'), 'true')
     await seek(p, 'không có gì như vậy')
-    same([await count(p), await p.locator(PAGE + ' [data-hook="motions-none"]').isVisible(), await p.locator(PAGE + ' [data-hook="motions-none"] button').isVisible()], [0, true, false])
+    same([await count(p), await offered()], [0, [['agent.ask', 'Nhờ agent viết']]], 'nothing anywhere')
+    await p.click(PAGE + ' [data-hook="motions-none"] [data-cmd="agent.ask"]')
+    same(await p.locator('[data-dialog="ask"] [data-field="ask-words"]').inputValue(), 'Viết động tác “không có gì như vậy” cho người mẫu xám, xem và soát lỗi.')
+    await p.keyboard.press('Escape')
+    await p.locator('[data-dialog="ask"]').waitFor({ state: 'detached' })
     await seek(p, '')
     await p.click('#studio [data-group="poses:low"]')
     await p.reload()

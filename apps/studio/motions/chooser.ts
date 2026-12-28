@@ -2,13 +2,14 @@
 // and the way to a file on this computer. A press plays the motion on the character (../mount/motions.ts); one the character has already plays
 // from its list. With `file` it lists the clips of the file that was just opened, and nothing else.
 import { t } from "../lang";
+import { shared } from "../project/shared";
 import { emptyState } from "../ui/bits";
 import { button } from "../ui/button";
 import { dialog } from "../ui/dialog";
 import { h } from "../ui/dom";
 import { noMatch, searchField } from "../ui/field";
 import { finds, written } from "../ui/find";
-import { commands } from "../ui/commands";
+import { commands, fire } from "../ui/commands";
 import { icon } from "../ui/icons";
 import { effect, signal } from "../ui/store";
 import { measure } from "../ui/table";
@@ -33,7 +34,9 @@ export function chooser(o: {
     shelf = signal<string | null>(null);
   const list = h("div", { class: "flex flex-col gap-0.5", data: { hook: "motions" } }),
     state = emptyState({ compact: true, hidden: true, hook: "motions-shelf", say: "" }),
-    none = noMatch({ hook: "motions-none", cmd: "clip.addClear", say: (text) => t("No motion matches “{text}”.", { text }) });
+    // The words go along into the request.
+    write = button({ variant: "outline", size: "sm", attrs: { data: { act: "write" } }, onClick: () => (d.close(), void fire("agent.ask", { write: { words: looking.peek() } })) }, t("Ask an agent to write it")),
+    none = noMatch({ hook: "motions-none", cmd: "clip.addClear", say: (text) => t("No motion matches “{text}”.", { text }), more: o.file || shared() ? undefined : write });
   const search = searchField({ label: t("Find a motion"), placeholder: t("By name or by what it does: sitting, one hand up…"), onInput: (s) => looking.set(s.trim()), results: () => [...list.querySelectorAll("button")] });
   const undo = [
     commands.add({
@@ -65,7 +68,7 @@ export function chooser(o: {
       none.show(looking(), all.length);
       const files = o.rows().some((r) => r.shelf === "project");
       state.hidden = !!o.file || !!looking() || (why === "" && files);
-      state.firstElementChild!.textContent = why === null ? t("Reading the project's motion files…") : why || t("This project has no motion file yet. One added in the Character workshop, at Test run, is here too.");
+      state.firstElementChild!.textContent = why === null ? t("Reading the project's motion files…") : why || t("This project has no motions of its own yet. Those you keep from a file are here, those added in the Character workshop, at Test run, and those an agent writes.");
     }),
   ];
   const heading = o.file ? t("Motions of {file}", { file: o.file }) : t("Add a motion", "clip");
