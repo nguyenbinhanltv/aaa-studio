@@ -3,7 +3,7 @@
 // the tests are all this one. It has no time of its own and knows no stage: whoever plays says how much time has gone. What happens
 // inside a step happens at its own time and not at the end of the step, so the same presses give the same fight at any frame rate.
 import * as T from "three";
-import { armsOver, counted, goingOver, HERE, momentOf, placed, placedFrame, postureAt, roundsTo, standing, staying, type Going, type Place, type Posture, type Rounds } from "./blend";
+import { armsOver, counted, goingOver, HERE, momentOf, placed, placedFrame, postureAt, roundsTo, standing, staying, type Place, type Posture, type Rounds, type Stays } from "./blend";
 import { carry, type Body, type Frame } from "./body";
 import type { Motion } from "./clip";
 import { ease, runs } from "./curve";
@@ -80,26 +80,28 @@ export interface Now {
   /** Its motion and the frame of that: there lies what was laid on it. */
   motion: string;
   frame: number;
+  /** A press begins its move at once. Otherwise it does when this may be left, if it comes after `counts`. */
+  open: boolean;
+  counts: number;
   /** All that is seen of motions now, the newest last. The weights come to 1. */
   seen: { motion: string; frame: number; weight: number }[];
   /** The number of the blow whose swing is on. */
   swing: number | null;
   /** Under the hips, and the way the character looks. */
   at: Place;
-  stands: Going["stays"];
+  stands: Record<Side, boolean>;
 }
 
-interface Path extends Place {
+/** A way over the floor from a second on, in parts, and so many metres a second fast. */
+interface Path {
   since: number;
-  /** The way it turns to, and metres a second. */
-  to: number;
   speed: number;
-  /** The parts of its turn: whoever turns as he goes turns round the foot that stands. */
-  bends: Bend[];
+  parts: Bend[];
 }
-/** From so many seconds on, where the body is at that place, it goes round that spot. */
+/** So many seconds after that somebody is at this place, and from then on turns by so many radians a second round that spot. */
 interface Bend extends Place {
   from: number;
+  turns: number;
   round: { x: number; z: number };
 }
 interface Layer {
@@ -115,30 +117,21 @@ interface Layer {
   /** The way that it goes, turned by that against its text. */
   aside: number;
   rounds: Rounds;
-  stays: Going["stays"];
+  stays: Stays;
 }
 type Input = { at: number } & ({ press: Press } | { release: "guard" } | { goes: Goes });
 
 const NOBODY: Rounds = { yaw: 0, feet: { left: 0, right: 0 }, elbows: { left: 0, right: 0 } },
-  NONE: Going["stays"] = { left: false, right: false };
+  NONE: Stays = { left: null, right: null };
 const wrapped = (angle: number) => angle - Math.round(angle / (2 * Math.PI)) * 2 * Math.PI;
 const ahead = (yaw: number) => ({ x: Math.sin(yaw), z: Math.cos(yaw) });
 /** Where somebody is after so many seconds. */
-function along({ x, z, yaw, to, speed, bends }: Path, seconds: number): Place {
-  const all = to - yaw,
-    turns = Math.min(seconds, Math.abs(all) / TURNS),
-    now = turns < seconds ? to : yaw + Math.sign(all) * TURNS * turns,
-    bend = bends.filter(({ from }) => from <= turns).pop();
-  if (bend) {
+function along({ speed, parts }: Path, seconds: number): Place {
+  const { x, z, yaw, from, turns, round } = parts.filter((part) => part.from <= seconds).pop() ?? parts[0],
+    [by, goes] = [turns * (seconds - from), speed * (seconds - from)],
     // The way that a foot is left behind on, and that turned round the foot.
-    const by = now - bend.yaw,
-      goes = speed * (turns - bend.from),
-      [far, wide] = [bend.x + goes * Math.sin(bend.yaw) - bend.round.x, bend.z + goes * Math.cos(bend.yaw) - bend.round.z];
-    x = bend.round.x + far * Math.cos(by) + wide * Math.sin(by);
-    z = bend.round.z + wide * Math.cos(by) - far * Math.sin(by);
-  }
-  const straight = speed * (bend ? seconds - turns : seconds);
-  return { x: x + straight * Math.sin(now), z: z + straight * Math.cos(now), yaw: now };
+    [far, wide] = [x + goes * Math.sin(yaw) - round.x, z + goes * Math.cos(yaw) - round.z];
+  return { x: round.x + far * Math.cos(by) + wide * Math.sin(by), z: round.z + wide * Math.cos(by) - far * Math.sin(by), yaw: yaw + by };
 }
 /** Which way a motion goes by itself, up to its blow or to where it is furthest from its beginning. Null: it stays about where it is. */
 function travels({ k }: Body, { frames, loop, hits }: Motion): { x: number; z: number } | null {
@@ -176,6 +169,9 @@ export class Player {
   private guards = false;
   /** The move may be left. */
   private open = true;
+  /** What may follow the last move, and until when: whoever walks on out of a cut can still go on with the next one. What is held can
+   *  be followed until its key is let go. */
+  private follows: { next?: Move["next"]; closes?: number } = {};
   private told: Step = { began: [], hits: [] };
   private readonly motions = new Map<string, Motion>();
   private readonly swings = new Map<Motion, Span[]>();
@@ -185,7 +181,7 @@ export class Player {
     private readonly motionOf: (id: string) => Motion,
     at: Place = HERE,
   ) {
-    this.layers = [{ does: "stance", move: null, id: set.stance, motion: this.motion(set.stance), from: 0, since: 0, fade: 0, path: { ...at, since: 0, to: at.yaw, speed: 0, bends: [] }, aside: 0, rounds: NOBODY, stays: NONE }];
+    this.layers = [{ does: "stance", move: null, id: set.stance, motion: this.motion(set.stance), from: 0, since: 0, fade: 0, path: { since: 0, speed: 0, parts: [{ ...at, from: 0, turns: 0, round: at }] }, aside: 0, rounds: NOBODY, stays: NONE }];
   }
 
   // ---- What it is told. `at`: when, in its own seconds; a time that is over counts as now.
@@ -195,8 +191,9 @@ export class Player {
   release(release: "guard", at = this.t) {
     this.input({ release, at });
   }
-  go(goes: Goes, at = this.t) {
-    this.input({ goes, at });
+  go({ x, z, run, to }: Goes, at = this.t) {
+    // A copy, since a page keeps its keys in one object. A stick that says nothing sensible says nothing.
+    this.input({ goes: { x: x || 0, z: z || 0, run, to: Number.isFinite(to) ? to : undefined }, at });
   }
   private input(input: Input) {
     input.at = Math.max(input.at, this.t);
@@ -209,6 +206,8 @@ export class Player {
   /** Lets time go on to that second, and says what happened after the one before. */
   stepTo(until: number): Step {
     this.told = { began: [], hits: [] };
+    // The first picture of a page has no time before it.
+    if (!Number.isFinite(until)) return this.told;
     for (;;) {
       const [input] = this.inputs,
         due = this.due();
@@ -252,9 +251,9 @@ export class Player {
     const { since, motion } = this.top;
     return since + (seconds !== undefined ? Math.round(seconds * FPS) : motion.loop ? 0 : motion.frames.length - 1) / FPS;
   }
-  /** From when it takes a press. */
-  private takesFrom() {
-    return this.when(this.move!.takes ?? this.move!.leaves);
+  /** From when a press counts. */
+  private get counts() {
+    return this.open ? this.t : this.when(this.move!.takes ?? this.move!.leaves);
   }
   /** When something happens by itself. */
   private due() {
@@ -262,8 +261,8 @@ export class Player {
   }
   /** The move that a press leads to now. */
   private leadsTo(press: Press) {
-    const { next, closes } = this.move ?? {};
-    return (this.t <= this.when(closes) + TINY && next?.[press]) || this.set.begins[press];
+    const { next, closes = Infinity } = this.follows;
+    return (this.t <= closes + TINY && next?.[press]) || this.set.begins[press];
   }
   /** Blows that land up to that moment, each once: after the last one, and at this one still. */
   private passes(until: number) {
@@ -295,33 +294,35 @@ export class Player {
     }
     if (!this.leadsTo(press)) return;
     // Nobody waits to be hit.
-    if (press === "hurt" || press === "win" || this.open) return this.begins(press);
-    if (this.takesFrom() - at > KEPT + TINY) return;
+    if (press === "hurt" || press === "win" || this.open) return void this.begins(press);
+    if (this.counts - at > KEPT + TINY) return;
     // Somebody who changes his mind gets what he pressed last. The same again waits behind the first one.
     if (this.waiting.length && this.waiting[0].press !== press) this.waiting = [];
     this.waiting.push({ press, at });
   }
   /** The move may be left now, or it is `over`. */
   private goesOn(over = this.held) {
-    const [next, ...later] = this.waiting;
-    if (next) {
-      this.begins(next.press);
-      this.waiting = later.filter(({ at }) => this.takesFrom() - at <= KEPT + TINY);
-    } else if (this.guards && this.set.begins.guard) {
-      if (!this.held) this.begins("guard");
-    } else if (this.goes.x || this.goes.z) this.walks();
+    const [first, ...later] = this.waiting;
+    this.waiting = [];
+    if (this.held && !this.guards) this.follows.closes ??= this.t;
+    if (first && this.begins(first.press)) this.waiting = later.filter(({ at }) => this.counts - at <= KEPT + TINY);
+    else if (this.guards && (this.held || this.begins("guard"))) return;
+    else if (this.goes.x || this.goes.z) this.walks();
     else if (over) this.stands();
   }
+  /** Whether the press leads anywhere. */
   private begins(press: Press) {
     const name = this.leadsTo(press);
-    if (name === undefined) return;
+    if (name === undefined) return false;
     this.waiting = [];
-    const { motion, aims, fade = FADES.move } = this.set.moves[name],
+    const { motion, aims, next, closes, fade = FADES.move } = this.set.moves[name],
       { x, z, to } = this.goes,
       keys = x || z ? Math.atan2(x, z) : undefined;
     this.lay({ does: "move", move: name, id: motion, fade, yaw: aims === "body" ? (to ?? keys) : undefined, way: aims === "way" ? keys : undefined, sudden: press === "hurt" });
     this.told.began.push({ move: name, motion, at: this.t });
     this.open = false;
+    this.follows = { next, closes: this.held && closes === undefined ? undefined : this.when(closes) };
+    return true;
   }
   private stands() {
     if (this.top.does !== "stance") this.lay({ does: "stance", move: null, id: this.set.stance, fade: FADES.stance });
@@ -372,15 +373,17 @@ export class Player {
       cost = ({ x, z, more }: (typeof places)[number]) => Math.hypot(x - hips.x - want.x, z - hips.z - want.z) + more,
       { x, z } = places.reduce((a, b) => (cost(b) < cost(a) - TINY ? b : a)),
       there = placed(postureAt(body, motion, from), { x, z, yaw: faces }),
-      stays = staying(body, now, there),
       layer: Layer = {
         does, move, id: does === "walk" || does === "run" ? this.set[does].legs : id, motion, from, since: t, fade,
-        path: this.way(motion, from, { x, z, yaw: faces }, turns ?? faces), aside, rounds: roundsTo(now, there), stays,
+        path: this.way(motion, from, { x, z, yaw: faces }, turns ?? faces), aside, rounds: NOBODY, stays: staying(body, now, there),
       },
+      // Both motions go on in the meantime: how long it takes hangs on how long it takes. Somebody who turns about goes round the way
+      // that needs less, which is the one that a cut goes too.
+      { rounds, needs } = roundsTo(now, there)
+        .map((rounds) => ({ rounds, needs: this.needs({ ...layer, rounds }, this.needs({ ...layer, rounds }, LOOKS / FPS)) }))
+        .reduce((a, b) => (b.needs < a.needs ? b : a)),
       most = sudden ? THROWN : motion.hits?.length ? (motion.hits[0] - BEFORE) / FPS : Infinity;
-    // Both motions go on in the meantime: how long it takes hangs on how long it takes.
-    layer.fade = Math.min(most, Math.max(fade, this.needs(layer, this.needs(layer, LOOKS / FPS))));
-    this.layers.push(layer);
+    this.layers.push({ ...layer, rounds, fade: Math.max(0, Math.min(most, Math.max(fade, needs))) });
   }
   /** How many seconds a motion takes at least to be laid over what plays now, for feet, hands and blade to stay even. An arm goes round
    *  its shoulder and a body that turns round its middle: such a step changes its way too, so it is measured and not reckoned. */
@@ -407,23 +410,26 @@ export class Player {
       ) / FPS
     );
   }
-  /** The way of a motion that is at that frame and that place now and turns to `yaw`. */
+  /** The way of a motion that is at that frame and that place now and turns to `yaw`: round the foot that stands. */
   private way(motion: Motion, frame: number, at: Place, yaw: number): Path {
-    const path: Path = { ...at, since: this.t, to: at.yaw + wrapped(yaw - at.yaw), speed: motion.speed, bends: [] },
-      long = Math.abs(path.to - at.yaw) / TURNS;
-    let on: Side | null | undefined;
+    const all = wrapped(yaw - at.yaw),
+      path: Path = { since: this.t, speed: motion.speed, parts: [] };
+    let [now, from, left] = [at, 0, Math.abs(all)];
     // From one whole frame of it to the next, since a foot begins to stand at one.
-    for (let from = 0; from < long; from = (Math.floor(frame + from * FPS + 1e-6) + 1 - frame) / FPS) {
-      const { feet } = postureAt(this.body, motion, frame + from * FPS),
-        stands = SIDES.filter((side) => feet[side].stands),
-        // Of two that stand it is the one that goes on standing.
-        foot = stands.length < 2 ? (stands[0] ?? null) : (stands.find((side) => !postureAt(this.body, motion, frame + from * FPS - 12).feet[side].stands) ?? stands[0]);
-      if (foot === on) continue;
-      const place = along(path, from),
-        spot = foot && placed(postureAt(this.body, motion, frame + from * FPS), place).feet[foot];
-      path.bends.push({ ...place, from, round: { x: (spot ?? place).x, z: (spot ?? place).z } });
-      on = foot;
+    while (left > TINY) {
+      const { feet } = placed(postureAt(this.body, motion, frame + from * FPS), now),
+        [foot, other] = SIDES.filter((side) => feet[side].stands),
+        // Nobody turns with both feet on the floor, unless they never leave it.
+        waits = !!other && from * FPS < motion.frames.length,
+        next = (Math.floor(frame + from * FPS + 1e-6) + 1 - frame) / FPS,
+        until = waits ? next : Math.min(next, from + left / TURNS),
+        { x, z } = foot ? feet[foot] : now;
+      path.parts.push({ ...now, from, turns: waits ? 0 : Math.sign(all) * TURNS, round: { x, z } });
+      if (!waits) left -= TURNS * (until - from);
+      from = until;
+      now = along(path, from);
     }
+    path.parts.push({ ...now, yaw: at.yaw + all, from, turns: 0, round: now });
     return path;
   }
   /** The frame of a walk or a run whose feet are nearest to where they are now. */
@@ -495,6 +501,6 @@ export class Player {
     });
     if (!this.swings.has(motion)) this.swings.set(motion, does === "move" ? swingsOf(this.body, motion) : []);
     const swing = this.swings.get(motion)!.findIndex(([from, to]) => frame >= from && frame <= to);
-    return { time: t, does, move, motion: id, frame, seen: seen.reverse(), swing: swing < 0 ? null : swing, at: { x: hips.x, z: hips.z, yaw }, stands: { left: feet.left.stands, right: feet.right.stands } };
+    return { time: t, does, move, motion: id, frame, open: this.open, counts: this.counts, seen: seen.reverse(), swing: swing < 0 ? null : swing, at: { x: hips.x, z: hips.z, yaw }, stands: { left: feet.left.stands, right: feet.right.stands } };
   }
 }

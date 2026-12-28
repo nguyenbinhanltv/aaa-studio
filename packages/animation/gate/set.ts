@@ -3,8 +3,9 @@
 import * as T from "three";
 import { postureAt } from "../blend";
 import { carry, type Body, type Frame } from "../body";
-import { clipOf, motionOf, timesOf, type Motion } from "../clip";
+import { clipOf, motionOf, type Motion } from "../clip";
 import { SIDES, type Side } from "../human";
+import { knownOf } from "../moveset";
 import { BASE } from "../shelf/base";
 import { SWORDPLAY } from "../shelf/sword";
 import { bladeOf, inHand, putInHand } from "../weapon";
@@ -22,7 +23,7 @@ export { SWORD_SET } from "../shelf/sword-set";
 const text = (id: string) => [...BASE, ...SWORDPLAY].find((entry) => entry.id === id)?.is;
 export const known = (id: string) => {
   const is = text(id);
-  return is && timesOf(is);
+  return is && knownOf(is);
 };
 /** The motions of the library on a body, each solved once. */
 export function library(body: Body) {

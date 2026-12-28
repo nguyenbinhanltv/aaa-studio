@@ -1,10 +1,10 @@
 // A set of moves as plain data: which motion each move plays, which move may follow it, and between which times. It is JSON, so a
 // project can keep one of its own. When a blow lands is said by the motion, and when the blade cuts is measured on the body
 // (playset.ts), so no time stands here that stands somewhere else.
-import type { Motion } from "./clip";
+import { timesOf, type Motion } from "./clip";
 import { isJson, type Json } from "./glb";
 import { SIDES, type Side } from "./human";
-import { FPS } from "./text";
+import { FPS, type Text } from "./text";
 
 /** What somebody asks of a character. `guard` lasts as long as its key is held. `hurt` and `win` come from the fight and not from a
  *  key, and break into whatever plays. */
@@ -48,9 +48,10 @@ export interface Moveset {
 }
 
 /** `form`: something is missing in the data or is something else. `motion`, `move`: it names one that is not there. `loop`: a motion
- *  goes on that has to end, or ends where it has to go on. `times`: they lie in no order, after the end, or before the last blow. */
+ *  goes on that has to end, or ends where it has to go on. `legs`: they do not go ahead. `times`: they lie in no order, after the end,
+ *  or before the last blow. */
 export interface RefusedSet {
-  refused: "form" | "motion" | "move" | "loop" | "times";
+  refused: "form" | "motion" | "move" | "loop" | "legs" | "times";
   /** Where in the data. */
   at: string;
 }
@@ -62,8 +63,12 @@ class No extends Error {
     super(`${refused}: ${at}`);
   }
 }
-/** What has to be known of a motion, which its text says before it is solved (timesOf in clip.ts). */
-type Known = Pick<Motion, "loop" | "hits"> & { frames: number };
+/** What has to be known of a motion before it is solved. */
+type Known = Pick<Motion, "loop" | "hits" | "speed"> & { frames: number };
+export function knownOf(text: Text): Known {
+  const { loop, hits, frames } = timesOf(text);
+  return { loop, hits, frames, speed: !("gait" in text) ? 0 : text.gait.back ? -text.gait.speed : text.gait.speed };
+}
 
 /** More of them is no set that a person plays. */
 const MOST = 60;
@@ -98,9 +103,11 @@ function read(data: Json, motion: (id: string) => Known | undefined): Moveset {
       return { id: name, is };
     },
     carries = (x: unknown, at: string): Carries => {
-      const { legs, arms, free } = part(x, at);
+      const { legs, arms, free } = part(x, at),
+        goes = known(legs, `${at}.legs`, true);
+      need(goes.is.speed > 0, "legs", `${at}.legs`);
       need(free === undefined || SIDES.includes(free as Side), "form", `${at}.free`);
-      return { legs: known(legs, `${at}.legs`, true).id, arms: known(arms, `${at}.arms`).id, ...(free !== undefined && { free: free as Side }) };
+      return { legs: goes.id, arms: known(arms, `${at}.arms`).id, ...(free !== undefined && { free: free as Side }) };
     },
     all = part(data.moves, "moves"),
     names = Object.keys(all);
@@ -131,8 +138,8 @@ function read(data: Json, motion: (id: string) => Known | undefined): Moveset {
       [from, until, last] = [time(takes, "takes", long), time(leaves, "leaves", long), time(closes, "closes", long)];
     need((from ?? 0) <= (until ?? long), "times", `${at}.takes`);
     need((until ?? long) <= (last ?? long), "times", `${at}.closes`);
-    // Whoever could leave before the blow would press and not strike.
-    need(is.loop || until === undefined || until * FPS >= Math.max(0, ...(is.hits ?? [])), "times", `${at}.leaves`);
+    // Whoever could leave before the blow would press and not strike. It is counted in whole frames, as it is played.
+    need(is.loop || until === undefined || Math.round(until * FPS) >= Math.max(0, ...(is.hits ?? [])), "times", `${at}.leaves`);
     need(aims === undefined || aims === "body" || aims === "way", "form", `${at}.aims`);
     need(stays === undefined || stays === true, "form", `${at}.stays`);
     need(!(stays && is.loop), "loop", `${at}.stays`);

@@ -147,20 +147,21 @@ const between = (a: Posture, b: Posture, w: number): Posture => ({
   feet: both((side) => footBetween(a.feet[side], b.feet[side], w)), arms: both((side) => armBetween(a.arms[side], b.arms[side], w)),
 });
 
-/** One motion going over into another: how many frames ago that began, how many it still takes, and which feet stood in both and
- *  stay where they are. */
+/** One motion going over into another: how many frames ago that began and how many it still takes. */
 export interface Going {
   since: number;
   left: number;
-  stays: Record<Side, boolean>;
+  stays: Stays;
 }
+/** The feet that stood in both on one spot when that began: how far the old one was off the new one then, metres. */
+export type Stays = Record<Side, { x: number; z: number; high: number } | null>;
 /** A foot with another place in the new motion goes there through the air: so high at least, metres on a leg of the texts, and by so
  *  much more on a step of half a metre. Places nearer to each other than `SAME` are one. */
 const CLEAR = 0.012,
   STEP = 0.07,
   SAME = [0.001, 0.005] as const;
-/** On its way it keeps so far to its own side of the other foot, metres on a leg of the texts. */
-const WIDE = 0.14;
+/** On its way it keeps so much room to its own side beside the other shoe or shin, metres on a leg of the texts. */
+const BESIDE = 0.06;
 /** Up at once, and down at the last moment. */
 const near = (frames: number) => 1 - Math.exp(-frames / 1.5);
 
@@ -171,19 +172,26 @@ export function goingOver(body: Body, a: Posture, b: Posture, { since, left, sta
     w = ease(share),
     now = between(a, b, w);
   for (const side of SIDES) {
-    const [was, will, foot] = [a.feet[side], b.feet[side], now.feet[side]];
-    if (stays[side]) {
-      Object.assign(foot, { x: will.x, z: will.z, high: will.high, stands: will.stands });
+    const [was, will, foot] = [a.feet[side], b.feet[side], now.feet[side]],
+      off = stays[side];
+    // It goes with the new motion from the beginning: in the old one it may leave the floor in the meantime.
+    if (off) {
+      Object.assign(foot, { x: will.x + off.x * (1 - w), z: will.z + off.z * (1 - w), high: will.high + off.high * (1 - w), stands: will.stands });
       continue;
     }
+    // It goes round the hips by as much as it turns: straight ahead the feet of somebody who turns about would meet half way.
+    const [one, two] = [a, b].map(({ hips, feet: { [side]: { x, z, yaw } } }) => turnedBy({ x: x - hips.x, z: z - hips.z }, -yaw)),
+      round = turnedBy({ x: line(one.x, two.x, w), z: line(one.z, two.z, w) }, foot.yaw);
+    Object.assign(foot, { x: now.hips.x + round.x, z: now.hips.z + round.z });
     const far = Math.hypot(will.x - was.x, will.z - was.z) / k,
       up = CLEAR * near(since) * near(left) + STEP * Math.min(1, far / 0.5) * Math.sin(Math.PI * share) ** 2;
-    foot.high = Math.max(foot.high, up * k * smoothstep(far, ...SAME));
+    // One that lay a little under the floor comes up from there.
+    foot.high = Math.max(foot.high, up * k * smoothstep(far, ...SAME) + Math.min(0, foot.high));
     foot.stands = false;
   }
   const [cos, sin] = [Math.cos(now.yaw), Math.sin(now.yaw)],
     { left: one, right: other } = now.feet,
-    lacks = WIDE * k - (one.x - other.x) * cos + (one.z - other.z) * sin,
+    lacks = 2 * Math.max(body.thick.shin, body.thick.shoe) + BESIDE * k - (one.x - other.x) * cos + (one.z - other.z) * sin,
     // Without a corner where it begins to lack: the foot would jerk there.
     aside = larger(lacks, 0, 0.12 * k) * Math.sin(Math.PI * share) ** 2,
     goes = SIDES.filter((side) => !stays[side]);
@@ -196,27 +204,30 @@ export function goingOver(body: Body, a: Posture, b: Posture, { since, left, sta
   }
   return now;
 }
-/** The feet that stand in both on one spot. */
-export const staying = (body: Body, a: Posture, b: Posture) =>
+export const staying = (body: Body, a: Posture, b: Posture): Stays =>
   both((side) => {
-    const [was, will] = [a.feet[side], b.feet[side]];
-    return was.stands && will.stands && Math.hypot(will.x - was.x, will.z - was.z) < SAME[1] * body.k;
+    const [was, will] = [a.feet[side], b.feet[side]],
+      off = { x: was.x - will.x, z: was.z - will.z, high: was.high - will.high };
+    return was.stands && will.stands && Math.hypot(off.x, off.z) < SAME[0] * body.k ? off : null;
   });
 
-/** By how many whole turns the angles of a motion have to be counted on, so that none goes the long way round. */
+/** By how many whole turns the angles of a motion have to be counted on. The elbows go the short way round, the feet with the hips. */
 export interface Rounds {
   yaw: number;
   feet: Record<Side, number>;
   elbows: Record<Side, number>;
 }
 const rounds = (angle: number, to: number) => beside(angle, to) - angle;
-export const roundsTo = (from: Posture, to: Posture): Rounds => {
-  const yaw = rounds(to.yaw, from.yaw);
-  return {
+/** From so many radians on the other way round is about as long: the hips may go either. */
+const ABOUT = 2.7;
+export const roundsTo = (from: Posture, to: Posture): Rounds[] => {
+  const short = rounds(to.yaw, from.yaw),
+    turn = to.yaw + short - from.yaw;
+  return [short, ...(Math.abs(turn) > ABOUT ? [short - Math.sign(turn) * TURN] : [])].map((yaw) => ({
     yaw,
-    feet: both((side) => rounds(to.feet[side].yaw, from.feet[side].yaw)),
+    feet: both((side) => rounds(to.feet[side].yaw, from.feet[side].yaw - from.yaw + to.yaw + yaw)),
     elbows: both((side) => rounds(to.arms[side].elbow, from.arms[side].elbow)),
-  };
+  }));
 };
 export const counted = (p: Posture, by: Rounds): Posture => ({
   ...p, yaw: p.yaw + by.yaw,
@@ -224,10 +235,14 @@ export const counted = (p: Posture, by: Rounds): Posture => ({
   arms: both((side) => ({ ...p.arms[side], elbow: p.arms[side].elbow + by.elbows[side] })),
 });
 
+/** A way on the floor, turned to the left. */
+export const turnedBy = ({ x, z }: { x: number; z: number }, by: number) => ({ x: x * Math.cos(by) + z * Math.sin(by), z: z * Math.cos(by) - x * Math.sin(by) });
 /** The same body at another place on the floor, looking another way. */
 export function placed(p: Posture, { x, z, yaw }: Place): Posture {
-  const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)],
-    at = (is: { x: number; z: number }) => ({ x: x + is.x * cos + is.z * sin, z: z + is.z * cos - is.x * sin });
+  const at = (is: { x: number; z: number }) => {
+    const way = turnedBy(is, yaw);
+    return { x: x + way.x, z: z + way.z };
+  };
   return { ...p, yaw: p.yaw + yaw, hips: p.hips.clone().setX(at(p.hips).x).setZ(at(p.hips).z), feet: both((side) => ({ ...p.feet[side], ...at(p.feet[side]), yaw: p.feet[side].yaw + yaw })) };
 }
 /** A frame the same way. */
