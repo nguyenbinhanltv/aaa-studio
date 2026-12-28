@@ -2,7 +2,7 @@
 // moved in the list, taken out, and chosen as the way to stand; how far the arms hang is corrected by hand. On harbour, a build
 // served by vite preview, a temporary AAA_HOME, headless Chrome with --mute-audio. The bodies are made from
 // packages/avatar/sample-vrm.mjs and the motion files in tests/lib/vrma.mjs; no private model is read.
-//   node tests/studio-motions.mjs <buildDir> [try|keep|order|arms|windows|version|lost|full|give|file|open]
+//   node tests/studio-motions.mjs <buildDir> [try|keep|order|arms|windows|version|lost|full|set|give|file|open]
 //   try      the window lists the project's files before the base motions and finds them by name; a press plays one there and
 //            writes nothing: no store, no unsaved work, the clip before in a link. Previous and Next go through the files, Back
 //            and Esc give the clip and its frame back, and so do another workspace and another item. A model that is no
@@ -17,6 +17,11 @@
 //   lost     a file that is gone: its row says so, the others play, a link to it opens on the way to stand, it can be taken
 //            out; put back on the shelf it plays again
 //   full     a full browser store refuses in words, the motion stays tried, and nothing kept before is lost
+//   set      a set of moves: Keep the set writes one row and one Undo leaves the document as it was, byte for byte; its chain and its
+//            moves are there after a reload and in a link; a move kept alone before is in the list once, and there by itself again when
+//            the set is taken out; its stance as the way to stand outlives it; the menu and the card say why a move does not go by
+//            itself; a set that nobody here knows stays in the document and is not in the list; a full store writes nothing of it; the
+//            set, and one of its moves, given to another character
 //   give     a clip of the keeper's rig is given to another character: it stands there with the same turns, the bar says how far
 //            its feet slide, and nothing is written before Keep, neither in the project nor in the browser; Back returns to the
 //            keeper, its clip and frame; Keep makes one file of the shelf, only for here; from there a third character takes the
@@ -44,7 +49,7 @@ import { temporary } from './lib/tmp.mjs'
 import { bodyVRM, longer } from './lib/vrm-bodies.mjs'
 import { vrma } from './lib/vrma.mjs'
 
-const PARTS = ['try', 'keep', 'order', 'arms', 'windows', 'version', 'lost', 'full', 'give', 'file', 'open']
+const PARTS = ['try', 'keep', 'order', 'arms', 'windows', 'version', 'lost', 'full', 'set', 'give', 'file', 'open']
 const outDir = buildDir(`node tests/studio-motions.mjs <buildDir> [${PARTS.join('|')}]`, true)
 const part = process.argv[3], does = (name) => !part || part === name
 if (part && !PARTS.includes(part)) throw Error('unknown part ' + part)
@@ -147,7 +152,7 @@ try {
     await box.locator(`[data-motion="${WAVE}"]`).waitFor()
     const [first, ...rest] = await rows()
     same([first, ...rest.slice(0, 2)], [WAVE, WALK, POINT], 'the project\'s files lead')
-    same([rest.slice(2, 42).includes(STAND), rest[42]], [false, STAND], 'then the forty poses, then the base motions')
+    same([rest[42], rest.slice(2, 53).includes(STAND), rest[53]], ['one-handed-sword-1', false, STAND], 'then the forty poses, the sword set with its ten moves, then the base motions')
     assert.match(await box.locator(`[data-motion="${STAND}"]`).innerText(), /Đã có trong danh sách/)
     assert.doesNotMatch(await box.locator(`[data-motion="${WAVE}"]`).innerText(), /Đã có/)
     const finds = async (words, want, why) => {
@@ -486,6 +491,119 @@ try {
     await p.waitForFunction((id) => window.__studio.tl.list().some((c) => c.name === id), WAVE)
     await p.close()
     say('full: a full browser store refuses in words and loses nothing')
+  }
+  if (does('set')) {
+    const SET = 'one-handed-sword-1', STANCE = 'sword-ready-1', SLASH = 'sword-slash-1', CUT = 'sword-backhand-1'
+    const p = await open()
+    /** The document's part as it lies in the browser. */
+    const part = () => p.evaluate(() => Object.entries(localStorage).find(([k]) => k.endsWith('motion_given_v1'))?.[1])
+    const there = (id, yes = true) => p.waitForFunction(([id, yes]) => window.__studio.tl.list().some((c) => c.name === id) === yes, [id, yes], { timeout: 20000 })
+    const moves = async () => (await files(p)).filter((x) => /^(sword|one-handed)-/.test(x))
+    // One move alone, then the set.
+    await keeps(p, SLASH)
+    const before = await part()
+    await tries(p, SET)
+    same(await p.locator('[data-ui="trying"] [data-cmd="clip.keep"]').innerText(), 'Giữ cả bộ')
+    same(await part(), before, 'nothing is written before Keep')
+    await p.click('[data-cmd="clip.keep"]')
+    await there(SET)
+    const { [SET]: row, ...rest } = await kept(p)
+    same([row, Object.keys(rest)], [{ item: BODY, set: SET, order: 2000 }, [SLASH]], 'one row')
+    const all = await moves()
+    same([all.length, all.slice(0, 3), all.filter((x) => x === SLASH).length], [11, [SET, STANCE, SLASH], 1], 'the chain, then its moves, each once')
+    await run(p, 'history.undo')
+    await there(SET, false)
+    same([await part(), await moves()], [before, [SLASH]], 'one Undo, byte for byte')
+    await run(p, 'history.redo')
+    await there(SET)
+
+    // The card and the menu of one of its moves.
+    await run(p, 'clip.play', CUT)
+    await plays(p, CUT)
+    await p.evaluate(() => window.__studio.ui.show('tab:clip'))
+    const on = (cmd) => p.locator(`[data-ui="clip-motion"] [data-cmd="${cmd}"]`), WHY = 'Nằm trong bộ Kiếm một tay'
+    for (const cmd of ['clip.up', 'clip.down', 'clip.takeOut']) same([await on(cmd).isDisabled(), await on(cmd).getAttribute('title')], [true, WHY], cmd)
+    same([await on('clip.useAs').isDisabled(), await run(p, 'clip.takeOut'), await run(p, 'clip.down', CUT)], [false, false, false])
+    await p.locator(`[data-clip="${CUT}"]`).click({ button: 'right' })
+    same(await p.locator('[role="menu"] .ui-menu-why').allInnerTexts(), [WHY, WHY, WHY])
+    await p.keyboard.press('Escape')
+    await p.locator(`[data-clip="${SET}"]`).click({ button: 'right' })
+    same(await p.locator('[role="menu"] .ui-menu-why').allInnerTexts(), ['không dùng cả bộ làm dáng đứng được: hãy dùng Thế thủ kiếm'])
+    await p.keyboard.press('Escape')
+
+    // A link to a frame of the chain, and a reload.
+    await run(p, 'clip.play', SET)
+    await plays(p, SET)
+    await p.evaluate(() => (window.__studio.tl.stop(true), window.__studio.tl.seek(1)))
+    await frames(p)
+    const link = await p.evaluate(() => window.__studio.link())
+    await p.goto(link)
+    await ready(p)
+    await plays(p, SET)
+    same([Math.round((await p.evaluate(() => window.__studio.now().t)) * 60), await moves()], [60, all], 'a link to its frame 60')
+    await p.goto(demoURL(base + `?ws=animation&item=${BODY}`))
+    await ready(p)
+    await there(SET)
+    same(await moves(), all, 'after a reload')
+
+    // Its stance as the way to stand; the set goes, and leaves what was kept by itself.
+    await run(p, 'clip.useAs', STANCE)
+    same([(await kept(p))[STANCE].as, await moves()], ['stand', all])
+    await run(p, 'clip.play', SET)
+    await plays(p, SET)
+    await run(p, 'clip.takeOut', SET)
+    await there(SET, false)
+    await plays(p, STANCE)
+    same([(await moves()).sort(), Object.keys(await kept(p)).sort()], [[STANCE, SLASH].sort(), [STANCE, SLASH].sort()], 'the move that was kept and the way to stand')
+    await run(p, 'history.undo')
+    await there(SET)
+
+    // Given away: the whole set, and one move of it.
+    const second = await upload('second.vrm', sampleVRM({ name: 'Second' }))
+    await p.reload()
+    await ready(p)
+    await there(SET)
+    for (const [id, says] of [[CUT, 'Giữ'], [SET, 'Giữ cả bộ']]) {
+      await p.evaluate((i) => window.__studio.choose(i), BODY)
+      await p.waitForFunction((i) => window.__studio.state().item === i && window.__studio.tl.clip, BODY)
+      await there(id)
+      await run(p, 'clip.play', id)
+      await plays(p, id)
+      await run(p, 'clip.give', { to: second })
+      await p.waitForFunction((i) => window.__studio.state().item === i, second, { timeout: 30000 })
+      await plays(p, id)
+      await shows(p, id)
+      same(await p.locator('[data-ui="trying"] [data-cmd="clip.keep"]').innerText(), says)
+      await p.click('[data-cmd="clip.keep"]')
+      await there(id)
+    }
+    const hers = await p.evaluate((i) => Object.values(JSON.parse(Object.entries(localStorage).find(([k]) => k.endsWith('motion_given_v1'))[1])).filter((v) => v.item === i), second)
+    same([hers, (await moves()).length], [[{ item: second, motion: CUT, order: 1000 }, { item: second, set: SET, order: 2000 }], 11], 'the other character has a row each')
+
+    // A set that a later Studio wrote, and a full store.
+    const odd = JSON.stringify({ [`${BODY} halberd-1`]: { item: BODY, set: 'halberd-1', order: 1000, later: true } })
+    await p.evaluate((odd) => localStorage.setItem(Object.keys(localStorage).find((k) => k.endsWith('motion_given_v1')), odd), odd)
+    await p.goto(demoURL(base + `?ws=animation&item=${BODY}`))
+    await ready(p)
+    await plays(p, STAND)
+    same([await moves(), await part()], [[], odd], 'in the document as it was, and not in the list')
+    await tries(p, SET)
+    await p.evaluate(() => {
+      for (let size = 1 << 20; size; size = size >> 1)
+        for (;;) {
+          try { localStorage.setItem('filler' + Object.keys(localStorage).length, 'x'.repeat(size)) } catch { break }
+        }
+    })
+    await p.click('[data-cmd="clip.keep"]')
+    await p.locator('[data-ui="toasts"]').getByText('Bộ nhớ của trình duyệt đã đầy').waitFor()
+    same([await part(), await bar(p), await moves()], [odd, SET, []], 'a full store writes nothing of it')
+    same(errors.splice(0).map((e) => e.slice(0, 32)), ['Bộ nhớ của trình duyệt đã đầy nê'])
+    await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('filler')).forEach((k) => localStorage.removeItem(k)))
+    await p.click('[data-cmd="clip.keep"]')
+    await there(SET)
+    same([Object.keys(await kept(p)).sort(), (await kept(p))['halberd-1'].later], [['halberd-1', SET].sort(), true], 'kept beside what nobody here knows')
+    await p.close()
+    say('set: one row, one Undo; a link, a reload, a move kept alone, the way to stand, given away, a set nobody knows, a full store')
   }
   if (does('give')) {
     const shelf = async () => (await ask('GET', '/motions')).length, had = await shelf()
