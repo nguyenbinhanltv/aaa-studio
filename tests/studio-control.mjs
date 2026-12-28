@@ -4,11 +4,11 @@
 //   post    a post stands where the first cut has its point as it lands, and that cut goes through it; three cuts are three hits
 //           and a heavy one goes through it too; a cut that is turned away is none. Hit, it shakes for a third of a second, or shows
 //           another shade where less motion is wanted; hips that come near slide it along and never go through it. Leaving puts
-//           all back to the last bone: clip, moment, disc, no sword, no post; so does another clip that is asked for meanwhile, and
-//           a player that is given up half made leaves nothing behind
+//           all back to the last bone, also of the hair: clip, moment, disc, seat, no sword, no post; so does another clip that is
+//           asked for meanwhile, and a player that is given up half made leaves nothing behind
 //   laid    an effect and a sound on a cut begin at their frame each time that cut is played, those on a walk with each round of it;
 //           the effects of all moves are built before the first press, and one that follows a move draws nothing
-//   cost    the median picture of 300 while somebody plays wildly, and the longest once all is made ready
+//   cost    the median picture of twelve seconds while somebody plays wildly, and the longest once all is made ready
 // These parts play by the driver itself (take/drive.ts), without keys.
 import './lib/harbour.mjs'
 import assert from 'node:assert/strict'
@@ -41,25 +41,34 @@ await server.listen()
 const base = `http://127.0.0.1:${server.httpServer.address().port}/` // the port moves in a second test slot (tests/lib/slot-ports.mjs)
 const browser = await launch(), errors = []
 
-/** The grey figure in Animation, its clip held at a moment. `o`: what the browser says of the user. */
-async function open(o = {}) {
+const { localEditor } = await import('../apps/api/editor.ts'), { sampleVRM } = await import('../packages/avatar/sample-vrm.mjs')
+const { state, revision } = await localEditor()
+/** A character with hair that swings. */
+const HAIRY = 'model:' + (await localEditor({ action: 'save', base: revision, state, upload: { label: 'sample.vrm', base64: Buffer.from(sampleVRM({ name: 'Sample' })).toString('base64') } })).state.models.at(-1).id
+
+/** Somebody in Animation, the grey figure, its clip held at a moment. `o`: what the browser says of the user. */
+async function open(o = {}, item = 'figure') {
   const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, colorScheme: 'light', serviceWorkers: 'block', ...o }), page = await context.newPage()
   page.setDefaultTimeout(30000)
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.goto(demoURL(base + 'studio?item=figure&ws=animation'), { waitUntil: 'commit', timeout: 180000 })
+  await page.goto(demoURL(`${base}studio?item=${item}&ws=animation`), { waitUntil: 'commit', timeout: 180000 })
   await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 240000 })
   await page.evaluate(() => window.__studio.ready)
-  await page.waitForFunction(() => window.__studio.state().item === 'figure' && window.__studio.tl.clip && window.stands?.figure?.now().name, null, { timeout: 60000 })
-  await page.evaluate(async () => {
+  await page.waitForFunction((item) => window.__studio.state().item === item && window.__studio.tl.clip && window.stands?.[item]?.now().name, item, { timeout: 60000 })
+  await page.evaluate(async (item) => {
     const { driving } = await import('/apps/studio/motions/take/drive.ts')
     const { tl } = window.__studio, { frame } = tl, picture = () => new Promise((done) => requestAnimationFrame(done))
-    /** The figure in the hands of the test. Seconds are those of the player, so a slow page plays the same fight. */
+    /** The character in the hands of the test. Seconds are those of the player, so a slow page plays the same fight. */
     window.hand = {
-      stand: window.stands.figure, driven: null, told: 0, picture,
+      stand: window.stands[item], driven: null, told: 0, picture,
       steps: () => driving(hand.stand, 'one-handed-sword-1'),
       async takes() {
         const steps = hand.steps()
-        for (let step; !hand.driven; await picture()) if ((step = steps.next()).done) hand.driven = step.value
+        while (!hand.driven) {
+          const step = steps.next()
+          if (step.done) hand.driven = step.value
+          else await picture()
+        }
         hand.told = 0
         hand.driven.on(() => hand.told++)
         // The bar plays its own clip again as soon as it sees another one. Whoever has the keys keeps it from looking (mount/take.ts).
@@ -97,7 +106,7 @@ async function open(o = {}) {
       },
     }
     tl.seek(0.7)
-  })
+  }, item)
   return page
 }
 
@@ -145,6 +154,32 @@ try {
     await v(async () => (await hand.takes(), hand.plays([[0.1, 'attack']], 0.3)))
     same(await v(async () => (hand.stand.play('walk-1'), [hand.stand.now().name, !!hand.post(), hand.stand.sword()])), ['walk-1', false, null], 'another clip')
     await page.context().close()
+
+    const other = await open({}, HAIRY)
+    for (const [clip, still] of [['run-1', true], ['walk-1', false], ['seated-1', true], ['one-handed-sword-1', true]]) {
+      const [was, is, swung] = await other.evaluate(async ([clip, still]) => {
+        const { tl, commands } = window.__studio
+        // A set that is only tried, or a clip of the list.
+        await commands.run(tl.list().some((c) => c.name === clip) ? 'clip.play' : 'clip.add', clip)
+        for (let n = 0; hand.stand.now().name !== clip; await hand.picture()) if (++n > 1500) throw Error(clip + ' does not play')
+        tl.setStill(still)
+        tl.stop(false)
+        for (const until = performance.now() + 1500; performance.now() < until; ) await hand.picture()
+        tl.stop(true)
+        await hand.picture()
+        const was = hand.state()
+        await hand.takes()
+        await hand.plays([[0.1, 'attack'], [0.5, 'skill']], 1)
+        const swung = hand.state().bones.some((x, i) => Math.abs(x - was.bones[i]) > 0.05)
+        hand.leaves()
+        await hand.picture()
+        await hand.picture()
+        return [was, hand.state(), swung]
+      }, [clip, still])
+      assert.ok(swung, clip + ': nobody moved')
+      same(is, was, `it is not as it was in ${clip}`)
+    }
+    await other.context().close()
 
     const calm = await open({ reducedMotion: 'reduce' })
     const quiet = await calm.evaluate(async () => {
@@ -229,7 +264,7 @@ try {
         own.push(performance.now() - from)
       }
       let last = performance.now(), at = 0
-      while (long.length < 300) {
+      while (long.length < 300 || hand.seconds() < 12) {
         const t = hand.seconds()
         if (t >= at) {
           at = t + 0.1 + chance() * 0.5
@@ -245,10 +280,10 @@ try {
       stand.tick = tick
       const moves = hand.driven.player.laid.length, hits = hand.driven.hits
       hand.leaves()
-      return { steps: [steps.length, middle(steps), Math.max(...steps)], long: [middle(long), middle(long, 0.95), Math.max(...long)], own: [middle(own), middle(own, 0.95), Math.max(...own)], moves, hits }
+      return { pictures: long.length, steps: [steps.length, middle(steps), Math.max(...steps)], long: [middle(long), middle(long, 0.95), Math.max(...long)], own: [middle(own), middle(own, 0.95), Math.max(...own)], moves, hits }
     })
     const ms = (list) => list.map((x) => x.toFixed(1)).join(' / ')
-    say(`cost: made ready in ${cost.steps[0]} steps, ${ms(cost.steps.slice(1))} ms (median, longest); 300 pictures with ${cost.moves} motions and ${cost.hits} hits: ${ms(cost.long)} ms from one to the next (median, 95 of 100, longest), the stand alone ${ms(cost.own)} ms`)
+    say(`cost: made ready in ${cost.steps[0]} steps, ${ms(cost.steps.slice(1))} ms (median, longest); ${cost.pictures} pictures with ${cost.moves} motions and ${cost.hits} hits: ${ms(cost.long)} ms from one to the next (median, 95 of 100, longest), the stand alone ${ms(cost.own)} ms`)
     assert.ok(cost.long[0] <= 17.5, `a picture takes ${cost.long[0]} ms`)
     await page.context().close()
   }
