@@ -4,9 +4,10 @@
 // stands in, move a row, take one out and correct how far the arms hang (../motions/given.ts writes them down).
 import { named } from "../../../packages/project-api/words";
 import { t, tn } from "../lang";
+import { armsField } from "../motions/armsfield";
 import { askCredit, type Credit } from "../motions/asking";
 import { chooser } from "../motions/chooser";
-import { ARMS_MOST, armsOf, BASES, canMove, entryOf, give, motionsOf, move, ofFile, onGiven, POSES, setArms, SETS, standIn, standsIn, SWORDPLAY, takeOff, type Row } from "../motions/given";
+import { BASES, canMove, entryOf, give, motionsOf, move, ofFile, onGiven, POSES, SETS, standIn, standsIn, SWORDPLAY, takeOff, type Row } from "../motions/given";
 import { motionPassing } from "../motions/give";
 import { heldOf, isHeld, letGo } from "../motions/held";
 import { LAST, lastShows } from "../motions/last";
@@ -21,7 +22,7 @@ import { toast } from "../toast";
 import { button, offWhy } from "../ui/button";
 import { fire, type Command } from "../ui/commands";
 import { h } from "../ui/dom";
-import { numberField, pressed } from "../ui/field";
+import { pressed } from "../ui/field";
 import { history } from "../ui/history";
 import { icon } from "../ui/icons";
 import { menuAt } from "../ui/menu";
@@ -363,20 +364,7 @@ export function motionBench(o: {
     play = o.control.button(),
     playRow = h("div", { class: "flex flex-wrap gap-2 [&>button]:w-auto [&[hidden]]:hidden" }, play),
     lastSays = h("p", { class: "m-0 text-sm text-dim [&[hidden]]:hidden", data: { hook: "last-run" } }, t("It is kept until this page is closed. Save it as a file to keep it."));
-  let measured = 0;
-  const arms = numberField({
-    label: t("Arms off the body"),
-    title: t("How far the arms hang from the body, for every motion of this character. Measured on its clothes; correct it where a sleeve still touches."),
-    min: 0,
-    max: ARMS_MOST,
-    step: 0.5,
-    value: 0,
-    unit: "cm",
-    hook: "arms",
-    reset: { label: t("Back to the measured value"), cmd: "clip.arms", changed: () => armsOf(cast.item.id) !== undefined, to: () => measured },
-    onInput: (v) => void fire("clip.arms", v),
-    onCommit: () => history.seal(),
-  });
+  const arms = armsField({ item: () => cast.item.id, off: { group, ...off } });
   const card = h("section", { class: "flex flex-col gap-2 pt-2", hidden: true, data: { ui: "clip-motion" } }, playRow, lastSays, row, pass.row, arms.root);
   const seen = computed(() => `${at()}|${rev()}|${trial()?.row.id ?? ""}|${files()?.length}`);
   effect(() => {
@@ -394,13 +382,7 @@ export function motionBench(o: {
     lastSays.hidden = clip !== LAST;
     card.hidden = !is && !r && pass.row.hidden && playRow.hidden;
     row.hidden = !r;
-    arms.root.hidden = !is;
-    if (is) {
-      measured = is.measured;
-      arms.set(is.now);
-      arms.slider.toggleAttribute("disabled", !!look);
-      arms.number.disabled = !!look;
-    }
+    arms.draw(is, !!look);
     if (!r) return;
     pressed(useAs, stands(r.id));
     const fixed = look ?? comesWith(r);
@@ -507,19 +489,7 @@ export function motionBench(o: {
         return true;
       },
     },
-    {
-      id: "clip.arms",
-      title: t("How far the arms hang from the body, in cm (without a number: as measured)"),
-      group,
-      ...off,
-      run(cm) {
-        const to = cm === undefined ? undefined : Number(cm);
-        if (to !== undefined && !(to >= 0 && to <= ARMS_MOST)) return false;
-        const item = cast.item.id;
-        if (to !== armsOf(item)) setArms(item, to, { label: t("Arms off the body"), mergeKey: `arms ${item}` });
-        return true;
-      },
-    },
+    arms.command,
   ];
 
   /** A right click, or the menu key, on a row of the clip list. */

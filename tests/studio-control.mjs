@@ -370,7 +370,7 @@ async function last() {
   assert.equal(count(moves, CUT), 2, 'last: the first cut twice')
   await page.locator('[data-hook="toast"]').filter({ hasText: 'Lượt vừa chơi đã có trong danh sách' }).getByRole('button', { name: 'Phát' }).click()
   await page.waitForFunction(() => window.__studio.tl.clip === 'last-run' && window.__studio.now().name === 'last-run')
-  const row = await v(() => { const [first, ...more] = window.__studio.tl.list(); return { ...first, others: more.filter((c) => c.name === 'last-run').length, plays: !window.__studio.tl.stopped, ws: document.querySelector('#studio').dataset.ws, first: document.querySelector('#studio .st-clip').textContent } })
+  const row = await v(() => { const [first, ...more] = window.__studio.tl.list(); return { ...first, others: more.filter((c) => c.name === 'last-run').length, plays: !window.__studio.tl.stopped, ws: document.querySelector('#studio').dataset.ws, first: document.querySelector('#studio [data-clip]').textContent } })
   same([row.label, row.parts.map((p) => p.clip).filter((c, i, all) => c !== all[i - 1]), row.others, row.plays, row.ws], ['Lượt vừa chơi', moves, 0, true, 'animation'], 'last: the row')
   assert.match(row.first, /^Lượt vừa chơi/, 'last: it is the first of the list')
 
