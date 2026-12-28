@@ -218,6 +218,7 @@ q node tests/studio-base-motions.mjs "$HARBOUR" # ML1b: the base motions on work
 q node tests/studio-figure.mjs "$HARBOUR" # ML7: the grey figure on an empty stage, the poses found by what they do, a picture from three sides
 q node tests/studio-motion-library.mjs "$HARBOUR" # ML8: the page of the motions, a pose kept in three presses or by keyboard, the character's own list, Ctrl+K
 q node tests/studio-motions.mjs "$HARBOUR" # ML3: a motion tried on a character, kept, moved, taken out, the way to stand, the arms; two windows, a new version, a file that is gone, a full store
+q node tests/studio-give-motion.mjs "$HARBOUR" # ML9: an agent writes a motion through the real MCP server, sees and corrects it, and gives it to a workshop character, while the user looks on; each change undone
 q node tests/clip-versions.mjs "$HARBOUR" # CP3: a clip as it was, over or beside the one it is: one clock, what differs, notes, a file, a VRM
 q node tests/project-windows.mjs "$HARBOUR" # U4.5: closing with unsaved work, the notice in a second window, the question about one field changed twice
 q node tests/studio-save.mjs "$HARBOUR" # HU7: the mark for what is not saved, Ctrl+S wherever one is, and a saved model that comes out as it went in
