@@ -159,6 +159,8 @@ export interface Going {
   since: number;
   left: number;
   stays: Stays;
+  /** The hand that holds a sword. */
+  sword?: Side;
 }
 /** The feet that stood in both on one spot when that began: how far the old one was off the new one then, metres. */
 export type Stays = Record<Side, { x: number; z: number; high: number } | null>;
@@ -169,15 +171,29 @@ const CLEAR = 0.012,
   SAME = [0.001, 0.005] as const;
 /** On its way it keeps so much room to its own side beside the other shoe or shin, metres on a leg of the texts. */
 const BESIDE = 0.06;
+/** Whoever turns fast draws his arms in: all of it from so many radians on, and by so much of what an arm is stretched out further than
+ *  that, in lengths of the arm. The one with a sword comes in less, or its blade would meet the head. */
+const FAST = [0.6, 2] as const,
+  DRAWN = { free: { much: 0.9, over: 0.3 }, sword: { much: 0.5, over: 0.6 } },
+  /** Who does not turn carries his sword over the knee that comes up, and not through it: radians, half way. */
+  LIFTED = 0.23;
 /** Up at once, and down at the last moment. */
 const near = (frames: number) => 1 - Math.exp(-frames / 1.5);
 
 /** Both motions go on, and the weight goes from the old one to the new one. */
-export function goingOver(body: Body, a: Posture, b: Posture, { since, left, stays }: Going): Posture {
+export function goingOver(body: Body, a: Posture, b: Posture, { since, left, stays, sword }: Going): Posture {
   const { k } = body,
     share = since / (since + left),
     w = ease(share),
-    now = between(a, b, w);
+    now = between(a, b, w),
+    turns = smoothstep(Math.abs(b.yaw - a.yaw), ...FAST),
+    half = Math.sin(Math.PI * share);
+  for (const side of SIDES) {
+    const { much, over } = DRAWN[side === sword ? "sword" : "free"],
+      arm = now.arms[side];
+    arm.far -= much * turns * half * larger(arm.far - over, 0, 0.1);
+    if (side === sword) arm.up += LIFTED * (1 - turns) * half ** 2;
+  }
   for (const side of SIDES) {
     const [was, will, foot] = [a.feet[side], b.feet[side], now.feet[side]],
       off = stays[side];

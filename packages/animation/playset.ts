@@ -416,7 +416,7 @@ export class Player {
       step = (about * FPS) / LOOKS,
       on = Array.from({ length: LOOKS + 1 }, (_, i) => {
         const at = this.t + (about * i) / LOOKS;
-        return i === LOOKS ? this.at(layer, at) : goingOver(body, this.posture(at), this.at(layer, at), { since: i * step, left: (LOOKS - i) * step, stays });
+        return i === LOOKS ? this.at(layer, at) : goingOver(body, this.posture(at), this.at(layer, at), { since: i * step, left: (LOOKS - i) * step, stays, sword: layer.motion.sword });
       }),
       carried = on.map((p) => carry(body, standing(body, p))),
       /** With twice the time a step changes a quarter as much. */
@@ -496,7 +496,7 @@ export class Player {
       const next = this.at(layer, t),
         since = (t - layer.since) * FPS,
         left = layer.fade * FPS - since;
-      now = left <= TINY ? next : goingOver(this.body, now, next, { since, left, stays: layer.stays });
+      now = left <= TINY ? next : goingOver(this.body, now, next, { since, left, stays: layer.stays, sword: layer.motion.sword });
     }
     return now;
   }
