@@ -29,7 +29,8 @@ export function stepOf(g: Gait, body: Body, side: Side): (u: number) => Step {
     ahead = g.aside ? 0 : stride,
     lands = sg * wide + (g.aside === side ? beside / 2 : 0),
     { stance } = g,
-    flat = g.run ? 0.03 : 0.075,
+    // Who lands on the toes lets the heel down slowly.
+    flat = g.run ? 0.03 : g.strike > 0 ? 0.24 : 0.075,
     rise = g.run ? stance * 0.42 : 0.3,
     // On a high heel the foot stands steeply already, and has less of its turn left.
     off = Math.min(g.off, 88 - shoe.heeled),
@@ -99,18 +100,22 @@ export function gaitOf(g: Gait, body: Body): (phase: number) => Pose {
     own = (side: Side, ph: number) => (side === "left" ? ph : (ph + 0.5) % 1),
     wave = (ph: number, at: number) => Math.cos(TAU * (ph - at)),
     // Whoever goes sideways leans and looks a little that way.
-    way = g.aside ? (g.aside === "left" ? 1 : -1) : 0;
+    way = g.aside ? (g.aside === "left" ? 1 : -1) : 0,
+    /** Sideways the legs are together once in a cycle, not twice: how far apart they are, 1 at most and -1 at least. The foot that
+     *  steps out to the right lands half a cycle later than the one to the left. */
+    apart = (ph: number, at: number) => wave(way < 0 ? ph + 0.5 : ph, at);
   const hips = (ph: number) => ({
     sway: g.sway * Math.sin(TAU * (ph - 0.05)),
     turn: [g.lean + (g.run ? 1.5 * wave(2 * ph, 0.2) : 0.8 * wave(2 * ph, 0.1)), -g.yaw * wave(ph, 0), g.list * Math.sin(TAU * (ph + 0.02))] as const,
-    // Sideways the legs are together once in a cycle, not twice.
-    bob: -g.bob * (way ? wave(ph, g.mid) : wave(2 * ph, 2 * g.mid)),
+    bob: -g.bob * (way ? apart(ph, g.mid) : wave(2 * ph, 2 * g.mid)),
+    // Furthest behind as a foot comes down.
+    surge: -(g.surge ?? 0) * wave(2 * ph, 0.04),
   });
 
   /** How high over their place at rest the hips may be at a moment, so that no leg that stands is pulled off its spot, and none
    *  is so straight as it leaves the floor that its knee snaps. */
   const ceiling = (ph: number) => {
-    const { sway, turn } = hips(ph),
+    const { sway, surge, turn } = hips(ph),
       about = new T.Quaternion().setFromEuler(new T.Euler(turn[0] * RAD, turn[1] * RAD, turn[2] * RAD, "YXZ"));
     let top = Infinity;
     for (const side of SIDES) {
@@ -118,7 +123,7 @@ export function gaitOf(g: Gait, body: Body): (phase: number) => Pose {
         joint = body.offset.get(`${side}UpperLeg`)!.clone().applyQuaternion(about).divideScalar(body.k),
         long = ((body.offset.get(`${side}LowerLeg`)!.length() + body.offset.get(`${side}Foot`)!.length()) / body.k) * (g.run ? 0.982 : 0.99),
         floor = (body.at.get(`${side}Foot`)!.y - body.at.get("hips")!.y) / body.k - shoesOf(body).shoes[side].ankle,
-        up = Math.sqrt(Math.max(0.01, long ** 2 - (x - sway - joint.x) ** 2 - (z - joint.z) ** 2));
+        up = Math.sqrt(Math.max(0.01, long ** 2 - (x - sway - joint.x) ** 2 - (z - surge - joint.z) ** 2));
       top = Math.min(top, floor + y + up - joint.y);
     }
     return top;
@@ -127,7 +132,7 @@ export function gaitOf(g: Gait, body: Body): (phase: number) => Pose {
   for (let i = 0; i < 120; i++) level = Math.min(level, ceiling(i / 120) - hips(i / 120).bob);
 
   const pose = (ph: number): Pose => {
-    const { sway, turn, bob } = hips(ph),
+    const { sway, surge, turn, bob } = hips(ph),
       list = turn[2],
       twist = g.twist * wave(ph, 0.02),
       over = list * -1.25;
@@ -150,7 +155,7 @@ export function gaitOf(g: Gait, body: Body): (phase: number) => Pose {
       const hangs = g.hang ? 1 : 0,
         { bent = 0, loose = 0 } = g,
         // Out of the way of a leg that goes to the side.
-        open = way ? sg * 0.035 * (1 + wave(ph, 0.02)) : 0,
+        open = way ? sg * 0.035 * (1 + apart(ph, 0.02)) : 0,
         // The hand comes after its arm.
         late = -sg * wave(ph, 0.295) * loose,
         to = (a: number, b: number) => a + (b - a) * bent;
@@ -163,7 +168,7 @@ export function gaitOf(g: Gait, body: Body): (phase: number) => Pose {
       };
     };
     const head: V3 = [-(turn[0] + g.chest) * 0.75 + 1 + (g.nod ?? 0), -(turn[1] + twist) * 0.9 + 12 * way, -(list + over) * 0.7 + 1.5 * way];
-    return { hips: [sway, level + bob, 0], pelvis: turn, chest: [g.chest, twist, over - 2.5 * way], head, L: arm("left"), R: arm("right"), l: leg("left"), r: leg("right") };
+    return { hips: [sway, level + bob, surge], pelvis: turn, chest: [g.chest, twist, over - 2.5 * way], head, L: arm("left"), R: arm("right"), l: leg("left"), r: leg("right") };
   };
   return pose;
 }

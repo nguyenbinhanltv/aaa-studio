@@ -91,7 +91,7 @@ export interface Gait {
   /** How far before the hips a foot lands, and how far beside the middle it stands. */
   front: number;
   wide: number;
-  /** The pitch of the foot as it lands (- toes up) and as it leaves the floor. */
+  /** The pitch of the foot as it lands (- toes up, + on the toes, with the heel let down after them) and as it leaves the floor. */
   strike: number;
   off: number;
   /** How high the shoe is carried over the floor at most. */
@@ -101,6 +101,8 @@ export interface Gait {
   low: number;
   mid: number;
   sway: number;
+  /** How far the hips wait behind a foot that comes down, and go on over it once it stands. */
+  surge?: number;
   /** The turns of the hips, degrees: about the upright, to the side, and the lean forward. */
   yaw: number;
   list: number;
@@ -121,7 +123,7 @@ export interface Gait {
   /** Sideways: the foot on that side steps out and the other one closes up, and neither crosses. `front` is then how far before
    *  the hips the feet are, and `wide` half of what is left between them when they are nearest. */
   aside?: Side;
-  /** How far the elbows are bent: 0 the arms hang, 1 the hands are held before the waist. */
+  /** How far the elbows are bent: 0 the arms hang, 1 the hands are held before the waist, and higher with more. */
   bent?: number;
   /** How far the hands trail behind the swing of a loose wrist, degrees. */
   loose?: number;
