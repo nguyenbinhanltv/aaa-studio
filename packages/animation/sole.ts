@@ -39,6 +39,8 @@ export function givesWay(body: Body, side: Side, stance: readonly Frame[]): V3[]
 /** The same in every frame of a motion whose foot `stands` from time to time: in between it goes over from one to the next. The last
  *  frame of a `loop` is its first one, and a stance may go on over it. */
 export function givesAll(body: Body, side: Side, stands: readonly (readonly [from: number, to: number])[], frames: readonly Frame[], loop = false): V3[] {
+  // Whoever sits or lies all the time has no foot to keep in its place.
+  if (!stands.length) return frames.map(() => [0, 0, 0]);
   const n = frames.length - 1,
     own = stands.map(([from, to]) => {
       const ways = givesWay(body, side, Array.from({ length: to - from + 1 }, (_, u) => frames[loop ? (from + u) % n : from + u])),
