@@ -22,7 +22,7 @@ Limits that always apply:
 
 ## The Windows machine
 
-The main checkout (`D:\METAGRIT\aaa-game-threejs`) has every file outside Git, and other sessions (HIYUKI, the VRM workshop) work right inside it and leave uncommitted files.
+The main checkout (`D:\METAGRIT\aaa-studio`) has every file outside Git, and other sessions (HIYUKI, the VRM workshop) work right inside it and leave uncommitted files.
 
 - **The main checkout never switches branches.** Merge batches in a batch worktree as in step 5. When the batch's PR is merged, bring main up to date with `git pull --ff-only`, which leaves other sessions' uncommitted files alone.
 - **Links are junctions.** `tools/studio/worktree.sh` creates them with PowerShell's `New-Item -ItemType Junction`, and `remove` takes each junction down with `rmdir` before git touches the folder. Do not run `git worktree remove --force` or `rm -rf` on a worktree that still has links: both follow the junctions and wipe the main checkout's folders (this lost `node_modules/.bin` once). For a worktree created by the desktop app, remove each link with `cmd //c rmdir <path>`.
