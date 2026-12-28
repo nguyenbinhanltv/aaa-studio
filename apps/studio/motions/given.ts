@@ -27,17 +27,19 @@ interface Fit extends OnItem {
 /** One motion in the list of a character. Its clip on the stage is called as its id. */
 export interface Row {
   id: string;
-  shelf: "base" | "project";
+  shelf: "base" | "project" | "file";
   /** What it says of its name; for a file the shelf may know a newer one (./shelf.ts). */
   name: string;
   /** The place within its shelf. */
   order: number;
-  /** The text of the library that it is solved from; else it is a file of the project. */
+  /** The text of the library that it is solved from; else it is a file of the project, or one that is only opened (./opening.ts). */
   entry?: Entry;
+  /** How long it is, in seconds, where only the file it came in says so. */
+  long?: number;
 }
 
 /** The groups of the list and of the chooser. */
-export const SHELVES: Record<Row["shelf"], string> = { base: t("Base motions"), project: t("In this project") };
+export const SHELVES: Record<Row["shelf"], string> = { file: t("From the file"), project: t("In this project"), base: t("Base motions") };
 const LIBRARY: ReadonlyMap<string, Entry> = new Map(BASE.map((e) => [e.id, e]));
 const USES: readonly unknown[] = ["stand", "walk", "run", "jump"] satisfies Use[];
 /** The most the arms may hang from the body, cm. */

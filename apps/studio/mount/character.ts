@@ -12,10 +12,11 @@ import type { CharacterBook } from "../characters/registry";
 import type { studioPerf } from "../perf";
 import type { ShellHost } from "../project/host";
 import { studioRig } from "../rig";
+import { toast } from "../toast";
 import type { Shot } from "../stagekit/shots";
 import { emptyState } from "../ui/bits";
 import { button, TOOL } from "../ui/button";
-import { commands } from "../ui/commands";
+import { commands, fire } from "../ui/commands";
 import { offer } from "../ui/palette";
 import { h } from "../ui/dom";
 import { icon } from "../ui/icons";
@@ -173,7 +174,17 @@ export function characterWorkspace(o: {
     },
   });
   // The same from a file dropped where the picture is an item's: Nhân vật, Hoạt ảnh and Kỹ năng VFX.
-  modelDrop({ cell: sh.viewport, on: () => !!workspace(sh.ws.peek()).items.length, place: () => workspace(sh.ws.peek()).label, open: chars.open });
+  modelDrop({
+    cell: sh.viewport,
+    on: () => !!workspace(sh.ws.peek()).items.length,
+    place: () => workspace(sh.ws.peek()).label,
+    open: chars.open,
+    motions(files) {
+      const why = commands.all().find((c) => c.id === "clip.open")?.why?.();
+      if (why) toast(t("{file} was not opened: {why}", { file: files[0].name, why }), { error: true });
+      else void fire("clip.open", files);
+    },
+  });
   /** What the item costs a frame, in Hiệu năng while Nhân vật shows; `hide` are the buttons of the moves. */
   const cost = (perf: Perf, hide: HTMLElement[]) => perf.itemCost({
     // Nothing stands on an empty stage, and costs nothing.

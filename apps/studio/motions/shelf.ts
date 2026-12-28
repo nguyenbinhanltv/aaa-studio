@@ -4,6 +4,7 @@ import { avatarRoutes, errorWords, fileBytes, type Motion } from "../avatar/api"
 import { SaidError, t } from "../lang";
 import { activeProject } from "../project/storage";
 import { signal } from "../ui/store";
+import type { Credit } from "./asking";
 import { ofFile, type Row } from "./given";
 import { heldOf } from "./held";
 
@@ -28,7 +29,7 @@ export const nameOf = (id: string) => find(id)?.name;
 /** The bytes of a file. It throws words, also when the file is not on the shelf any more. */
 export async function motionBytes(id: string): Promise<ArrayBuffer> {
   const held = heldOf(id);
-  if (held) return held.bytes.slice().buffer;
+  if (held) return held.bytes().slice().buffer;
   // One that came since the shelf was read last is there now.
   if (!find(id)) await readShelf();
   const file = find(id);
@@ -37,13 +38,14 @@ export async function motionBytes(id: string): Promise<ArrayBuffer> {
     throw new SaidError(errorWords(e));
   });
 }
-/** One that is only on this page (./held.ts) is a file of the shelf from now on. It throws words. */
-export async function shelve({ id, name }: Row): Promise<Row> {
-  const it = heldOf(id)!,
-    { bytes, rights } = it;
+/** One that is only on this page (./held.ts) is a file of the shelf from now on. `said`: what the user says of it. It throws words. */
+export async function shelve({ id, name }: Row, said?: Partial<Credit>): Promise<Row> {
+  const it = heldOf(id)!;
   if (it.kept) return it.kept;
+  // What was said stands in the window again when this fails.
+  const { scope, author, source, licence } = (it.rights = { ...it.rights, ...said });
   const made = await avatarRoutes(activeProject())
-    .call<Motion>("POST", `/motions?${new URLSearchParams({ name, ...rights })}`, { body: new Blob([bytes]), type: "application/octet-stream" })
+    .call<Motion>("POST", `/motions?${new URLSearchParams({ name, scope, author, source, licence })}`, { body: new Blob([it.bytes()]), type: "application/octet-stream" })
     .catch((e) => {
       throw new SaidError(errorWords(e));
     });

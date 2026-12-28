@@ -1,5 +1,6 @@
-// The window of "Add a motion": what the library and the project's shelf hold, found by name in both languages. A press plays the
-// motion on the character (../mount/motions.ts); one the character has already plays from its list.
+// The window of "Add a motion": what the library and the project's shelf hold, found by name in both languages, and the way to a
+// file on this computer. A press plays the motion on the character (../mount/motions.ts); one the character has already plays
+// from its list. With `file` it lists the clips of the file that was just opened, and nothing else.
 import { otherWords, t } from "../lang";
 import { emptyState } from "../ui/bits";
 import { button } from "../ui/button";
@@ -8,7 +9,9 @@ import { h } from "../ui/dom";
 import { noMatch, searchField } from "../ui/field";
 import { finds, written } from "../ui/find";
 import { commands } from "../ui/commands";
+import { icon } from "../ui/icons";
 import { effect, signal } from "../ui/store";
+import { measure } from "../ui/table";
 import { SHELVES, type Row } from "./given";
 import { readShelf } from "./shelf";
 
@@ -21,6 +24,8 @@ export function chooser(o: {
   who: string;
   /** Everything there is, shelf by shelf; read again when the project's shelf came. */
   rows(): readonly Row[];
+  /** What the clips came in, when they are those of a file. */
+  file?: string;
   /** The character has it. */
   has(id: string): boolean;
   pick(id: string): void;
@@ -55,21 +60,23 @@ export function chooser(o: {
           button(
             { variant: "bare", onClick: () => (d.close(), o.pick(r.id)), attrs: { class: ROW, data: { motion: r.id } } },
             h("span", { class: "min-w-0 [overflow-wrap:anywhere]" }, r.name),
-            ...(o.has(r.id) ? [h("span", { class: "flex-none text-xs text-dim" }, t("In the list"))] : []),
+            ...(o.has(r.id) || r.long ? [h("span", { class: "flex-none text-xs text-dim" }, r.long ? measure(r.long, 2, "s") : t("In the list"))] : []),
           ),
         ]),
       );
       none.show(looking(), all.length);
       const files = o.rows().some((r) => r.shelf === "project");
-      state.hidden = !!looking() || (why === "" && files);
+      state.hidden = !!o.file || !!looking() || (why === "" && files);
       state.firstElementChild!.textContent = why === null ? t("Reading the project's motion files…") : why || t("This project has no motion file yet. One added in the Character workshop, at Test run, is here too.");
     }),
   ];
+  const heading = o.file ? t("Motions of {file}", { file: o.file }) : t("Add a motion", "clip");
   const d = dialog({
-    title: t("Add a motion", "clip"),
+    title: heading,
     description: t("Choose one to see it on {name}. Nothing is kept until you press Keep.", { name: o.who }),
     name: "motions",
     body: [search, h("div", { class: "-mx-2 max-h-[50vh] overflow-y-auto px-2" }, none.root, list, state)],
+    footer: o.file ? undefined : button({ variant: "outline", size: "sm", cmd: "clip.open" }, icon("folder"), t("From a file on this computer…")),
     onClose: () => undo.forEach((f) => f()),
   });
   const read = () =>
@@ -77,7 +84,7 @@ export function chooser(o: {
       () => shelf.set(""),
       (e: Error) => shelf.set(t("The project's motion files could not be read: {why}", { why: e.message })),
     );
-  void read();
+  if (!o.file) void read();
   d.open();
   search.focus();
   return d;
