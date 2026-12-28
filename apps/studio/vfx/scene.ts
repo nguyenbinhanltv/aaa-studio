@@ -102,7 +102,7 @@ export function sceneEffects(o: SceneHost) {
   /** Where it goes: what was chosen, and for the rest the best the item has now. */
   function anchorOf(p: Placement, e: VendorEntry): Anchor {
     // One that has a frame of its own to begin at does not wait for the move to say when.
-    const best = p.anchor && (p.bone || (p.anchor !== "socket" && p.anchor !== "clip")) ? null : bestAnchor(stage, !p.frame && !!followOf(e));
+    const best = p.anchor && (p.bone || (p.anchor !== "socket" && p.anchor !== "clip")) ? null : bestAnchor(stage, !p.frame && !!followOf(e), !!p.clip);
     return { kind: p.anchor ?? best!.kind, bone: p.bone ?? best?.bone, offset: [...p.offset], scale: p.scale };
   }
   async function build(id: string, at: Placement) {
@@ -259,8 +259,12 @@ export function sceneEffects(o: SceneHost) {
     /** For the tests and for programs (window.__studio.vfx.placed()): each effect placed in the project. */
     list: () =>
       [...placements()].map(([id, p]) => {
-        const l = live.get(id);
-        return { id, ...p, name: labelOf(p.effect), here: wanted.includes(id), built: !!l && building !== id, shows: !!l && wanted.includes(id) && l.p.seconds() !== null, seconds: l && wanted.includes(id) ? l.p.seconds() : null, draws: l ? drawn(l.p.stand) : 0, ...(failed.has(id) && { failed: failed.get(id) }) };
+        const l = live.get(id),
+          here = wanted.includes(id),
+          seconds = l && here ? l.p.seconds() : null,
+          draws = l ? drawn(l.p.stand) : 0;
+        // What follows the move in a part of the clip shows there only; its seconds are those of the clip.
+        return { id, ...p, name: labelOf(p.effect), here, built: !!l && building !== id, shows: seconds !== null && (!onClip(p).spans || draws > 0), seconds, draws, ...(failed.has(id) && { failed: failed.get(id) }) };
       }),
     dispose() {
       for (const f of undo) f();

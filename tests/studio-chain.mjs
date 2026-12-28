@@ -8,7 +8,7 @@
 //   blade    in Node: the chain worked out on the grey figure with the grey sword in its hand: a trail laid on the first cut goes
 //            along the grey blade within 1 cm, in the swing of that cut and in no other
 //   effects  a spark on frame 22 of the first cut begins at that frame of the chain once a round, at full and at half speed,
-//            while the set is only tried and once it is kept; moved on the cut it is moved in the chain; its row there stays where
+//            the clip going at that speed, while the set is only tried and once it is kept; moved on the cut it is moved in the chain; its row there stays where
 //            it is, Delete says why and takes nothing out, Enter opens it; one on the chain itself is moved as ever; every
 //            moment from which a cut may be left has its mark
 //   sounds   the same for a sound, by the clock of the mixer; one on the stance sounds each time the stance comes
@@ -156,13 +156,21 @@ if (['effects', 'sounds', 'six'].some(does)) {
   /** Play the clip so many times over. */
   async function round(p, speed, times) {
     await run(p, 'play.speed', speed)
+    const dur = await p.evaluate(() => window.__studio.tl.list().find((c) => c.name === window.__studio.tl.clip).dur)
     await p.evaluate(() => { const s = window.__studio; if (!s.snapshot().loop) s.commands.run('play.loop'); s.tl.seek(0); Object.assign(window.__heard, { starts: [], clock: [], seen: [] }) })
     await p.evaluate(() => window.__studio.tl.stop(false))
     await p.waitForTimeout((times * (LAST / FPS) * 1000) / speed + 200)
     await p.evaluate(() => window.__studio.tl.stop(true))
     const { starts, clock, seen } = await p.evaluate(() => window.__heard)
-    let begun = 1
-    for (let i = 1; i < seen.length; i++) if (seen[i].t < seen[i - 1].t - 0.05) begun++
+    let begun = 1, went = 0
+    for (let i = 1; i < seen.length; i++) {
+      const by = seen[i].t - seen[i - 1].t
+      if (by < -0.05) begun++
+      went += by < -0.05 ? by + dur : by
+    }
+    // The speed that the bar shows is the one the character has.
+    const goes = went / ((seen.at(-1).at - seen[0].at) / 1000)
+    assert(Math.abs(goes / speed - 1) < 0.1, `the clip goes at ${goes.toFixed(3)} of its speed, not at ${speed}`)
     return { starts, clock, seen, begun }
   }
   const middle = (list) => [...list].sort((a, b) => a - b)[list.length >> 1]
@@ -181,10 +189,14 @@ if (['effects', 'sounds', 'six'].some(does)) {
       // Both times the stance comes, and at its second in each.
       same([await into(p, STOOD, TWICE[0] - 1), await into(p, STOOD, TWICE[0] + 4), await into(p, STOOD, TWICE[1] + 4), await into(p, SPARK, HERE - 1), await into(p, SPARK, HERE + 4)], [null, 4, 4, null, 4], 'effects: held')
       assert.equal((await placed(p, TRAIL)).built, true)
-      same([await into(p, TRAIL, cuts[0].from - 1) === null, await into(p, TRAIL, chain.hits[0]) !== null], [true, true], 'effects: the trail of the first cut')
-      if (process.env.SHOTS) for (const f of [chain.hits[0], HERE + 6, chain.hits[1]]) await p.evaluate((t) => window.__studio.tl.seek(t), f / FPS), await drawn(p), await p.screenshot({ path: `${process.env.SHOTS}/chain-${f}.png` })
-      const marks = await p.evaluate(() => [...document.querySelectorAll('#studio [data-pane="timeline"] [data-lane="cancel"] [data-hook="mark"], #studio [data-pane="timeline"] [data-kind="cancel"] button')].length)
-      say(`effects: ${marks} marks in the lane of the cancels`)
+      const trail = []
+      for (const f of [0, cuts[0].from - 1, chain.hits[0], LAST - 1]) await into(p, TRAIL, f), trail.push((await placed(p, TRAIL)).shows)
+      same(trail, [false, false, true, false], 'effects: the trail of the first cut')
+      if (process.env.SHOTS) for (const f of [TWICE[0] + 3, chain.hits[0], HERE + 6, chain.hits[1]]) await p.evaluate((t) => window.__studio.tl.seek(t), f / FPS), await drawn(p), await p.screenshot({ path: `${process.env.SHOTS}/chain-${f}.png` })
+      const row = await p.evaluate(() => { const { blade, swings } = window.__studio.tl.list().find((c) => c.name === window.__studio.tl.clip); return { blade, swings: swings?.length } })
+      same(row, { blade: { node: 'sword', hand: 'right' }, swings: cuts.length }, 'effects: what the row says of the blade')
+      const marks = await p.evaluate(() => [...document.querySelectorAll('#studio [data-pane="timeline"] [data-hook="lane"][data-kind="cancel"] button')].length)
+      same(marks, chain.leaves.filter((f) => f < LAST).length, 'effects: a mark for every moment from which a cut may be left')
       for (const [speed, times] of [[1, 3], [0.5, 2]]) {
         const { seen, begun } = await round(p, speed, times), begins = [], off = []
         seen.forEach((x, i) => {
@@ -211,7 +223,7 @@ if (['effects', 'sounds', 'six'].some(does)) {
       same([await rows(p, 'effect'), !!(await placed(p, SPARK))], [all, true], 'effects: Delete in the chain took it off the cut')
       await bar(p, `${SPARK}@${HERE}`).focus()
       await p.keyboard.press('Enter')
-      await p.waitForFunction(() => document.querySelector('#studio').dataset.ws === 'vfx')
+      await p.waitForFunction((id) => document.querySelector('#studio').dataset.ws === 'library' && window.__studio.vfx.library()?.placed()?.placement === id, SPARK)
       say(`effects: "${told.slice(0, 60)}"`)
       await run(p, 'ws.show', 'animation')
       // One on the chain itself is as free as on any clip.
@@ -242,7 +254,9 @@ if (['effects', 'sounds', 'six'].some(does)) {
       const p = await open({})
       if ((await p.getAttribute('#mute', 'aria-pressed')) === 'true') await p.click('#mute')
       const lay = async (clip, frame) => {
-        await tries(p, clip)
+        // Another workspace ends a try: the sound would lie on the clip before.
+        await keeps(p, clip)
+        await shows(p, clip)
         await p.evaluate((t) => window.__studio.tl.seek(t), frame / FPS)
         await p.click('#studio [data-pane="timeline"] [data-cmd="time.sound"]')
         await p.waitForFunction(() => document.querySelector('#studio').dataset.ws === 'sfx' && document.querySelector('#studio [data-sfx]'))
@@ -250,7 +264,7 @@ if (['effects', 'sounds', 'six'].some(does)) {
         await run(p, 'sfx.place')
         await run(p, 'ws.show', 'animation')
         const all = await p.evaluate(() => window.__studio.sounds.settled())
-        same(all.at(-1).frame, frame, `sounds: laid on frame ${frame} of ${clip}`)
+        same([all.at(-1).clip, all.at(-1).frame], [clip, frame], `sounds: laid on frame ${frame} of ${clip}`)
         return all.at(-1).id
       }
       const SPARK = await lay(CUT, AT), STOOD = await lay(STANCE, 6)
@@ -259,6 +273,8 @@ if (['effects', 'sounds', 'six'].some(does)) {
       const all = [[`${SPARK}@${HERE}`, HERE, 'true'], ...TWICE.map((f) => [`${STOOD}@${f}`, f, 'true'])]
       same(await rows(p, 'sound'), all, 'sounds: the rows')
       const want = [HERE, ...TWICE].sort((a, b) => a - b)
+      // The first sound of a page wakes the browser's audio, whose clock may stand still for a moment then.
+      await round(p, 1, 1)
       for (const [speed, times] of [[1, 4], [0.5, 2]]) {
         const { starts, clock, begun } = await round(p, speed, times), off = new Map(want.map((f) => [f, []]))
         for (const s of starts) {
@@ -280,8 +296,8 @@ if (['effects', 'sounds', 'six'].some(does)) {
       await p.keyboard.press('Enter')
       await p.waitForFunction(() => document.querySelector('#studio').dataset.ws === 'sfx' && document.querySelector('#studio [data-hook="sfx-frame"]')?.checkVisibility())
       same(await p.evaluate(() => +document.querySelector('#studio [data-hook="sfx-frame"] input[type="number"]').value), AT, 'sounds: Enter opens its settings, with its frame on the cut')
-      await tries(p, CUT)
       await run(p, 'ws.show', 'animation')
+      await shows(p, CUT)
       await bar(p, SPARK).focus()
       await p.keyboard.press('ArrowRight')
       await shows(p, SET)
@@ -298,7 +314,7 @@ if (['effects', 'sounds', 'six'].some(does)) {
       const spent = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((x) => [x.name, x.value]))
       const cost = async () => {
         const a = await spent(), { seen } = await round(p, 1, 3), b = await spent()
-        return { pictures: seen.length, script: (1000 * (b.ScriptDuration - a.ScriptDuration)) / seen.length, most: Math.max(...seen.map((x) => Object.values(x.effects).filter((s) => s !== null).length)) }
+        return { pictures: seen.length, script: (1000 * (b.ScriptDuration - a.ScriptDuration)) / seen.length, most: Math.max(...seen.map((x) => x.draw)) }
       }
       await keeps(p, SET)
       await shows(p, SET)
@@ -310,8 +326,8 @@ if (['effects', 'sounds', 'six'].some(does)) {
       // The same character and the same length of time with none of them on the stage.
       await shows(p, 'walk')
       const none = await cost()
-      say(`six: ${many.most} of 18 show at once; ${many.script.toFixed(2)} ms of script a picture (${many.pictures} pictures), ${none.script.toFixed(2)} ms with none of them (${none.pictures} pictures)`)
-      assert(many.most >= 6, 'six: they do not show')
+      say(`six: ${many.most} of 18 are drawn at once; ${many.script.toFixed(2)} ms of script a picture (${many.pictures} pictures), ${none.script.toFixed(2)} ms with none of them (${none.pictures} pictures)`)
+      assert(many.most >= 6, 'six: they are not drawn')
       await p.context().close()
     }
     same(errors, [], 'no page error, nothing asked off this machine')
@@ -341,7 +357,8 @@ function ears() {
     const S = window.__studio, now = S?.now?.()
     if (now?.t === undefined) return
     if (context) w.clock.push([context.currentTime, now.t])
-    w.seen.push({ t: now.t, effects: Object.fromEntries((S.vfx?.placed?.() ?? []).map((e) => [e.id, e.seconds])) })
+    const all = S.vfx?.placed?.() ?? []
+    w.seen.push({ at: performance.now(), t: now.t, draw: all.filter((e) => e.draws).length, effects: Object.fromEntries(all.map((e) => [e.id, e.seconds])) })
     if (w.seen.length > 20000) w.seen.splice(0, 10000)
   }
   const each = () => (after.port2.postMessage(0), requestAnimationFrame(each))

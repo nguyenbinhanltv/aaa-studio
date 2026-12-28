@@ -278,6 +278,11 @@ try {
       steel.userData.studio = true
       sword.name = 'sword'
       sword.rotation.x = Math.PI / 2
+      // A node of the character's own by that name, which comes first.
+      const back = new T.Mesh(new T.BoxGeometry(0.1, 0.1, 3), new T.MeshStandardMaterial())
+      back.name = 'sword'
+      s.bones[0].children.unshift(back)
+      back.parent = s.bones[0]
       s.bones.find((x) => x.name === 'RightHand').add(sword.add(steel))
       return s
     }
@@ -310,6 +315,10 @@ try {
     const put = follower(of('eteru-rock-splitter-iron'), swung.host, anchor)
     put.look()
     assert.equal(put.found, 2, 'swings with the blade put away')
+    // Where one goes that nobody chose a place for: to the point of that blade, unless it plays on every clip.
+    const { bestAnchor, bladeOn } = await server.ssrLoadModule('/apps/studio/vfx/place.ts'), held = armed(CHAIN).host
+    assert.deepEqual([bestAnchor(held, false).kind, bestAnchor(held, false, false).kind, bestAnchor(armed(CUT).host, false).kind], ['tip', 'socket', 'socket'])
+    near(bladeOn(held).point, new T.Vector3(0, 0, -0.8), 1e-6, 'the point of the blade in its own space')
     // The sweeps.
     const sweep = follower(of('weapon-smear'), armed(CHAIN).host, anchor, () => spans('cut')), grip = new T.Vector3(), tip = new T.Vector3(), long = (t) => (assert(sweep.blade(t, grip, tip)), grip.distanceTo(tip))
     sweep.look()

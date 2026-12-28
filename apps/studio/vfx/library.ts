@@ -18,7 +18,7 @@ import { isTweaked, tweakOf } from "./tweaks";
 import { tweakPanel } from "./library-tweaks";
 import type { LabHost } from "./labhost";
 import { followOf } from "./follow";
-import { ANCHORS, bestAnchor, hasBlade, lightCount, placeEffect, socketsOf, weaponHand, type Anchor, type AnchorKind, type PlaceHost, type Placed } from "./place";
+import { ANCHORS, bestAnchor, bladeOn, hasBlade, lightCount, placeEffect, socketsOf, weaponHand, type Anchor, type AnchorKind, type PlaceHost, type Placed } from "./place";
 import { beginsAt, newId, startOf } from "../project/laid";
 import { PER_CLIP, placements, SCALE, tooMany, type Placement } from "./placed";
 import { placeStep, startStep } from "./steps";
@@ -554,7 +554,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     const names = socketsOf(ctx.place).map((b) => b.name),
       blade = hasBlade(ctx.place),
       follows = followOf(e),
-      has: Record<AnchorKind, boolean> = { clip: !!follows && !!ctx.place.bones?.().length, pos: true, tip: blade, hilt: blade && !!ctx.place.hilt, socket: names.length > 0 };
+      has: Record<AnchorKind, boolean> = { clip: !!follows && !!ctx.place.bones?.().length, pos: true, tip: blade, hilt: blade && (!!ctx.place.hilt || !!bladeOn(ctx.place)), socket: names.length > 0 };
     // Few effects can follow a move: the others do not offer it.
     if (follows) anchorSelect.select.prepend(moveOption);
     else moveOption.remove();
@@ -855,7 +855,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     chosen = id;
     const p = placedNow();
     if (!p) return;
-    const best = bestAnchor(ctx.place, !p.frame && !!followOf(entries.find((e) => e.id === p.effect)!));
+    const best = bestAnchor(ctx.place, !p.frame && !!followOf(entries.find((e) => e.id === p.effect)!), !!p.clip);
     Object.assign(anchor, { kind: p.anchor ?? best.kind, bone: p.bone ?? best.bone, offset: [...p.offset], scale: p.scale });
     offset.set(anchor.offset);
     void sceneCost();

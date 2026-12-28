@@ -100,23 +100,29 @@ export function bladeOn(host: PlaceHost): { node: T.Object3D; point: T.Vector3 }
   if (!top) return null;
   let up = found?.name === name ? found : null;
   while (up && up !== top) up = up.parent;
-  if (!up) found = top.getObjectByName(name!);
+  if (!up) {
+    found = undefined;
+    // A character may have a node of that name on its back: the Studio's own is the one that was hung in the hand.
+    top.traverse((o) => void (o.name === name && (!found || o.children.some(isStudio)) && (found = o)));
+  }
   const point = found && pointOf(found);
   return point ? { node: found!, point } : null;
 }
-/** Whether the subject has a blade: the one its clip names, or the fight's weapon point where that sword is within reach of where
- *  the subject stands. HIYUKI, on a stand of her own, has her hands and the grip of her katana; the fighter's blade is 300 m
- *  below her. */
-export const hasBlade = (host: PlaceHost) => !!bladeOn(host) || (!!host.tip && new T.Vector3().fromArray(host.tip()).distanceTo(host.at()) < 5);
+/** Whether the fight's weapon point is the subject's own: that sword is within reach of where the subject stands. HIYUKI, on a
+ *  stand of her own, has her hands and the grip of her katana; the fighter's blade is 300 m below her. */
+const fights = (host: PlaceHost) => !!host.tip && new T.Vector3().fromArray(host.tip()).distanceTo(host.at()) < 5;
+/** Whether the subject has a blade: the one its clip names, or that of the fight. */
+export const hasBlade = (host: PlaceHost) => !!bladeOn(host) || fights(host);
 /** The bone of `names` a weapon is held by: the weapon's own, else the right hand, else the first. */
 export const weaponHand = (names: string[]) => names.find((n) => /grip|weapon/i.test(n)) ?? names.find((n) => /hand[_.]?r(ight)?$|right_?hand$|_r_hand$/i.test(n)) ?? names[0];
 
 /** Where an effect goes when nobody chose: with the move, when it `follows` one and the subject plays one of its own; else
- *  the blade, the hand that holds a weapon, or where the subject stands. */
-export function bestAnchor(host: PlaceHost, follows: boolean): Pick<Anchor, "kind" | "bone"> {
+ *  the blade, the hand that holds a weapon, or where the subject stands. `one`: it lies on one clip. The blade of a clip is no
+ *  place for what plays on every one. */
+export function bestAnchor(host: PlaceHost, follows: boolean, one = true): Pick<Anchor, "kind" | "bone"> {
   const names = socketsOf(host).map((b) => b.name),
     bone = weaponHand(names);
-  return { kind: follows && host.bones?.().length && host.clip?.() ? "clip" : hasBlade(host) ? "tip" : names.length ? "socket" : "pos", ...(bone && { bone }) };
+  return { kind: follows && host.bones?.().length && host.clip?.() ? "clip" : (one ? hasBlade : fights)(host) ? "tip" : names.length ? "socket" : "pos", ...(bone && { bone }) };
 }
 
 /** The scene's lights that draw (three counts only visible ones into its programs). */
@@ -149,13 +155,16 @@ export function placeEffect(entry: VendorEntry, build: Build, host: PlaceHost, a
   /** Where the anchor is now, in the world. */
   function where(out: T.Vector3) {
     const a = anchor,
-      blade = a.kind === "tip" || a.kind === "hilt" ? bladeOn(host) : null;
+      armed = a.kind === "tip" || a.kind === "hilt",
+      blade = armed ? bladeOn(host) : null;
     if (blade) blade.node.localToWorld(a.kind === "tip" ? out.copy(blade.point) : out.set(0, 0, 0));
-    else if (a.kind === "tip" && host.tip) out.fromArray(host.tip());
-    else if (a.kind === "hilt" && host.hilt) out.fromArray(host.hilt());
-    else if (a.kind === "socket") {
-      // The bone is looked up when the anchor names another, or the subject it belonged to left the scene.
-      if (!bone?.parent || bone.name !== a.bone) bone = socketsOf(host).find((x) => x.name === a.bone) ?? null;
+    else if (a.kind === "tip" && fights(host)) out.fromArray(host.tip!());
+    else if (a.kind === "hilt" && fights(host) && host.hilt) out.fromArray(host.hilt());
+    else if (a.kind === "socket" || armed) {
+      // The bone is looked up when the anchor names another, or the subject it belonged to left the scene. Without a blade in
+      // this clip: the hand it was in.
+      const name = armed ? weaponHand(socketsOf(host).map((x) => x.name)) : a.bone;
+      if (!bone?.parent || bone.name !== name) bone = socketsOf(host).find((x) => x.name === name) ?? null;
       if (bone) bone.getWorldPosition(out);
       else out.copy(host.at());
     } else if (a.kind === "clip" && follow) out.set(0, 0, 0);
