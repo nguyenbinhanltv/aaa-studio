@@ -1,4 +1,5 @@
 // A motion that a character tries before it is kept: it plays there, the clip list leaves it out, and nothing is written.
+import { t } from "../lang";
 import { signal } from "../ui/store";
 import type { Row } from "./given";
 
@@ -24,3 +25,6 @@ export interface Trial {
 export const trial = signal<Trial | null>(null);
 /** What the item tries now. */
 export const triedOn = (item: string) => ((now) => (now?.item === item ? now.row : null))(trial.peek());
+/** Why nothing can be laid on the clip on the bar: what is only tried goes when the user leaves for a library, and what was chosen
+ *  there would lie on the clip before. */
+export const onlyTried = () => (trial() ? t("keep this motion first") : undefined);

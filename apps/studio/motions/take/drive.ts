@@ -8,8 +8,9 @@ import { Player, swingsOf, type Goes, type Run } from "../../../../packages/anim
 import { bladeOf, inHand, type Blade, type InHand } from "../../../../packages/animation/weapon";
 import type { Clip } from "../../../../packages/project-api/scene";
 import { hands } from "../../arenas/hands";
-import { LAST_RUN, type vrmStand } from "../../vrm-stand";
+import type { vrmStand } from "../../vrm-stand";
 import { movesOf, SETS } from "../given";
+import { LAST } from "../last";
 import { postOn } from "./post";
 
 export interface Driven {
@@ -69,7 +70,7 @@ function growing(player: Player, held: InHand, t: () => number): () => Clip {
       ends = began + long * (loop ? round + 1 : 1);
     [knew, until] = [laid.length, loop ? began + long * round : Infinity];
     clip = {
-      name: LAST_RUN, dur: ends / FPS, fps: FPS, open, blade: { node: "sword", hand: held.hand },
+      name: LAST, dur: ends / FPS, fps: FPS, open, blade: { node: "sword", hand: held.hand },
       parts: partsOf(laid, 0, ends, (id) => player.motion(id))
         .filter(({ to }) => to > now - KEEPS * FPS)
         .map((p) => ({ clip: p.motion, from: p.from / FPS, to: p.to / FPS, at: p.at / FPS })),
