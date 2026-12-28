@@ -61,18 +61,20 @@ const BACK: Key[] = [
   { t: 1.64, pose: gone(STOOD, BACKS) },
 ];
 
-/** To the left: the right leg pushes, the left one reaches, and for a moment neither stands. */
+/** To the left: the right leg pushes, the left one reaches, and for a moment neither stands. The weight goes on over the left foot, which
+ *  stops it, and the right arm comes after; then both swing back. */
 const ASIDE: Way = [0.5, 0];
 const DODGE: Key[] = [
   { t: 0, pose: STOOD },
-  { t: 0.23, pose: { ...STAND, hips: [-0.04, -0.09, -0.01], pelvis: [11, -4, 3], chest: [8, 2, -9], head: [-15, 2, 4], L: arm([0.34, -0.8, 0.3], [0.7, -0.1, -0.9]), R: arm([-0.3, -0.84, 0.24], [-0.6, 0, -0.9]) } },
-  { t: 0.33, pose: { ...STAND, hips: [0.035, -0.095, 0], pelvis: [12, -4, -5], chest: [8, 2, -9], head: [-14, 2, 9], l: { ankle: [0.2, 0.13, 0.06], yaw: left, pitch: 12 }, r: { ...STAND.r, pitch: 8 }, L: arm([0.42, -0.64, 0.44], [0.8, -0.3, -0.7]), R: arm([-0.42, -0.74, 0.22], [-0.7, 0, -0.8]) } },
-  { t: 0.42, pose: { ...STAND, hips: [0.165, -0.06, 0], pelvis: [10, -3, -10], chest: [7, 1, -7], head: [-12, 1, 11], l: { ankle: [0.45, 0.13, 0.055], yaw: left, pitch: 0 }, r: { ...STAND.r, pitch: 40 }, L: arm([0.46, -0.58, 0.46], [0.8, -0.4, -0.7]), R: arm([-0.58, -0.58, 0.2], [-0.8, -0.2, -0.6]) } },
-  { t: 0.49, pose: { ...STAND, hips: [0.285, -0.05, 0], pelvis: [10, -2, -8], chest: [8, 1, -7], head: [-12, 1, 10], l: { ankle: [0.58, 0.105, 0.05], yaw: left, pitch: -4 }, r: { ankle: [-0.01, 0.17, -0.09], yaw: right, pitch: 40 }, L: arm([0.48, -0.6, 0.42], [0.8, -0.4, -0.7]), R: arm([-0.62, -0.52, 0.22], [-0.8, -0.3, -0.6]) } },
-  { t: 0.55, pose: { ...gone(STAND, ASIDE), hips: [0.38, -0.075, 0], pelvis: [12, -2, -4], chest: [9, 1, -8], head: [-14, 1, 8], r: { ankle: [0.14, 0.16, -0.08], yaw: right, pitch: 30 }, L: arm([0.46, -0.66, 0.36], [0.8, -0.3, -0.8]), R: arm([-0.58, -0.56, 0.28], [-0.8, -0.3, -0.6]) } },
-  { t: 0.7, pose: gone({ ...STAND, hips: [0.03, -0.15, -0.01], pelvis: [17, -3, -1], chest: [11, 2, -10], head: [-20, 2, 7], r: { ...STAND.r, pitch: 6 }, L: arm([0.46, -0.72, 0.3], [0.7, -0.1, -0.9]), R: arm([-0.36, -0.72, 0.38], [-0.7, -0.2, -0.8]) }, ASIDE) },
-  { t: 0.92, pose: gone({ ...STAND, hips: [-0.004, -0.09, -0.005], pelvis: [11, -5, 1], chest: [6, 3, 2], head: [-12, 2, -2], L: arm([0.28, -0.88, 0.25], [0.6, -0.1, -0.9], -2), R: arm([-0.27, -0.88, 0.25], [-0.6, -0.1, -0.9], -2) }, ASIDE) },
-  { t: 1.36, pose: gone(STOOD, ASIDE) },
+  { t: 0.23, pose: { ...STAND, hips: [-0.045, -0.1, -0.01], pelvis: [12, -4, 3], chest: [9, 2, -10], head: [-16, 2, 5], L: arm([0.34, -0.81, 0.31], [0.7, -0.1, -0.9]), R: arm([-0.29, -0.86, 0.22], [-0.6, 0, -0.9]) } },
+  { t: 0.33, pose: { ...STAND, hips: [0.035, -0.1, 0], pelvis: [12, -4, -5], chest: [8, 2, -9], head: [-14, 2, 9], l: { ankle: [0.2, 0.13, 0.06], yaw: left, pitch: 12 }, r: { ...STAND.r, pitch: 8 }, L: arm([0.38, -0.66, 0.46], [0.7, -0.4, -0.7]), R: arm([-0.4, -0.78, 0.2], [-0.7, 0, -0.8]) } },
+  { t: 0.42, pose: { ...STAND, hips: [0.165, -0.06, 0], pelvis: [10, -3, -10], chest: [7, 1, -7], head: [-12, 1, 11], l: { ankle: [0.45, 0.13, 0.055], yaw: left, pitch: 0 }, r: { ...STAND.r, pitch: 40 }, L: arm([0.42, -0.56, 0.5], [0.7, -0.5, -0.6]), R: arm([-0.55, -0.62, 0.18], [-0.8, -0.2, -0.6]) } },
+  { t: 0.49, pose: { ...STAND, hips: [0.285, -0.05, 0], pelvis: [10, -2, -8], chest: [8, 1, -7], head: [-12, 1, 10], l: { ankle: [0.58, 0.105, 0.05], yaw: left, pitch: -4 }, r: { ankle: [-0.01, 0.17, -0.09], yaw: right, pitch: 40 }, L: arm([0.46, -0.58, 0.44], [0.75, -0.4, -0.7]), R: arm([-0.6, -0.52, 0.2], [-0.8, -0.3, -0.6]) } },
+  { t: 0.55, pose: { ...gone(STAND, ASIDE), hips: [0.39, -0.075, 0], pelvis: [12, -2, -4], chest: [9, 2, -8], head: [-14, 1, 8], r: { ankle: [0.14, 0.16, -0.08], yaw: right, pitch: 32 }, L: arm([0.48, -0.64, 0.36], [0.75, -0.3, -0.8]), R: arm([-0.54, -0.55, 0.32], [-0.8, -0.4, -0.5]) } },
+  { t: 0.71, pose: gone({ ...STAND, hips: [0.052, -0.165, -0.012], pelvis: [19, -1, 1], chest: [12, 8, -9], head: [-23, -2, 7], r: { ...STAND.r, pitch: 15 }, L: arm([0.52, -0.66, 0.2], [0.7, -0.1, -0.9]), R: arm([-0.2, -0.66, 0.54], [-0.6, -0.55, -0.6], 4) }, ASIDE) },
+  { t: 0.95, pose: gone({ ...STAND, hips: [0.012, -0.085, -0.006], pelvis: [10, -5, 0.5], chest: [5, 1, 3], head: [-10, 3, -3], r: { ...STAND.r, pitch: 2 }, L: arm([0.23, -0.92, 0.26], [0.6, -0.1, -0.9], -2), R: arm([-0.31, -0.9, 0.15], [-0.6, -0.1, -0.9], -4) }, ASIDE) },
+  { t: 1.16, pose: gone({ ...STAND, hips: [-0.008, -0.026, 0], pelvis: [2, -5, 0.4], chest: [0, 3, 0.5], head: [0, 3, 0], L: arm([0.205, -0.95, 0.11], [0.55, -0.1, -0.85], -7), R: arm([-0.21, -0.945, 0.16], [-0.55, -0.1, -0.85], -5) }, ASIDE) },
+  { t: 1.45, pose: gone(STOOD, ASIDE) },
 ];
 
 export const AIR: readonly Entry[] = [
