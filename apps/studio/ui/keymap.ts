@@ -141,8 +141,9 @@ export function keymap(opts: {
   shell: HTMLElement;
 }) {
   const where = (): Scope | "control" => {
-    if (hands.who) return hands.who;
     const a = document.activeElement;
+    // Whoever plays may still write: in the search of the guide, or the note of the project.
+    if (hands.who) return typing(a) ? "text" : hands.who;
     if (!a || a === document.body || a === document.documentElement || a.tagName === "CANVAS" || a.matches(BAR)) return "viewport";
     if (typing(a)) return "text";
     if (a.closest(opts.lists)) return "list";

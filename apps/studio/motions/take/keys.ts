@@ -10,8 +10,10 @@ const LOOK: Record<string, Way> = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLe
 const PRESS: Record<string, Press> = { KeyQ: "heavy", KeyE: "skill", Space: "dodge" };
 const RUN = ["ShiftLeft", "ShiftRight"];
 const MINE = new Set([GO, LOOK, PRESS].flatMap((keys) => Object.keys(keys)).concat(RUN));
-/** What keeps Space and Enter for itself when the Tab key went there. */
-const CONTROL = "button, a, input, select, textarea, .ui-portal";
+/** What keeps every key for itself: a window over the page, and a field, also the sliders of the sound. */
+const FIELD = ".ui-portal, input, select, textarea, [contenteditable]",
+  /** What keeps Space for itself when the Tab key went there. */
+  CONTROL = "button, a";
 /** One event is cut to this many px: the browser sends a jump when it catches the mouse. */
 const SPIKE = 150;
 /** The mouse is let go by Esc, or since another window comes to the front, which the page hears a little later, ms. */
@@ -36,7 +38,9 @@ export function takeKeys(o: {
     drag = false,
     /** Another window was in front: the next press on the picture catches the mouse again, and is no blow. */
     away = false,
-    asked = false;
+    asked = false,
+    /** The page let the mouse go itself, and has not heard yet that it is gone. */
+    lets = false;
 
   const locked = () => document.pointerLockElement === canvas;
   /** The browser may say no: in a frame of another page, or too soon after Esc. */
@@ -62,21 +66,22 @@ export function takeKeys(o: {
   function leaves() {
     letGo();
     away = true;
-    if (locked()) document.exitPointerLock();
+    if (locked()) (lets = true), document.exitPointerLock();
   }
 
   const on = <K extends keyof WindowEventMap>(type: K, fn: (e: WindowEventMap[K]) => void, to: EventTarget = window) => to.addEventListener(type, fn as (e: Event) => void, { capture: true, passive: false, signal: ends.signal });
   on("keydown", (e) => {
     const at = e.target instanceof Element ? e.target : null;
-    if (!MINE.has(e.code) || e.ctrlKey || e.altKey || e.metaKey || at?.closest(".ui-portal") || (e.code === "Space" && at?.closest(CONTROL))) return;
+    if (!MINE.has(e.code) || e.ctrlKey || e.altKey || e.metaKey || at?.closest(FIELD) || (e.code === "Space" && at?.closest(CONTROL))) return;
     // Space and the arrows would scroll.
     e.preventDefault();
     e.stopImmediatePropagation();
-    if (e.repeat || held.has(e.code)) return;
+    if (held.has(e.code)) return;
     held.add(e.code);
-    if (PRESS[e.code]) o.press(PRESS[e.code]);
+    if (PRESS[e.code] && !e.repeat) o.press(PRESS[e.code]);
   });
-  on("keyup", (e) => void held.delete(e.code));
+  // A Mac does not say which keys went up while Cmd was down (Cmd+S). One that is still down says so again by itself.
+  on("keyup", (e) => (e.key === "Meta" ? held.clear() : void held.delete(e.code)));
   // Not the pointer's events: of those a second button, down while the first is held, has none of its own.
   on("mousedown", (e) => {
     if (e.target !== canvas) return;
@@ -111,7 +116,13 @@ export function takeKeys(o: {
   document.addEventListener(
     "pointerlockchange",
     () => {
-      if (locked()) return o.caught(true);
+      if (locked()) return (lets = false), o.caught(true);
+      if (lets) {
+        lets = false;
+        // Whoever came back meanwhile has pressed already.
+        if (!away) void lock();
+        return;
+      }
       // The browser keeps Esc for itself while it has the mouse.
       setTimeout(() => !ends.signal.aborted && !away && !locked() && o.leave(), SOON);
     },

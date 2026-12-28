@@ -12,12 +12,12 @@
 //           laid on it or kept beside it, no link and no snapshot names it, a note is about the move that is seen; the next run
 //           takes its place; saved as a file it opens again; the page loaded again has none
 //   window  Ctrl+S saves and the play goes on; a window that loses the focus stops the walk and the guard and is no reason to leave, and
-//           the next press only catches the mouse; where the browser keeps no mouse the bar says so, the arrows and the middle button
-//           turn; nothing of the bar is cut off at 1366, 1024, 800 and 700 px; axe finds nothing in either theme; without a mouse
+//           the next press only catches the mouse, also when it comes at once; no key stays down after Cmd; where the browser keeps no mouse the bar says so, the arrows and the middle button
+//           turn; what is written in the guide or set with the sliders of the sound stays there; nothing of the bar is cut off at 1366, 1024, 800 and 700 px; axe finds nothing in either theme; without a mouse
 //           the button is off and says why
 //   post    a post stands where the first cut has its point as it lands, and that cut goes through it; three cuts are three hits
 //           and a heavy one goes through it too; a cut that is turned away is none. Hit, it shakes for a third of a second, or shows
-//           another shade where less motion is wanted; hips that come near slide it along and never go through it. Leaving puts
+//           another shade where less motion is wanted; it shows through while it stands before the character; hips that come near slide it along and never go through it. Leaving puts
 //           all back to the last bone, also of the hair: clip, moment, disc, seat, no sword, no post; so does another clip that is
 //           asked for meanwhile, and a player that is given up half made leaves nothing behind
 //   laid    an effect and a sound on a cut begin at their frame each time that cut is played, those on a walk with each round of it;
@@ -387,6 +387,10 @@ async function last() {
   const LAY = 'Hãy đặt lên chính chiêu đó', KEEP = 'Hãy chọn chính chiêu đó'
   const reasons = await v(() => Object.fromEntries(['time.effect', 'time.sound', 'version.keep'].map((cmd) => { const b = mine.shown(`[data-cmd="${cmd}"]`) ?? document.querySelector(`#studio [data-cmd="${cmd}"]`); return [cmd, [b?.disabled, b?.title.slice(0, 26), window.__studio.commands.list().find((c) => c.id === cmd).enabled]] })))
   for (const [cmd, says] of [['time.effect', LAY], ['time.sound', LAY], ['version.keep', KEEP]]) assert.ok(reasons[cmd][2] === false && (cmd === 'version.keep' || (reasons[cmd][0] && says.startsWith(reasons[cmd][1].slice(0, 20)))), `last: ${cmd} is ${reasons[cmd]}`)
+  // Nor a picture as its reference, and the panel says why.
+  await v(() => window.__studio.ui.show('tab:reference'))
+  await page.setInputFiles('#studio [data-act="ref-file"]', { name: 'the-pose.png', mimeType: 'image/png', buffer: await page.screenshot() })
+  await page.waitForFunction((says) => { const b = document.querySelector('#studio [data-hook="ref-keep"]'); return b.checkVisibility() && b.disabled && b.title.startsWith(says) }, KEEP)
   await run(page, 'ws.show', 'sfx')
   await page.waitForFunction(() => window.__studio.commands.list().some((c) => c.id === 'sfx.place'))
   await run(page, 'sfx.pick', 'slot:clang')
@@ -455,7 +459,47 @@ async function windows() {
   await page.mouse.click(700, 400)
   await plays(page, 0.3)
   same((await parts()).at(-1), 'sword-slash-1', 'window: the next press')
+  // A Mac never says that W went up while Cmd was down.
+  const code = (type, code, key) => v(([type, code, key]) => document.body.dispatchEvent(new KeyboardEvent(type, { code, key, bubbles: true, cancelable: true })), [type, code, key])
+  await plays(page, 1.2)
+  await code('keydown', 'KeyW', 'w')
+  await plays(page, 0.5)
+  same((await parts()).at(-1), 'walk-1')
+  for (const type of ['keydown', 'keyup']) await code(type, 'MetaLeft', 'Meta')
+  await plays(page, 0.6)
+  same((await parts()).at(-1), READY, 'window: W stays down after a key of the Mac')
+  // Back so soon that the page has not heard yet that the mouse is gone, and a browser that takes its time to catch it again.
+  await v(() => {
+    const canvas = document.querySelector('canvas[data-ready]'), lock = canvas.requestPointerLock.bind(canvas)
+    canvas.requestPointerLock = async () => (await new Promise((r) => setTimeout(r, 300)), delete canvas.requestPointerLock, lock())
+    window.dispatchEvent(new Event('blur'))
+    canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+  })
+  await page.waitForTimeout(1000)
+  same([await who(page), await v(() => !!document.pointerLockElement)], ['set', true], 'window: another one was in front for a moment')
+  // A field has its keys while somebody plays: M would mute, W walk and the arrows turn.
+  await plays(page, 1.5)
+  await run(page, 'guide.toggle')
+  const search = page.locator('.st-guide input[type="search"]')
+  await search.focus()
+  await v(() => (mine.ran.length = 0))
+  await page.keyboard.type('m wasd')
+  same([await search.inputValue(), await v(() => mine.ran.splice(0)), (await parts()).at(-1)], ['m wasd', [], READY], 'window: writing in the guide')
+  await search.fill('')
   await page.keyboard.press('Escape')
+  await search.waitFor({ state: 'hidden' })
+  assert.equal(await who(page), 'set', 'window: Esc closed the guide and ended the play too')
+  await run(page, 'ui.toggle', 'panel:audio')
+  const slider = page.locator('[data-ui="panel:audio"] input[type="range"]').first(), turned = () => v(() => { const { eye, target } = window.__studio.view(); return Math.atan2(eye[0] - target[0], eye[2] - target[2]) })
+  await slider.waitFor()
+  await page.waitForTimeout(600)
+  const [level, eye] = [+(await slider.inputValue()), await turned()]
+  await slider.focus()
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft')
+  await page.waitForTimeout(300)
+  assert.ok(+(await slider.inputValue()) < level, 'window: the arrows do not move the slider of the sound')
+  assert.ok(Math.abs((await turned()) - eye) < 0.02, 'window: the arrows on a slider turn the view')
+  await run(page, 'control.leave')
   await left(page)
   await page.context().close()
 
@@ -540,6 +584,21 @@ try {
     same([three.hits, three.told], [3, 3], 'three cuts')
     assert.ok(three.moved > 0.3 && three.near > 0.4, `the hips came within ${three.near} and moved it by ${three.moved}`)
     same((await fight([[0.1, 'heavy']])).hits, 1, 'the heavy cut')
+    // Seen from the front the post stands before the character, and from behind it is beyond.
+    const shows = await v(async () => {
+      const { commands } = window.__studio, seen = []
+      await hand.takes()
+      for (const side of ['front', 'behind']) {
+        await commands.run('camera.from.' + side)
+        for (const until = performance.now() + 1500; performance.now() < until; ) await hand.picture()
+        seen.push(hand.post().material.opacity)
+      }
+      hand.leaves()
+      await commands.run('camera.shot', 'full')
+      for (const until = performance.now() + 1500; performance.now() < until; ) await hand.picture()
+      return seen
+    })
+    assert.ok(shows[0] < 0.4 && shows[1] === 1, `before the character the post is ${shows[0]} of itself, behind it ${shows[1]}`)
     const away = await fight([[0.05, { x: 0, z: -1 }], [0.1, 'attack'], [0.2, { x: 0, z: 0 }]])
     same([away.hits, away.told, away.leans], [0, 0, [0]], 'a cut turned away')
     const walked = await fight([[0.1, { x: one.stood[0], z: one.stood[2] }]], 3)
