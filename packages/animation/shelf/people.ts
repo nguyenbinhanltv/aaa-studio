@@ -98,14 +98,16 @@ const left = (...is: Parameters<typeof hand> extends [number, ...infer Rest] ? R
 /** A hand that hangs, as far to the outside and ahead as it trails there. */
 const hangs = (sg: number, out: number, ahead: number, bend = -7): Arm => hand(sg, [out, -0.95, ahead], -14, bend, 0.25, [0.55, -0.1, -0.85]);
 
-/** The chin comes up a little before it goes down, and the second nod is the smaller one. The hands feel it last. */
+/** The chin comes up a little before it goes down, and the second nod is the smaller one. Chest and knees give a little under both, and
+ *  the hands feel it last. */
 const NOD = together({
-  head: [[0.15, [-5, 3, 0.5]], [0.38, [21, 3, 1.5]], [0.62, [-2, 3.5, 1]], [0.82, [12, 3.5, 1.5]], [1.05, [0, 3, 0.5]], [1.3, [3.5, 3, 0]]],
-  chest: [[0.2, [-3, 3, 0]], [0.46, [2, 3, 0]], [0.71, [-1.8, 3, 0]], [0.92, [0.6, 3, 0]], [1.2, [-1.8, 3, 0]]],
-  hips: [[0.2, [0, -0.01, 0.001]], [0.48, [0.003, -0.018, -0.006]], [1.1, [0.002, -0.012, 0]]],
-  L: [[0.28, hangs(1, 0.202, 0.12)], [0.56, hangs(1, 0.206, 0.158, -3)], [0.85, hangs(1, 0.203, 0.12, -9)], [1.15, hangs(1, 0.202, 0.137)]],
-  R: [[0.3, hangs(-1, 0.202, 0.12)], [0.6, hangs(-1, 0.206, 0.152, -4)], [0.9, hangs(-1, 0.203, 0.118, -9)], [1.2, hangs(-1, 0.202, 0.135)]],
-}, 1.6);
+  head: [[0.15, [-6, 3, 0.5]], [0.4, [21, 3, 2]], [0.64, [-2, 3.5, 1]], [0.84, [12, 3.5, 2]], [1.08, [0, 3, 0.5]], [1.34, [4, 3, 0]]],
+  chest: [[0.2, [-4.5, 3, 0]], [0.48, [6, 2.5, 0.5]], [0.73, [-1, 3, 0.5]], [0.93, [3.5, 3, 0.3]], [1.26, [-2.4, 3, 0]]],
+  pelvis: [[0.22, [-0.8, -5, 0.2]], [0.52, [3.5, -5, -1]], [0.76, [1.5, -5, -0.8]], [0.96, [2.8, -5, -0.8]], [1.36, [-0.4, -5, 0]]],
+  hips: [[0.2, [0.002, -0.009, 0.003]], [0.5, [0.01, -0.028, -0.01]], [0.75, [0.01, -0.017, -0.005]], [0.95, [0.01, -0.024, -0.007]], [1.36, [0.002, -0.012, 0]]],
+  L: [[0.26, hangs(1, 0.202, 0.105)], [0.56, hangs(1, 0.212, 0.18, 0)], [0.83, hangs(1, 0.204, 0.115, -10)], [1.02, hangs(1, 0.208, 0.155, -4)], [1.36, hangs(1, 0.201, 0.118)]],
+  R: [[0.28, hangs(-1, 0.202, 0.105)], [0.6, hangs(-1, 0.212, 0.172, -1)], [0.87, hangs(-1, 0.204, 0.112, -10)], [1.07, hangs(-1, 0.207, 0.148, -4)], [1.4, hangs(-1, 0.201, 0.118)]],
+}, 1.7);
 
 /** Smaller each time; the chest is taken along a little, and late. */
 const SHAKE = together({
