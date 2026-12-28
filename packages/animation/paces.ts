@@ -231,7 +231,7 @@ function starting(g: Gait, stood: Pose, body: Body, n: number, stands: Record<Si
     swings = bump([1, 0], [18, 1], [lands + 6, 0]),
     swung = (is: Arm, out: number, by: number): Arm => ({ ...is, at: plus(is.at, [out, 0, by]) }),
     // It bends into the first step, and rises out of it.
-    [leans, dips] = [bump([0, 0], [16, 5], [34, 3], [n, 0]), bump([0, 0], [15, -0.007], [lands + 4, -0.004], [n, 0])];
+    [leans, dips] = [bump([0, 0], [16, 8], [34, 5], [n, 0]), bump([0, 0], [15, -0.012], [lands + 4, -0.006], [n, 0])];
   return {
     feet: {
       left: [
@@ -251,8 +251,8 @@ function starting(g: Gait, stood: Pose, body: Body, n: number, stands: Record<Si
         lean = leans(i);
       return {
         ...is,
-        L: swung(is.L, 0, 0.1 * swings(i)),
-        R: swung(is.R, -0.02 * swings(i), -0.2 * swings(i)),
+        L: swung(is.L, 0, 0.17 * swings(i)),
+        R: swung(is.R, -0.035 * swings(i), -0.27 * swings(i)),
         hips: plus(is.hips, [0.05 * over(i) * (1 - w), dips(i), way[i][1]]),
         pelvis: plus(is.pelvis, [0.8 * lean, 0, 0]),
         chest: plus(is.chest, [0.4 * lean, 0, 2 * over(i) * (1 - w)]),
