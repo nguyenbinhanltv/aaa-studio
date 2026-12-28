@@ -38,8 +38,8 @@ export interface TimelineHost {
   play(name: string): void;
   /** A clip the list leaves out (an old note's). */
   hidden(name: string): Clip | undefined;
-  /** A reference video is kept with it (apps/studio/project/references.ts). */
-  filmed?(name: string): boolean;
+  /** What is kept with it to compare it with (apps/studio/project/references.ts). */
+  reference?(name: string): "video" | "picture" | undefined;
   /** What is playing: name, seconds in, length (none for loops and gait). */
   now(): { name: string; t?: number; dur?: number };
   /** Move the playing clip to `t` seconds. */
@@ -112,7 +112,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   };
   /** What the library's rules say of a motion on this body: the first fault on the row, all of it in the hint. */
   const unfit = (c: Clip, said: readonly string[] | undefined = c.written?.wrong.slice(0, 1)) => (said?.length ? t("Not made for this body: {why}", { why: said.join(", ") }) : "");
-  const missing = (c: Clip) => (c.written?.lost ? t("This motion is missing: {why}", { why: c.written.lost }) : "");
+  const missing = (c: Clip) => (c.written?.lost ? t("This motion is missing: {why}", { why: c.written.lost }) : c.written?.broken ? t("This motion could not be read.") : "");
   const warning = (says: string, data: Record<string, string>) => h("span", { class: "st-clipunfit", data }, icon("alert"), h("span", null, says));
   const hint = (c: Clip) =>
     missing(c) ||

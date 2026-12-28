@@ -12,7 +12,7 @@ import { commands } from "../ui/commands";
 import { icon } from "../ui/icons";
 import { effect, signal } from "../ui/store";
 import { measure } from "../ui/table";
-import { foundBy, SHELVES, type Row } from "./given";
+import { foundBy, isOwn, SHELVES, type Row } from "./given";
 import { readShelf } from "./shelf";
 
 const ROW = "flex w-full cursor-pointer items-center justify-between gap-3 rounded-md border-0 bg-transparent px-1.5 py-1.5 text-left font-sans text-sm text-fg hover:bg-hover";
@@ -58,7 +58,7 @@ export function chooser(o: {
           button(
             { variant: "bare", onClick: () => (d.close(), o.pick(r.id)), attrs: { class: ROW, data: { motion: r.id } } },
             h("span", { class: "min-w-0 [overflow-wrap:anywhere]" }, r.name),
-            ...(o.has(r.id) || r.long ? [h("span", { class: "flex-none text-xs text-dim" }, r.long ? measure(r.long, 2, "s") : t("In the list"))] : []),
+            ...(o.has(r.id) || r.long || isOwn(r.id) ? [h("span", { class: "flex-none text-xs text-dim" }, r.long ? measure(r.long, 2, "s") : o.has(r.id) ? t("In the list") : t("Written for this project"))] : []),
           ),
         ]),
       );

@@ -39,8 +39,8 @@ export interface Clip {
   tools?: { panel: HTMLElement; revision: number }
   /** A motion of the library, solved for this body: whether it cannot be, what is wrong with it there, the worst first, and
    *  what could not be looked at; in the page's language. A motion of a file that did not come is dead too: `lost` says
-   *  why. `slides`: how far a planted foot slides at most, in millimetres, here and where the motion was taken from. */
-  written?: { dead: boolean; wrong: readonly string[]; unread: readonly string[]; lost?: string; slides?: { here: number; there: number } }
+   *  why; and so is a text of the project that nobody can read: `broken`. `slides`: how far a planted foot slides at most, in millimetres, here and where the motion was taken from. */
+  written?: { dead: boolean; wrong: readonly string[]; unread: readonly string[]; lost?: string; broken?: true; slides?: { here: number; there: number } }
   /** It belongs to its character alone: the Studio never offers it to another one, nor as a file. */
   stays?: boolean
   /** The blade it holds: the name of its node on the stand, whose blade runs along -z and its edge along +y, the hand it is

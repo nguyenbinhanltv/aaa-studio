@@ -22,7 +22,7 @@ import { thumbGrid } from "../ui/thumbgrid";
 import baseSheet from "./cards/base.webp";
 import cards from "./cards/cards.json";
 import posesSheet from "./cards/poses.webp";
-import { canMove, foundBy, motionsOf, SHELVES, standsIn, type Row } from "./given";
+import { canMove, foundBy, isOwn, motionsOf, SHELVES, standsIn, type Row } from "./given";
 import "./poses";
 import { files, readShelf } from "./shelf";
 import { trial } from "./trying";
@@ -108,7 +108,7 @@ export function motionPage(o: {
     thumb.style.backgroundPosition = `${part(x, cols - cell.wide)} ${part(y, rows - 1)}`;
     return thumb;
   }
-  const metaOf = (r: Row) => (r.shelf === "project" ? t("Motion file") : [lengthOf(r), speedOf(r)].filter(Boolean).join(" · ") || doesOf(r.id).join(", "));
+  const metaOf = (r: Row) => (isOwn(r.id) ? t("Written for this project") : r.shelf === "project" ? t("Motion file") : [lengthOf(r), speedOf(r)].filter(Boolean).join(" · ") || doesOf(r.id).join(", "));
   /** The mark on the card of each one that the project gave the character, and the words of it. */
   const marks = new Map<string, HTMLElement[]>(),
     isGiven = (r: Pick<Row, "id" | "shelf">) => r.shelf !== "base" && motions.has(r.id);
@@ -208,12 +208,12 @@ export function motionPage(o: {
     const dl = h("dl", { class: "vx-facts m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs" }),
       row = (name: string, says: Node | string | undefined, fact: string) => says && dl.append(h("dt", { class: "text-dim" }, name), h("dd", { class: "m-0 min-w-0 wrap-anywhere text-fg", data: { fact } }, says)),
       { author, source, licence } = r.entry?.from ?? files.peek()?.find((m) => m.id === r.id)?.rights ?? {},
-      { dur, wrong } = motions.says(r.id),
+      { dur, wrong, broken } = motions.says(r.id),
       held = r.entry && "pose" in r.entry.is;
     row(t("Length", "time"), held ? t("Held, with breath") : lengthOf(r) || (dur ? measure(dur, 2, "s") : ""), "length");
     row(t("Speed"), speedOf(r), "speed");
     row(t("What it does"), doesOf(r.id).join(", "), "does");
-    row(t("On this character"), wrong && t("Not made for this body: {why}", { why: wrong }), "wrong");
+    row(t("On this character"), broken ? t("This motion could not be read.") : wrong && t("Not made for this body: {why}", { why: wrong }), "wrong");
     row(t("Made by"), author, "author");
     row(t("Source", "step"), source && /^https?:/.test(source) && URL.canParse(source) ? h("a", { class: "text-fg underline underline-offset-2 hover:no-underline", href: source, target: "_blank", rel: "noopener noreferrer" }, new URL(source).hostname + " ↗") : source, "source");
     row(t("Licence"), licence, "licence");
@@ -338,6 +338,16 @@ export function motionPage(o: {
   // Files that came or went, or have another name: their cards are made anew.
   effect(() => {
     for (const m of files() ?? []) grid.redraw(m.id);
+    filter(true);
+  });
+  // The same of the motions written for the project: an agent may write one, or write it anew, while the page is open.
+  let texts: readonly Row[] = [];
+  effect(() => {
+    void motions.seen();
+    const now = motions.all().filter((r) => isOwn(r.id));
+    if (now.length === texts.length && now.every((r, i) => r.entry === texts[i].entry && r.name === texts[i].name)) return;
+    texts = now;
+    for (const r of now) grid.redraw(r.id);
     filter(true);
   });
   // Another character, or its list says something new.

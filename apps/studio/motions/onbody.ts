@@ -12,13 +12,15 @@ import { SIDES } from "../../../packages/animation/human";
 import { recordingOf } from "../../../packages/animation/recorded";
 import { outOf, outOfWall } from "../../../packages/animation/seat";
 import { putThing } from "../../../packages/animation/springs";
-import type { Entry } from "../../../packages/animation/text";
+import type { Entry, Text } from "../../../packages/animation/text";
 import { slidesOf } from "../../../packages/animation/told";
 import { giving } from "../../../packages/animation/transfer";
 import { rigOf } from "../../../packages/animation/vrm";
 import { t } from "../lang";
 import type { Clip } from "../timeline";
 import { eyesOf } from "./eyes";
+import { isOwn } from "./given";
+import { judgedOf, NOBODY, type Judged } from "./judged";
 import "./poses";
 import { thingsFor } from "./things";
 import { told } from "./words";
@@ -57,9 +59,24 @@ const GOES = 0.15;
  *  ms: less than a picture of it. */
 const FEW = 8,
   GO = 6;
+/** The longest text that is worked out, seconds; the server takes half of it. */
+const LONGEST = 60;
 /** When the page has nothing to draw. Safari has no word for that. */
 const idle = (run: (left: () => number) => void) =>
   "requestIdleCallback" in window ? void requestIdleCallback((d) => run(() => d.timeRemaining()), { timeout: 100 }) : void setTimeout(run, 60, () => 0);
+/** When its feet stand and how long it is; null for a text that does not say it. One of the project may come from any program, and
+ *  everything else is counted from this. */
+function timesIn(is: Text) {
+  try {
+    const times = timesOf(is),
+      { frames, stands } = times,
+      goesOn = !("keys" in is) || is.keys.every(({ t }, i) => (i ? t > is.keys[i - 1].t : t === 0)),
+      inside = SIDES.every((side) => stands[side].every(([from, to]) => from >= 0 && to <= 2 * frames));
+    return Number.isInteger(frames) && frames > 0 && frames <= LONGEST * FPS && goesOn && inside ? times : null;
+  } catch {
+    return null;
+  }
+}
 
 /** Reads the body as it stands: at rest, before anything else is hung on it. It throws where a bone is missing that every
  *  motion needs. `arms`: how far they hang from it, cm, where somebody corrected that by hand. `heard`: a row says something
@@ -73,7 +90,7 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
   const solved = new Map<Of, Solved | null>(),
     /** Those being worked out between two pictures. */
     going = new Map<Of, Generator<undefined, Solved | null>>(),
-    found = new Map<Of, ReturnType<typeof told>>(),
+    found = new Map<Of, ReturnType<typeof told> & { judged: readonly Judged[] }>(),
     slides = new Map<Of, number>(),
     waiting: Generator<unknown, void>[] = [];
   let gone = false,
@@ -93,13 +110,18 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
 
   /** The rules read the clip as it plays on the character itself. It stands as before whenever a picture is drawn. */
   function* judge(of: Of, clip: T.AnimationClip, about: About) {
-    const played = yield* playing(clip, body, about, FEW),
-      verdicts: Verdict[] = [];
-    for (const verdict of judging(played, about)) {
-      verdicts.push(verdict);
-      yield;
+    try {
+      const played = yield* playing(clip, body, about, FEW),
+        verdicts: Verdict[] = [];
+      for (const verdict of judging(played, about)) {
+        verdicts.push(verdict);
+        yield;
+      }
+      found.set(of, { ...told(verdicts), judged: judgedOf(verdicts, isLaid(of) ? of.fps : FPS) });
+    } catch (e) {
+      console.warn("A motion could not be checked:", e);
+      found.set(of, { wrong: [], unread: [], judged: NOBODY });
     }
-    found.set(of, told(verdicts));
     heard();
   }
   function work(left: () => number) {
@@ -126,6 +148,7 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
 
   function* solving(of: Of): Generator<undefined, Solved | null> {
     try {
+      if (!isLaid(of) && !timesIn(of.is)) throw Error("its text cannot be read");
       const motion = isLaid(of) ? yield* giving(of.recorded, body) : motionOf(of.is, body),
         { frames, speed, loop, seat, wall } = motion,
         clip = clipOf(of.id, motion, body),
@@ -192,11 +215,11 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
   }
 
   let away = () => {};
-  /** When its feet stand and how long it is, which is known before it is worked out. */
-  const timesIn = (of: Of) => (isLaid(of) ? { frames: of.recorded.frames.length - 1, stands: of.recorded.stands } : timesOf(of.is));
-  /** The row of one in the list, but its name there. */
+  /** The row of one in the list, but its name there. How long it is and when its feet stand is known before it is worked out. */
   const row = (of: Of): Omit<Clip, "name" | "label" | "group"> => {
-    const { frames, stands } = timesIn(of),
+    const times = isLaid(of) ? { frames: of.recorded.frames.length - 1, stands: of.recorded.stands } : timesIn(of.is);
+    if (!times) return { dur: 0, written: { dead: true, wrong: [], unread: [], broken: true } };
+    const { frames, stands } = times,
       dead = solved.get(of) === null,
       { wrong, unread } = found.get(of) ?? { wrong: [], unread: [] },
       here = slides.get(of);
@@ -231,7 +254,10 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
     },
     /** One of them as a file. `said`: what the shelf says of it, and the stricter word counts. */
     file(of: Of, said?: Notes["rights"]) {
-      if (!isLaid(of)) return fileOf(recordingOf(motionOf(of.is, body), body), { rights: { scope: "redistributable", ...of.from } });
+      if (!isLaid(of)) {
+        const { author, source, licence } = of.from;
+        return fileOf(recordingOf(motionOf(of.is, body), body), { rights: { scope: isOwn(of.id) ? "private" : "redistributable", author, source, licence } });
+      }
       const { rights, ...notes } = of.notes;
       return fileOf(of.recorded, { ...notes, rights: said ? { scope: stricter(rights.scope, said.scope), author: said.author || rights.author, source: said.source || rights.source, licence: said.licence || rights.licence } : rights });
     },
@@ -253,6 +279,17 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
       const had = solved.get(of);
       for (const all of [solved, going, found, slides]) all.delete(of);
       return had?.clip;
+    },
+    /** What the rules say of it on this body, once they have read it: nothing where it breaks none. */
+    async judged(of: Of): Promise<readonly Judged[]> {
+      for (;;) {
+        await soon(of);
+        const { judged } = found.get(of) ?? {};
+        if (judged) return judged;
+        if (gone || solved.get(of) === null) return NOBODY;
+        // The arms may hang another way meanwhile: then it is worked out once more.
+        await new Promise((r) => setTimeout(r, 50));
+      }
     },
     /** The skin of the hair and the cloth, which lies on the floor of the stand. */
     loose: body.loose,

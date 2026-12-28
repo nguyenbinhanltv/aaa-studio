@@ -7,7 +7,7 @@ import { t, tn } from "../lang";
 import { measure } from "../ui/table";
 
 /** Who made a motion is asked of the library, not of a body. */
-type Rule = Exclude<Any, "source">;
+export type Rule = Exclude<Any, "source">;
 const isRule = (v: Verdict): v is Verdict & { rule: Rule } => v.rule !== "source";
 
 const SAID: Record<Rule, (much: number, left: boolean) => string> = {
@@ -41,17 +41,15 @@ const PART: Record<Rule, string> = {
   card: t("whether anything moves"),
 };
 
-/** What is wrong, first what is furthest over its limit; and in the second list what nobody could look at. */
-export function told(verdicts: readonly Verdict[]): { wrong: string[]; unread: string[] } {
+/** The rules that are broken, first the one furthest over its limit, and those nobody could look at. */
+export function sorted(verdicts: readonly Verdict[]) {
   const over = ({ worst, limit }: Verdict) => worst! / Math.max(limit, 1),
     rules = verdicts.filter(isRule);
-  return {
-    wrong: rules
-      .filter(({ ok, worst }) => !ok && worst !== null)
-      .sort((a, b) => over(b) - over(a))
-      .map(({ rule, worst, side }) => SAID[rule](worst!, side === "left")),
-    unread: rules.filter(({ worst }) => worst === null).map(({ rule }) => PART[rule]),
-  };
+  return { wrong: rules.filter(({ ok, worst }) => !ok && worst !== null).sort((a, b) => over(b) - over(a)), unread: rules.filter(({ worst }) => worst === null) };
+}
+export function told(verdicts: readonly Verdict[]): { wrong: string[]; unread: string[] } {
+  const { wrong, unread } = sorted(verdicts);
+  return { wrong: wrong.map(({ rule, worst, side }) => SAID[rule](worst!, side === "left")), unread: unread.map(({ rule }) => PART[rule]) };
 }
 
 /** A bone as people call it. */

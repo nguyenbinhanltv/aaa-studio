@@ -9,7 +9,7 @@ import { localStand } from "../characters/local";
 import { projectCharacters } from "../characters/project";
 import type { CharacterEntry } from "../characters/registry";
 import { savedModels } from "../characters/saved";
-import { armsOf, motionsOf, onGiven, standsIn } from "../motions/given";
+import { armsOf, asNow, motionsOf, onGiven, standsIn } from "../motions/given";
 import { files, motionBytes, nameOf } from "../motions/shelf";
 import { triedOn } from "../motions/trying";
 import { emptyStand, type ShellHost } from "../project/host";
@@ -72,7 +72,7 @@ export function stageCast(o: {
   const standOf = (c: VrmCharacter, model?: () => Promise<VRM>) => {
     const s = vrmStand(scene, key, c, {
       list: () => motionsOf(c.id).map((r) => ({ ...r, name: (!r.entry && nameOf(r.id)) || r.name })),
-      tried: () => triedOn(c.id),
+      tried: () => ((row) => row && asNow(c.id, row))(triedOn(c.id)),
       opens: () => standsIn(c.id),
       arms: () => armsOf(c.id),
       bytes: motionBytes,

@@ -1,21 +1,28 @@
 // The motions of the characters that the project made or saved (docs/planning/motion-library.md, "How it is kept"). Every one
-// has the base motions of the library by itself; what the user changed is kept: a pose of the library or a motion from the
-// project's shelf of files, one moved in the list, the way to stand, how far the arms hang from the body. Kept in this browser as the user goes and saved
-// with the project ("motion.given", apps/studio/project/parts.ts), a map: "<item> <id of the motion>" for a motion, the item
-// alone for the arms. An entry this build cannot read, such as a motion written as text, stays as it is and is not in the list.
+// has the base motions of the library by itself; what the user changed is kept: a pose of the library, a motion from the
+// project's shelf of files or one written as text for this project, one moved in the list, the way to stand, how far the arms
+// hang from the body. Kept in this browser as the user goes and saved with the project ("motion.given",
+// apps/studio/project/parts.ts), a map: "<item> <id of the motion>" for a motion, the item alone for the arms. An entry this
+// build cannot read stays as it is and is not in the list.
 import { BASE } from "../../../packages/animation/shelf/base";
-import type { Entry, Use } from "../../../packages/animation/text";
+import type { Entry, Source, Text, Use } from "../../../packages/animation/text";
 import { named } from "../../../packages/project-api/words";
 import { otherWords, t } from "../lang";
 import { laid, text, within, type OnItem } from "../project/laid";
 import { laidSteps, type Step } from "../project/laidstep";
 import { opensToo } from "../project/place";
+import { FIGURE_ITEM } from "../workspaces";
 
-/** A motion given to a character: an entry of the library, or a file of the project's shelf. */
+/** A motion given to a character: an entry of the library, a file of the project's shelf, or a text written for this project,
+ *  which agents do (apps/api/motion-text.ts). A text is called as its key says, "own-<8 hex>", and may be anything until it is
+ *  solved. */
 interface Given extends OnItem {
   motion?: string;
   file?: string;
-  /** A file's name as it was kept, for when the shelf cannot be read. The record there goes before it. */
+  text?: Text;
+  /** Who wrote the text. */
+  from?: unknown;
+  /** A text's name, or a file's as it was kept, for when the shelf cannot be read. The record there goes before it. */
   name?: string;
   as?: Use;
   order: number;
@@ -32,7 +39,8 @@ export interface Row {
   name: string;
   /** The place within its shelf. */
   order: number;
-  /** The text of the library that it is solved from; else it is a file of the project, or one that is only opened (./opening.ts). */
+  /** The text that it is solved from, of the library or of the project; else it is a file of the project, or one that is only opened
+   *  (./opening.ts). */
   entry?: Entry;
   /** How long it is, in seconds, where only the file it came in says so. */
   long?: number;
@@ -53,27 +61,67 @@ const store = laid<Given | Fit>("motionGiven", (p) => {
   if (!item) return null;
   if (p.arms !== undefined) return within(p.arms, 0, ARMS_MOST) ? { ...p, item, arms: p.arms } : null;
   const motion = text(p.motion, 200),
-    file = text(p.file, 200);
-  if (!motion === !file || !within(p.order, -1e9, 1e9)) return null;
+    file = text(p.file, 200),
+    says = p.text && typeof p.text === "object" ? (p.text as Text) : undefined;
+  if ([motion, file, says].filter(Boolean).length !== 1 || !within(p.order, -1e9, 1e9)) return null;
   const { as, name, ...rest } = p;
-  return { ...rest, item, order: p.order, ...(motion ? { motion } : { file }), ...(text(name, 200) && { name: text(name, 200) }), ...(USES.includes(as) && { as: as as Use }) };
+  return { ...rest, item, order: p.order, ...(motion ? { motion } : file ? { file } : { text: says }), ...(text(name, 200) && { name: text(name, 200) }), ...(USES.includes(as) && { as: as as Use }) };
 });
 const change = laidSteps(store);
 export const onGiven = store.on;
 
 const keyOf = (item: string, id: string) => `${item} ${id}`;
 const isGiven = (p: Given | Fit | undefined): p is Given => !!p && "order" in p;
+/** One that was written for this project. */
+export const isOwn = (id: string) => id.startsWith("own-");
+/** Whether the key and what stands under it speak of the same motion of the same item. */
+const agrees = (key: string, id: string, p: Given) => key === keyOf(p.item, id) && (p.text ? isOwn(id) : (p.motion ?? p.file) === id);
 /** What the project says of the motion on the item. */
 const said = (item: string, id: string) => {
-  const p = store.all().get(keyOf(item, id));
-  return isGiven(p) && p.item === item && (p.motion ?? p.file) === id ? p : undefined;
+  const key = keyOf(item, id),
+    p = store.all().get(key);
+  return isGiven(p) && agrees(key, id, p) ? p : undefined;
 };
-const saidOf = (item: string) => [...store.all()].flatMap(([key, p]) => (isGiven(p) && key === keyOf(item, p.motion ?? p.file!) && p.item === item ? [p] : []));
+/** The same of one item, or of all. */
+const saidOf = (item?: string) =>
+  [...store.all()].flatMap(([key, p]) => {
+    if (!isGiven(p) || (item !== undefined && p.item !== item)) return [];
+    const id = key.slice(p.item.length + 1);
+    return agrees(key, id, p) ? [{ item: p.item, id, order: p.order, p }] : [];
+  });
 const inOrder = (a: Pick<Row, "order" | "id">, b: Pick<Row, "order" | "id">) => a.order - b.order || (a.id < b.id ? -1 : 1);
 
 /** An entry of the library as a row that no character was given. */
 const ofLibrary = (shelf: Row["shelf"]) => (entry: Entry): Row => ({ id: entry.id, shelf, name: named(entry.name), order: entry.order, entry });
 export const ofFile = (id: string, name: string): Row => ({ id, shelf: "project", name, order: 0 });
+/** The texts of the project as entries, by their keys. One stays the same until its text is another: what was worked out from it hangs
+ *  on it (./onbody.ts). */
+const entries = new Map<string, { of: Given; says: string; entry: Entry }>();
+function entryOf(id: string, p: Given): Entry {
+  const key = keyOf(p.item, id),
+    had = entries.get(key);
+  if (had?.of === p) return had.entry;
+  const says = JSON.stringify(p.text),
+    name = p.name ?? id,
+    entry = Object.assign(had?.says === says ? had.entry : { is: p.text! }, { id, name: { en: name, vi: name }, order: p.order, from: sourceOf(p.from) });
+  entries.set(key, { of: p, says, entry });
+  return entry;
+}
+function sourceOf(from: unknown): Source {
+  const { author, source, licence, seen } = (from && typeof from === "object" ? from : {}) as Partial<Record<keyof Source, unknown>>,
+    word = (v: unknown) => text(v, 1000) ?? "";
+  return { author: word(author), source: word(source), licence: word(licence), ...(word(seen) && { seen: word(seen) }) };
+}
+const ofText = (id: string, p: Given): Row => ({ id, shelf: "project", name: p.name ?? id, order: p.order, entry: entryOf(id, p) });
+/** Every motion written for the project, once: as the item has it, else as the grey figure has it, on which agents write, else as
+ *  whoever comes first. */
+export function ownOnes(item: string): Row[] {
+  const all = saidOf().filter(({ p }) => p.text),
+    first = (id: string) => all.find((x) => x.id === id && x.item === item) ?? all.find((x) => x.id === id && x.item === FIGURE_ITEM) ?? all.find((x) => x.id === id)!;
+  return [...new Set(all.map(({ id }) => id))].map((id) => ofText(id, first(id).p));
+}
+/** A row that was read a while ago, as it is written now: an agent corrects a text while somebody tries it. */
+export const asNow = (item: string, row: Row): Row => (isOwn(row.id) ? (ownOnes(item).find(({ id }) => id === row.id) ?? row) : row);
 /** What every character has by itself. */
 export const BASES: readonly Row[] = BASE.map(ofLibrary("base")).sort(inOrder);
 /** The poses, which a character has once they were given to it. They come later (./poses.ts). */
@@ -88,22 +136,21 @@ export function stock(poses: readonly Entry[], words: Iterable<readonly [id: str
   POSES = poses.map(ofLibrary("poses")).sort(inOrder);
 }
 
-/** The motions of a character: the base motions, then the poses and the files it was given, each in the order of the list. */
+/** The motions of a character: the base motions, then the poses, and the files and the texts of the project it was given, each in the
+ *  order of the list. */
 export function motionsOf(item: string): Row[] {
   const given = saidOf(item),
-    files = given.flatMap(({ file, name, order }): Row[] => (file ? [{ ...ofFile(file, name ?? file), order }] : [])),
-    poses = given.flatMap(({ motion, order }) => POSES.flatMap((r) => (r.id === motion ? [{ ...r, order }] : [])));
-  return [...BASES.map((r) => ({ ...r, order: said(item, r.id)?.order ?? r.order })).sort(inOrder), ...poses.sort(inOrder), ...files.sort(inOrder)];
+    project = given.flatMap(({ id, p }): Row[] => (p.text ? [ofText(id, p)] : p.file ? [{ ...ofFile(id, p.name ?? id), order: p.order }] : [])),
+    poses = given.flatMap(({ id, order }) => POSES.flatMap((r) => (r.id === id ? [{ ...r, order }] : [])));
+  return [...BASES.map((r) => ({ ...r, order: said(item, r.id)?.order ?? r.order })).sort(inOrder), ...poses.sort(inOrder), ...project.sort(inOrder)];
 }
 const usual = (as: Use) => BASE.find((e) => e.as === as)!.id;
 /** The motions a character uses to stand, the first that can be played there: what the user chose, then the library's. */
 export const standsIn = (item: string): readonly string[] => [
   ...saidOf(item)
-    .filter((p) => p.as === "stand")
-    .map((p) => ({ id: (p.motion ?? p.file)!, order: p.order }))
-    .filter(({ id }) => LIBRARY.has(id) || said(item, id)?.file)
+    .filter(({ p }) => p.as === "stand" && (!p.motion || LIBRARY.has(p.motion)))
     .sort(inOrder)
-    .map((p) => p.id),
+    .map(({ id }) => id),
   usual("stand"),
 ];
 opensToo((item) => standsIn(item));
@@ -117,7 +164,8 @@ export const setArms = (item: string, arms: number | undefined, step: Step) => v
 
 /** An entry of a base motion with nothing in it that the library does not say itself is none. */
 const worth = (id: string, p: Given): Given | null => (!p.as && p.order === BASES.find((r) => r.id === id)?.order ? null : p);
-const asSaid = (item: string, { id, name, order, entry }: Row): Given => said(item, id) ?? (entry ? { item, motion: id, order } : { item, file: id, name, order });
+const asSaid = (item: string, { id, name, order, entry }: Row): Given =>
+  said(item, id) ?? (!entry ? { item, file: id, name, order } : isOwn(id) ? { item, text: entry.is, name, from: entry.from, order } : { item, motion: id, order });
 
 /** Give the character a motion it has not, at the end of its shelf's list. */
 export function give(item: string, row: Row, step: Step) {
@@ -129,11 +177,11 @@ export const takeOff = (item: string, id: string, step: Step) => change([[keyOf(
 
 /** The character stands in this motion from now on, and in no other. */
 export function standIn(item: string, row: Row, step: Step) {
-  const others = saidOf(item).filter((p) => p.as === "stand" && (p.motion ?? p.file) !== row.id),
+  const others = saidOf(item).filter(({ id, p }) => p.as === "stand" && id !== row.id),
     { as: _, ...bare } = asSaid(item, row),
     mine: Given = row.id === usual("stand") ? bare : { ...bare, as: "stand" };
   change(
-    [...others.map(({ as: _, ...p }) => [keyOf(item, (p.motion ?? p.file)!), worth((p.motion ?? p.file)!, p)] as const), [keyOf(item, row.id), worth(row.id, mine)]],
+    [...others.map(({ id, p: { as: _, ...p } }) => [keyOf(item, id), worth(id, p)] as const), [keyOf(item, row.id), worth(row.id, mine)]],
     step,
   );
 }

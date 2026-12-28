@@ -1491,6 +1491,8 @@
     "Motions": "Động tác",
     "Motion @library": "Động tác",
     "Motion file": "Tệp động tác",
+    "Written for this project": "Viết cho dự án này",
+    "This motion could not be read.": "Không đọc được động tác này.",
     "{speed}, backwards": "{speed}, đi lùi",
     "Look in all motions": "Tìm trong mọi động tác",
     "From a file…": "Từ một tệp…",
