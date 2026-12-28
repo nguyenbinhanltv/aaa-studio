@@ -103,13 +103,15 @@ export function gaitOf(g: Gait, body: Body): (phase: number) => Pose {
     way = g.aside ? (g.aside === "left" ? 1 : -1) : 0,
     /** Sideways the legs are together once in a cycle, not twice: how far apart they are, 1 at most and -1 at least. The foot that
      *  steps out to the right lands half a cycle later than the one to the left. */
-    apart = (ph: number, at: number) => wave(way < 0 ? ph + 0.5 : ph, at);
+    apart = (ph: number, at: number) => wave(way < 0 ? ph + 0.5 : ph, at),
+    /** The other leg pushes it that way as the first one steps out, and it is slower as they close. */
+    pushed = (ph: number) => way * (g.surge ?? 0) * apart(ph, 0.27);
   const hips = (ph: number) => ({
-    sway: g.sway * Math.sin(TAU * (ph - 0.05)),
+    sway: g.sway * Math.sin(TAU * (ph - 0.05)) + pushed(ph),
     turn: [g.lean + (g.run ? 1.5 * wave(2 * ph, 0.2) : 0.8 * wave(2 * ph, 0.1)), -g.yaw * wave(ph, 0), g.list * Math.sin(TAU * (ph + 0.02))] as const,
     bob: -g.bob * (way ? apart(ph, g.mid) : wave(2 * ph, 2 * g.mid)),
     // Furthest behind as a foot comes down.
-    surge: -(g.surge ?? 0) * wave(2 * ph, 0.04),
+    surge: way ? 0 : -(g.surge ?? 0) * wave(2 * ph, 0.04),
   });
 
   /** How high over their place at rest the hips may be at a moment, so that no leg that stands is pulled off its spot, and none
@@ -154,8 +156,8 @@ export function gaitOf(g: Gait, body: Body): (phase: number) => Pose {
         };
       const hangs = g.hang ? 1 : 0,
         { bent = 0, loose = 0, hands: { roll, bend } = { roll: 0, bend: [0, 0] } } = g,
-        // Out of the way of a leg that goes to the side.
-        open = way ? sg * 0.035 * (1 + apart(ph, 0.02)) : 0,
+        // Out of the way of a leg that goes to the side, and hanging back as it is pushed.
+        open = way ? sg * 0.065 * (1.15 + apart(ph, 0.07)) + 1.6 * pushed(ph) : 0,
         // The hand comes after its arm.
         late = -sg * wave(ph, 0.295) * loose,
         to = (a: number, b: number) => a + (b - a) * bent;
@@ -167,7 +169,7 @@ export function gaitOf(g: Gait, body: Body): (phase: number) => Pose {
         curl: to(0.26, 0.22),
       };
     };
-    const head: V3 = [-(turn[0] + g.chest) * 0.75 + 1 + (g.nod ?? 0), -(turn[1] + twist) * 0.9 + 12 * way, -(list + over) * 0.7 + 1.5 * way];
+    const head: V3 = [-(turn[0] + g.chest) * 0.75 + 1 + (g.nod ?? 0), -(turn[1] + twist) * 0.9 + 22 * way, -(list + over) * 0.7 + 1.5 * way];
     return { hips: [sway, level + bob, surge], pelvis: turn, chest: [g.chest, twist, over - 2.5 * way], head, L: arm("left"), R: arm("right"), l: leg("left"), r: leg("right") };
   };
   return pose;

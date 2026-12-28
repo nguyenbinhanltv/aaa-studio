@@ -102,7 +102,8 @@ export interface Gait {
   low: number;
   mid: number;
   sway: number;
-  /** How far the hips wait behind a foot that comes down, and go on over it once it stands. */
+  /** How far the hips wait behind a foot that comes down, and go on over it once it stands. Sideways: how far they run ahead of
+   *  an even way as the other leg pushes, and fall back behind it as the feet close. */
   surge?: number;
   /** The turns of the hips, degrees: about the upright, to the side, and the lean forward. */
   yaw: number;
