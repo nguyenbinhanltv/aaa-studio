@@ -522,13 +522,15 @@ try {
     await plays(p, CUT)
     await p.evaluate(() => window.__studio.ui.show('tab:clip'))
     const on = (cmd) => p.locator(`[data-ui="clip-motion"] [data-cmd="${cmd}"]`), WHY = 'Nằm trong bộ Kiếm một tay'
+    /** The reasons in the menu that is open: the line under the name of each entry that is off with one. */
+    const reasons = () => p.locator('[role="menu"] [data-why]').evaluateAll((l) => l.map((x) => x.innerText.split('\n').at(-1)))
     for (const cmd of ['clip.up', 'clip.down', 'clip.takeOut']) same([await on(cmd).isDisabled(), await on(cmd).getAttribute('title')], [true, WHY], cmd)
     same([await on('clip.useAs').isDisabled(), await run(p, 'clip.takeOut'), await run(p, 'clip.down', CUT)], [false, false, false])
     await p.locator(`[data-clip="${CUT}"]`).click({ button: 'right' })
-    same(await p.locator('[role="menu"] .ui-menu-why').allInnerTexts(), [WHY, WHY, WHY])
+    same(await reasons(), [WHY, WHY, WHY])
     await p.keyboard.press('Escape')
     await p.locator(`[data-clip="${SET}"]`).click({ button: 'right' })
-    same(await p.locator('[role="menu"] .ui-menu-why').allInnerTexts(), ['không dùng cả bộ làm dáng đứng được: hãy dùng Thế thủ kiếm'])
+    same(await reasons(), ['không dùng cả bộ làm dáng đứng được: hãy dùng Thế thủ kiếm'])
     await p.keyboard.press('Escape')
 
     // A link to a frame of the chain, and a reload.

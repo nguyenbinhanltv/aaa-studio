@@ -404,7 +404,11 @@ try {
     await card(p, SET).click()
     await plays(p, SET)
     const keep = p.locator('[data-ui="trying"] [data-cmd="clip.keep"]')
+    // The bar is written a frame after the clip changes, and the frame in which the first sword is made is a long one.
+    await p.waitForFunction((id) => document.querySelector('[data-ui="trying"]').dataset.motion === id, SET, { timeout: 5000 })
     same([await keep.innerText(), await listed(p).then((l) => l.filter((x) => SWORD.includes(x))), await kept(), await unsaved(p)], ['Giữ cả bộ', [], {}, false], 'only tried')
+    await p.waitForSelector(TAB + ' [data-fact="sword"]')
+    same(await fact(p, 'sword'), 'Kiếm xám', 'what it holds while it plays')
     same([await fact(p, 'does'), await fact(p, 'moves').then((x) => x.split(', ').length), await fact(p, 'author'), await fact(p, 'licence')], ['Ba lần chém liền nhau', MOVES.length, 'AAA Studio', 'CC0-1.0'])
     const useAs = p.locator(TAB + ' [data-cmd="clip.useAs"]')
     same([await useAs.isDisabled(), await useAs.getAttribute('title')], [true, 'không dùng cả bộ làm dáng đứng được: hãy dùng Thế thủ kiếm'])
@@ -445,6 +449,13 @@ try {
     await p.locator(`${OWN} [data-own="${SET}"] [data-cmd="clip.takeOut"]`).click()
     await has(p, SET, false)
     same(await kept(), {}, 'and Take out as well')
+    // Nothing is in the hand in a pose without a sword.
+    await run(p, 'motions.grid')
+    await p.click('#studio [data-group="poses"]')
+    await card(p, 'akimbo-1').click()
+    await plays(p, 'akimbo-1')
+    await p.waitForFunction((s) => document.querySelector(s)?.textContent, TAB + ' [data-fact="does"]')
+    same(await p.locator(TAB + ' [data-fact="sword"]').count(), 0)
     await p.close()
     say(`set: ${SWORD.length} cards, the chain tried, one row kept with ${MOVES.length} moves, one Undo`)
   }
