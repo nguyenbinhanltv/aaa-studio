@@ -120,7 +120,8 @@ export function inHand(body: Body, hand: Side, notes?: Notes["sword"]): InHand {
   const side = notes?.hand ?? hand,
     bone: Human = `${side}Hand`,
     back = body.tpose.get(bone)!.clone().invert(),
-    turn = notes ? new T.Quaternion(...notes.turn) : turnIn(side),
+    // A file writes its numbers as short as it likes, and a turn that is a little too long would bend the sword.
+    turn = notes ? new T.Quaternion(...notes.turn).normalize() : turnIn(side),
     at = hollow(body, side).applyQuaternion(back).add(body.at.get(bone)!),
     rest = new T.Matrix4().compose(at, back.multiply(turn), new T.Vector3().setScalar(body.k));
   return {
