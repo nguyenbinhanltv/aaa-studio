@@ -17,8 +17,14 @@ export const through = (points: readonly (readonly [x: number, y: number, slope:
 
 /** Through numbers at their times, at rest at both ends and never past one of them on the way to the next (Fritsch and
  *  Carlson): a hand that is told two places does not swing over the second. `slopes`: where the way through is known, by its
- *  time. */
-export function smoothly(xs: readonly number[], ys: readonly number[], slopes?: ReadonlyMap<number, number>) {
+ *  time. `loop`: the last number is the first one again, and the way goes on over the seam. */
+export function smoothly(xs: readonly number[], ys: readonly number[], slopes?: ReadonlyMap<number, number>, loop = false): (x: number) => number {
+  if (loop && xs.length > 2) {
+    const end = xs.length - 1,
+      long = xs[end] - xs[0],
+      over = smoothly([xs[end - 1] - long, ...xs, xs[1] + long], [ys[end - 1], ...ys, ys[1]], slopes);
+    return over;
+  }
   const step = (i: number) => (ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]);
   return through(
     xs.map((x, i) => {

@@ -7,7 +7,7 @@ import { ease, runs, smoothly, softly } from "./curve";
 import { armless } from "./floor";
 import { SIDES, type Side } from "./human";
 import { standsOn, toesOver } from "./shoe";
-import { back, givesWay, soleGives } from "./sole";
+import { givesAll, soleGives } from "./sole";
 import { ankleOf, headroom, shoesOf, stand } from "./solve";
 import { FPS, type Key, type Leg, type Pose, type V3 } from "./text";
 
@@ -74,7 +74,7 @@ export function play(keys: readonly Key[], body: Body): Frame[] {
 }
 // ---- The feet ----------------------------------------------------------------------------------------------------------
 /** Where the ankle is, from the middle and from the floor, as a text says it. */
-function overFloor(body: Body, side: Side, leg: Leg): V3 {
+export function overFloor(body: Body, side: Side, leg: Leg): V3 {
   const { k } = body,
     floor = body.at.get(`${side}Foot`)!.y - shoesOf(body).shoes[side].ankle * k,
     { x, y, z } = ankleOf(body, side, leg);
@@ -129,19 +129,7 @@ function legsOf(keys: readonly Key[], at: readonly number[], n: number, body: Bo
   return {
     at: out,
     stands: stands.map(([a, b]) => [at[a], at[b]]),
-    made(frames) {
-      const out: V3[] = [],
-        parts = stands.map(([a, b]) => ({ from: at[a], ways: givesWay(body, side, frames.slice(at[a], at[b] + 1)) }));
-      for (const { from, ways } of parts) ways.forEach((way, i) => (out[from + i] = way));
-      for (let i = 0; i <= n; i++) {
-        if (out[i]) continue;
-        const was = parts.filter(({ from, ways }) => from + ways.length <= i).at(-1),
-          next = parts.find(({ from }) => from > i),
-          left = was ? was.from + was.ways.length - 1 : 0;
-        out[i] = was && next ? back(was.ways.at(-1)!, next.ways[0], ease((i - left) / (next.from - left))) : (was?.ways.at(-1) ?? next!.ways[0]);
-      }
-      return out;
-    },
+    made: (frames) => givesAll(body, side, stands.map(([a, b]) => [at[a], at[b]] as const), frames),
   };
 }
 

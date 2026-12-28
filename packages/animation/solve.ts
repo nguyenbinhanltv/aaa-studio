@@ -330,13 +330,13 @@ export function solve(pose: Pose, body: Body, found?: Record<Side, Found>): Fram
 }
 
 /** How far the hips may still go up before a leg that stands is pulled off its spot, in the metres of the texts; less than
- *  nothing when they are too high already. */
-export function headroom(pose: Omit<Pose, "L" | "R">, body: Body) {
+ *  nothing when they are too high already. `stands`: which one does, where the pose has both by their ankles. */
+export function headroom(pose: Omit<Pose, "L" | "R">, body: Body, stands?: Record<Side, boolean>) {
   const about = turned(pose.pelvis),
     hips = v(pose.hips).multiplyScalar(body.k);
   let least = Infinity;
   for (const [side, leg] of [["left", pose.l], ["right", pose.r]] as const) {
-    if (leg.ankle) continue;
+    if (stands ? !stands[side] : leg.ankle) continue;
     const joint = body.offset.get(`${side}UpperLeg`)!.clone().applyQuaternion(about).add(hips),
       ankle = ankleOf(body, side, leg).sub(new T.Vector3(0, body.at.get("hips")!.y, 0)),
       // A leg that stands is not quite straight.

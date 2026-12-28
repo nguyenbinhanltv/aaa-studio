@@ -2,6 +2,7 @@
 // for it, so that the spot that stands on the floor stays there.
 import * as T from "three";
 import { carry, placeOf, type Body, type Frame } from "./body";
+import { ease } from "./curve";
 import { SIDES, type Human, type Side } from "./human";
 import type { V3 } from "./text";
 
@@ -33,6 +34,17 @@ export function givesWay(body: Body, side: Side, stance: readonly Frame[]): V3[]
     }
     way.y = floor - Math.min(...now.map(({ y }) => y));
     return [way.x / body.k, way.y / body.k, way.z / body.k];
+  });
+}
+/** The same in every frame of a motion whose foot `stands` from time to time: in between it goes over from one to the next. */
+export function givesAll(body: Body, side: Side, stands: readonly (readonly [from: number, to: number])[], frames: readonly Frame[]): V3[] {
+  const parts = stands.map(([from, to]) => ({ from, to, ways: givesWay(body, side, frames.slice(from, to + 1)) }));
+  return frames.map((_, i) => {
+    const on = parts.find(({ from, to }) => i >= from && i <= to);
+    if (on) return on.ways[i - on.from];
+    const was = parts.filter(({ to }) => to < i).at(-1),
+      next = parts.find(({ from }) => from > i);
+    return was && next ? back(was.ways.at(-1)!, next.ways[0], ease((i - was.to) / (next.from - was.to))) : (was?.ways.at(-1) ?? next!.ways[0]);
   });
 }
 /** From one to the other, `w` of the way: a foot in the air comes back to where it began. */
