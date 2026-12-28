@@ -30,7 +30,7 @@ export function openFbx(bytes: Uint8Array): { root: T.Object3D; clips: T.Animati
      *  that is made of it. */
     spend = purse(KEYS, () => new TooLong("curves")),
     model = parseFBX(bytes, manager, { skipTextures: true, skipClips: true, before: binary ? weigh : undefined }),
-    file = binary ? ofBinary(bytes, spend) : ofText(new TextDecoder().decode(bytes)),
+    file = binary ? ofBinary(bytes, spend) : ofText(new TextDecoder().decode(bytes), spend),
     says = numbersOf(of([file], "GlobalSettings")),
     axis = says.get("UpAxis"),
     // Not the root itself, whose own place says nothing of what is in it. The size and the way it looks are found on the skeleton.
@@ -288,13 +288,13 @@ function unpacked(packed: Uint8Array, most: number): number {
   return out;
 }
 /** A text FBX: `Name: value, "value" {`, and a line "}" at the end of what is in it. */
-function ofText(text: string): Entry {
+function ofText(text: string, spend: Spend): Entry {
   interface Line extends Entry {
     said: string;
     has: Line[];
   }
   const line = (name: string, said: string): Line => {
-      const is: Line = { name, said, has: [], inside: () => is.has, values: () => Array.from(is.said.matchAll(/"([^"]*)"|[^",\s][^,]*/g), ([word, quoted]) => quoted ?? word) };
+      const is: Line = { name, said, has: [], inside: () => is.has, values: () => Array.from(is.said.matchAll(/"([^"]*)"|[^",\s][^,]*/g), ([word, quoted]) => (spend(1), quoted ?? word)) };
       return is;
     },
     file = line("", ""),
