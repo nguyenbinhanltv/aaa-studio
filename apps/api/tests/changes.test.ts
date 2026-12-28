@@ -176,6 +176,7 @@ test('each kind of change, tried first, then made and undone', async (t) => {
   assert.ok(revisions.some((r: any) => r.action === 'undo' && r.undoes === r.revision - 1))
 })
 
+const NODS = { keys: [{ t: 0, pose: {} }, { t: 0.6, pose: { head: [14, 0, 0] } }, { t: 1.2, pose: {} }], loop: true }
 const HAND_UP = { pose: { R: { at: [0.17, 0.55, 0.13], from: 'shoulder', elbow: [-0.7, -0.4, 0.2], fingers: [0, 1, 0], palm: [0, 0, 1] } } }
 
 test('motions given to a character: a text, one of the library, a file; corrected, copied, taken off, and undone', async (t) => {
@@ -185,6 +186,8 @@ test('motions given to a character: a text, one of the library, a file; correcte
   // Each kind: a try and the call name the same motion, and undoing leaves nothing of it.
   const kinds = [
     { ask: give({ text: HAND_UP, name: 'Hand up' }), kind: 'text', called: 'Hand up' },
+    { ask: give({ text: NODS, name: 'Nods' }), kind: 'text', called: 'Nods' },
+    { ask: give({ text: { stand: { pose: {} }, turn: 90 }, name: 'Turns' }), kind: 'text', called: 'Turns' },
     { ask: give({ motion: 'folded-1' }), kind: 'library', called: 'Arms folded' },
   ]
   for (const { ask, kind, called } of kinds) {
@@ -194,6 +197,7 @@ test('motions given to a character: a text, one of the library, a file; correcte
     assert.deepEqual(made.changes, tried.changes)
     assert.deepEqual(made.changes, [{ change: 'given', id: 'figure ' + id, name: called, how: 'added', where: { item: 'figure', itemName: 'Grey figure' } }])
     assert.deepEqual((await read('settings')).motions, [{ item: 'figure', id, name: called, kind }])
+    if ('text' in ask) assert.deepEqual((await read('settings?motion=' + id)).motion.text, ask.text)
     const clip = (await read('contents?item=figure')).items[0].clips.at(-1)
     assert.partialDeepStrictEqual(clip, { name: id, label: called, fps: 60 })
     assert.ok(clip.frames >= 60 && clip.seconds === +(clip.frames / 60).toFixed(3))
