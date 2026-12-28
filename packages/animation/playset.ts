@@ -33,8 +33,17 @@ const ASTRAY = 1.3;
 const TINY = 1e-9;
 
 // ---- What the blade does --------------------------------------------------------------------------------------------------------
-/** Round each blow the frames in which the tip of the blade is faster than a third of its best. */
-export function swingsOf(body: Body, { frames, hits = [], sword }: Motion): Span[] {
+const swings = new WeakMap<Motion, Span[]>();
+/** Round each blow the frames in which the tip of the blade is faster than a third of its best. A motion belongs to one body, so it is
+ *  measured once. */
+export function swingsOf(body: Body, motion: Motion): Span[] {
+  const had = swings.get(motion);
+  if (had) return had;
+  const found = swingsIn(body, motion);
+  swings.set(motion, found);
+  return found;
+}
+function swingsIn(body: Body, { frames, hits = [], sword }: Motion): Span[] {
   if (!sword || !hits.length) return [];
   const tips = bladeOf(inHand(body, sword), frames.map((frame) => carry(body, frame))).map(({ tip }) => tip),
     speed = tips.map((tip, i) => tip.distanceTo(tips[Math.max(0, i - 1)])),
@@ -44,6 +53,24 @@ export function swingsOf(body: Body, { frames, hits = [], sword }: Motion): Span
     const [from, to] = fast.find(([a, b]) => hit >= a && hit <= b) ?? [hit, hit];
     return [Math.max(0, from - 1), to];
   });
+}
+
+// ---- Before somebody plays ----------------------------------------------------------------------------------------------------------
+/** All that the machine reads of a motion, each part in a step of its own. */
+export function* learning(body: Body, motionOf: () => Motion): Generator<undefined, void> {
+  const motion = motionOf();
+  yield;
+  postureAt(body, motion, 0);
+  yield;
+  swingsOf(body, motion);
+  yield;
+}
+/** Works out what a player needs of all motions of its set, for a page that draws pictures in the meantime. Without it the first press
+ *  of each move is felt. */
+export function* warm(player: Player): Generator<undefined, void> {
+  const { set, body } = player,
+    ids = [set.stance, ...Object.values(set.moves).map(({ motion }) => motion), "walk", "run"];
+  for (const id of new Set(ids)) yield* learning(body, () => player.motion(id));
 }
 
 // ---- What it is told, and what it says ---------------------------------------------------------------------------------------------
@@ -169,10 +196,9 @@ export class Player {
   private follows: { next?: Move["next"]; closes?: number } = {};
   private told: Step = { began: [], hits: [] };
   private readonly motions = new Map<string, Motion>();
-  private readonly swings = new Map<Motion, Span[]>();
   constructor(
     readonly set: Moveset,
-    private readonly body: Body,
+    readonly body: Body,
     private readonly motionOf: (id: string) => Motion,
     at: Place = HERE,
   ) {
@@ -441,8 +467,8 @@ export class Player {
     }
     return best;
   }
-  /** A motion by its id; walking and running are made of the legs of one and the arms of another. */
-  private motion(id: string): Motion {
+  /** A motion by its id; "walk" and "run" are made of the legs of one and the arms of another. */
+  motion(id: string): Motion {
     let is = this.motions.get(id);
     if (!is) {
       const over = ({ legs, arms, free }: Carries) => armsOver(this.body, this.motionOf(legs), this.motionOf(arms), { free });
@@ -496,8 +522,7 @@ export class Player {
       rest *= 1 - share;
       return is.weight > 0 ? [is] : [];
     });
-    if (!this.swings.has(motion)) this.swings.set(motion, does === "move" ? swingsOf(this.body, motion) : []);
-    const swing = this.swings.get(motion)!.findIndex(([from, to]) => frame >= from && frame <= to);
+    const swing = does === "move" ? swingsOf(this.body, motion).findIndex(([from, to]) => frame >= from && frame <= to) : -1;
     return { time: t, does, move, motion: id, frame, open: this.open, counts: this.counts, seen: seen.reverse(), swing: swing < 0 ? null : swing, at: { x: hips.x, z: hips.z, yaw }, stands: { left: feet.left.stands, right: feet.right.stands } };
   }
 }
