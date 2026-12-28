@@ -590,7 +590,7 @@ try {
       await p.waitForFunction((i) => window.__studio.state().item === i, second, { timeout: 30000 })
       await plays(p, id)
       await shows(p, id)
-      same(await p.locator('[data-ui="trying"] [data-cmd="clip.keep"]').innerText(), says)
+      same([await p.locator('[data-ui="trying"] [data-cmd="clip.keep"]').innerText(), await p.evaluate((i) => window.__studio.characters.saved.stand(i).sword(), second)], [says, 'grey'], 'with the sword in the hand')
       await p.click('[data-cmd="clip.keep"]')
       await there(id)
     }
