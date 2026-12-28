@@ -133,8 +133,17 @@ export function putInHand(sword: T.Object3D, { node, local }: InHand) {
   node.add(sword);
 }
 
-/** Two places of the blade in every frame, in the axes of the character: where it leaves the guard, and its point. */
-export function bladeOf({ rest, hand }: InHand, carried: readonly Carried[]): { guard: T.Vector3; tip: T.Vector3 }[] {
-  const [guard, tip] = [SWORD.guard, SWORD.tip].map((far) => new T.Vector3(0, 0, -far).applyMatrix4(rest));
-  return carried.map((frame) => ({ guard: guard.clone().applyMatrix4(frame.get(`${hand}Hand`)!), tip: tip.clone().applyMatrix4(frame.get(`${hand}Hand`)!) }));
+/** A blade as it lies in a frame, in the axes of the character: where it leaves the guard, its point, and which way its edge looks. */
+export interface Blade {
+  guard: T.Vector3;
+  tip: T.Vector3;
+  edge: T.Vector3;
+}
+export function bladeOf({ rest, hand }: InHand, carried: readonly Carried[]): Blade[] {
+  const [guard, tip] = [SWORD.guard, SWORD.tip].map((far) => new T.Vector3(0, 0, -far).applyMatrix4(rest)),
+    edge = new T.Vector3(0, 1, 0).transformDirection(rest);
+  return carried.map((frame) => {
+    const holds = frame.get(`${hand}Hand`)!;
+    return { guard: guard.clone().applyMatrix4(holds), tip: tip.clone().applyMatrix4(holds), edge: edge.clone().transformDirection(holds) };
+  });
 }

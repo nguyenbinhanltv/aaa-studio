@@ -46,7 +46,7 @@ export const LIMITS = {
   /** A hand stays behind the chest, in a stand. */
   behind: { limit: 0.1, unit: "s" },
   /** The step of a joint changes from one frame to the next, on a leg of the texts. */
-  even: { limit: { stand: 1, walk: 3, gesture: 3, run: 6, jump: 13 }, unit: "cm" },
+  even: { limit: { stand: 1, walk: 3, gesture: 3, run: 6, jump: 13, cut: 16 }, unit: "cm" },
   /** Hair, cape or skirt hangs through floor or seat, once it has had a second to settle. */
   drape: { limit: 2, unit: "cm" },
   /** Of what stands on the shelves: the picture on the card shows a body at rest: what is missing of the way a hand, a foot or the head has gone by then. */
@@ -70,7 +70,7 @@ export interface Verdict {
 }
 /** What the rules have to know of a motion and cannot see. */
 export interface About {
-  kind: "stand" | "walk" | "run" | "gesture" | "jump";
+  kind: "stand" | "walk" | "run" | "gesture" | "jump" | "cut";
   /** It begins again where it ends. */
   loop: boolean;
   /** Metres a second it travels. */
@@ -93,12 +93,12 @@ export interface About {
   own?: Told;
   from: Source;
 }
-export function aboutOf({ is, from }: Pick<Entry, "is" | "from">, { frames: _, ...says }: Omit<Motion, "frames"> & { frames?: unknown }): About {
+export function aboutOf({ is, from }: Pick<Entry, "is" | "from">, { frames: _, sword: __, hits, ...says }: Omit<Motion, "frames"> & { frames?: unknown }): About {
   const all = { ...says, from };
   if ("gait" in is) return { ...all, kind: is.gait.run ? "run" : "walk" };
   const poses = "pose" in is ? [is.pose] : is.keys.map(({ pose }) => pose),
     flies = poses.some(({ l, r }, i) => l.ankle && r.ankle && i > 0);
-  return { ...all, kind: "pose" in is ? "stand" : flies ? "jump" : "gesture", behind: SIDES.filter((s) => poses.some(({ L, R }) => (s === "left" ? L : R).behind)) };
+  return { ...all, kind: "pose" in is ? "stand" : hits?.length ? "cut" : flies ? "jump" : "gesture", behind: SIDES.filter((s) => poses.some(({ L, R }) => (s === "left" ? L : R).behind)) };
 }
 /** The same of a recorded motion on another body (transfer.ts). */
 export function aboutRecorded({ own }: Recorded, { speed, loop, stands, free, rests, sits, frames }: Motion): About {
