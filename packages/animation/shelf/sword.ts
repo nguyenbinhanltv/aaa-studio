@@ -3,6 +3,7 @@
 // words: list
 import type { Entry, Pose, Text } from "../text";
 import { keysOf, type Line, type Lines } from "./lines";
+import { ON_HIP } from "./poses";
 import { OURS } from "./stand";
 
 /** The stance: the left foot in front, the point towards whoever stands there. Frames are written before these numbers. */
@@ -171,19 +172,19 @@ const HURT: Lines = {
   r: { steps: [{ from: 0, to: 5, toe: RIGHT }, { from: 18, to: 30, toe: ahead(RIGHT, -0.42) }, { from: 43, to: 54, toe: RIGHT }], yaw: [[0, YAW_R]], pitch: [[0, 0], [5, 8], [12, 12], [17, 10], [21, 0], [25, 4], [30, 26], [38, 12], [43, 0]], high: 0.115 },
 };
 const WIN: Lines = {
-  keys: [0, 6, 11, 16, 20, 24, 29, 34, 39, 44, 48, 52, 56, 60, 64, 70, 76, 86, 100, 120],
-  hips: from("hips", [16, 0, -0.1, 0.03], [34, 0.02, -0.07, 0.09], [68, 0.02, -0.012, 0.15], [120, 0.02, -0.014, 0.15]),
-  pelvis: from("pelvis", [16, 2, -10, 0], [33, 2, -24, 0], [70, -1, -12, -2], [120, -1, -12, -2]),
-  chest: from("chest", [16, 6, 24, -2], [34, 3, -20, 2], [72, -8, 0, 3], [90, -10, 0, 3], [120, -9, 0, 3]),
-  look: from("look", [15, 6, 10], [33, 5, -16], [72, -6, 2], [120, -7, 2]),
-  hand: from("hand", [16, 0.06, 0, 0.32], [24, -0.18, -0.03, 0.4], [34, -0.4, -0.1, 0.2], [39, -0.41, -0.09, 0.18], [52, -0.41, 0.21, 0.16], [70, -0.36, 0.5, 0.1], [120, -0.36, 0.5, 0.1]),
-  blade: [[0, -27, -7, 0], [5, -34, -40, 0], [15, -78, -98, 2], [24, 8, -84, 0], [34, 70, -62, 4], [39, 73, -64, 10], [52, 81, -120, 40], [70, 88, -170, 54], [120, 88, -170, 54]],
-  elbow: from("elbow", [15, 36], [25, 20], [34, 14], [50, -12], [68, -20], [120, -20]),
-  free: from("free", [18, 0.34, -0.1, 0.1], [40, 0.28, -0.14, 0.08], [72, 0.2, -0.17, 0.03], [120, 0.2, -0.17, 0.03]),
+  keys: [0, 4, 8, 11, 14, 17, 20, 23, 26, 30, 36, 44, 50, 56, 62, 68, 78, 90, 120],
+  hips: from("hips", [12, 0.01, -0.2, 0.04], [25, -0.01, -0.25, 0.01], [40, -0.01, -0.235, 0.01], [70, 0.075, -0.02, 0.2], [82, 0.08, -0.012, 0.205], [120, 0.08, -0.014, 0.205]),
+  pelvis: from("pelvis", [12, 10, -8, 0], [26, 13, -36, 0], [40, 12, -35, 0], [72, -3, -20, 6], [120, -3, -20, 6]),
+  chest: from("chest", [12, 11, 28, -4], [29, 13, -14, 4], [41, 12, -13, 4], [74, -5, 10, -8], [90, -8, 10, -9], [120, -7, 10, -9]),
+  look: from("look", [12, 4, 8], [27, 8, -14], [44, 8, -14], [74, -4, 10], [120, -5, 9]),
+  hand: from("hand", [10.5, 0.045, 0.02, 0.31], [21.5, -0.2, -0.02, 0.35], [32, -0.39, -0.08, 0.2], [42, -0.39, -0.09, 0.19], [72, -0.3, -0.17, 0.15], [120, -0.3, -0.17, 0.15]),
+  blade: [[0, -24, -7, 0], [6, -56, -36, 0], [12, -98, -56, 0], [17, -58, -56, 0], [20, -14, -56, 0], [23, 36, -56, 0], [26, 66, -56, 0], [30, 74, -56, 0], [42, 74, -55, 0], [72, 50, -46, 2], [120, 49, -46, 2]],
+  elbow: from("elbow", [12, 30], [28, 14], [42, 12], [72, 14], [120, 14]),
+  free: from("free", [12, 0.3, 0.02, 0.29], [30, 0.43, 0.08, 0.03], [42, 0.42, 0.06, 0.03], [56, 0.4, -0.04, 0.1], [70, 0.33, -0.13, 0.08]),
   bent: still("bent"),
-  wrist: from("wrist", [62, 40, -20, 0, 0.5]),
+  wrist: from("wrist", [27, 0, 25, 0, 0.2], [62, 0, 10, 0, 0.2]),
   l: { steps: [{ from: 0, to: 120, toe: LEFT }], yaw: [[0, YAW_L]], pitch: [[0, 0]] },
-  r: { steps: [{ from: 0, to: 34, toe: RIGHT }, { from: 52, to: 120, toe: [-0.13, 0.2] }], yaw: [[0, YAW_R], [34, YAW_R], [52, -16]], pitch: [[0, 0], [26, 4], [34, 26], [45, 8], [52, 0]] },
+  r: { steps: [{ from: 0, to: 44, toe: RIGHT }, { from: 62, to: 120, toe: [-0.2, 0.1] }], yaw: [[0, YAW_R], [44, YAW_R], [62, -40]], pitch: [[0, 0], [34, 0], [44, 24], [54, 14], [62, 10], [72, 14], [120, 14]], high: 0.13 },
 };
 
 const held = (pose: Pose, sway: number): Text => ({ pose, sway, sword: "right" });
@@ -199,5 +200,5 @@ export const SWORDPLAY: readonly Entry[] = [
   { id: "sword-dodge-1", name: { en: "Dodge back with a sword", vi: "Nhảy lùi né đòn" }, order: 7000, is: moves(DODGE), from: OURS },
   { id: "sword-guard-1", name: { en: "Sword guard", vi: "Đỡ kiếm" }, order: 8000, is: held(GUARD, 0.15), from: OURS },
   { id: "sword-hurt-1", name: { en: "Hit while holding a sword", vi: "Trúng đòn khi cầm kiếm" }, order: 9000, is: moves(HURT), from: OURS },
-  { id: "sword-win-1", name: { en: "Win with a sword", vi: "Thắng trận với kiếm" }, order: 10000, is: moves(WIN), from: OURS },
+  { id: "sword-win-1", name: { en: "Win with a sword", vi: "Thắng trận với kiếm" }, order: 10000, is: { keys: keysOf(WIN).map(({ t, pose }) => ({ t, pose: t < 1.2 ? pose : { ...pose, L: ON_HIP } })), sword: "right" }, from: OURS },
 ];

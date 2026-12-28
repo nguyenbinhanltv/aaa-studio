@@ -21,7 +21,7 @@ const legs = ({ toe, ankle, knee, yaw, ...leg }: Leg): Pick<Pose, "l" | "r"> => 
 };
 
 /** A hand on the hip, the elbow out, and one that hangs. */
-const ON_HIP: Arm = { from: "hips", at: [0.21, 0.1, 0], rest: "trunk", elbow: [1, 0.05, -0.35], fingers: [-0.55, -0.35, 0.75], palm: [-0.9, -0.25, -0.35], curl: 0.2 };
+export const ON_HIP: Arm = { from: "hips", at: [0.21, 0.1, 0], rest: "trunk", elbow: [1, 0.05, -0.35], fingers: [-0.55, -0.35, 0.75], palm: [-0.9, -0.25, -0.35], curl: 0.2 };
 const HANGS = STAND.L;
 
 const POSES_: [id: string, en: string, vi: string, pose: Pose][] = [
