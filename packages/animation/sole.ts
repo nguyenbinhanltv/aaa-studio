@@ -2,6 +2,7 @@
 // for it, so that the spot that stands on the floor stays there.
 import * as T from "three";
 import { carry, placeOf, type Body, type Frame } from "./body";
+import { ease } from "./curve";
 import { SIDES, type Human, type Side } from "./human";
 import type { V3 } from "./text";
 
@@ -33,6 +34,27 @@ export function givesWay(body: Body, side: Side, stance: readonly Frame[]): V3[]
     }
     way.y = floor - Math.min(...now.map(({ y }) => y));
     return [way.x / body.k, way.y / body.k, way.z / body.k];
+  });
+}
+/** The same in every frame of a motion whose foot `stands` from time to time: in between it goes over from one to the next. The last
+ *  frame of a `loop` is its first one, and a stance may go on over it. */
+export function givesAll(body: Body, side: Side, stands: readonly (readonly [from: number, to: number])[], frames: readonly Frame[], loop = false): V3[] {
+  // Whoever sits or lies all the time has no foot to keep in its place.
+  if (!stands.length) return frames.map(() => [0, 0, 0]);
+  const n = frames.length - 1,
+    own = stands.map(([from, to]) => {
+      const ways = givesWay(body, side, Array.from({ length: to - from + 1 }, (_, u) => frames[loop ? (from + u) % n : from + u])),
+        [x, , z] = ways[ways.length - 1];
+      // What stands all through a loop ends where it began.
+      return { from, to, ways: loop && to - from >= n ? ways.map((way, u): V3 => [way[0] - (x * u) / n, way[1], way[2] - (z * u) / n]) : ways };
+    }),
+    parts = loop ? [-n, 0, n].flatMap((round) => own.map(({ from, to, ways }) => ({ from: from + round, to: to + round, ways }))) : own;
+  return frames.map((_, i) => {
+    const on = parts.find(({ from, to }) => i >= from && i <= to);
+    if (on) return on.ways[i - on.from];
+    const was = parts.filter(({ to }) => to < i).at(-1),
+      next = parts.find(({ from }) => from > i);
+    return was && next ? back(was.ways.at(-1)!, next.ways[0], ease((i - was.to) / (next.from - was.to))) : (was?.ways.at(-1) ?? next!.ways[0]);
   });
 }
 /** From one to the other, `w` of the way: a foot in the air comes back to where it began. */

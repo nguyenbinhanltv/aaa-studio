@@ -1,6 +1,6 @@
 // The gate of the Motion library (docs/planning/motion-library.md, "The gate every entry passes"), in Node: no browser, no
 // build, no model file. The package is bundled in memory by esbuild.
-//   node tests/motion-gate.mjs            the check, about 25 s: each body has a thread of its own
+//   node tests/motion-gate.mjs            the check, about a minute: each body has a thread of its own
 //   node tests/motion-gate.mjs --write    writes the numbers beside the shelves (packages/animation/shelf/*.json) anew
 //   node tests/motion-gate.mjs --table    shows every number
 //   node tests/motion-gate.mjs --bodies <file>   measures real characters too: a list {"name": "path of a VRM"} that stays

@@ -2,8 +2,9 @@
 // own sole, whatever that is, and the way its file let it slide is taken out. In between it goes as it was recorded, and leaves
 // and lands without a snap. The hips come down where a standing leg would not reach.
 import * as T from "three";
-import type { Body, Frame } from "./body";
-import { ease, larger, round, softly } from "./curve";
+import { carry, type Body, type Frame } from "./body";
+import { ease, larger, round, smoothly, softly } from "./curve";
+import { overFloor } from "./floor";
 import { SIDES, type Human, type Side } from "./human";
 import type { Span } from "./keys";
 import { bringTo, legOf, piecesOf, tangled } from "./limb";
@@ -11,8 +12,7 @@ import { standsAt, type Recorded } from "./recorded";
 import { toesOver } from "./shoe";
 import { shoesOf, type Standing } from "./solve";
 import { soleGives } from "./sole";
-import { FPS } from "./text";
-import { rolls, soleUnder } from "./told";
+import { beltUnder, rolls, soleUnder } from "./told";
 
 const RAD = Math.PI / 180,
   UP = new T.Vector3(0, 1, 0),
@@ -20,6 +20,8 @@ const RAD = Math.PI / 180,
 /** Frames over which a foot goes from how it stands to how it flies, and over which the speed it was held at is let go. */
 const SOFT = 8,
   LETS = 12;
+/** So near the floor, metres on a leg of the texts, a foot is down in the last frame of a clip. */
+const LANDS = 0.01;
 /** A leg that stands is not quite straight. */
 const LONG = 0.998;
 /** How deep the hips may be pressed, metres on a leg of the texts: a step that is longer still is too long for this body. */
@@ -44,12 +46,47 @@ export function putDown(recorded: Recorded, body: Body, own: readonly Frame[], o
   // A sole of a careless file hangs on the shin as well: where it is has to be seen on the leg as it then stands. And only on
   // legs that stand is it seen whether one is in the other.
   const passes = soleGives(body) ? 3 : 1;
+  let deep: number[] = [];
   for (let pass = 0, more = 3; pass < passes; pass++) {
     for (const foot of feet) foot.stand();
     const need = Array.from({ length: n }, (_, i) => Math.max(0, ...feet.map((foot) => foot.short(i, hips[i]))));
-    settle(round(need, recorded.loop, (list) => softly(list)));
+    deep = round(need, recorded.loop, (list) => softly(list));
+    settle(deep);
     if (pass === passes - 1 && more && spread(body, on, feet)) more--, pass--;
   }
+  // Knees and thighs are thicker or thinner here, and lie on the floor all the same.
+  if (recorded.down?.length)
+    for (let look = 0; look < 3; look++) {
+      const by = overDown(recorded.down, body, on);
+      settle((deep = deep.map((far, i) => far + by[i])));
+    }
+}
+/** Frames from one look at how the body lies on the floor to the next, and those over which it comes down to it, before it is there
+ *  and after. */
+const LOOK = 6,
+  COMES = 10,
+  LIES = 2;
+/** How far trunk and legs are over the floor in each frame that has them lie there, and less and less of it before and after. */
+function overDown(down: readonly Span[], body: Body, on: readonly Standing[]): number[] {
+  const n = on.length,
+    floor = standsAt(body),
+    out = new Array<number>(n).fill(0),
+    much = new Array<number>(n).fill(0);
+  for (const [from, to] of down) {
+    const last = Math.min(to, n - 1),
+      parts = Math.max(1, Math.ceil((last - from) / LOOK)),
+      frames = [...new Set(Array.from({ length: parts + 1 }, (_, s) => Math.round(from + ((last - from) * s) / parts)))],
+      over = frames.map((i) => {
+        for (const bone of body.at.keys()) on[i].place(bone);
+        return (overFloor(body, carry(body, on[i])) ?? floor) - floor;
+      }),
+      by = frames.length > 1 ? smoothly(frames, over) : () => over[0];
+    for (let i = Math.max(0, from - COMES); i <= Math.min(n - 1, last + COMES); i++) {
+      const share = 1 - ease(Math.max(from > 0 ? from + LIES - i : 0, last < n - 1 ? i - last + LIES : 0, 0) / (COMES + LIES));
+      if (share > much[i]) (much[i] = share), (out[i] = share * by(Math.max(from, Math.min(last, i))));
+    }
+  }
+  return out;
 }
 /** Wide shoes on short legs go wider: each foot gives way by half. False when none has to. */
 function spread(body: Body, on: readonly Standing[], feet: readonly Steps[]) {
@@ -74,8 +111,9 @@ function spread(body: Body, on: readonly Standing[], feet: readonly Steps[]) {
 class Steps {
   /** Where the ankle goes, frame by frame. */
   way: T.Vector3[];
-  /** The same as it was recorded, by the length of the leg. */
+  /** The same as it was recorded, by the length of the leg, and where the toes began there. */
   private readonly raw: T.Vector3[];
+  private readonly balls: T.Vector3[] | null;
   private readonly stands: readonly Span[];
   private readonly floor: number;
   private readonly n: number;
@@ -96,6 +134,7 @@ class Steps {
       about = new T.Vector3();
     // Wider hips stand wider, whichever way they are turned.
     this.raw = own.map(({ at }, i) => at.get(foot)!.clone().multiplyScalar(k).add(about.set(wide, 0, 0).applyQuaternion(on[i].turn.get("hips")!).setY(ankle)));
+    this.balls = recorded.offset.has(`${side}Toes`) ? own.map(({ at }, i) => at.get(`${side}Toes`)!.clone().multiplyScalar(k).add(about.set(wide, 0, 0).applyQuaternion(on[i].turn.get("hips")!))) : null;
     this.way = this.raw;
     this.turn();
   }
@@ -150,8 +189,7 @@ class Steps {
       askew = new Array<{ x: number; z: number } | null>(this.n).fill(null);
     for (const span of this.stands) {
       const list = this.frames(span),
-        middle = (c: "x" | "z") => list.map((i) => seen[i][c]).sort((a, b) => a - b)[list.length >> 1],
-        [x, z] = [middle("x"), middle("z")],
+        [x, z] = (["x", "z"] as const).map((c) => mostly(list.map((i) => seen[i][c]))),
         flat = flatness(x, z);
       for (let i = span[0] - SOFT; i <= span[1] + SOFT; i++) if (this.at(i) in askew) askew[this.at(i)] ??= { x: x * flat, z: z * flat };
     }
@@ -197,7 +235,8 @@ class Steps {
   stand() {
     const { raw, stands, body, floor, n } = this,
       { k } = body,
-      belt = (this.recorded.speed * k) / FPS,
+      { speed, aside = 0 } = this.recorded,
+      belt = beltUnder(speed * k, aside * k),
       under = this.on.map((frame) => {
         for (const limb of ["LowerLeg", "Foot", "Toes"] as const) if (body.at.has(`${this.side}${limb}`)) frame.place(`${this.side}${limb}`);
         return soleUnder(body, frame, this.side);
@@ -211,11 +250,24 @@ class Steps {
         // What stands all through a loop ends where it began.
         if (this.recorded.loop && span[1] - span[0] >= n) goes.forEach((p, u) => p.addScaledVector(goes[goes.length - 1], -u / goes.length));
         const off = list.reduce((sum, i, u) => sum.add(raw[i]).sub(goes[u]), new T.Vector3()).divideScalar(list.length);
+        off.add(this.onBall(list, goes, off));
         list.forEach((i, u) => (way[i] = goes[u].add(off).setY(down[i])));
         return { from: span[0], to: span[0] + list.length - 1 };
       });
     if (!(this.recorded.loop && held.some(({ from, to }) => to - from >= n - 1))) this.fly(way, down, held);
     this.way = way;
+  }
+  /** Whoever kneels on his toes has the heel up all the time. Then the ball of the foot is where it was, and not the ankle, which a
+   *  high heel has further ahead over it. By how much the foot goes there. */
+  private onBall(list: readonly number[], goes: readonly T.Vector3[], off: T.Vector3) {
+    const toes: Human = `${this.side}Toes`,
+      { on, balls } = this,
+      steep = Math.min(...list.map((i) => leaning(on[i].turn.get(`${this.side}Foot`)!).x)) / RAD,
+      much = T.MathUtils.smoothstep(steep, 30, 45),
+      by = new T.Vector3();
+    if (!much || !balls || !this.body.at.has(toes)) return by;
+    list.forEach((i, u) => by.add(balls[i]).sub(goes[u]).sub(off).sub(on[i].place(toes)).add(on[i].place(`${this.side}Foot`)));
+    return by.multiplyScalar(much / list.length).setY(0);
   }
   /** The frames between two stances. */
   private fly(way: T.Vector3[], down: readonly number[], held: readonly { from: number; to: number }[]) {
@@ -227,6 +279,13 @@ class Steps {
       off = (i: number) => is(i).clone().sub(was(i)),
       gaps = held.map(({ to }, j) => ({ from: to as number | null, to: j + 1 < held.length ? held[j + 1].from : loop ? held[0].from + n : null }));
     if (!loop && held.length) gaps.unshift({ from: null, to: held[0].from });
+    // A clip may end in the moment a foot comes down, as one does that leads into a walk: too short for a stance, and yet it lands.
+    const last = n - 1,
+      lands = !loop && held.length > 0 && gaps[gaps.length - 1].from! < last - 1 && raw[last].y - down[last] < LANDS * k;
+    if (lands) {
+      gaps[gaps.length - 1].to = last;
+      way[last].setY(down[last]);
+    }
     // Read before anything is written: the end of one gap is beside the beginning of the next.
     const ends = gaps.map(({ from, to }) => ({
       from,
@@ -234,7 +293,7 @@ class Steps {
       long: from !== null && to !== null ? to - from : Infinity,
       // What was taken from the way a foot slid goes on for a while, so nothing jerks but what jerked before.
       a: from === null ? null : { off: off(from), lets: off(from).sub(off(from - 1)) },
-      b: to === null ? null : { off: off(to), lets: off(to + 1).sub(off(to)) },
+      b: to === null ? null : { off: off(to), lets: lands && to === last ? new T.Vector3() : off(to + 1).sub(off(to)) },
     }));
     for (const { from, to, long, a, b } of ends) {
       const lets = Math.min(LETS, long / 2);
@@ -271,6 +330,14 @@ export function leaning(turn: T.Quaternion) {
   const [side, up, front] = [new T.Vector3(1, 0, 0), UP.clone(), new T.Vector3(0, 0, 1)].map((way) => way.applyQuaternion(turn)),
     over = up.y < 0 ? -1 : 1;
   return { x: Math.atan2(-front.y, over * Math.hypot(up.y, side.y)), y: Math.atan2(over * front.x, over * front.z), z: Math.atan2(over * side.y, over * up.y) };
+}
+/** What a list says most of the time: the middle of the half of it that lies closest together. A foot that soon rolls on is flat
+ *  for a part of its stance only. */
+function mostly(list: number[]) {
+  const sorted = list.sort((a, b) => a - b),
+    half = sorted.length >> 1,
+    from = sorted.slice(0, sorted.length - half).reduce((best, x, i) => (sorted[i + half] - x < sorted[best + half] - sorted[best] ? i : best), 0);
+  return sorted[from + (half >> 1)];
 }
 /** How flat a foot stands that is turned so far: 1 within 4 degrees, 0 from 12 on. */
 const flatness = (x: number, z: number) => 1 - T.MathUtils.smoothstep(Math.max(Math.abs(x), Math.abs(z)) / RAD, 4, 12);

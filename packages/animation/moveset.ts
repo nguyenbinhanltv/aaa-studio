@@ -66,8 +66,10 @@ class No extends Error {
 /** What has to be known of a motion before it is solved. */
 type Known = Pick<Motion, "loop" | "hits" | "speed"> & { frames: number };
 export function knownOf(text: Text): Known {
-  const { loop, hits, frames } = timesOf(text);
-  return { loop, hits, frames, speed: !("gait" in text) ? 0 : text.gait.back ? -text.gait.speed : text.gait.speed };
+  const { loop, hits, frames } = timesOf(text),
+    gait = "gait" in text ? text.gait : null;
+  // Whoever goes to the side does not go ahead.
+  return { loop, hits, frames, speed: !gait || gait.aside ? 0 : gait.back ? -gait.speed : gait.speed };
 }
 
 /** More of them is no set that a person plays. */

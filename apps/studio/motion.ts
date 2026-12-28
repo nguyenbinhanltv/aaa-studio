@@ -19,7 +19,7 @@ import { effect, every } from "./ui/store";
 import { dataTable, measure as unit } from "./ui/table";
 import { history } from "./ui/history";
 import { toast } from "./toast";
-import type { Feet, Now } from "./subject";
+import type { Feet, Now, SubjectKind } from "./subject";
 import { footLocks, lowest, PLANT, STILL, type Sample } from "./footlocks";
 import { eachPose, framesOf, timeOf, type Player, type PosedHost } from "./posed";
 import type { Clip } from "./timeline";
@@ -54,6 +54,7 @@ interface MotionHost extends FaultHost {
   root(out: T.Vector3): T.Vector3;
   /** Ankle and toe of each foot, or null when the subject's skeleton has none. */
   feet(): Feet | null;
+  taken: NonNullable<SubjectKind["taken"]>;
   now(): Now;
   /** An effect's own clip has the bar: it moves no feet. */
   effect(): boolean;
@@ -140,6 +141,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
         root: rootNow(),
         feet: w.feet ? w.feet.map(([ankle, toe]) => lower(ankle, toe)) : [],
         bones: w.bones.map(world),
+        taken: host.taken(),
       });
   });
 

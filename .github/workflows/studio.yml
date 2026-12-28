@@ -43,6 +43,7 @@ jobs:
       - run: node tools/test/layout.mjs --self-test
       - run: node tools/test/docs.mjs
       - run: node tests/motion-gate.mjs
+      - run: node tests/motion-joins.mjs
       - run: node tests/motion-transfer.mjs
       - run: node tests/motion-set.mjs
       - run: npm --prefix apps/docs run check

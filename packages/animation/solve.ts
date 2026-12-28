@@ -199,8 +199,16 @@ export function holder(on: Standing, side: Side, from: Arm["from"] = "floor") {
 /** Where a text puts the wrist. */
 export function wristAt(on: Standing, side: Side, arm: Arm) {
   if (arm.from === "shoulder") return hanging(on, side, v(arm.at));
-  const { place, turn } = holder(on, side, arm.from);
-  return v(arm.at).multiplyScalar(on.body.k).applyQuaternion(turn).add(place);
+  const { place, turn } = holder(on, side, arm.from),
+    at = v(arm.at).multiplyScalar(on.body.k);
+  if (arm.behind === "near") at.z -= behindHips(on.body, at);
+  return at.applyQuaternion(turn).add(place);
+}
+/** How far the back and the clothes reach behind the hips where a hand is laid on them, whose fingers point down a little: metres. */
+function behindHips(body: Body, { x, y }: T.Vector3) {
+  const hips = body.at.get("hips")!,
+    near = body.clothes.filter(({ at }) => at.z < hips.z && Math.abs(at.x - hips.x - x / 2) < 0.09 * body.k && Math.abs(at.y - hips.y - y + 0.03 * body.k) < 0.07 * body.k);
+  return Math.max(0, ...near.map(({ at }) => hips.z - at.z));
 }
 
 /** How an arm goes to its place. */
@@ -333,13 +341,13 @@ export function solve(pose: Pose, body: Body, found?: Record<Side, Found>): Fram
 }
 
 /** How far the hips may still go up before a leg that stands is pulled off its spot, in the metres of the texts; less than
- *  nothing when they are too high already. */
-export function headroom(pose: Omit<Pose, "L" | "R">, body: Body) {
+ *  nothing when they are too high already. `stands`: which one does, where the pose has both by their ankles. */
+export function headroom(pose: Omit<Pose, "L" | "R">, body: Body, stands?: Record<Side, boolean>) {
   const about = turned(pose.pelvis),
     hips = v(pose.hips).multiplyScalar(body.k);
   let least = Infinity;
   for (const [side, leg] of [["left", pose.l], ["right", pose.r]] as const) {
-    if (leg.ankle) continue;
+    if (stands ? !stands[side] : leg.ankle) continue;
     const joint = body.offset.get(`${side}UpperLeg`)!.clone().applyQuaternion(about).add(hips),
       ankle = ankleOf(body, side, leg).sub(new T.Vector3(0, body.at.get("hips")!.y, 0)),
       // A leg that stands is not quite straight.

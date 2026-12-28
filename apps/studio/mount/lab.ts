@@ -74,6 +74,7 @@ export function labTools(o: {
   const motion = studioMotion(host.scene, o.panes.lab("motion"), {
     root: (out) => measured.root(out),
     feet: () => measured.feet(),
+    taken: () => measured.taken(),
     now: () => measured.now(),
     effect: () => !!o.vfx()?.now(),
     clips: () => measured.clips(),

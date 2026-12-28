@@ -5,7 +5,7 @@ import * as T from "three";
 import { carry, HIGH, placeOf, type Body, type Carried } from "./body";
 import { gaitOf } from "./gait";
 import { SIDES, type Side } from "./human";
-import { BASE } from "./shelf/base";
+import { LOOPS } from "./shelf/base";
 import { solve } from "./solve";
 
 /** The outer line has its farthest spot in each of 60 ways round the hips. */
@@ -57,15 +57,13 @@ export function handInside(body: Body, carried: Carried, line: Line, side: Side)
 
 /** At most so far, metres on a leg of the texts: an arm further out carries something. */
 const MOST = 0.22;
-/** How far the arms have to hang out for this body's clothes: the first centimetre with which both hands are clear in every
- *  way of standing and going. A walk is looked at in 16 moments, a run in more: there a lifted robe passes the hand within a
+/** How far the arms have to hang out for this body's clothes: the first centimetre with which both hands are clear in the
+ *  first ways of standing and going. A later one keeps its hands clear with that. A walk is looked at in 16 moments, a run in more: there a lifted robe passes the hand within a
  *  few frames. */
 export function roomOf(body: Body) {
   const was = body.room;
   body.room = 0;
-  for (const { is } of BASE) {
-    // What goes by key poses comes from standing and goes back to it.
-    if ("keys" in is) continue;
+  for (const { is } of LOOPS) {
     const pose = "pose" in is ? () => is.pose : gaitOf(is.gait, body),
       moments = "pose" in is ? 1 : is.gait.run ? is.gait.frames / 2 : 16;
     for (let i = 0; i < moments; i++) {

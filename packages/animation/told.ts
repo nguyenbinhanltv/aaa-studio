@@ -21,7 +21,7 @@ export interface Told {
   /** How much the step of a joint changes from one frame to the next, centimetres on a leg of the texts. */
   jerks: number;
 }
-type Goes = Pick<Motion, "stands" | "speed" | "loop">;
+type Goes = Pick<Motion, "stands" | "speed" | "aside" | "loop">;
 /** `floor`: its height in the axes of the body. */
 export function toldOf(body: Body, frames: readonly Frame[], motion: Goes, floor: number): Told {
   const told: Told = { slides: 0, deep: 0, wrist: 0, inside: 0, jerks: jerksOf(body, frames.map((frame) => carry(body, frame)), motion.loop).reduce((most, { much }) => Math.max(most, much), 0) },
@@ -40,12 +40,12 @@ export function toldOf(body: Body, frames: readonly Frame[], motion: Goes, floor
   return told;
 }
 /** The furthest a foot slides within one stance, millimetres. */
-export function slidesOf(body: Body, frames: readonly Frame[], { stands, speed, loop }: Goes, side: Side, under = frames.map((frame) => soleUnder(body, frame, side))) {
+export function slidesOf(body: Body, frames: readonly Frame[], { stands, speed, aside, loop }: Goes, side: Side, under = frames.map((frame) => soleUnder(body, frame, side))) {
   const n = frames.length - 1;
   let most = 0;
   for (const [from, to] of stands[side]) {
     const list = Array.from({ length: Math.min(to - from, n) + 1 }, (_, u) => (loop ? (from + u) % n : from + u)),
-      goes = rolls(list.map((i) => under[i]), speed / FPS, body.k),
+      goes = rolls(list.map((i) => under[i]), beltUnder(speed, aside), body.k),
       slid = list.map((i, u) => frames[i].at.get(`${side}Foot`)!.clone().sub(goes[u]).setY(0));
     for (const a of slid) for (const b of slid) most = Math.max(most, a.distanceTo(b));
   }
@@ -59,9 +59,10 @@ export function soleUnder(body: Body, frame: Frame, side: Side): T.Vector3[] {
     ankle = frame.at.get(`${side}Foot`)!;
   return body.soles[side].map((spot) => placeOf(spot, carried, new T.Vector3()).sub(ankle));
 }
-/** The way of an ankle over a shoe that rolls and does not slip: what lies lowest stays where it is. `belt`: how far the floor goes
- *  back in a frame. */
-export function rolls(under: readonly T.Vector3[][], belt: number, k: number): T.Vector3[] {
+/** How the floor goes by in a frame under somebody who stays over one spot, by the metres a second ahead and to the left. */
+export const beltUnder = (speed: number, aside = 0) => new T.Vector3(-aside, 0, -speed).divideScalar(FPS);
+/** The way of an ankle over a shoe that rolls and does not slip: what lies lowest stays where it is, but for the `belt`. */
+export function rolls(under: readonly T.Vector3[][], belt: T.Vector3, k: number): T.Vector3[] {
   const way = [new T.Vector3()];
   for (let u = 1; u < under.length; u++) {
     const a = under[u - 1],
@@ -76,7 +77,7 @@ export function rolls(under: readonly T.Vector3[][], belt: number, k: number): T
       all += w;
       by.addScaledVector(a[s], w).addScaledVector(b[s], -w);
     });
-    way.push(way[u - 1].clone().addScaledVector(by, 1 / all).add(new T.Vector3(0, 0, -belt)));
+    way.push(way[u - 1].clone().addScaledVector(by, 1 / all).add(belt));
   }
   return way;
 }

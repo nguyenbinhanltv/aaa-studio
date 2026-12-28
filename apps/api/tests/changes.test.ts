@@ -318,9 +318,9 @@ test('in a project made in the Studio an agent has the library of effects, and p
   const there = as('agent', p), change = async (...changes: unknown[]) => (await there('changes', { changes })).changes
   await as('owner', p)('editor', { action: 'agents', may: 'edit' })
   assert.ok((await there('capabilities')).features.includes('vfx-library'))
-  // The library is one and the same; of the sample project's own things there is nothing.
+  // The library is one and the same, with the grey figure; of the sample project's own things there is nothing.
   const [mine, demo] = [await there('contents'), await agent('contents')]
-  assert.deepEqual([mine.effects.length > 200, mine.effects, mine.items, mine.sounds, mine.rooms, mine.arenas], [true, demo.effects, [], [], [], []])
+  assert.deepEqual([mine.effects.length > 200, mine.effects, mine.items.map((i: any) => i.id), mine.sounds, mine.rooms, mine.arenas], [true, demo.effects, ['figure'], [], [], []])
   writeFileSync(join(root, 'projects', p, 'inbox', 'box.glb'), glb)
   const [{ id: model }] = await change({ change: 'model', file: 'box.glb', name: 'Box', author: 'a', source: 'b', licence: 'c' })
   const on = { effect: 'fireball', item: 'model:' + model, clip: 'Rise', frame: 12 }

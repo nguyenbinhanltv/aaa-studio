@@ -32,6 +32,7 @@ const broken = {
   'legs that do not go on': [(s) => (s.walk.legs = 'sword-slash-1'), 'loop', 'walk.legs'],
   'legs that go nowhere': [(s) => (s.walk.legs = 'sword-ready-1'), 'legs', 'walk.legs'],
   'legs that go backwards': [(s) => (s.run.legs = 'back-1'), 'legs', 'run.legs'],
+  'legs that go aside': [(s) => (s.walk.legs = 'side-left-1'), 'legs', 'walk.legs'],
   'a third arm': [(s) => (s.run.free = 'middle'), 'form', 'run.free'],
   'a motion that is not there': [(s) => (s.moves.slash.motion = 'nothing'), 'motion', 'moves.slash.motion'],
   'a move that is not there': [(s) => (s.moves.slash.next.attack = 'nothing'), 'move', 'moves.slash.next.attack'],
