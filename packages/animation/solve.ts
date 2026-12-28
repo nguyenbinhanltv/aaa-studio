@@ -289,8 +289,9 @@ interface Armed extends Found, ReturnType<typeof reachOut> {
  *  not look for their place anew in every frame, and a hand stays on its spot. */
 export function armsOn(on: Standing, pose: Pick<Pose, "L" | "R">, found?: Record<Side, Found>): Record<Side, Armed> {
   const out = {} as Record<Side, Armed>;
-  // A hand that holds on to the other one comes after it.
-  const arms = ([["left", pose.L], ["right", pose.R]] as [Side, Arm][]).sort(([, a], [, b]) => +(a.from === "otherHand") - +(b.from === "otherHand"));
+  // A hand that holds on to the other one, or lies on that arm, comes after it.
+  const after = ({ from, rest }: Arm) => +(from === "otherHand" || rest === "arm" || rest === "hand");
+  const arms = ([["left", pose.L], ["right", pose.R]] as [Side, Arm][]).sort(([, a], [, b]) => after(a) - after(b));
   for (const [side, arm] of arms) {
     const was = found?.[side],
       bent = bentAs(side, arm);
