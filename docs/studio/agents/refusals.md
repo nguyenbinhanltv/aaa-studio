@@ -13,6 +13,7 @@ A refusal is a sentence that says what to do. These need more than the sentence.
 | `give_motion did nothing. "text.pose.R.at": …` | The words in quotes are the place in your text. Correct that one and send all of the text again |
 | `No picture: the user keeps this model to themself` | So it is with every new character. Write and check a motion on `figure`, then give the character the same one and the user the link |
 | `UNKNOWN_PICTURE` | The user has not let agents see the picture, or it is a film. Ask them to turn on **Agents may see it** beside it: **Animation**, **Reference** |
+| `NO_MOTIONS` | A character that the project's own code draws takes none. Leave the motion on `figure`, and tell the user which characters could have it |
 | `UNKNOWN_SET` | Only an entry of `motions` that has `moves` is a set. One motion alone is given as `motion` |
 | `HAS_BY_ITSELF` | Every character walks, runs and stands without being given it: play the clip of that name |
 | Packages are missing | Ask the user to run `npm --prefix apps ci --ignore-scripts` in the repository and to start your program again |
