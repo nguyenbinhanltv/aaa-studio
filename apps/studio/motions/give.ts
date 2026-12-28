@@ -111,7 +111,7 @@ export function motionPassing(o: {
   async function bytesOf(c: Clip): Promise<Uint8Array | null> {
     const who = cast.own(),
       said = files.peek()?.find((m) => m.id === c.name)?.rights;
-    return (who && "fileOf" in who && who.fileOf(c.name, said)) || read(c);
+    return (who && "fileOf" in who && (await who.fileOf(c.name, said))) || read(c);
   }
 
   // ---- The commands -------------------------------------------------------------------------------------------------
@@ -159,7 +159,7 @@ export function motionPassing(o: {
       from: From = { item: cast.item.id, clip, t: at, run },
       row = rowOf(c);
     if (row) return o.tryOn(to, row, from);
-    const bytes = await read(c);
+    const bytes = await bytesOf(c);
     if (!bytes || cast.item.id !== from.item) return false;
     return o.tryOn(to, ofFile(hold({ bytes: () => bytes as Uint8Array<ArrayBuffer>, rights: rightsOf(c) }), nameOf(c)), from);
   }

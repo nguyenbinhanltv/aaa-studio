@@ -136,6 +136,8 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
   const filed = new Map<string, Entry | Laid | Lost>(),
     coming = new Map<string, Promise<void>>();
   let motions: Motions | null = null;
+  /** What somebody played last with this character, made into a clip. */
+  let last: Listed["ran"];
   /** What plays: `playing` is its name, "" at rest. */
   let current: Entry | undefined;
   /** Takes away the floor under the hair and the cloth. */
@@ -230,8 +232,8 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
 
   /** Those of the library and of the project, in the order of the list. */
   const listed = () => more?.list() ?? [];
-  /** What the library itself has of it: a text, or a set of moves. */
-  const ofLibrary = (r: Listed) => r.entry ?? r.moveset;
+  /** What the library itself has of it: a text, a set of moves, or what somebody played with one. */
+  const ofLibrary = (r: Listed) => r.entry ?? r.moveset ?? r.ran;
   /** The one of this name, in the list or tried. */
   const find = (name: string) => listed().find((r) => r.id === name) ?? ((r) => (r?.id === name ? r : undefined))(more?.tried());
   /** What plays under a name; undefined where nothing does. */
@@ -243,10 +245,11 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     const made = motions?.ready(of);
     return made ? rowOf(name, made) : undefined;
   }
-  /** Its row in the clip list; none while its file comes in. */
+  /** Its row in the clip list; none while its file comes in, or while a last run is made into a clip. */
   function clipOf(r: Listed): Clip | undefined {
     const say = { name: r.id, label: r.name, group: SHELVES[r.shelf] };
-    const of = ofLibrary(r) ?? filed.get(r.id);
+    if (r.ran) return ((made) => made && { ...say, ...made })(motions?.ran(r.ran));
+    const of = r.entry ?? r.moveset ?? filed.get(r.id);
     if (!of) return;
     if (isLost(of)) return { ...say, ...lostRow(of) };
     if ("parts" in of) return { ...say, fps: of.fps, dur: of.dur };
@@ -261,8 +264,12 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     const wanted = [...listed(), more.tried()].flatMap((r) => (r && !ofLibrary(r) ? [r.id] : []));
     for (const id of wanted) void bring(id);
     const old = motions?.hang(more.arms());
-    // A chain takes longer than a picture may: it is there before somebody plays it.
-    for (const { moveset } of listed()) if (moveset) motions?.prepare(moveset);
+    // Another run is the last one now.
+    const { ran } = listed().find((r) => r.ran) ?? {};
+    if (last && last !== ran) ((clip) => clip && mixer!.uncacheClip(clip))(motions?.forget(last));
+    last = ran;
+    // Those take longer than a picture may: they are there before somebody plays them.
+    for (const of of [ran, ...listed().map((r) => r.moveset)]) if (of) motions?.prepare(of);
     for (const [id, e] of filed) {
       if (wanted.includes(id)) {
         if (old && isLaid(e)) motions!.prepare(e);
@@ -666,7 +673,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
             say = { name, label: row.label, group: row.group ?? character.name };
           return isLost(e) ? { ...say, ...lostRow(e) } : { ...say, fps: e.fps ?? 30, dur: e.dur, ...e.marks };
         });
-      return [...of("base"), ...own, ...of("poses"), ...of("sword"), ...of("project")];
+      return [...of("last"), ...of("base"), ...own, ...of("poses"), ...of("sword"), ...of("project")];
     },
     /** One that it tries, which the list leaves out. */
     hidden(name: string): Clip | undefined {
@@ -678,8 +685,9 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     /** Once the motion of this name can be played, or is known not to come: its file may still be on its way. */
     settled: async (name: string) => {
       await coming.get(name);
-      const is = find(name)?.moveset ?? filed.get(name);
-      if (is && ("moves" in is || isLaid(is))) await motions?.soon(is);
+      const row = find(name),
+        is = row?.moveset ?? row?.ran ?? filed.get(name);
+      if (is && ("moves" in is || "played" in is || isLaid(is))) await motions?.soon(is);
     },
     /** Its file: the address, or the bytes; "" for one that has none. */
     source: () => character.source(),

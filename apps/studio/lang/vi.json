@@ -1706,7 +1706,9 @@
     "{at} names legs that do not go ahead": "{at} nhắc tới bước chân không đi tới trước",
     "{at}: the times are out of order, past the end, or before the last hit": "{at}: các mốc thời gian sai thứ tự, quá cuối động tác hoặc trước cú đánh cuối",
     "a whole set cannot be the way to stand: use {name}": "không dùng cả bộ làm dáng đứng được: hãy dùng {name}",
-    "keep this motion first": "giữ động tác này trước"
+    "keep this motion first": "giữ động tác này trước",
+    "Last run": "Lượt vừa chơi",
+    "Lay it on the move itself: the last run is replaced each time you play": "Hãy đặt lên chính chiêu đó: lượt vừa chơi được thay mỗi lần bạn chơi"
   },
   "sounds": {
     "Not saved yet: {names}": "Chưa lưu: {names}",
