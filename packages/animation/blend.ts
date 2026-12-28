@@ -174,7 +174,9 @@ const BESIDE = 0.06;
 /** Whoever turns fast draws his arms in: all of it from so many radians on, and by so much of what an arm is stretched out further than
  *  that, in lengths of the arm. The one with a sword comes in less, or its blade would meet the head. */
 const FAST = [0.6, 2] as const,
-  DRAWN = { free: { much: 0.9, over: 0.3 }, sword: { much: 0.5, over: 0.6 } };
+  DRAWN = { free: { much: 0.9, over: 0.3 }, sword: { much: 0.5, over: 0.6 } },
+  /** Who does not turn carries his sword over the knee that comes up, and not through it: radians, half way. */
+  LIFTED = 0.23;
 /** Up at once, and down at the last moment. */
 const near = (frames: number) => 1 - Math.exp(-frames / 1.5);
 
@@ -184,11 +186,13 @@ export function goingOver(body: Body, a: Posture, b: Posture, { since, left, sta
     share = since / (since + left),
     w = ease(share),
     now = between(a, b, w),
-    turns = smoothstep(Math.abs(b.yaw - a.yaw), ...FAST) * Math.sin(Math.PI * share);
+    turns = smoothstep(Math.abs(b.yaw - a.yaw), ...FAST),
+    half = Math.sin(Math.PI * share);
   for (const side of SIDES) {
     const { much, over } = DRAWN[side === sword ? "sword" : "free"],
-      { far } = now.arms[side];
-    now.arms[side].far = far - much * turns * larger(far - over, 0, 0.1);
+      arm = now.arms[side];
+    arm.far -= much * turns * half * larger(arm.far - over, 0, 0.1);
+    if (side === sword) arm.up += LIFTED * (1 - turns) * half ** 2;
   }
   for (const side of SIDES) {
     const [was, will, foot] = [a.feet[side], b.feet[side], now.feet[side]],
