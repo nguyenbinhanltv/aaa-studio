@@ -30,7 +30,10 @@ nhãn ở bảng **Chữ của game cũ** hay một từ ở bảng **Từ khôn
 | Tiến trình | `Progress`, `Tiến độ` | Tab dock của Xưởng nhân vật: việc đang nhờ và Nhật ký. | Progress |
 | Làm lại từ bước này | `Remake`, `Làm lại từ đầu` | Đưa nhân vật về bước đang xem lại (trên chính nó hoặc trên bản sao). | Go back to this step |
 | Bộ phận, Ẩn, Chỉ hiện, Hiện tất cả | `Part`, `Cô lập`, `Isolate` | Một vật liệu của model, ẩn đi để xem phần bên dưới (HU12, lệnh `parts.toggle`, `parts.only`, `parts.all`). Chỉ là cách xem: tệp và dự án không đổi. | Part, Hide, Show only, Show all |
-| Khớp vào nhân vật | `Căn`, `Align` | Video tham khảo (Chồng) nằm đúng lên nhân vật theo đỉnh đầu và gót chân, và đi theo camera (HU16, lệnh `ref.fit`); **Phủ kín sân** (`ref.fill`) là cách cũ. | Fit to the figure, Fill the stage |
+| Khớp vào nhân vật | `Căn`, `Align` | Video hoặc ảnh tham khảo (Chồng) nằm đúng lên nhân vật theo đỉnh đầu và gót chân, và đi theo camera (HU16, lệnh `ref.fit`); **Phủ kín sân** (`ref.fill`) là cách cũ. | Fit to the figure, Fill the stage |
+| Tham khảo | `Tham chiếu`, `Reference` | Tab của **Hoạt ảnh** và **Kỹ năng VFX**: video hoặc ảnh để so với clip. **Ảnh tham khảo** (ML9) là ảnh một dáng, không có thời gian; agent có thể viết dáng theo ảnh đó. Khác với **Ảnh đã duyệt** của Xưởng nhân vật. | Reference, Reference picture |
+| Nhờ agent viết | `Yêu cầu agent viết`, `Tạo động tác` | Nút ở nơi thiếu một động tác (lệnh `agent.ask` với `write`, ML9): mở cửa sổ **Hỏi agent** đã có sẵn câu. | Ask an agent to write it |
+| Viết cho dự án này | `Động tác tự tạo`, `Own motion` | Dáng hoặc động tác agent viết bằng chữ và số cho dự án đang mở, không phải tệp và không thuộc thư viện (ML9). Đứng trong nhóm **Của dự án này**. | Written for this project |
 | Ảnh đã duyệt | `Ảnh tham chiếu`, `Reference` | Một trong 8 ảnh của bước Ảnh, đặt cạnh model từ bước Kiểm mesh trở đi (HU9, lệnh `avatar.compare`, Shift+S). | Approved picture |
 | Chồng lên model | `Overlay`, `Đè lên` | Ảnh đã duyệt nằm trên model vẽ phẳng, có thanh trượt Ảnh – Model (HU9, lệnh `avatar.over`). | Over the model |
 | Tỉ lệ | `Tỷ lệ`, `Proportion` | Bước 4 của Xưởng nhân vật (vòng A5): cỡ và chỗ của đầu và thân, đo bằng thước. | Proportions |

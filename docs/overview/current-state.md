@@ -45,9 +45,10 @@ The user works in Vietnamese. This page records what is true now: standing decis
 
 [The plan](../planning/motion-library.md) has 13 rounds, approved on 2026-12-25 without the trial of moves on Tạ Hồi Yến.
 
-- **In `main`:** ML1a, ML1b, ML2, ML3, ML4, ML5, ML6, ML7, ML8 and ML12. A character has 45 base motions by itself and takes 40 poses, files, and motions of other characters; the grey figure stands in on an empty stage. The page **Motion library** (Alt+8) shows all of them as cards; a press tries one on.
+- **In `main`:** ML1a, ML1b, ML2, ML3, ML4, ML5, ML6, ML7, ML8, ML9 and ML12. A character has 45 base motions by itself and takes 40 poses, files, and motions of other characters; the grey figure stands in on an empty stage. The page **Motion library** (Alt+8) shows all of them as cards; a press tries one on. An agent writes what is missing as text with `give_motion`, looks at it on the grey figure and gives it to a character ([its page](../studio/agents/poses.md)); the Studio writes the request for it, also after a picture kept in **Reference**.
 - **Being built:** the package's part of ML10 (the one-handed sword set) on `codex/studio-motion-10`.
-- **Not begun:** the Studio's part of ML10, ML9, ML11.
+- **Not begun:** the Studio's part of ML10, ML11.
+- **What no check sees in a written motion:** a hand that stops short of its place, and an arm that is not where the picture has it. The rule of `poses.md` for an arm from a picture does not hold for a straight arm, or for a hand low at the hips in wide clothes. The agent has to look.
 - **Waits for the user:** a yes to the look of the first sword set, on one film, before a second set is written.
 
 ## Open debt
