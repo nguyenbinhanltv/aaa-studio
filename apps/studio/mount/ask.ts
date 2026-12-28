@@ -113,7 +113,7 @@ export function askAgent(o: {
     if (effect !== undefined) place.effect = library?.asked(effect) ?? { id: effect };
     if (s.ws === "library" && s.room && s.room.id !== "vendor" && !effect) return inRoom(s.room.id);
     // These show no item: what is said there is about the project.
-    if (s.ws === "sfx" || s.ws === "arena" || s.ws === "charakuru") return { place, hints };
+    if (["motions", "sfx", "arena", "charakuru"].includes(s.ws)) return { place, hints };
     const open = await stand(it?.item ?? s.item);
     if (it) {
       place.placed = { id: onIt!, clip: open ? it.clip : undefined, frame: it.frame, scale: it.scale };

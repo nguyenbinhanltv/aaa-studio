@@ -13,11 +13,11 @@ looks at characters, rigs, clips, skills, effects and sounds, measures them and 
 them. Agents (Claude, Codex) drive it too, through `window.__studio` and headless tests. So every piece of interface has
 two users: a person who reads English or Vietnamese and an agent that needs stable hooks.
 
-Seven workspaces on the rail, Alt+1..7: Nhân vật, Xưởng nhân vật, Hoạt ảnh, Kỹ năng VFX, Thư viện SFX, Thư viện VFX,
-Phòng tập. Each one names the browser parts, inspector tabs, dock tabs, stage mode and item kinds it shows, and
+Eight workspaces on the rail, Alt+1..8: Nhân vật, Xưởng nhân vật, Hoạt ảnh, Kỹ năng VFX, Thư viện SFX, Thư viện VFX,
+Phòng tập, Thư viện động tác. Each one names the browser parts, inspector tabs, dock tabs, stage mode and item kinds it shows, and
 whether it has the transport row (`apps/studio/workspaces.ts`). The regions are top, rail, browser (Danh mục), viewport, transport, inspector
 (Thuộc tính), dock (Công cụ đo) and status, laid as cards 8 px apart. The rail shows the workspaces in three groups
-(`RAIL`); Alt+1..7 keep the order of `WORKSPACES`. `docs/studio/guide.md` is the user's guide; read the part you touch.
+(`RAIL`); Alt+1..8 keep the order of `WORKSPACES`. `docs/studio/guide.md` is the user's guide; read the part you touch.
 
 ## 2. Hard rules
 
@@ -186,9 +186,9 @@ own: `LOCK_NAME=<name> bash tools/test/queued.sh node tests/studio-ui.mjs work/<
 | `tokens`, `tokens dark` | axe colour contrast on every tab and backdrop, focus rings, smallest font, theme pairs, in each theme |
 | `theme` | first paint, the switch keeps state and picture, the rail's button, following the computer, canvases drawn again |
 | `shell`, `viewport` | regions at 1024x768, 1366x768, 1920x1080, 2560x1080 (and 3440x1440): no overlap, no page scroll, splitters, F6 |
-| `workspaces` | the seven contracts, Alt+1..7, links |
+| `workspaces` | the eight contracts, Alt+1..8, links |
 | `dock`, `fields`, `state` | tables and lanes, inspector controls and undo, snapshots and the palette |
-| `a11y`, `a11y dark` | axe wcag2a/aa, 2.1 aa, 2.2 aa on 11 states (7 workspaces, dialog, palette, popover, direct control): 0 serious or critical; the old English words absent |
+| `a11y`, `a11y dark` | axe wcag2a/aa, 2.1 aa, 2.2 aa on 12 states (8 workspaces, dialog, palette, popover, direct control): 0 serious or critical; the old English words absent |
 | `keyboard` | the main tasks with keys only, 0 mouse events, the key count; the docs key table equals the guide |
 | `baseline` | DOM mutations, layouts and style recalcs per second while three moves play |
 

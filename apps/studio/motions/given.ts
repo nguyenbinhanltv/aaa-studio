@@ -6,7 +6,7 @@
 import { BASE } from "../../../packages/animation/shelf/base";
 import type { Entry, Use } from "../../../packages/animation/text";
 import { named } from "../../../packages/project-api/words";
-import { t } from "../lang";
+import { otherWords, t } from "../lang";
 import { laid, text, within, type OnItem } from "../project/laid";
 import { laidSteps, type Step } from "../project/laidstep";
 import { opensToo } from "../project/place";
@@ -80,7 +80,8 @@ export const BASES: readonly Row[] = BASE.map(ofLibrary("base")).sort(inOrder);
 export let POSES: readonly Row[] = [];
 /** By which words an entry of the library is found beside its name: what it does, in both languages. */
 const does = new Map<string, string>();
-export const doing = (id: string) => does.get(id) ?? "";
+/** What finds a motion: its name and what it does, in both languages. */
+export const foundBy = ({ id, name }: Pick<Row, "id" | "name">) => [name, otherWords(name), does.get(id) ?? ""].filter(Boolean);
 export function stock(poses: readonly Entry[], words: Iterable<readonly [id: string, words: string]>) {
   for (const e of poses) LIBRARY.set(e.id, e);
   for (const [id, say] of words) does.set(id, say);

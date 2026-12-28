@@ -132,7 +132,7 @@ html[data-studio-bar="off"].studio-shell #field {
   @apply justify-center px-0;
 }
 /* A short window keeps its room for the workspaces and the row of tools under them. */
-@media (max-height: 660px) {
+@media (max-height: 690px) {
   #studio .sh-brand {
     display: none;
   }
@@ -161,27 +161,37 @@ html[data-studio-bar="off"].studio-shell #field {
   @apply px-1;
 }
 /* Lower still (a laptop at 125 %) its buttons come closer: the last ones were under the edge, and nothing said so. With
-   the words in it the names of the groups take room too. */
-@media (max-height: 600px) {
+   the words in it the names of the groups take room too. With all eight workspaces the rail needs, in px: 581 with icons
+   and 644 with words at 2.5rem, 485 and 548 at 2rem, 413 and 476 at 1.75rem. */
+@media (max-height: 650px) {
   #studio[data-rail="labels"] {
     --rail-row: 2rem;
   }
 }
-@media (max-height: 540px) {
+@media (max-height: 585px) {
   #studio {
     --rail-row: 2rem;
   }
 }
-@media (max-height: 510px) {
+@media (max-height: 555px) {
   #studio[data-rail="labels"] {
     --rail-row: 1.75rem;
     --rail-gap: 2px;
   }
 }
-@media (max-height: 450px) {
+@media (max-height: 490px) {
   #studio {
     --rail-row: 1.75rem;
     --rail-gap: 2px;
+  }
+  /* No room for the names of the groups: a line, as between icons. */
+  #studio[data-rail="labels"] .sh-rail-group {
+    @apply mx-2.5 h-[7px] overflow-hidden border-t border-line p-0 text-[0px];
+  }
+}
+@media (max-height: 420px) {
+  #studio {
+    --rail-gap: 1px;
   }
 }
 

@@ -19,6 +19,7 @@ nhãn ở bảng **Chữ của game cũ** hay một từ ở bảng **Từ khôn
 | Né, Đỡ, Phá thế | `DODGE`, `PARRY`, `BREAK` | Báo trước đỏ, báo trước vàng, đối thủ vỡ thế (HUD trận đấu). | Dodge, Block (Parry for a perfect one), Break |
 | Hoạt ảnh | `Animation`, `Hoạt hình` | Workspace `animation`. | Animation |
 | Kỹ năng VFX | `Skill VFX` | Workspace `vfx`: chiêu của một nhân vật. | Skill VFX |
+| Thư viện động tác | `Motions`, `Kho động tác` | Workspace `motions` (ML8): mọi dáng, động tác nền và tệp động tác của dự án, mỗi cái một thẻ. | Motion library |
 | Thư viện VFX | `VFX Library` | Workspace `library`: phòng thử và 98 thẻ tham khảo. | VFX library |
 | Thư viện SFX | `SFX Library` | Workspace `sfx`. | SFX library |
 | Wizard nhân vật | | Sơ đồ duyệt từng phần trong Xưởng nhân vật. Nút mở ghi Wizard. | Character Wizard |

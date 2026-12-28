@@ -184,7 +184,7 @@ try {
 
   // ---- offers ----
   const offered = await v(() => [...document.querySelectorAll('#studio [data-ui="rail"] [data-ui^="ws:"]')].filter((e) => e.checkVisibility()).map((e) => e.dataset.ui.slice(3)))
-  same(offered, ['character', 'charakuru', 'animation', 'library'], 'offers: the rail')
+  same(offered, ['character', 'charakuru', 'animation', 'motions', 'library'], 'offers: the rail')
   // No panel sends the user to a workspace the project does not have, or says one thing twice.
   const closed = await v(() => [...document.querySelectorAll('#studio [data-ui="rail"] [data-ui^="ws:"][hidden]')].map((e) => e.getAttribute('aria-label') || e.textContent.trim()))
   ok(closed.length === 3, 'offers: the workspaces it does not have: ' + closed)
