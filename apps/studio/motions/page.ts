@@ -347,8 +347,8 @@ export function motionPage(o: {
     const now = motions.all().filter((r) => isOwn(r.id));
     if (now.length === texts.length && now.every((r, i) => r.entry === texts[i].entry && r.name === texts[i].name)) return;
     texts = now;
-    for (const r of now) grid.redraw(r.id);
     filter(true);
+    for (const r of now) grid.redraw(r.id);
   });
   // Another character, or its list says something new.
   effect(() => {
