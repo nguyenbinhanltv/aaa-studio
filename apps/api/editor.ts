@@ -9,7 +9,7 @@ import { addRevision, inspect, keeping, register, sealed, type Keep } from './ca
 import { agentCommand, agents, change, inboxFiles, type Sent, type Work } from './changes.ts'
 import { client } from './client.ts'
 import { pictureCommand, pictures } from './pictures.ts'
-import { standsBeside } from './references.ts'
+import { pictureOf, standsBeside } from './references.ts'
 import { bring, shelve } from './shelving.ts'
 import { checkGlb } from './uploads.ts'
 import { unreadIn } from './unread.ts'
@@ -369,7 +369,7 @@ export async function agentWork(s: Store, contract: string, project: string, cmd
   // Read before the transaction, so that it is short; and a new model keeps its id when keeping() runs the work again.
   const files = cmd.action === 'change' ? await inboxFiles(s, project, cmd.changes) : new Map<string, Buffer>()
   const names = [...Array(cmd.action === 'change' ? cmd.changes.length : 0)].map(() => 'local-' + randomUUID())
-  const brought = cmd.action === 'change' ? await bring(s, project, cmd.changes, files) : [], gave = new Map<number, string>()
+  const brought = cmd.action === 'change' ? await bring(s, project, cmd.changes, files) : [], gave = new Map<number, { clip: string; seen?: string }>()
   if (!cmd.try) await ensureRoom(s)
   if (!cmd.try && brought.some((b) => b?.fresh)) {
     // A file goes on the shelf for good, so first it is seen that the rest of the call holds.
@@ -385,7 +385,7 @@ export async function agentWork(s: Store, contract: string, project: string, cmd
       who,
       write: async (doc, metadata) => putDocument(await headOf(t, project), doc, metadata),
       found: (nth) => brought[nth],
-      gave: (nth, motion) => gave.set(nth, motion),
+      gave: (nth, clip, seen) => gave.set(nth, { clip, seen }),
       async model(nth, bytes, label, { author, source, licence }, replace, test) {
         const doc = await checkGlb(bytes.length, (start, length) => bytes.subarray(start, start + length))
         unread.push(...unreadIn(doc).map((says) => ({ model: label, says })))
@@ -397,8 +397,8 @@ export async function agentWork(s: Store, contract: string, project: string, cmd
     return { ...answer, ...(unread.length && { unread }) }
   })
   if (done.saved && cmd.action === 'change')
-    for (const [nth, clip] of gave) {
-      const c = cmd.changes[nth], picture = brought[nth]?.picture
+    for (const [nth, { clip, seen }] of gave) {
+      const c = cmd.changes[nth], picture = seen && (await pictureOf(s.files, project, seen))
       if (picture && c.change === 'given') await standsBeside(s.files, project, { item: c.item, clip }, picture)
     }
   return done

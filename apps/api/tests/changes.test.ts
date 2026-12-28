@@ -259,7 +259,7 @@ test('motions given to a character: a text, one of the library, a file; correcte
 })
 
 test('a text written after a picture that the user lets agents see: it stands beside the clip, and the row says which', async (t) => {
-  const { agent, change, let_, owner, s } = await api(t)
+  const { agent, change, let_, owner, root, s } = await api(t)
   await let_('edit')
   const sent = async function* (bytes: Buffer) { yield bytes }
   const { hash, type } = await takeReference(s.files, demoId, sent(png(8, 8)))
@@ -275,6 +275,14 @@ test('a text written after a picture that the user lets agents see: it stands be
   // Corrected without naming it again, it was still written after that picture.
   await change({ change: 'given', item: 'figure', motion: clip, text: { pose: { head: [1, 0, 0] } } })
   assert.equal((await row()).from.seen, hash)
+  // Given on by its id alone it takes the picture along, also one that agents may not see any more.
+  await changeReference(s.files, demoId, { action: 'agents', item: 'keeper', clip: 'HBR_H1', hash, agents: false })
+  const vrm = glbOf({ asset: { version: '2.0' }, scenes: [], nodes: [], extensionsUsed: ['VRMC_vrm'], extensions: { VRMC_vrm: { specVersion: '1.0', meta: {}, humanoid: { humanBones: {} } } } }, Buffer.alloc(4))
+  writeFileSync(join(root, 'projects', demoId, 'inbox', 'girl.vrm'), vrm)
+  const girl = 'model:' + (await change({ change: 'model', file: 'girl.vrm', name: 'Girl', author: 'a', source: 'b', licence: 'c' })).changes[0].id
+  await change({ change: 'given', item: girl, motion: clip })
+  assert.partialDeepStrictEqual((await all()).find((r) => r.item === girl), { clip, hash, name: 'pose.png', agents: false })
+  assert.equal((await all()).length, 3)
 })
 
 test('what of a motion is refused, and why', async (t) => {

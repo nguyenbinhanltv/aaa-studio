@@ -91,6 +91,11 @@ export async function pictureNamed(files: Files, project: string, id: string): P
   ensure(it, 'UNKNOWN_PICTURE')
   return { hash: it.hash, type: it.type, name: it.name }
 }
+/** The picture of this content, on whichever clip it lies: a motion that is given on takes it along. Nobody is shown it by that. */
+export async function pictureOf(files: Files, project: string, hash: string): Promise<Pick<Reference, 'hash' | 'type' | 'name'> | undefined> {
+  const it = (await references(files, project)).find((r) => isPicture(r) && r.hash === hash)
+  return it && { hash: it.hash, type: it.type, name: it.name }
+}
 /** A motion was written after this picture, which stands beside its clip from now on, shut to agents there. What the user put
  *  beside that clip stays, unless another clip has it too, and so does what they took away. The motion is saved by then, so a
  *  project that has no room for one more is no failure. */

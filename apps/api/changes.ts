@@ -378,8 +378,8 @@ export interface Desk extends Reads {
   model(nth: number, bytes: Buffer, label: string, r: { author: string; source: string; licence: string }, replace: string | undefined, test: boolean): Promise<{ id: string; label: string; rev: number }>
   /** What the change with this number names, a picture or a motion file, as it was found before (shelving.ts). */
   found?(nth: number): Found | undefined
-  /** The motion that the change with this number gave. */
-  gave?(nth: number, motion: string): void
+  /** The motion that the change with this number gave; `seen`: the SHA-256 of the picture that its text was written after. */
+  gave?(nth: number, motion: string, seen?: string): void
 }
 
 /** Put one change on the document; what it touched. */
@@ -429,7 +429,7 @@ async function apply(t: Tx, p: string, doc: Doc, c: Change, nth: number, files: 
       const { id, row } = giving(entries(doc, 'given'), c, desk.found?.(nth) ?? {}, by), done = to(`${c.item} ${id}`, row)
       // A try is told so too: only a write looks at the whole document.
       ensure(entriesFit(PART.given, done.doc.extensions[PART.given]), 'EXTENSION_LIMIT')
-      if (row) desk.gave?.(nth, id)
+      if (row) desk.gave?.(nth, id, (row.from as { seen?: string } | undefined)?.seen)
       return done
     }
     default: {
