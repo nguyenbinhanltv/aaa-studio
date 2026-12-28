@@ -135,22 +135,24 @@ export function handSkin(body: Body, side: Side, curl: number) {
 const LOOK = 0.16,
   LEAN = 40;
 /** What rays that all go one way meet first, coming from outside or `leaving`. The faces are seen along that way, as on a sheet
- *  of squared paper: a ray asks only those that touch its square. */
-function meets(way: T.Vector3, faces: readonly Face[], leaving = false) {
+ *  of squared paper: a ray asks only those that touch its square, and only the squares `under` the hand are drawn. */
+function meets(way: T.Vector3, faces: readonly Face[], under: { at: T.Vector3; far: number }, leaving = false) {
   const x = new T.Vector3(1, 0, 0);
   if (Math.abs(way.x) > 0.8) x.set(0, 1, 0);
   x.addScaledVector(way, -x.dot(way)).normalize();
   const y = way.clone().cross(x),
     flat = (p: T.Vector3) => [p.dot(x), p.dot(y), p.dot(way)] as const,
     square = (u: number) => Math.floor(u / SQUARE),
-    squares = new Map<string, { face: Face; a: readonly number[]; b: readonly number[]; c: readonly number[]; area: number }[]>();
+    [left, right, low, high] = flat(under.at).slice(0, 2).flatMap((u) => [square(u - under.far), square(u + under.far)]),
+    squares = new Map<number, { face: Face; a: readonly number[]; b: readonly number[]; c: readonly number[]; area: number }[]>(),
+    keyOf = (i: number, j: number) => (i - left) * (high - low + 1) + j - low;
   for (const face of faces) {
     if (face.out.dot(way) > 0 !== leaving) continue;
     const [a, b, c] = [flat(face.a), flat(face.b), flat(face.c)],
       seen = { face, a, b, c, area: (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]) };
-    for (let i = square(Math.min(a[0], b[0], c[0])); i <= square(Math.max(a[0], b[0], c[0])); i++)
-      for (let j = square(Math.min(a[1], b[1], c[1])); j <= square(Math.max(a[1], b[1], c[1])); j++) {
-        const key = i + " " + j;
+    for (let i = Math.max(left, square(Math.min(a[0], b[0], c[0]))); i <= Math.min(right, square(Math.max(a[0], b[0], c[0]))); i++)
+      for (let j = Math.max(low, square(Math.min(a[1], b[1], c[1]))); j <= Math.min(high, square(Math.max(a[1], b[1], c[1]))); j++) {
+        const key = keyOf(i, j);
         squares.get(key)?.push(seen) ?? squares.set(key, [seen]);
       }
   }
@@ -158,7 +160,7 @@ function meets(way: T.Vector3, faces: readonly Face[], leaving = false) {
     const [u, v, w] = flat(start);
     let far = Infinity,
       on: Face | null = null;
-    for (const { face, a, b, c, area } of squares.get(square(u) + " " + square(v)) ?? []) {
+    for (const { face, a, b, c, area } of squares.get(keyOf(square(u), square(v))) ?? []) {
       const s = ((u - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (v - a[1])) / area,
         t = ((b[0] - a[0]) * (v - a[1]) - (u - a[0]) * (b[1] - a[1])) / area;
       if (!(s >= 0 && t >= 0 && s + t <= 1)) continue;
@@ -195,7 +197,7 @@ export function feels(body: Body, carried: Carried, side: Side, part: Part): { o
   if (!faces.length) return null;
   // What is in there has skin over its back too. Beside the hem of a skirt and at a fold of the skin there is none.
   const back = new T.Vector3(0, 1, 0).applyQuaternion(body.tpose.get(hand)!.clone().invert()).transformDirection(carried.get(hand)!),
-    leaves = meets(back, faces, true),
+    leaves = meets(back, faces, { at: middle, far: Math.max(...spots.map((p) => p.distanceTo(middle))) }, true),
     felt = spots.map((p) => ({ p, ...nearest(p, faces) }));
   return { over: Math.min(...felt.map(({ far }) => far)), deep: Math.max(0, ...felt.map(({ p, far, inside }) => (inside && leaves(p) ? far : 0))) };
 }
@@ -207,9 +209,11 @@ export function layOn(body: Body, frame: Frame, side: Side, part: Part, ends: T.
     faces = facesNear(body, carry(body, frame), part, side, middle.clone().applyQuaternion(turn).add(ends), 2.4 * look),
     bones = new Map<Human | null, number>();
   const palmLooks = () => new T.Vector3(0, -1, 0).applyQuaternion(now);
+  // However its fingers are closed, no spot of the hand is further from the wrist than its tips are when it is flat.
+  const tips = 1.1 * Math.max(0, ...handSkin(body, side, 0).map(({ at }) => at.length()));
   let wrist = ends.clone(),
     now = turn.clone(),
-    first = meets(palmLooks(), faces);
+    first = meets(palmLooks(), faces, { at: wrist, far: tips });
   /** How far each spot of the hand is from the part, the way the palm looks; what misses it is left out. */
   const feel = (skin: ReturnType<typeof handSkin>) => {
     const way = palmLooks();
@@ -232,7 +236,7 @@ export function layOn(body: Body, frame: Frame, side: Side, part: Part, ends: T.
       if (new T.Quaternion().copy(by).multiply(now).angleTo(turn) < LEAN * T.MathUtils.DEG2RAD) {
         now = by.multiply(now);
         wrist = held.sub(middle.clone().applyQuaternion(now));
-        first = meets(palmLooks(), faces);
+        first = meets(palmLooks(), faces, { at: wrist, far: tips });
       }
     }
     const goes = least(feel(handSkin(body, side, 0)).filter(({ finger }) => !finger));

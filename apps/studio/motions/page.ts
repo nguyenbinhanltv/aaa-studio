@@ -27,12 +27,16 @@ import "./poses";
 import { files, readShelf } from "./shelf";
 import { trial } from "./trying";
 
-/** What is said of the picture of one entry: where it lies on its sheet, how many cells it is wide, and how the grey figure goes. */
+/** What is said of the picture of one entry: where it lies on its sheet, how many cells it is wide, and how the grey figure goes. `aside`:
+ *  metres a second to its left. `way`: how far to its left and ahead it ends, and `turns`: turned by so many degrees to its left. */
 interface Cell {
   at: number[];
   wide: number;
   frames: number;
   speed?: number;
+  aside?: number;
+  way?: number[];
+  turns?: number;
 }
 type Shelf = keyof typeof GROUPS;
 const SHEETS: Record<Shelf, string> = { poses: posesSheet, base: baseSheet },
@@ -60,10 +64,18 @@ const doesOf = (id: string) => ((tags as Record<string, string[]>)[id] ?? []).ma
 /** How long one plays; a pose is held for as long as one likes. */
 const lengthOf = (r: Row) => ((cell) => (cell && r.entry && !("pose" in r.entry.is) ? measure(cell.frames / FPS, 2, "s") : ""))(cellOf(r));
 const speedOf = (r: Row) => {
-  const speed = cellOf(r)?.speed;
-  if (!speed) return "";
-  const says = measure(Math.abs(speed), 2, "m/s");
-  return speed < 0 ? t("{speed}, backwards", { speed: says }) : says;
+  const { speed = 0, aside = 0 } = cellOf(r) ?? {},
+    says = { speed: measure(Math.abs(speed || aside), 2, "m/s") };
+  if (aside) return aside > 0 ? t("{speed}, to the left", says) : t("{speed}, to the right", says);
+  return speed < 0 ? t("{speed}, backwards", says) : speed ? says.speed : "";
+};
+/** Where one ends that does not end as it began. */
+const endsOf = (r: Row) => {
+  const { way: [left, ahead] = [0, 0], turns = 0 } = cellOf(r) ?? {},
+    says = { far: measure(Math.max(Math.abs(left), Math.abs(ahead)), 2, "m"), n: Math.abs(turns) };
+  if (turns) return turns > 0 ? t("turned {n}° to the left", says) : t("turned {n}° to the right", says);
+  if (Math.abs(left) > Math.abs(ahead)) return left > 0 ? t("{far} to the left of where it began", says) : t("{far} to the right of where it began", says);
+  return ahead > 0 ? t("{far} ahead of where it began", says) : ahead ? t("{far} behind where it began", says) : "";
 };
 
 export function motionPage(o: {
@@ -212,6 +224,7 @@ export function motionPage(o: {
       held = r.entry && "pose" in r.entry.is;
     row(t("Length", "time"), held ? t("Held, with breath") : lengthOf(r) || (dur ? measure(dur, 2, "s") : ""), "length");
     row(t("Speed"), speedOf(r), "speed");
+    row(t("It ends"), endsOf(r), "ends");
     row(t("What it does"), doesOf(r.id).join(", "), "does");
     row(t("On this character"), broken ? t("This motion could not be read.") : wrong && t("Not made for this body: {why}", { why: wrong }), "wrong");
     row(t("Made by"), author, "author");

@@ -128,8 +128,9 @@ export const BASES: readonly Row[] = BASE.map(ofLibrary("base")).sort(inOrder);
 export let POSES: readonly Row[] = [];
 /** By which words an entry of the library is found beside its name: what it does, in both languages. */
 const does = new Map<string, string>();
-/** What finds a motion: its name and what it does, in both languages. */
-export const foundBy = ({ id, name }: Pick<Row, "id" | "name">) => [name, otherWords(name), does.get(id) ?? ""].filter(Boolean);
+/** What finds a motion: its name and what it does, in both languages. The library's own two names, since a name may also be the word of
+ *  something else ("Ngồi" is Seated, and Sitting). */
+export const foundBy = ({ id, name, entry }: Pick<Row, "id" | "name" | "entry">) => [name, entry ? (name === entry.name.en ? entry.name.vi : entry.name.en) : otherWords(name), does.get(id) ?? ""].filter(Boolean);
 export function stock(poses: readonly Entry[], words: Iterable<readonly [id: string, words: string]>) {
   for (const e of poses) LIBRARY.set(e.id, e);
   for (const [id, say] of words) does.set(id, say);

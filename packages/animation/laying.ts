@@ -51,12 +51,14 @@ export function* layHands(recorded: Recorded, body: Body, own: readonly Frame[],
   for (const span of recorded.hilts) work.together(span, "left");
   // What lies on the other arm comes after it, and if both do so, once more.
   const all = SIDES.flatMap((side) => recorded.rests[side].map((contact) => ({ side, contact }))),
-    late = all.filter(({ contact }) => contact.on === "arm" || contact.on === "hand");
+    late = all.filter(({ contact }) => contact.on === "arm" || contact.on === "hand"),
+    /** Does it lie on the body itself then? */
+    lies = (side: Side, [from, to]: Span) => all.some((l) => l.side === side && !late.includes(l) && l.contact.span[0] <= to && l.contact.span[1] >= from);
   const lay = function* (list: typeof all) {
     for (const { side, contact } of list) yield void work.lay(side, contact);
   };
   yield* lay(all.filter(({ contact }) => !late.some((l) => l.contact === contact)));
-  for (const { side, contact } of late) if (contact.on === "hand") work.together(contact.span, side);
+  for (const { side, contact } of late) if (contact.on === "hand") work.together(contact.span, side, lies(other(side), contact.span));
   for (let round = late.length > 1 ? 2 : 1; round; round--) yield* lay(late);
 }
 /** Does a hand lie on something or hold something then? */
@@ -140,8 +142,10 @@ class Laying {
     whole(frame);
   }
 
-  /** Two hands that hold one thing, or each other: as they were to each other. Each arm gives way by half. */
-  together(span: Span, side: Side) {
+  /** Two hands that hold one thing, or each other: as they were to each other. Each arm gives way by half, unless the other hand `stays`
+   *  where it lies. */
+  together(span: Span, side: Side, stays = false) {
+    if (stays) return this.put(side, span, (i) => this.goal(i, side, `${other(side)}Hand`));
     const base = other(side),
       goals = (i: number) => {
         const { ends } = this.goal(i, side, `${base}Hand`),

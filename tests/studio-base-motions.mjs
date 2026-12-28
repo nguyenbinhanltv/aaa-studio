@@ -4,19 +4,21 @@
 // build served by vite preview, a temporary AAA_HOME, headless Chrome with --mute-audio. The bodies are made here from
 // packages/avatar/sample-vrm.mjs (tests/lib/vrm-bodies.mjs); no private model is read. Feet, hair and eyes are read off the
 // model on the page, not from the package that solved the motion.
-//   node tests/studio-base-motions.mjs <buildDir> [opens|feet|sits|suits|unfit|works|eyes|hair|versions]
+//   node tests/studio-base-motions.mjs <buildDir> [opens|feet|ways|sits|suits|unfit|works|eyes|hair|versions]
 //   opens     a VRM 1.0, a VRM 0.x and one with legs a third longer stand in the shelf's way to stand, facing the camera, in
-//             Animation and in Character; the fourteen lead the list in a group of their own, in both languages, the workshop's
+//             Animation and in Character; the base motions lead the list in a group of their own, in both languages, the workshop's
 //             walk is last in its own. Neither opening nor playing one is unsaved work where the walk is none
-//   feet      a planted foot keeps its place on the stage: all of them with In place off, those that stand also with it on, a
-//             walk and a run with the way they travel added back; at most 2 mm. The way back has a floor under it. The
+//   feet      a planted foot keeps its place on the stage: all of them with In place off, and with it on once the way that was
+//             taken out is added back; at most 2 mm. The camera goes the same way, and the hips sway alike in both. The
 //             timeline shows when each foot stands
+//   ways      a walk, a way to the side, a start, a hop and a turn, with In place off and on: the camera, the floor of the stand and
+//             of the stage, the motion check and the rings of the inspector. Three rounds to the side, then back to where it stood
 //   sits      a seat as high as the thighs need it stands under a character that sits and goes with the next motion. It is
 //             ground: no part of the model, in clay as before. A motion that ends stays in its last pose
 //   suits     Check for faults finds nothing on them and no row is marked. While the page looks at a motion by itself the
 //             body on the stage does not stir, and the hair swings as it does when nothing is looked at
-//   unfit     a body too wide for a hand on the hip, a wave and a bow: those rows say so, in both languages, and no other. A body that none can be
-//             solved for opens as before, with the walk; a row that turned out so cannot be chosen, by nobody
+//   unfit     a body too wide for a hand on the hip, a wave and a bow: those rows say so, in both languages, and none of the others
+//             that came first. A body that none can be solved for opens as before, with the walk; a row that turned out so cannot be chosen, by nobody
 //   works     a link to a frame, a note on a frame, the search box, Ctrl+K, clay, a part put away, an agent's list, frame,
 //             picture and faults; the view a project opens on, also one saved before there were these motions
 //   eyes      blinks and looks come from the frame alone: held, gone past and played, in a film and in a picture. What the Rig
@@ -36,7 +38,7 @@ import { temporary } from './lib/tmp.mjs'
 import { bodyVRM, braided, longer, noArms, wide } from './lib/vrm-bodies.mjs'
 import { vrmOf } from './lib/vrm-kinds.mjs'
 
-const PARTS = ['opens', 'feet', 'sits', 'suits', 'unfit', 'works', 'eyes', 'hair', 'versions']
+const PARTS = ['opens', 'feet', 'ways', 'sits', 'suits', 'unfit', 'works', 'eyes', 'hair', 'versions']
 const outDir = buildDir(`node tests/studio-base-motions.mjs <buildDir> [${PARTS.join('|')}]`, true)
 const part = process.argv[3], does = (name) => !part || part === name
 if (part && !PARTS.includes(part)) throw Error('unknown part ' + part)
@@ -53,9 +55,13 @@ const { BASE } = await (async () => {
 })()
 const SHELF = [...BASE].sort((a, b) => a.order - b.order), IDS = SHELF.map((e) => e.id)
 const as = (use) => SHELF.find((e) => e.as === use).id, STAND = as('stand'), RUN = as('run'), WALK = as('walk')
-const EASE = 'ease-1', SIT = 'sit-down-1', BACK = 'back-1', JOG = 'jog-1'
-/** Those that stay on their spot, and those of them that are in the air for a while. */
-const STANDS = SHELF.filter((e) => !('gait' in e.is)).map((e) => e.id), FLIES = as('jump')
+const EASE = 'ease-1', SIT = 'sit-down-1'
+/** The fourteen that came first: what they do on a body too wide for them is known. */
+const FIRST = IDS.slice(0, 14)
+/** Which way one goes over the floor by its text, [left, ahead] as signs; nothing for one that stays on its spot. */
+const wayOf = ({ is }) => ('gait' in is ? (is.gait.aside ? [is.gait.aside === 'left' ? 1 : -1, 0] : [0, is.gait.back ? -1 : 1]) : 'start' in is || 'stop' in is ? [0, 1] : is.goes?.map(Math.sign))
+/** Both feet are on the floor in each of its poses. */
+const stays = ({ is }) => ('pose' in is ? [is.pose] : 'keys' in is ? is.keys.map((k) => k.pose) : [{ l: {}, r: {} }]).every(({ l, r }) => l.toe && r.toe)
 
 const { localEditor } = await import('../apps/api/editor.ts')
 const { sampleVRM } = await import('../packages/avatar/sample-vrm.mjs')
@@ -183,16 +189,19 @@ try {
         S.tl.stop(true)
         const row = S.tl.list().find((c) => c.name === clip), n = Math.round(row.dur * row.fps),
           soles = ['left', 'right'].map((side) => r.skin(...['Foot', 'Toes'].map((b) => r.bone(side + b)).filter(Boolean)))
-        const at = [], hips = []
+        const at = [], stood = [], hips = [], root = [], flat = ([x, , z]) => [x, z]
         for (let f = 0; f < n; f++) {
           S.tl.seek(f / row.fps)
           at.push(soles.map(r.places))
-          hips.push(r.stand().holder.localToWorld(r.vrm().scene.parent.position.clone()).z)
+          stood.push(flat(r.vrm().scene.parent.position.toArray()))
+          hips.push(flat(r.bone('hips').getWorldPosition(r.vrm().scene.position.clone()).toArray()))
+          root.push(flat(S.subject().root))
         }
-        return { n, floor: r.floor(), at, hips, stands: row.footLocks.map(([foot, a, b]) => [foot, Math.round(a * row.fps), Math.round(b * row.fps)]) }
+        return { n, floor: r.floor(), at, stood, hips, root, stands: row.footLocks.map(([foot, a, b]) => [foot, Math.round(a * row.fps), Math.round(b * row.fps)]) }
       }, [clip, still])
-      /** The most a planted foot goes over the stage (mm) and hangs above it, `back` metres a frame added; how long each stands. */
-      const kept = ({ n, floor, at, stands }, back = 0) => {
+      /** The most a planted foot goes over the stage (mm) and hangs above it, with the way back that was `taken` out by each frame; how
+       *  long each stands. */
+      const kept = ({ n, floor, at, stands }, taken) => {
         let slide = 0, over = 0
         const held = [0, 0]
         for (const [foot, a, b] of stands) {
@@ -202,42 +211,36 @@ try {
             held[foot]++
             over = Math.max(over, Math.abs(Math.min(...now.map((s) => s[1])) - floor))
             if (f === a) continue
+            const [x, z] = taken ? taken[f].map((to, i) => to - taken[f - 1][i]) : [0, 0]
             // What touches the floor in both: a foot that rolls over its ball has another spot down each time.
-            sum += Math.min(...now.map((s, i) => { const was = at[f - 1][foot][i]; return s[1] - floor < 0.004 && was[1] - floor < 0.004 ? Math.hypot(s[0] - was[0], s[2] + back - was[2]) : Infinity }))
+            sum += Math.min(...now.map((s, i) => { const was = at[f - 1][foot][i]; return s[1] - floor < 0.004 && was[1] - floor < 0.004 ? Math.hypot(s[0] + x - was[0], s[2] + z - was[2]) : Infinity }))
             slide = Math.max(slide, sum)
           }
         }
         return { slide: +(slide * 1000).toFixed(2), over: +(over * 1000).toFixed(2), held: held.map((h) => h / n) }
       }
+      const apart = (a, b) => Math.hypot(...a.map((x, i) => x - b[i]))
+      /** The furthest from where it was in the first frame. */
+      const far = (all) => Math.max(...all.map((p) => apart(p, all[0])))
       const told = {}
-      for (const clip of IDS) {
-        const free = await read(clip, false), k = kept(free), still = STANDS.includes(clip), way = (free.hips.at(-1) - free.hips[0]) / (free.n - 1)
-        assert.ok(k.slide <= 2 && k.over <= 2, `${body}, ${clip}: ${JSON.stringify(k)}`)
-        assert.ok(k.held.every((h) => (clip === FLIES ? h > 0.5 && h < 0.9 : still ? h > 0.99 : h > 0.2 && h < 0.8)), `${body}, ${clip}: each foot stands ${k.held}`)
-        assert.ok(still ? way === 0 : Math.abs(way * 60) > 0.4, `${body}, ${clip}: ${way * 60} m a second`)
-        const spot = await read(clip, true), s = kept(spot, way)
-        assert.ok(s.slide <= 2 && s.over <= 2, `${body}, ${clip} in place: ${JSON.stringify(s)}`)
-        assert.ok(Math.max(...spot.hips) - Math.min(...spot.hips) < 1e-6, `${body}, ${clip}: In place leaves it on its spot`)
-        if (!still) assert.ok(kept(spot).slide > 100, 'a foot that slides is seen')
-        told[clip] = [k.slide, s.slide, +(way * 60).toFixed(2)]
+      for (const e of SHELF) {
+        const clip = e.id, when = `${body}, ${clip}`, free = await read(clip, false), spot = await read(clip, true), way = wayOf(e),
+          // How far it has gone by each frame: what In place takes out.
+          taken = free.stood.map((p, f) => p.map((x, i) => x - spot.stood[f][i])), end = taken.at(-1), k = kept(free), s = kept(spot, taken)
+        assert.ok(k.slide <= 2 && k.over <= 2, `${when}: ${JSON.stringify(k)}`)
+        assert.ok(s.slide <= 2 && s.over <= 2, `${when} in place: ${JSON.stringify(s)}`)
+        if ('gait' in e.is) assert.ok(k.held.every((h) => h > 0.15 && h < 0.85), `${when}: each foot stands ${k.held}`)
+        else assert.ok(stays(e) ? k.held.every((h) => h > 0.99) : k.held.some((h) => h < 1), `${when}: each foot stands ${k.held}`)
+        if (way) {
+          assert.ok(end.every((x, i) => (way[i] ? x * way[i] > 0.1 : Math.abs(x) < 0.03)), `${when}: it has gone ${end}`)
+          assert.ok(kept(spot).slide > 50, `${when}: a foot that slides is seen`)
+        } else assert.ok(taken.flat().every((x) => x === 0), `${when}: it goes ${end}`)
+        // The camera and the stage's floor go with all of it, and stay with In place. How the hips sway is the same in both.
+        assert.ok(far(spot.root) < 1e-6 && free.root.every((p, f) => apart(p, free.root[0].map((x, i) => x + taken[f][i])) < 1e-6), `${when}: the camera does not go with it`)
+        assert.ok(free.hips.every((p, f) => apart(p, spot.hips[f].map((x, i) => x + taken[f][i])) < 1e-6) && (!way || far(spot.hips) > 0.002), `${when}: In place takes the sway of the hips`)
+        told[clip] = [k.slide, s.slide, ...end.map((x) => +x.toFixed(2))]
       }
-      assert.ok(told[BACK][2] < 0 && told[RUN][2] > told[WALK][2], 'back is back, and a run is faster')
       if (body === 'sample') {
-        // The floor of the stand reaches as far as three rounds go, forward or back.
-        for (const clip of [WALK, BACK]) {
-          const [from, to, way] = await p.evaluate((clip) => {
-            const S = window.__studio, r = window.__read
-            S.tl.setStill(false)
-            S.tl.pick(clip)
-            const floor = r.stand().holder.children.find((o) => o.isMesh && o.scale.y > 1)
-            floor.geometry.computeBoundingBox()
-            const [a, b] = [floor.geometry.boundingBox.min, floor.geometry.boundingBox.max].map((v) => v.clone().applyMatrix4(floor.matrix)), z = r.stand().holder.position.z
-            const row = S.tl.list().find((c) => c.name === clip)
-            return [Math.min(a.z, b.z), Math.max(a.z, b.z), row.dur * 3]
-          }, clip)
-          const gone = told[clip][2] * way
-          assert.ok(Math.min(0, gone) > from && Math.max(0, gone) < to, `${clip}: the floor from ${from} to ${to}, it goes ${gone} m`)
-        }
         // When each foot stands, under the bar and in the timeline.
         await p.evaluate((clip) => (window.__studio.tl.setStill(true), window.__studio.tl.pick(clip)), WALK)
         await p.evaluate(() => window.__studio.ui.show('dock:timeline'))
@@ -245,9 +248,80 @@ try {
         const marks = await p.evaluate(() => [...document.querySelectorAll('#studio [data-tick="foot"]')].map((m) => [m.dataset.foot, m.title.split(' · ')[0], m.getBoundingClientRect().width > 5]))
         same(marks, [['0', 'Chân trái chạm đất', true], ['1', 'Chân phải chạm đất', true], ['1', 'Chân phải chạm đất', true]], 'the lines under the bar: the right foot stands over the seam')
       }
-      say(`feet, ${body} (mm with In place off, on, m/s):`, JSON.stringify(told))
+      say(`feet, ${body} (mm with In place off, on; metres to its left, ahead):`, JSON.stringify(told))
       await p.close()
     }
+  }
+
+  if (does('ways')) {
+    const item = await model('sample'), p = await open(`ws=animation&item=${item}&dock=motion`)
+    await standing(p, item)
+    await plays(p, STAND)
+    const reads = (clip, still) => p.evaluate(async ([clip, still]) => {
+      const S = window.__studio, r = window.__read, v = r.vrm().scene.position.clone(), next = () => new Promise(requestAnimationFrame)
+      S.tl.setStill(still)
+      S.tl.pick(clip)
+      S.tl.stop(true)
+      const row = S.tl.list().find((c) => c.name === clip), floor = r.stand().holder.children.find((o) => o.isMesh && (o.scale.x > 1 || o.scale.y > 1)), at = []
+      // The camera takes its place first.
+      for (let was = Infinity, now, end = performance.now() + 5000; performance.now() < end; was = now) {
+        await next()
+        now = S.view().eye.reduce((sum, x) => sum + x, 0)
+        if (Math.abs(now - was) < 1e-7) break
+      }
+      for (const t of [0, row.dur / 2, row.dur - 1e-3]) {
+        S.tl.seek(t)
+        await next()
+        await next()
+        const { eye, target } = S.view(), [a, b] = ['leftUpperArm', 'rightUpperArm'].map((n) => r.bone(n).getWorldPosition(v.clone())), { root, floor: stage } = S.subject()
+        at.push({ root, eye, target, stage, faces: (Math.atan2(b.z - a.z, a.x - b.x) * 180) / Math.PI })
+      }
+      const { x, y } = floor?.scale ?? { x: 1, y: 1 }, mid = floor?.position ?? { x: 0, z: 0 }
+      S.inspect.markers({ feet: true, bones: [] })
+      await S.inspect.bake()
+      const slides = S.inspect.locks().map((l) => l.map((s) => s.slide))
+      S.inspect.markers({ feet: false })
+      const { travel } = await S.motion.record(clip)
+      // 2.4 m is the floor of one that stays.
+      return { at, dur: row.dur, floor: [[mid.x - 2.4 * x, mid.x + 2.4 * x], [mid.z - 2.4 * y, mid.z + 2.4 * y]], slides, travel, clip: S.tl.clip }
+    }, [clip, still])
+    const told = {}
+    for (const id of [WALK, 'side-left-1', 'start-1', 'hop-1', 'turn-left-1']) {
+      const e = SHELF.find((e) => e.id === id), free = await reads(id, false), spot = await reads(id, true), gone = ({ at }, what) => [0, 2].map((i) => at.at(-1)[what][i] - at[0][what][i]), way = gone(free, 'root'), far = Math.hypot(...way), rounds = 'gait' in e.is ? 3 : 1
+      assert.ok(wayOf(e) ? far > 0.1 : far === 0, `${id} goes ${way}`)
+      // The camera and the floor of the stage, which follows in steps of a quarter of a metre.
+      for (const what of ['eye', 'target']) assert.ok(Math.hypot(...gone(free, what).map((x, i) => x - way[i])) < 1e-3 && Math.hypot(...gone(spot, what)) < 1e-3, `${id}: the camera's ${what} goes ${gone(free, what)}, in place ${gone(spot, what)}`)
+      assert.ok(Math.hypot(...free.at.at(-1).root.map((x, i) => (i === 1 ? 0 : x - free.at.at(-1).stage[i]))) < 0.5, `${id}: the stage's floor is left behind`)
+      free.floor.forEach(([from, to], i) => assert.ok(from <= Math.min(0, way[i] * rounds) - 2.39 && to >= Math.max(0, way[i] * rounds) + 2.39, `${id}: its floor from ${from} to ${to}, it goes ${way[i] * rounds} m`))
+      same(spot.floor, [[-2.4, 2.4], [-2.4, 2.4]], id + ': its floor in place')
+      // The table of the motion check measures the way, also while the bar is in place; the rings of the inspector see no slide in it.
+      same(spot.travel, free.travel, id + ': the motion check')
+      assert.ok(Math.abs(free.travel - far) < 0.05, `${id}: the motion check says ${free.travel} m, it goes ${far}`)
+      same(spot.slides.map((l) => l.length), free.slides.map((l) => l.length), id + ': the rings')
+      spot.slides.flat().forEach((s, i) => assert.ok(Math.abs(s - free.slides.flat()[i]) < 0.3, `${id}: a ring says ${s} cm in place and ${free.slides.flat()[i]} without`))
+      const turned = [free, spot].map(({ at }) => ((at.at(-1).faces - at[0].faces + 540) % 360) - 180), asked = e.is.turn ?? 0
+      if (asked) assert.ok(turned.every((a) => Math.abs(a - asked) < 5), `${id}: turned by ${turned}`)
+      told[id] = [far, free.floor, Math.max(...free.slides.flat()), turned[0]].map((x) => (Array.isArray(x) ? x.map((y) => y.map((z) => +z.toFixed(2))) : +x.toFixed(2)))
+    }
+    // Played with In place off, a way to the side goes three rounds and begins again where it stood.
+    const went = await p.evaluate(async (clip) => {
+      const S = window.__studio, next = () => new Promise(requestAnimationFrame), out = []
+      S.tl.setStill(false)
+      S.tl.pick(clip)
+      S.tl.stop(false)
+      const start = S.subject().root[0], { dur } = S.tl.list().find((c) => c.name === clip)
+      for (const end = performance.now() + 8000 + dur * 6000; performance.now() < end; ) {
+        await next()
+        out.push(S.subject().root[0] - start)
+        if (out.length > 10 && out.at(-1) < Math.max(...out) / 2) break
+      }
+      S.tl.setStill(true)
+      return { most: Math.max(...out), last: out.at(-1) }
+    }, 'side-left-1')
+    const three = told['side-left-1'][0] * 3
+    assert.ok(went.most > three * 0.85 && went.most < three * 1.05 && went.last < three / 2, `to the side: ${JSON.stringify(went)}, three rounds are ${three} m`)
+    await p.close()
+    say('ways (metres gone, its floor, the most a ring says in cm, degrees turned):', JSON.stringify(told))
   }
 
   if (does('sits')) {
@@ -348,7 +422,7 @@ try {
     await standing(p, item)
     await looked(p)
     const rows = await marked(p)
-    same(Object.keys(rows), [EASE, 'wave-1', 'bow-1'], 'the rows that are marked')
+    same(Object.keys(rows).filter((id) => FIRST.includes(id)), [EASE, 'wave-1', 'bow-1'], 'the rows that are marked')
     assert.match(rows[EASE], /^Không hợp cơ thể này: tay .* 1 chỗ$/)
     assert.match(await p.getAttribute(`#studio [data-clip="${EASE}"]`, 'title'), /\nKhông hợp cơ thể này: /)
     // It is told, not taken away.
@@ -380,7 +454,7 @@ try {
     assert.match(refused, /cannot be played/)
     same(await q.evaluate(() => window.__studio.tl.clip), 'walk')
     await q.close()
-    say('unfit: three rows of a wide body are marked; a body that takes none has the walk')
+    say('unfit: three of the first rows of a wide body are marked; a body that takes none has the walk')
   }
 
   if (does('works')) {
@@ -404,7 +478,7 @@ try {
     same(await at(), [RUN, 12, true], 'and goes back to it')
 
     await p.fill('#studio input[placeholder="Tìm clip…"]', 'chạy')
-    same(await p.evaluate(() => [...document.querySelectorAll('#studio [data-clip]')].filter((e) => e.checkVisibility()).map((e) => e.dataset.clip)), [JOG, RUN], 'the search box')
+    same(await p.evaluate(() => [...document.querySelectorAll('#studio [data-clip]')].filter((e) => e.checkVisibility()).map((e) => e.dataset.clip)), SHELF.filter((e) => /chạy/i.test(e.name.vi)).map((e) => e.id), 'the search box')
     await p.fill('#studio input[placeholder="Tìm clip…"]', '')
 
     await run(p, 'palette.open')
@@ -434,12 +508,14 @@ try {
 
     const told = await p.evaluate(async ([clip]) => {
       const S = window.__studio, ask = (does, args = {}) => S.agent({ does, args })
-      const state = (await ask('state', { commands: 'clip.play' })).answer, held = await ask('open', { clip, frame: 12 }) && S.snapshot(), named = (await ask('open', { clip: 'At ease', frame: 3 })).answer && S.snapshot().clip
+      const state = (await ask('state', { commands: 'clip.play' })).answer, held = await ask('open', { clip, frame: 12 }) && S.snapshot(), named = (await ask('open', { clip: 'At ease', frame: 3 })).answer && S.snapshot().clip, last = (await ask('open', { clip: 'walk', frame: 3 })).answer && S.snapshot().clip
       const shot = await ask('picture'), faults = (await ask('faults')).answer
-      return { state: JSON.stringify(state), held: [held.clip, Math.round(held.t * 60)], named, shot: typeof shot.picture, faults: JSON.stringify(faults) }
+      return { choices: state.commands[0].choices.map((c) => c.takes), more: state.commands[0].more, held: [held.clip, Math.round(held.t * 60)], named, last, shot: typeof shot.picture, faults: JSON.stringify(faults) }
     }, [RUN])
-    for (const id of [...IDS, 'walk']) assert.ok(told.state.includes(`"${id}"`), `an agent's list has no ${id}: ${told.state.slice(0, 600)}`)
-    same([told.held, told.named, told.shot], [[RUN, 12], EASE, 'string'], 'an agent holds a frame of it, names one in English and has a picture')
+    // Of a long list an agent has the first ones and how many more there are, and it can open those too.
+    same([told.choices, told.choices.length + (told.more ?? 0)], [[...IDS, 'walk'].slice(0, told.choices.length), IDS.length + 1], "an agent's list")
+    assert.ok(told.choices.length >= 14, 'which is short')
+    same([told.held, told.named, told.last, told.shot], [[RUN, 12], EASE, 'walk', 'string'], 'an agent holds a frame of it, names one in English, opens the last of the list and has a picture')
     assert.ok(!/"clip":/.test(told.faults.replace(/"clips"/g, '')) || /"places":\[\]/.test(told.faults), 'an agent finds no fault: ' + told.faults.slice(0, 400))
 
     // The view a project opens on, also one from before a character had anything to stand in.

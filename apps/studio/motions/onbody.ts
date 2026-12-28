@@ -29,13 +29,17 @@ export interface Solved {
   clip: T.AnimationClip;
   /** Metres a second it travels, - backwards. */
   speed: number;
+  /** The same to its left, - to its right. */
+  aside?: number;
+  /** How far it goes inside the clip itself, by each frame. "In place" takes that out, and nothing of how the hips sway. */
+  way?: Motion["way"];
   /** Rounds it travels before it begins again where it stood. */
   cycles: number;
   /** It begins again where it ends. */
   loop: boolean;
   /** What it sits on and leans against. */
   on: Things;
-  /** Its hips go somewhere inside the clip. */
+  /** Its hips go somewhere inside the clip, and nothing says how much of that is its way. */
   goes?: boolean;
   /** "In place" holds them. */
   held?: boolean;
@@ -150,7 +154,7 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
     try {
       if (!isLaid(of) && !timesIn(of.is)) throw Error("its text cannot be read");
       const motion = isLaid(of) ? yield* giving(of.recorded, body) : motionOf(of.is, body),
-        { frames, speed, loop, seat, wall } = motion,
+        { frames, speed, aside, way, loop, seat, wall } = motion,
         clip = clipOf(of.id, motion, body),
         about = isLaid(of) ? aboutRecorded(of.recorded, motion) : { ...aboutOf(of, motion), elsewhere: true as const };
       if (!clip.tracks.every(({ values }) => values.every((x) => Number.isFinite(x)))) throw Error("a bone would be nowhere");
@@ -160,10 +164,12 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
       return {
         clip: new T.AnimationClip(of.id, clip.duration, [...clip.tracks, ...(isLaid(of) ? of.face : eyesOf(vrm, of))]),
         speed,
+        aside,
+        way,
         cycles: about.kind === "run" ? 2 : about.kind === "walk" ? 3 : 1,
         loop,
         on: { seat, wall },
-        goes: isLaid(of) && !speed && goes(frames),
+        goes: isLaid(of) && !speed && !aside && goes(frames),
         held: isLaid(of) && of.notes.inPlace !== false,
       };
     } catch (e) {

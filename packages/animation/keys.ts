@@ -3,11 +3,12 @@
 // than the standing legs reach, and fly on their own when no foot stands. The arms are in armway.ts.
 import { armsOf } from "./armway";
 import type { Body, Frame } from "./body";
-import { ease, runs, smoothly, softly } from "./curve";
-import { armless } from "./floor";
+import { breathOver } from "./breath";
+import { ease, roundClosed, runs, smoothly, softly } from "./curve";
+import { armless, lowOn, lying } from "./floor";
 import { SIDES, type Side } from "./human";
 import { standsOn, toesOver } from "./shoe";
-import { back, givesWay, soleGives } from "./sole";
+import { givesAll, soleGives } from "./sole";
 import { ankleOf, headroom, shoesOf, stand } from "./solve";
 import { FPS, type Key, type Leg, type Pose, type V3 } from "./text";
 
@@ -18,15 +19,21 @@ type Low = Omit<Pose, "L" | "R">;
 /** The frame of a key. */
 const frameOf = ({ t }: Key) => Math.round(t * FPS);
 /** When its feet stand, its hands swing or lie on something, and it sits. */
-export function timesOfKeys(keys: readonly Key[]) {
-  const spans = (says: (key: Key) => unknown) => runs(keys, says).map(([a, b]): Span => [frameOf(keys[a]), frameOf(keys[b])]),
+export function timesOfKeys(keys: readonly Key[], loop = false) {
+  const n = frameOf(keys[keys.length - 1]),
+    spans = (says: (key: Key) => unknown) => runs(keys, says).map(([a, b]): Span => [frameOf(keys[a]), frameOf(keys[b])]),
     // On the way to a single key the hand comes from somewhere else.
     free = (arm: "L" | "R") => spans(({ pose }) => pose[arm].from === "shoulder").filter(([a, b]) => b > a),
+    /** Whoever stands on a foot at the end of a loop stands on it again as it begins. */
+    over = (stands: Span[]): Span[] => {
+      const [first, last] = [stands[0], stands[stands.length - 1]];
+      return loop && stands.length > 1 && first[0] === 0 && last[1] === n ? [...stands.slice(1, -1), [last[0], n + first[1]]] : stands;
+    },
     rests = (arm: "L" | "R") => [...new Set(keys.flatMap(({ pose }) => pose[arm].rest ?? []))].flatMap((on) => spans(({ pose }) => pose[arm].rest === on).map((span) => ({ span, on })));
   return {
-    frames: frameOf(keys[keys.length - 1]),
-    loop: false,
-    stands: { left: spans(({ pose }) => !pose.l.ankle), right: spans(({ pose }) => !pose.r.ankle) },
+    frames: n,
+    loop,
+    stands: { left: over(spans(({ pose }) => !pose.l.ankle)), right: over(spans(({ pose }) => !pose.r.ankle)) },
     free: { left: free("L"), right: free("R") },
     rests: { left: rests("L"), right: rests("R") },
     sits: spans(({ pose }) => pose.sits),
@@ -35,13 +42,13 @@ export function timesOfKeys(keys: readonly Key[]) {
   };
 }
 
-/** The body in every frame. */
-export function play(keys: readonly Key[], body: Body): Frame[] {
+/** The body in every frame. The last pose of a `loop` is its first one, everything goes on over it, and the body breathes. */
+export function play(keys: readonly Key[], body: Body, loop = false): Frame[] {
   const at = keys.map(frameOf),
     n = at[at.length - 1],
     /** A number of the poses in every frame. */
     curve = (of: (pose: Pose) => number, slopes?: ReadonlyMap<number, number>) => {
-      const y = smoothly(at, keys.map(({ pose }) => of(pose)), slopes);
+      const y = smoothly(at, keys.map(({ pose }) => of(pose)), slopes, loop);
       return Array.from({ length: n + 1 }, (_, i) => y(i));
     },
     three = (of: (pose: Pose) => V3 | undefined): V3[] => {
@@ -49,14 +56,21 @@ export function play(keys: readonly Key[], body: Body): Frame[] {
       return x.map((_, i) => [x[i], y[i], z[i]]);
     };
 
-  const legs = { left: legsOf(keys, at, n, body, "left", curve), right: legsOf(keys, at, n, body, "right", curve) },
+  const breath = loop ? breathOver(n) : null,
+    // Whoever sits or leans breathes with the chest alone.
+    free = +!keys.some(({ pose }) => pose.sits || pose.down || pose.wall),
+    legs = { left: legsOf(keys, at, body, "left", curve, loop), right: legsOf(keys, at, body, "right", curve, loop) },
     hips = three(({ hips }) => hips),
     flight = flies(keys, at, legs),
-    y = smoothly(at, keys.map(({ pose }, i) => flight.y(at[i]) ?? pose.hips[1]), flight.slopes),
+    y = smoothly(at, keys.map(({ pose }, i) => flight.y(at[i]) ?? pose.hips[1]), flight.slopes, loop),
     [pelvis, chest, head] = [three(({ pelvis }) => pelvis), three(({ chest }) => chest), three(({ head }) => head)];
-  const low = Array.from({ length: n + 1 }, (_, i): Low => ({ hips: [hips[i][0], flight.y(i) ?? y(i), hips[i][2]], pelvis: pelvis[i], chest: chest[i], head: head[i], l: legs.left.at[i], r: legs.right.at[i] }));
+  const low = Array.from({ length: n + 1 }, (_, i): Low => {
+    const by = breath?.(i),
+      also = (is: V3, more: V3 = [0, 0, 0]): V3 => [is[0] + more[0], is[1] + more[1], is[2] + more[2]];
+    return { hips: also([hips[i][0], flight.y(i) ?? y(i), hips[i][2]], by && [0, by.hips * free, 0]), pelvis: pelvis[i], chest: also(chest[i], by?.chest), head: also(head[i], by?.head), l: legs.left.at[i], r: legs.right.at[i] };
+  });
   // Where a standing leg is too short, all of it goes lower, and comes there and back softly.
-  const deep = softly(low.map((pose) => Math.max(0, -headroom(pose, body))));
+  const deep = roundClosed(low.map((pose) => Math.max(0, -headroom(pose, body))), loop, (list) => softly(list));
   let poses = low.map((pose, i): Low => ({ ...pose, hips: [pose.hips[0], pose.hips[1] - deep[i], pose.hips[2]] }));
   if (soleGives(body)) {
     const frames = poses.map((pose) => armless(stand(pose, body))),
@@ -68,13 +82,25 @@ export function play(keys: readonly Key[], body: Body): Frame[] {
       };
     poses = poses.map((pose, i) => ({ ...pose, l: moved("left", i), r: moved("right", i) }));
   }
+  for (const span of runs(keys, ({ pose }) => pose.down)) poses = keepsDown(poses, at[span[0]], at[span[1]], body);
   const on = poses.map((pose) => armless(stand(pose, body)));
-  armsOf(keys, at, on);
-  return on.map(({ turn, at }) => ({ turn, at }));
+  armsOf(keys, at, on, breath);
+  const frames = on.map(({ turn, at }) => ({ turn, at }));
+  return loop ? [...frames.slice(0, -1), frames[0]] : frames;
+}
+/** Frames from one look at how the body lies on the floor to the next. */
+const LOOK = 6;
+/** Between two poses on the floor, from one frame to another, knees and thighs stay down, however the body turns over them. */
+function keepsDown(poses: Low[], from: number, to: number, body: Body): Low[] {
+  const parts = Math.ceil((to - from) / LOOK);
+  if (!parts) return poses;
+  const frames = Array.from({ length: parts + 1 }, (_, s) => Math.round(from + ((to - from) * s) / parts)),
+    by = smoothly(frames, frames.map((i) => lowOn(poses[i], body) - poses[i].hips[1]));
+  return poses.map((pose, i) => (i < from || i > to ? pose : { ...pose, hips: [pose.hips[0], pose.hips[1] + by(i), pose.hips[2]] }));
 }
 // ---- The feet ----------------------------------------------------------------------------------------------------------
 /** Where the ankle is, from the middle and from the floor, as a text says it. */
-function overFloor(body: Body, side: Side, leg: Leg): V3 {
+export function overFloor(body: Body, side: Side, leg: Leg): V3 {
   const { k } = body,
     floor = body.at.get(`${side}Foot`)!.y - shoesOf(body).shoes[side].ankle * k,
     { x, y, z } = ankleOf(body, side, leg);
@@ -86,17 +112,19 @@ interface Legs {
   /** What a sole of its own ways asks of the ankle in each frame. */
   made(frames: readonly Frame[]): V3[];
 }
-function legsOf(keys: readonly Key[], at: readonly number[], n: number, body: Body, side: Side, curve: (of: (pose: Pose) => number) => number[]): Legs {
-  const own = (pose: Pose) => (side === "left" ? pose.l : pose.r),
+function legsOf(keys: readonly Key[], at: readonly number[], body: Body, side: Side, curve: (of: (pose: Pose) => number) => number[], loop: boolean): Legs {
+  const n = at[at.length - 1],
+    own = (pose: Pose) => (side === "left" ? pose.l : pose.r),
     sg = side === "left" ? 1 : -1,
     shoe = shoesOf(body).shoes[side],
-    // On a high heel the foot stands steeply already.
-    pitch = curve((pose) => Math.min(own(pose).pitch ?? 0, 88 - shoe.heeled)),
+    // On a high heel the foot stands steeply already. One that lies may point straight back.
+    pitch = curve((pose) => Math.min(own(pose).pitch ?? 0, own(pose).lies ? Infinity : 88 - shoe.heeled)),
     yaw = curve((pose) => own(pose).yaw ?? sg * 8),
+    tip = keys.some(({ pose }) => own(pose).tip) ? curve((pose) => own(pose).tip ?? 0) : null,
     knee = [0, 1, 2].map((c) => curve((pose) => (own(pose).knee ?? [sg * 0.12, 0, 1])[c])),
     stands = runs(keys, ({ pose }) => !own(pose).ankle),
     out: Leg[] = [];
-  const turned = (i: number) => ({ yaw: yaw[i], pitch: pitch[i], knee: knee.map((c) => c[i]) as unknown as V3 });
+  const turned = (i: number) => ({ yaw: yaw[i], pitch: pitch[i], ...(tip && { tip: tip[i] }), knee: knee.map((c) => c[i]) as unknown as V3 });
   for (const [a, b] of stands) {
     const run = Array.from({ length: b - a + 1 }, (_, i) => own(keys[a + i].pose).toe ?? ([body.ball[side].x / body.k, body.ball[side].z / body.k] as const)),
       [x, z] = [0, 1].map((c) => smoothly(at.slice(a, b + 1), run.map((toe) => toe[c])));
@@ -111,37 +139,31 @@ function legsOf(keys: readonly Key[], at: readonly number[], n: number, body: Bo
       slope = (i: number, j: number) => (out[i] && out[j] ? over(j).map((x, c) => x - over(i)[c]) : [0, 0, 0]),
       leaves = from === null ? null : slope(from - 1, from),
       lands = to === null ? null : slope(to, to + 1),
-      way = [0, 1, 2].map((c) => smoothly([...places.keys()], [...places.values()].map((p) => p[c]), new Map([...(from !== null ? [[from, leaves![c]] as const] : []), ...(to !== null ? [[to, lands![c]] as const] : [])])));
+      way = [0, 1, 2].map((c) => smoothly([...places.keys()], [...places.values()].map((p) => p[c]), new Map([...(from !== null ? [[from, leaves![c]] as const] : []), ...(to !== null ? [[to, lands![c]] as const] : [])]), loop && !ends.length));
     /** How far the toes hang back as the shoe leaves the floor and as it lands. */
     const bent = (i: number | null) => (i === null ? 0 : pitch[i] - toesOver(shoe, pitch[i])),
       first = from === null ? 0 : from + 1,
       last = to === null ? n : to - 1,
-      soon = Math.min(9, Math.max(1, (last - first) / 2));
+      soon = Math.min(9, Math.max(1, (last - first) / 2)),
+      // From one pose to the next that has the foot lie on the floor it stays there.
+      lies = runs(ups, (key) => own(key.pose).lies).map(([a, b]): Span => [frameOf(ups[a]), frameOf(ups[b])]);
     for (let i = first; i <= last; i++) {
       const toes = pitch[i] - bent(from) * (1 - ease((i - first + 1) / soon)) - bent(to) * (1 - ease((last + 1 - i) / soon)),
         near = (frames: number) => 1 - Math.exp(-frames / 1.5),
         // Off the floor at once, and down at the last moment.
-        clear = -standsOn(shoe, pitch[i], toes).y + 0.012 * (from === null ? 1 : near(i - from)) * (to === null ? 1 : near(to - i)),
+        off = 0.012 * (from === null ? 1 : near(i - from)) * (to === null ? 1 : near(to - i)),
         [x, y, z] = way.map((c) => c(i));
-      out[i] = { ...turned(i), ankle: [x, Math.max(y, clear), z], toes };
+      if (lies.length) {
+        const on = lying(body, side, { ...turned(i), toes }),
+          far = Math.min(...lies.map(([a, b]) => Math.max(a - i, i - b, 0)));
+        out[i] = { ...turned(i), ankle: [x, far ? Math.max(y, on + off * near(far)) : on, z], toes };
+      } else out[i] = { ...turned(i), ankle: [x, Math.max(y, -standsOn(shoe, pitch[i], toes).y + off), z], toes };
     }
   }
   return {
     at: out,
     stands: stands.map(([a, b]) => [at[a], at[b]]),
-    made(frames) {
-      const out: V3[] = [],
-        parts = stands.map(([a, b]) => ({ from: at[a], ways: givesWay(body, side, frames.slice(at[a], at[b] + 1)) }));
-      for (const { from, ways } of parts) ways.forEach((way, i) => (out[from + i] = way));
-      for (let i = 0; i <= n; i++) {
-        if (out[i]) continue;
-        const was = parts.filter(({ from, ways }) => from + ways.length <= i).at(-1),
-          next = parts.find(({ from }) => from > i),
-          left = was ? was.from + was.ways.length - 1 : 0;
-        out[i] = was && next ? back(was.ways.at(-1)!, next.ways[0], ease((i - left) / (next.from - left))) : (was?.ways.at(-1) ?? next?.ways[0] ?? [0, 0, 0]);
-      }
-      return out;
-    },
+    made: (frames) => givesAll(body, side, timesOfKeys(keys, loop).stands[side], frames, loop),
   };
 }
 
@@ -152,7 +174,7 @@ const FALL = 9.81 / FPS ** 2;
 function flies(keys: readonly Key[], at: readonly number[], legs: Record<Side, Legs>) {
   const slopes = new Map<number, number>(),
     ways = runs(keys, ({ pose }) => pose.l.ankle && pose.r.ankle).flatMap(([a, b]) => {
-      if (!a || b === keys.length - 1) return [];
+      if (!a || b === keys.length - 1 || keys.slice(a, b + 1).some(({ pose }) => pose.down)) return [];
       const from = Math.max(...SIDES.map((side) => legs[side].stands.filter(([, to]) => to < at[a]).at(-1)?.[1] ?? 0)),
         to = Math.min(...SIDES.map((side) => legs[side].stands.find(([lands]) => lands > at[b])?.[0] ?? Infinity)),
         high = (frame: number) => keys[at.indexOf(frame)].pose.hips[1],
