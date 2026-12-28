@@ -179,7 +179,7 @@ try {
     await p.click('#studio [data-ui="viewport"] [data-cmd="motions.grid"]')
     await cards(p)
     same(await p.evaluate((sel) => [...document.querySelectorAll(sel)].filter((c) => !c.querySelector('[data-hook="card-given"]').hidden).map((c) => c.dataset.motion), CARD), [pose], 'the mark on what the character has')
-    same([await card(p, pose).textContent().then((x) => x.includes('Đã có trong danh sách')), await card(p, pose).locator('.ui-sr-only').isVisible(), await card(p, other).locator('.ui-sr-only').isVisible()], [true, true, false], 'the same in words')
+    same([await card(p, pose).textContent().then((x) => x.includes('Đã có trong danh sách')), await card(p, pose).locator('[data-hook="card-given-says"]').isVisible(), await card(p, other).locator('[data-hook="card-given-says"]').isVisible()], [true, true, false], 'the same in words')
 
     // Esc gives one back.
     await card(p, other).click()

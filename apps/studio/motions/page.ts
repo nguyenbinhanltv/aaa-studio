@@ -127,7 +127,7 @@ export function motionPage(o: {
       const name = motions.nameOf(r),
         thumb = picture(r),
         mark = h("span", { class: "absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-pill bg-fill text-fill-text [&>svg]:size-3 [&[hidden]]:hidden", hidden: !isGiven(r), data: { hook: "card-given" } }, icon("check")),
-        says = h("span", { class: "ui-sr-only", hidden: mark.hidden }, t("In the list"));
+        says = h("span", { class: "ui-sr-only", hidden: mark.hidden, data: { hook: "card-given-says" } }, t("In the list"));
       marks.set(r.id, [mark, says]);
       thumb.append(mark);
       return h("div", { class: "vx-card", title: name, data: { hook: "card", motion: r.id } }, thumb, h("span", { class: "vx-cardname", data: { hook: "card-name" } }, name), h("span", { class: "vx-cardmeta", data: { hook: "card-meta" } }, metaOf(r)), says);
