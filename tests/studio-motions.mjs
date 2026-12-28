@@ -29,9 +29,10 @@
 //            .vrma is kept as it came; an .fbx can be dropped on the stage; what is no motion of a person, or stands beside a
 //            character that takes none, is refused in one sentence and changes nothing
 //   text     a motion that another program wrote as text for the project: the window lists it once, it is tried and kept like the
-//            others and is there after a reload; a file of it is only for here. Written anew under its id it goes on from the same
-//            frame, on whoever plays or tries it, and so does the text before when that is put back. One that nobody can read says
-//            so and plays nothing, and the others play. What the library's rules find in one is told in English, with its frame
+//            others and is there after a reload; a link opens it where the project was never open; a file of it is only for here.
+//            Written anew under its id it goes on from the same frame, on whoever plays or tries it, and so does the text before
+//            when that is put back. One that nobody can read says so and plays nothing, and the others play. What the library's
+//            rules find in one is told in English, with its frame
 import './lib/harbour.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -785,6 +786,14 @@ try {
     }
     const row = (item, id, text, name = 'Chào cao', order = 1000) => ({ [`${item} ${id}`]: { item, text, name, from, order } })
     await write(row('figure', ID, HIGH))
+    // A link to it, in a browser that never had the project open.
+    const fresh = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+    fresh.on('pageerror', (e) => errors.push(e.message))
+    await fresh.goto(demoURL(base + `?ws=animation&item=figure&clip=${ID}&t=1.5`))
+    await ready(fresh)
+    await plays(fresh, ID)
+    same(await fresh.evaluate(() => Math.round(window.__studio.now().t * 60)), 90, 'the link opens it at its frame')
+    await fresh.close()
     const p = await open()
     await p.click('[data-cmd="clip.add"]')
     const box = p.locator('[data-dialog="motions"]'), its = box.locator(`[data-motion="${ID}"]`)
