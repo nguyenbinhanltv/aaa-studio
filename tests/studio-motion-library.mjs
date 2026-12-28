@@ -1,7 +1,7 @@
 // The page of the workspace Thư viện động tác (docs/planning/motion-library.md, ML8): the cards of the library and of the project's motion files,
 // one of them tried on who stands on the stage, kept or given back. On harbour, a build served by vite preview, a temporary AAA_HOME,
 // headless Chrome with --mute-audio.
-//   node tests/studio-motion-library.mjs <buildDir> [page|try|keys|list|found]
+//   node tests/studio-motion-library.mjs <buildDir> [page|try|keys|list|found|written]
 //   page    a card for every entry and as many as the groups say; two pictures, of at most 1.5 MB, asked for when the page opens and not
 //           before; at 1366 x 768 at least 12 cards whole, and a scroll of 120 frames has a median frame of at most 17.5 ms. Each tag finds its
 //           motions by its words in both languages; words that a group does not hold lead to all of them; a reload keeps the group
@@ -12,6 +12,9 @@
 //   list    what the tab says of a motion, a file's maker and licence among it; Use as, up, down and Take out in the character's list,
 //           each one step back with undo; a motion that is tried is saved as a file; a file that comes in gets its card
 //   found   Ctrl+K finds a motion by what it does and opens it on the page; one the character has is there once, as its clip
+//   written one that another program wrote as text for the project has one card, however many characters have it, which says so; the
+//           tab names who wrote it; one that is written, or called another way, while the page is open shows without a reload; one that
+//           nobody can read says so when it is pressed
 import './lib/harbour.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -19,7 +22,7 @@ import { buildDir, launch } from './lib/studio-page.mjs'
 import { temporary } from './lib/tmp.mjs'
 import { vrma } from './lib/vrma.mjs'
 
-const PARTS = ['page', 'try', 'keys', 'list', 'found']
+const PARTS = ['page', 'try', 'keys', 'list', 'found', 'written']
 const outDir = buildDir(`node tests/studio-motion-library.mjs <buildDir> [${PARTS.join('|')}]`, true)
 const part = process.argv[3], does = (name) => !part || part === name
 if (part && !PARTS.includes(part)) throw Error('unknown part ' + part)
@@ -388,6 +391,45 @@ try {
     await p.keyboard.press('Escape')
     await p.close()
     say('found: by name and by what it does, on the page; what the character has once')
+  }
+
+  if (does('written')) {
+    const { localEditor } = await import('../apps/api/editor.ts')
+    const id = await made('Viết bằng chữ'), { stand } = JSON.parse(readFileSync('apps/api/motion-library.json', 'utf8')), ONE = 'own-0a1b2c3d', TWO = 'own-1a2b3c4d', ODD = 'own-0dd0dd00'
+    const write = async (rows) => {
+      const { state, revision } = await localEditor(undefined, id), was = JSON.parse(state.extensions['motion.given']?.data || '{}')
+      await localEditor({ action: 'save', base: revision, state: { ...state, extensions: { ...state.extensions, 'motion.given': { version: 1, data: JSON.stringify({ ...was, ...rows }) } } } }, id)
+    }
+    const bows = (deep) => ({ pose: { ...stand, chest: [deep, 3, 0] } })
+    const row = (item, own, name, text) => ({ [`${item} ${own}`]: { item, text, name, from: { author: 'Claude Code', source: '', licence: '' }, order: 1000 } })
+    await write({ ...row('model:0123456789abcdef', ONE, 'Cúi ở người khác', bows(20)), ...row('figure', ONE, 'Cúi chào', bows(30)), ...row('model:0123456789abcdef', TWO, 'Cúi thấp', bows(40)) })
+    const p = await open(id)
+    await p.waitForFunction(() => window.__studio.snapshot().item === 'figure' && window.__studio.tl.clip, null, { timeout: 40000 })
+    same(await count(p), ALL + 2)
+    await p.click('#studio [data-group="project"]')
+    const says = () => p.evaluate((sel) => [...document.querySelectorAll(sel)].map((c) => [c.dataset.motion, ...['card-name', 'card-meta'].map((x) => c.querySelector(`[data-hook="${x}"]`).textContent), !c.querySelector('[data-hook="card-given"]').hidden]), CARD)
+    same(await says(), [[ONE, 'Cúi chào', 'Viết cho dự án này', true], [TWO, 'Cúi thấp', 'Viết cho dự án này', false]], 'each once, as the grey figure has it')
+    await card(p, TWO).click()
+    await plays(p, TWO)
+    same([await fact(p, 'length'), await fact(p, 'author'), await p.locator(`${TAB} [data-fact="licence"]`).count(), await p.locator(OWN + ' li').evaluateAll((l) => l.map((x) => x.dataset.own))], ['Giữ yên, có nhịp thở', 'Claude Code', 0, [ONE]])
+    await p.click('[data-cmd="clip.keep"]')
+    await has(p, TWO)
+    await run(p, 'motions.grid')
+    await cards(p)
+    // Another program goes on writing.
+    await run(p, 'project.save')
+    await p.waitForFunction(() => document.querySelector('#studio [data-hook="unsaved"]').hidden, null, { timeout: 20000 })
+    await write({ ...row('figure', ONE, 'Cúi sâu', bows(35)), ...row('figure', ODD, 'Hỏng', { pose: 3 }) })
+    await card(p, ODD).waitFor({ timeout: 30000 })
+    await frames(p)
+    same((await says()).map(([own, name]) => [own, name]).sort(), [[ONE, 'Cúi sâu'], [ODD, 'Hỏng'], [TWO, 'Cúi thấp']].sort(), 'a new one, and a new name')
+    await card(p, ODD).click()
+    await p.locator('[data-ui="toasts"]', { hasText: 'Không đọc được động tác này.' }).waitFor({ timeout: 20000 })
+    same(await fact(p, 'wrong'), 'Không đọc được động tác này.')
+    await seek(p, 'cui sau')
+    same((await says()).map(([own]) => own), [ONE], 'found by its new name')
+    await p.close()
+    say('written: one card for a text that two have, who wrote it, a new one and a new name without a reload, one that nobody can read')
   }
   same(errors, [])
 } finally {
