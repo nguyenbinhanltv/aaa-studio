@@ -62,7 +62,7 @@ export function motionBench(o: {
     return s && "takes" in s && s.takes ? s : null;
   };
   /** All there is. Every character has the base motions, so what it may not have comes first. */
-  const all = () => [...opened(), ...(files() ?? []).map((m) => ofFile(m.id, m.name)), ...SETS, ...SWORDPLAY, ...POSES, ...BASES];
+  const all = () => [...opened(), ...(files() ?? []).map((m) => ofFile(m.id, m.name)), ...POSES, ...SETS, ...SWORDPLAY, ...BASES];
   const has = (id: string) => motionsOf(cast.item.id).some((r) => r.id === id);
   const why = () =>
     onlyLook() ?? (!taker() ? t("only for a character of the Character workshop and for a saved VRM") : !taker()!.ready ? t("the character is not on the stage yet") : undefined);

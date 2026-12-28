@@ -45,7 +45,7 @@ export interface Row {
 }
 
 /** The groups of the list and of the chooser. */
-export const SHELVES: Record<Row["shelf"], string> = { file: t("From the file"), project: t("In this project"), sword: t("Movesets"), poses: t("Poses"), base: t("Base motions") };
+export const SHELVES: Record<Row["shelf"], string> = { file: t("From the file"), project: t("In this project"), poses: t("Poses"), sword: t("Movesets"), base: t("Base motions") };
 const LIBRARY = new Map<string, Entry>(BASE.map((e) => [e.id, e]));
 /** A text of the library by its id. */
 export const entryOf = (id: string) => LIBRARY.get(id);

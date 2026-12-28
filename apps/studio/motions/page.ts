@@ -40,7 +40,7 @@ interface Cell {
   turns?: number;
 }
 type Shelf = keyof typeof GROUPS;
-const SHEETS: Record<Shelf, string> = { sword: swordSheet, poses: posesSheet, base: baseSheet },
+const SHEETS: Record<Shelf, string> = { poses: posesSheet, sword: swordSheet, base: baseSheet },
   LIBRARY = Object.keys(SHEETS) as Shelf[],
   CELL = { width: 108, height: 162 },
   CAPTION = 44;
@@ -106,7 +106,8 @@ export function motionPage(o: {
   const everything = () => {
     const all = motions.all().filter((r) => r.shelf !== "file"),
       by = new Map(all.map((r) => [r.id, r]));
-    return [...all.filter((r) => r.moveset), ...[...PLACE.keys()].flatMap((id) => by.get(id) ?? []), ...all.filter((r) => r.shelf === "project")];
+    // A set leads its shelf.
+    return [...LIBRARY.flatMap((shelf) => [...all.filter((r) => r.moveset && r.shelf === shelf), ...GROUPS[shelf].flatMap((g) => g.has.flatMap((id) => by.get(id) ?? []))]), ...all.filter((r) => r.shelf === "project")];
   };
 
   // ---- The cards -----------------------------------------------------------------------------------------------------
