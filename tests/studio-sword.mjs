@@ -327,23 +327,26 @@ try {
   }
 
   if (does('file')) {
-    // Drawn, put away and drawn once more, by the other hand's rules of the body it was made on.
+    // In the left hand, 3 cm further out and turned by 25 degrees from how the Studio's own lies there; drawn, put away, drawn again.
     const cut = motionOf(SWORD_SET.moves.heavy.motion), last = cut.frames.length - 1, note = pack.noteOf(body, held, last), DRAWN = [[0, 20], [40, last]]
+    const plain = pack.inHand(body, 'left'), own = pack.noteOf(body, plain, last), [x, y, z, w] = own.turn, [sin, cos] = [Math.sin(Math.PI * 25 / 360), Math.cos(Math.PI * 25 / 360)]
+    const left = { ...own, at: own.at.map((v, i) => v + (i ? 0 : 0.03)), turn: [w * sin + x * cos, y * cos + z * sin, z * cos - y * sin, w * cos - x * sin], drawn: DRAWN }, lies = pack.inHand(body, 'left', left)
+    assert.ok(apart(bladeAt(cut, 0, lies), bladeAt(cut, 0, plain)) > 0.2, 'the file holds it as the Studio does')
     const rights = { scope: 'private', author: 'test', source: 'test', licence: 'CC0-1.0' }
-    const bytes = pack.fileOf(pack.recordingOf(cut, body), { rights, sword: { ...note, drawn: DRAWN } })
+    const bytes = pack.fileOf(pack.recordingOf(cut, body), { rights, sword: left })
     const id = await shelve('Rút kiếm', bytes), p = await open('figure')
     await tries(p, id)
     const seen = []
     for (const frame of [0, 10, 20, 21, 30, 39, 40, last - 1]) {
       const is = await seek(p, frame / FPS)
       seen.push(!!is)
-      if (is) assert.ok(apart(is.at, bladeAt(cut, frame)) < 0.02, `at frame ${frame} the sword is ${(100 * apart(is.at, bladeAt(cut, frame))).toFixed(1)} cm off`)
+      if (is) assert.ok(apart(is.at, bladeAt(cut, frame, lies)) < 0.02, `at frame ${frame} the sword is ${(100 * apart(is.at, bladeAt(cut, frame, lies))).toFixed(1)} cm off`)
     }
     same(seen, [true, true, true, false, false, false, true, true], 'drawn')
     const q = await open(BODY)
     await tries(q, id)
     const row = await rowOf(q)
-    same([row.blade.node, row.blade.hand, row.blade.drawn.map((x) => x.map((t) => Math.round(t * FPS)))], ['sword', 'right', DRAWN], 'its row')
+    same([row.blade.node, row.blade.hand, row.blade.drawn.map((x) => x.map((t) => Math.round(t * FPS)))], ['sword', 'left', DRAWN], 'its row')
     await q.close()
 
     // Saved from the page, and opened again as anybody's file.
