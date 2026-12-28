@@ -589,10 +589,10 @@ try {
     const kneels = await open(`ws=animation&item=${item}&clip=kneeling-1&t=0.1`)
     await standing(kneels, item)
     await plays(kneels, 'kneeling-1')
-    const down = await kneels.evaluate(() => { const S = window.__studio, n = Math.round(S.tl.list().find((c) => c.name === 'kneeling-1').dur * 60); return Array.from({ length: n }, (_, f) => (S.tl.seek(f / 60), window.__read.eyes())) }), falls = down.flatMap((e, f) => (e.shut && !down[f - 1]?.shut ? [f] : []))
-    assert.ok(falls.length === 3 && falls.every((f) => down.slice(f, f + 12).some((e) => e.shut === 1) && down[f + 24].shut === 0), `kneeling it blinks at ${falls}`)
-    assert.ok(down.some((e) => e.left > 1) && down.some((e) => e.left < -1), 'kneeling it looks to both sides')
-    same([down[0], down.at(-1)].map(({ shut, up, left }) => [shut, up, left]), [[0, 0, 0], [0, 0, 0]], 'and begins and ends looking ahead')
+    const knelt = await kneels.evaluate(() => { const S = window.__studio, n = Math.round(S.tl.list().find((c) => c.name === 'kneeling-1').dur * 60); return Array.from({ length: n }, (_, f) => (S.tl.seek(f / 60), window.__read.eyes())) }), falls = knelt.flatMap((e, f) => (e.shut && !knelt[f - 1]?.shut ? [f] : []))
+    assert.ok(falls.length === 3 && falls.every((f) => knelt.slice(f, f + 12).some((e) => e.shut === 1) && knelt[f + 24].shut === 0), `kneeling it blinks at ${falls}`)
+    assert.ok(knelt.some((e) => e.left > 1) && knelt.some((e) => e.left < -1), 'kneeling it looks to both sides')
+    same([knelt[0], knelt.at(-1)].map(({ shut, up, left }) => [shut, up, left]), [[0, 0, 0], [0, 0, 0]], 'and begins and ends looking ahead')
     await kneels.close()
 
     // A film and a picture of one frame: the picture of half a blink is that frame of the film and none beside it.
