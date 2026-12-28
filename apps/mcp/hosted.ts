@@ -24,7 +24,7 @@ ${PAGE}
 ${DATA}
 
 These tools change nothing. When something should be changed, say what, with the link that opens the place, and let the user do it. ${CHOSE}`
-export const EDITS = `${FIRST('These tools look, and place effects, set sounds, answer notes, undo.')}
+export const EDITS = `${FIRST('These tools look, and place effects, give motions, set sounds, answer notes, undo.')}
 
 ${FIND}
 
