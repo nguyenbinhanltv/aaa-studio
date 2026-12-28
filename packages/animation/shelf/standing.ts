@@ -23,35 +23,36 @@ const ABOUT: Key[] = [
   looks(6.2, [2, 2, 0], [-1.5, 3, 0], 0),
 ];
 
-/** On guard: a little aside, the knees soft, both hands open and ready before the chest. `on`: how far the weight is over the front
- *  foot, `down`: how much deeper the knees give, `chest` and `eyes`: which way they look, `up`: how high each hand is over its place. */
-const guards = (t: number, on: number, down: number, chest: number, eyes: V3, up: readonly [L: number, R: number]): Key => {
-  const hand = (sg: number, at: V3): Arm => ({ from: "chest", at, elbow: [sg * 0.55, -0.9, -0.1], fingers: [0.25 - sg * 0.2, 0.62, 0.72], palm: [0.12 - sg * 0.6, -0.5, 0.6], curl: 0.26 });
-  return {
-    t,
-    pose: {
-      hips: [0.35 * on, -0.095 - down, on],
-      pelvis: [5 + 70 * on, -26 + 40 * on, 0],
-      chest: [7 - 45 * on, 6 + chest, 0],
-      head: [eyes[0] - 8, 20 - chest - 40 * on + eyes[1], eyes[2]],
-      L: hand(1, [0.27, 0.12 + up[0], 0.33]),
-      R: hand(-1, [-0.03, 0.03 + up[1], 0.27]),
-      l: { toe: [0.12, 0.29], yaw: 2 },
-      // The heel behind comes up as the weight goes forward.
-      r: { toe: [-0.17, -0.14], yaw: -46, pitch: 17 + 130 * on, knee: [-0.45, 0, 0.9] },
-    },
-  };
-};
+/** How far a hand is from its place. */
+type Off = readonly [up: number, ahead: number];
+/** On guard: a little aside, the knees soft, one open hand before the face and the other before the chest. `on`: how far the weight is over
+ *  the front foot, `down`: how much deeper the knees give, `chest` and `eyes`: which way they look, `L` and `R`: where each hand is. */
+const guards = (t: number, on: number, down: number, chest: number, eyes: V3, L: Off, R: Off): Key => ({
+  t,
+  pose: {
+    hips: [0.35 * on, -0.085 - down, on],
+    pelvis: [5 + 70 * on, -26 + 40 * on, 0],
+    chest: [7 - 45 * on + 60 * down, 6 + chest, 0],
+    head: [eyes[0] - 8 - 40 * down, 20 - chest - 40 * on + eyes[1], eyes[2]],
+    L: { from: "chest", at: [0.25, 0.185 + L[0], 0.27 + L[1]], elbow: [0.45, -1, -0.1], fingers: [-0.12, 0.85, 0.45], palm: [-0.85, -0.05, 0.45], curl: 0.3 },
+    R: { from: "chest", at: [0, 0.09 + R[0], 0.2 + R[1]], elbow: [-0.7, -0.9, -0.1], fingers: [0.3, 0.75, 0.55], palm: [0.75, -0.2, 0.5], curl: 0.36 },
+    l: { toe: [0.12, 0.29], yaw: 2 },
+    // The heel behind comes up as the weight goes forward.
+    r: { toe: [-0.17, -0.14], yaw: -46, pitch: 17 + 130 * on, knee: [-0.45, 0, 0.9] },
+  },
+});
 const GUARD: Key[] = [
-  guards(0, 0, 0, 0, [0, 0, 0], [0, 0]),
-  guards(0.75, 0.034, 0.01, 2, [0, 9, 0], [0.014, 0.004]),
-  guards(1.45, 0.042, 0.016, 8, [1, 31, 1], [0.02, 0.016]),
-  guards(2.2, 0.016, 0.004, 7, [0, 27, 1], [0.002, 0.022]),
-  guards(2.9, -0.02, -0.004, -1, [0, -5, 0], [-0.014, 0.004]),
-  guards(3.55, -0.032, 0.004, -8, [1, -30, -1], [-0.01, -0.014]),
+  guards(0, 0, 0, 0, [0, 0, 0], [0, 0], [0, 0]),
+  guards(0.6, 0.03, 0.02, 2, [0, 8, 0], [-0.012, 0.02], [0.01, -0.01]),
+  guards(1.15, 0.046, 0.002, 8, [1, 29, 1], [0.01, 0.034], [0.024, 0]),
+  guards(1.75, 0.034, 0.02, 8, [0, 32, 1], [0.022, 0.012], [0.006, 0.022]),
+  guards(2.35, 0, 0, 1, [0, 2, 0], [0.004, -0.01], [-0.01, 0.03]),
+  guards(2.9, -0.03, 0.018, -7, [1, -26, -1], [-0.014, -0.022], [0.004, 0.012]),
+  guards(3.4, -0.04, 0.002, -9, [1, -31, -1], [-0.004, -0.02], [0.012, 0]),
   // Something moved: down into the knees at once, the hands up, and slowly out of it again.
-  guards(3.85, -0.016, 0.042, -6, [3, -24, 0], [0.04, 0.036]),
-  guards(4.8, 0, 0, 0, [0, 0, 0], [0, 0]),
+  guards(3.72, -0.016, 0.056, -3, [3, -10, 0], [0.055, 0.03], [0.05, 0.02]),
+  guards(4.2, 0.004, 0.03, 0, [1, 1, 0], [0.026, 0.02], [0.024, 0.012]),
+  guards(4.8, 0, 0, 0, [0, 0, 0], [0, 0], [0, 0]),
 ];
 
 /** Tired on its feet: the back round, the arms dead, the breath all through it. `air`: how full the lungs are, `lean`: which leg
