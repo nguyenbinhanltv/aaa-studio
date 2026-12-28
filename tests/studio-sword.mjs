@@ -14,7 +14,8 @@
 //   file    a recorded file shows its sword only in the frames in which it is drawn, in the hand the file names and turned as it says;
 //           a move and the chain saved as files say how the sword is held, and opened again they hold it alike
 //   said    the chain says the first fault of its moves with the name of the move, and nothing on a body that takes them all, once
-//           every one of them has been looked at
+//           every one of them has been looked at, also when the chain was kept before that; which sword is in the hand stands there also
+//           after the last frame
 import './lib/harbour.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -377,21 +378,37 @@ try {
   }
 
   if (does('said')) {
-    /** What the page of motions says of the chain on a body, once each of its moves has been worked out and looked at. */
-    const saidOn = async (item) => {
+    /** What the page of motions says of the chain on a body, once each of its moves has been worked out and looked at. `first`: what
+     *  the user does before that, `then` after it. */
+    const saidOn = async (item, { first, then } = {}) => {
       const p = await open(item, 'motions'), from = Date.now()
       await run(p, 'motions.try', { id: SET })
       await plays(p, SET)
+      await first?.(p)
       await p.waitForFunction(() => !window.looks.waiting, null, { timeout: 120000 })
       const took = Date.now() - from, facts = p.locator('[data-hook="motion-facts"]')
       assert.equal(await facts.locator('[data-fact="sword"]').innerText(), 'Kiếm xám', 'the page speaks of the chain')
       await p.waitForTimeout(300)
       const is = { took, wrong: await facts.locator('[data-fact="wrong"]').allInnerTexts(), longest: await p.evaluate(() => window.looks.longest) }
+      await then?.(p, facts)
       await p.close()
       return is
     }
-    const bad = await saidOn(await upload('wide.vrm', bodyVRM(wide, { name: 'Wide' }))), good = await saidOn('figure'), names = SWORDPLAY.map(({ name }) => name.vi)
+    const body = await upload('wide.vrm', bodyVRM(wide, { name: 'Wide' })), bad = await saidOn(body), names = SWORDPLAY.map(({ name }) => name.vi)
     assert.ok(bad.wrong.length === 1 && names.some((name) => bad.wrong[0].startsWith(`Không hợp cơ thể này: Ở chiêu ${name}: `)), 'what the chain says of a body with a wide trunk: ' + bad.wrong)
+    // Kept as soon as it plays: what is found of its moves after that stands there too.
+    const kept = await saidOn(body, { first: (p) => run(p, 'clip.keep') })
+    same(kept.wrong, bad.wrong, 'what the page says of a chain that was kept before its moves were looked at')
+    // Held on its last frame once it has run out, the character has the sword in its hand, and the page says so when it draws anew.
+    const good = await saidOn('figure', {
+      async then(p, facts) {
+        await run(p, 'play.loop')
+        await p.waitForFunction(() => window.__studio.now().name === '' && window.__studio.tl.clip, null, { timeout: 20000 })
+        await run(p, 'clip.keep')
+        await p.waitForSelector(`[data-hook="motions-own"] [data-own="${SET}"]`)
+        same(await facts.locator('[data-fact="sword"]').allInnerTexts(), ['Kiếm xám'], 'what is in the hand after the last frame')
+      },
+    })
     same(good.wrong, [], 'what the chain says of the grey figure, which takes all its moves')
     say(`said: "${bad.wrong[0]}" on a wide trunk, nothing on the grey figure; all ten moves looked at after ${(good.took / 1000).toFixed(1)} s, no more than ${good.longest.toFixed(0)} ms at a time`)
   }

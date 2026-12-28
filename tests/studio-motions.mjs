@@ -521,6 +521,17 @@ try {
     await run(p, 'history.redo')
     await there(SET)
 
+    // One of its list pressed on the library's page is tried too, with no Keep: in Animation an effect or a sound is laid on it as on any clip.
+    await run(p, 'ws.show', 'motions')
+    await run(p, 'motions.try', CUT)
+    await plays(p, CUT)
+    await run(p, 'ws.show', 'animation')
+    await laying('')
+    await run(p, 'time.sound')
+    await p.waitForFunction(() => document.querySelector('#studio').dataset.ws === 'sfx', null, { timeout: 20000 })
+    same(await p.evaluate(() => window.__studio.tl.clip), CUT, 'and lies on it, not on the clip before')
+    await run(p, 'ws.show', 'animation')
+
     // The card and the menu of one of its moves.
     await run(p, 'clip.play', CUT)
     await plays(p, CUT)
@@ -579,7 +590,7 @@ try {
       await p.waitForFunction((i) => window.__studio.state().item === i, second, { timeout: 30000 })
       await plays(p, id)
       await shows(p, id)
-      same(await p.locator('[data-ui="trying"] [data-cmd="clip.keep"]').innerText(), says)
+      same([await p.locator('[data-ui="trying"] [data-cmd="clip.keep"]').innerText(), await p.evaluate((i) => window.__studio.characters.saved.stand(i).sword(), second)], [says, 'grey'], 'with the sword in the hand')
       await p.click('[data-cmd="clip.keep"]')
       await there(id)
     }

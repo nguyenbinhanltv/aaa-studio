@@ -6,7 +6,8 @@
 // that was kept alone too is in the list once, and is there by itself again when the set is gone; the way to stand outlives the set, and
 // a chain is none; sets and moves kept alone are moved past each other, a set as a whole; a set that nobody here knows stays in the
 // document and is not in the list. And (words.ts): every rule of the gate and of the blade, and every way a set can be refused, has a
-// sentence in both languages, a refusal with its place in the data.
+// sentence in both languages, a refusal with its place in the data. What is laid on a clip (project/laid.ts) is listed in the order it was
+// laid in, whatever ids it gets.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { build } from 'esbuild'
@@ -20,6 +21,7 @@ const out = await build({
       export { told, refusal } from './apps/studio/motions/words'
       export { history } from './apps/studio/ui/history'
       export { projectKey } from './apps/studio/project/storage'
+      export { laid, newId } from './apps/studio/project/laid'
       export { BLADE } from './packages/animation/gate/blade'
       export { LIMITS } from './packages/animation/gate/rules'
       export { knownOf, movesetOf } from './packages/animation/moveset'
@@ -58,7 +60,8 @@ const { armsOf, BASES, canMove, entryOf, foundBy, give, history, motionsOf, move
   same([Object.keys(doc()).filter((k) => !(k in JSON.parse(before))), doc()[`${HER} ${SET}`]], [[`${HER} ${SET}`], { item: HER, set: SET, order: 1000 }], 'one row for the whole set')
   same([ids(), own().map((r) => r.set)], [[POSES[0].id, SET, ...MOVES], [undefined, undefined, ...MOVES.map(() => SET)]], 'after the poses the set, then its moves in its order')
   same([movesOf(SWORD_SET).map((id) => canMove(HER, id, 1) || canMove(HER, id, -1)).includes(true), canMove(HER, SET, 1), canMove(HER, SET, -1)], [false, false, false], 'no move of it goes by itself')
-  same([move(HER, slash, -1, step('up')), said()], [false, said()])
+  const whole = said()
+  same([move(HER, slash, -1, step('up')), said()], [false, whole], 'and nothing is written when it is asked for')
   history.undo()
   same([said(), armsOf(HER)], [before, 3], 'one Undo, and the document is as it was, byte for byte')
   history.redo()
@@ -84,6 +87,27 @@ const { armsOf, BASES, canMove, entryOf, foundBy, give, history, motionsOf, move
   same([standsIn(HER)[0], ids(), doc()[`${HER} ${stance}`].as], [stance, [SET, ...MOVES], 'stand'], 'its stance as the way to stand stays where it is in the list')
   takeOff(HER, SET, step('out'))
   same([standsIn(HER)[0], ids()], [stance, [stance]], 'and outlives the set')
+  // Used and given up again while the set is there: nothing of it is left. One that was kept alone too, or stands by itself by now, stays.
+  const usual = BASES.find((r) => r.id === 'stand-1'), stand = (id) => standIn(HER, own().find((r) => r.id === id) ?? usual, step('stand'))
+  fresh()
+  give(HER, row(SET), step('the set'))
+  const only = said()
+  stand(stance)
+  stand(slash)
+  stand(usual.id)
+  same(said(), only, 'a move that somebody stood in for a while is not kept by that')
+  history.undo()
+  same([standsIn(HER)[0], ids()], [slash, [SET, ...MOVES]], 'Undo: the character stands in it again')
+  takeOff(HER, SET, step('out'))
+  stand(usual.id)
+  same(ids(), [slash], 'one that outlived the set stays in the list')
+  fresh()
+  give(HER, row(stance), step('the stance'))
+  give(HER, row(SET), step('the set'))
+  const both = said()
+  stand(stance)
+  stand(usual.id)
+  same(said(), both, 'one that was kept alone too is as it was')
   kept.set(KEY, JSON.stringify({ [`${HER} ${SET}`]: { item: HER, set: SET, order: 1000, as: 'stand' } }))
   same(standsIn(HER), ['stand-1'], 'nobody stands in a chain')
 
@@ -108,6 +132,19 @@ const { armsOf, BASES, canMove, entryOf, foundBy, give, history, motionsOf, move
   give(HER, POSES[0], step('a pose'))
   same([doc()[`${HER} halberd-1`], doc()[`${HER} odd`]], Object.values(unknown), 'and not lost when something else is written')
   say('list: the set is one row and one Undo, its moves stand after it, a move kept alone comes back when it goes')
+}
+
+// What is laid on the clips, under ids made by chance: one of digits alone would be a number to an object, which lists it first.
+{
+  const { getRandomValues } = crypto, drawn = [0x4f9a01bc, 0x12345678, 0x2b5e1f00], store = en.laid('soundPlacements', (p) => p)
+  crypto.getRandomValues = (to) => (to.set([drawn.shift()]), to)
+  try {
+    for (const clip of ['first', 'second']) store.keep([[en.newId(), { item: 'avatar:c_1', clip }]])
+  } finally {
+    crypto.getRandomValues = getRandomValues
+  }
+  same([...store.all()], [['4f9a01bc', { item: 'avatar:c_1', clip: 'first' }], ['2b5e1f00', { item: 'avatar:c_1', clip: 'second' }]], 'in the order they were laid in')
+  say('laid: listed in the order it was laid in')
 }
 
 {
