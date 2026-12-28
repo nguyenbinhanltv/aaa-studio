@@ -17,6 +17,7 @@ import { aboutRecorded, judge, LIMITS, play, type About, type Rule, type Verdict
 
 export { BASE, BODIES, clipOf, dressed, fileRig, LIMITS, motionOf };
 export { fileOf, openMotion, SCOPES, stricter } from "../file";
+export { openFile } from "../open";
 export { recordedOf, recordingOf } from "../recorded";
 export { sourceOf, sourceOfBody } from "../source";
 export { toldOf } from "../told";

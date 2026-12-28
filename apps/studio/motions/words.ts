@@ -1,6 +1,6 @@
 // What the rules of the Motion library (packages/animation/gate/rules.ts) found, said to a person: what is wrong on this
 // body and by how much, and what could not be looked at. And why a motion is none for another character.
-import type { Unread } from "../../../packages/animation/file";
+import type { Unopened } from "../../../packages/animation/open";
 import type { Rule as Any, Verdict } from "../../../packages/animation/gate/rules";
 import type { Human } from "../../../packages/animation/human";
 import { t, tn } from "../lang";
@@ -72,14 +72,17 @@ const BONES: Partial<Record<Human, string>> = {
 };
 /** So many missing bones are named. */
 const NAMED = 3;
-const NOT: Record<Exclude<Unread["refused"], "skeleton">, string> = {
+const NOT: Record<Exclude<Unopened["refused"], "skeleton">, string> = {
   format: t("it is not a VRM animation"),
   broken: t("the file is damaged"),
   clip: t("no bone of a person moves in it"),
   long: t("it is longer than a motion may be"),
+  parts: t("a part of it lies in another file beside it. Save it as one .glb"),
+  big: t("the file is too large"),
+  rest: t("it does not say how its skeleton rests. Export it again together with the character's mesh, or as .glb"),
 };
-/** Why nobody else can have the motion. */
-export function refusal({ refused, missing }: Unread): string {
+/** Why a clip or a file is no motion for a character. */
+export function refusal({ refused, missing }: Unopened): string {
   if (refused !== "skeleton") return NOT[refused];
   const named = missing.flatMap((bone) => BONES[bone] ?? []).slice(0, NAMED);
   return named.length ? t("its skeleton is not a person's: it lacks {bones}", { bones: named.join(", ") + (missing.length > named.length ? ", …" : "") }) : t("its skeleton is not a person's");

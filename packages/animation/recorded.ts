@@ -113,7 +113,8 @@ function tooMuch({ root, nodes }: Source, { duration }: T.AnimationClip) {
   root.traverse(() => count++);
   return frames * nodes.size > KEPT || frames * count > MOVED;
 }
-function turnsAny({ root, nodes }: Source, clip: T.AnimationClip) {
+/** Whether the clip turns a bone of the person. */
+export function turnsAny({ root, nodes }: Source, clip: T.AnimationClip) {
   const own = new Set(nodes.values());
   return clip.tracks.some(({ name }) => {
     const { nodeName, propertyName } = T.PropertyBinding.parseTrackName(name);

@@ -6,6 +6,8 @@ import * as T from "three";
 export class Broken extends Error {}
 /** All of it may fit, but it is more than one motion can be. */
 export class TooLong extends Broken {}
+/** Unpacked it is more than the page can hold. */
+export class TooBig extends Broken {}
 export type Json = Record<string, unknown>;
 export interface Glb {
   json: Json;
@@ -22,14 +24,14 @@ const BIGGEST = 2 ** 26;
 
 // ---- Reading ----------------------------------------------------------------------------------------------------------
 export const isJson = (x: unknown): x is Json => typeof x === "object" && x !== null && !Array.isArray(x);
-/** Null when the bytes are no glTF binary at all. */
-export function readGlb(file: Uint8Array): Glb | null {
+/** Null when the bytes are no glTF binary at all. `most`: the bytes it may have. */
+export function readGlb(file: Uint8Array, most = BIGGEST): Glb | null {
   if (file.length < 20) return null;
   const view = new DataView(file.buffer, file.byteOffset, file.byteLength);
   if (view.getUint32(0, true) !== MAGIC || view.getUint32(4, true) !== 2) return null;
   const long = view.getUint32(8, true);
   if (long > file.length) throw new Broken("length");
-  if (long > BIGGEST) throw new TooLong("length");
+  if (long > most) throw new TooLong("length");
   const part = (at: number, kind: number) => {
     if (at + 8 > long || view.getUint32(at + 4, true) !== kind) return null;
     const end = at + 8 + view.getUint32(at, true);

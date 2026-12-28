@@ -9,9 +9,18 @@
 // a file stand here; a motion solved on one body and given to another passes the rules there and is close to its text solved on
 // that body; what only turns the bones fails, and so does a fault put into a good one; a file goes there and back, three-vrm reads
 // the same turns in it, and what its record says is kept only where it makes sense; a broken file, a skeleton that is no person's
-// and a clip that turns nothing are refused with a code, and nothing in a file can stop the reader or take its memory.
+// and a clip that turns nothing are refused with a code, and nothing in a file can stop the reader or take its memory. The same
+// motions as whole files of other programs, .glb, .gltf and .fbx, are read within half a degree, with their clips' names, their
+// maker, their rest pose from the skin and their numbers packed or not, and so is one that Blender wrote with nothing changed in
+// its window (tests/fixtures/motion-files/walk.fbx); what is no such file is refused with a code too.
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { deflateSync } from 'node:zlib'
 import { build } from 'esbuild'
+import { MeshoptEncoder } from 'meshoptimizer'
+import { AnimationClip, Matrix4 } from 'three'
+import { binaryFbx, fbxOf, glbOf, record, VALUE } from './lib/motion-files.mjs'
+import { records, START } from '../packages/avatar/fbx-records.mjs'
 
 const out = await build({ entryPoints: ['packages/animation/gate/given.ts'], bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error' })
 const gate = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64'))
@@ -258,7 +267,159 @@ for (let i = 0; i < ODDS; i++) {
   assert.deepEqual(gate.sourceOf(root), { refused: 'skeleton', missing: ['leftUpperLeg', 'leftLowerLeg', 'leftFoot', 'rightUpperLeg', 'rightLowerLeg', 'rightFoot'] })
 }
 
+// ---- whole files of other programs
+let files = 0
+{
+  await MeshoptEncoder.ready
+  // What the reader says of a broken file goes to the console of the page.
+  console.info = () => {}
+  const FILES = {
+    '.glb, Mixamo in centimetres': [{ names: 'mixamo', units: 100, axes: [90, 0, 0] }, glbOf],
+    '.glb, packed': [{ names: 'vroid', arms: 45 }, (root, clips) => glbOf(root, clips, { pack: MeshoptEncoder })],
+    ".gltf, Unreal's mannequin": [{ names: 'unreal', units: 100, back: 5, axes: [0, 90, 90], arms: 45 }, (root, clips) => glbOf(root, clips, { gltf: true })],
+    '.fbx, Mixamo in centimetres': [{ names: 'mixamo', units: 100, axes: [90, 0, 0] }, fbxOf],
+    '.fbx, 30 a second, counted from frame 1': [{ names: 'mixamo', units: 100, fps: 30 }, (root, clips) => fbxOf(root, clips, { late: 1 / 30 })],
+    '.fbx, Blender with z up': [{ names: 'blender', back: 2, lies: 'always', axes: [0, 0, 90] }, (root, clips) => fbxOf(root, clips, { up: 2 })],
+    '.fbx, each angle with keys of its own': [{ names: 'mixamo' }, (root, clips) => fbxOf(root, clips, { thin: 0.05 })],
+    // Blender leaves a figure in the file as it stood on the frame of the export.
+    '.glb, bent in the file, straight in its skin': [{ names: 'mixamo' }, (root, clips) => {
+      root.updateMatrixWorld(true)
+      const skin = {}
+      root.traverse((o) => { if (o.isBone) skin[o.name] = new Matrix4().copy(o.matrixWorld) })
+      for (const { name, values } of clips[0].tracks) if (name.endsWith('.quaternion')) root.getObjectByProperty('uuid', name.split('.')[0]).quaternion.fromArray(values, 40)
+      return glbOf(root, clips, { skin })
+    }],
+  }
+  const made = (id, shape, make) => {
+    const motion = gate.motionOf(entry(id).is, figure), { root, clip } = gate.foreign(motion, figure, shape)
+    clip.name = id
+    return { motion, root, clip, file: make?.(root, [clip]) }
+  }
+  for (const id of ['walk-1', 'wave-1', 'jump-1'])
+    for (const [what, [shape, make]] of Object.entries(FILES)) {
+      const { motion, file } = made(id, shape, make), began = performance.now(), is = await gate.openFile(file), read = is.refused ? is : is.read(0)
+      if (read.refused) { check(false, `${id}, ${what}: refused, ${read.refused}, without ${read.missing}`); continue }
+      const { frames, loop, speed } = read.recorded
+      const far = gate.turnsApart(frames.filter((_, i) => i % (shape.fps ? 2 : 1) === 0), motion.frames, (bone) => shape.back !== 2 || !/spine|chest/i.test(bone))
+      show(id.padEnd(8), what.padEnd(46), `read ${far.much.toFixed(2)}°, ${Math.round(performance.now() - began)} ms`)
+      check(far.much < 0.5, `${id}, ${what}: read ${far.much.toFixed(2)}° beside, ${far.bone} at frame ${far.at}`)
+      assert.deepEqual([is.vrma, is.clips.map((c) => c.name), Math.round(is.clips[0].seconds * 30)], [false, [id], Math.round((motion.frames.length - 1) / 2)], what)
+      // A wave ends as it began: it may go round too.
+      check((loop || !motion.loop) && Math.abs(speed - motion.speed) < 0.05, `${id}, ${what}: loop ${loop}, ${speed} m/s`)
+      files++
+    }
+  const blender = new Uint8Array(readFileSync(new URL('fixtures/motion-files/walk.fbx', import.meta.url))), walk = await gate.openFile(blender)
+  assert.deepEqual([walk.refused, walk.clips?.map((c) => [c.name, c.seconds.toFixed(3)])], [undefined, [['walk', '1.067']]])
+  {
+    const { frames, loop, speed } = walk.read(0).recorded, { motion } = made('walk-1', { names: 'mixamo' }), far = gate.turnsApart(frames, motion.frames, (bone) => !FINGER.test(bone))
+    show("Blender's own file:", `read ${far.much.toFixed(2)}° (${far.bone} at ${far.at}), ${speed.toFixed(2)} m/s`)
+    check(far.much < 0.6 && loop && Math.abs(speed - motion.speed) < 0.06, `Blender's own file: read ${far.much.toFixed(2)}° beside, ${far.bone} at frame ${far.at}, loop ${loop}, ${speed} m/s for ${motion.speed}`)
+  }
+  // Several clips, of which one moves nobody; who made it, as Sketchfab writes it, and in the one place glTF has for it.
+  const { root, clip, file } = made('wave-1', { names: 'mixamo' }, glbOf), again = clip.clone(), still = new AnimationClip('nothing', 1, [])
+  again.name = 'once\u0000 more'
+  const three = await gate.openFile(glbOf(root, [clip, still, again], { asset: { copyright: 'not this one', extras: { author: ' A  maker ', source: 'https://example.com/m', license: 'CC-BY-4.0', title: 7 } } }))
+  assert.deepEqual([three.clips.map((c) => c.name), three.credit, three.own], [['wave-1', 'once more'], { author: 'A maker', source: 'https://example.com/m', licence: 'CC-BY-4.0' }, undefined])
+  assert.deepEqual(three.read(1).notes, { rights: { scope: 'private', author: '', source: '', licence: '' } }, 'a file from elsewhere stays here')
+  assert.deepEqual((await gate.openFile(glbOf(root, [clip], { asset: { copyright: '2026 A maker', extras: 'x' } }))).credit, { author: '2026 A maker', source: '', licence: '' })
+  // One of ours is what openMotion says it is.
+  const ours = await gate.openFile(good)
+  assert.deepEqual([ours.vrma, ours.clips.length, ours.own, ours.read(0).recorded.frames.length], [true, 1, notes.rights, recorded.frames.length])
+
+  const text = (make) => new TextEncoder().encode(JSON.stringify(make(JSON.parse(new TextDecoder().decode(glbOf(root, [clip], { gltf: true }))))))
+  const legless = made('wave-1', { names: 'mixamo' })
+  legless.root.traverse((o) => { if (/Leg|Foot/.test(o.name)) o.name = 'tentacle' })
+  // In the middle of a step, and no skin that knows better.
+  const caught = made('walk-1', { names: 'mixamo' })
+  for (const { name, values } of caught.clip.tracks) if (name.endsWith('.quaternion')) caught.root.getObjectByProperty('uuid', name.split('.')[0]).quaternion.fromArray(values, 40)
+  /** A copy whose longest packed list was changed: how many it says it has, and what lies in it. */
+  const longest = (fbx, change) => {
+    const copy = fbx.slice(), view = new DataView(copy.buffer), found = []
+    const look = (from, to) => {
+      for (const { name, values, inside, end } of records(copy, from, to)) {
+        // The curves are read by us, all else by three.js.
+        if (name === 'AnimationCurve') continue
+        if (inside > values && 'bcifld'.includes(String.fromCharCode(copy[values])) && view.getUint32(values + 5, true)) found.push([values, view.getUint32(values + 9, true)])
+        look(inside, end)
+      }
+    }
+    look(START, copy.length)
+    const [at, long] = found.sort((a, b) => b[1] - a[1])[0]
+    change({ count: new DataView(copy.buffer, at + 1, 4), body: copy.subarray(at + 13, at + 13 + long) })
+    return copy
+  }
+  const { text: word, id, list } = VALUE, LANES = Array.from({ length: 3000 }, (_, i) => i + 100), KEYS = 1e5, TICKS = Array.from({ length: KEYS }, (_, i) => i * 1e6)
+  /** A hundred numbers, and 60 MB after them. */
+  const trailing = binaryFbx(['Objects', [], [['Geometry', [id(1), word('a'), word('Mesh')], [['Vertices', [list('d', 100, Buffer.concat([deflateSync(Buffer.alloc(800)), Buffer.alloc(6e7)]))]]]]]])
+  /** One curve that three thousand joints share. */
+  const shared = binaryFbx(
+    ['Objects', [], [
+      ['Model', [id(1), word('Hips'), word('LimbNode')]], ['AnimationStack', [id(2), word('a'), word('')]], ['AnimationLayer', [id(3), word('l'), word('')]],
+      ['AnimationCurve', [id(7), word('c'), word('')], [['KeyTime', [list('l', KEYS, deflateSync(Buffer.from(BigInt64Array.from(TICKS, BigInt).buffer)))]], ['KeyValueFloat', [list('f', KEYS, deflateSync(Buffer.alloc(4 * KEYS)))]]]],
+      ...LANES.map((i) => ['AnimationCurveNode', [id(i), word('R'), word('')]]),
+    ]],
+    ['Connections', [], [[1, 0], [3, 2], ...LANES.flatMap((i) => [[i, 3], [i, 1, 'Lcl Rotation'], [7, i, 'd|X']])].map(([a, b, as]) => ['C', [word(as ? 'OP' : 'OO'), id(a), id(b), ...(as ? [word(as)] : [])]])],
+  )
+  const sharedText = (times, values, { stacks = 1 } = {}) => new TextEncoder().encode(['; FBX 7.4.0 project file', ...record('FBXHeaderExtension: ', 'FBXVersion: 7400'),
+    ...record('Objects: ', record('Model: 1, "Model::Hips", "LimbNode"'), ...Array.from({ length: stacks }, (_, i) => record(`AnimationStack: ${2 + i * 1e4}, "AnimStack::a", ""`)), record('AnimationLayer: 3, "AnimLayer::l", ""'),
+      record('AnimationCurve: 7, "AnimCurve::", ""', [['KeyTime', times], ['KeyValueFloat', values]].map(([name, list]) => record(`${name}: *${KEYS}`, 'a: ' + list)).flat()), ...LANES.map((i) => record(`AnimationCurveNode: ${i}, "AnimCurveNode::R", ""`))),
+    ...record('Connections: ', 'C: "OO",1,0', ...Array.from({ length: stacks }, (_, i) => `C: "OO",3,${2 + i * 1e4}`), ...LANES.flatMap((i) => [`C: "OO",${i},3`, `C: "OP",${i},1, "Lcl Rotation"`, `C: "OP",7,${i}, "d|X"`])), ''].join('\n'))
+  const REFUSED = {
+    'nothing': [new Uint8Array(), 'format'],
+    'a picture': [Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10), 'format'],
+    'some JSON': [new TextEncoder().encode('{"name": "x"}'), 'format'],
+    'a .gltf with its numbers beside it': [text((json) => ((json.buffers[0].uri = 'wave.bin'), json)), 'parts'],
+    'a .gltf that names an address': [text((json) => ((json.buffers[0].uri = 'https://example.com/wave.bin'), json)), 'parts'],
+    'addresses that no list of buffers shows': [text((json) => ({ ...json, buffers: { 0: { byteLength: 64, uri: 'https://example.com/wave.bin' }, length: 1 } })), 'broken'],
+    'a buffer that is not there': [text((json) => ((json.bufferViews[3].buffer = 7), json)), 'broken'],
+    'a .gltf that was cut off': [glbOf(root, [clip], { gltf: true }).slice(0, 5000), 'broken'],
+    'a .glb that was cut off': [file.slice(0, 5000), 'broken'],
+    'an FBX of a kind that nobody reads': [new TextEncoder().encode('Kaydara FBX Binary  \0\x1a\0' + 'x'.repeat(80)), 'broken'],
+    'no clip': [glbOf(root, []), 'clip'],
+    'a clip that moves nobody': [glbOf(root, [still]), 'clip'],
+    'a skeleton caught in a step, .glb': [glbOf(caught.root, [caught.clip]), 'rest'],
+    'a skeleton caught in a step, .fbx': [fbxOf(caught.root, [caught.clip]), 'rest'],
+    'a turn without end, .fbx': [new TextEncoder().encode(new TextDecoder().decode(fbxOf(root, [clip])).replace(/KeyTime: \*(\d+) \{\s*a: [^\n]*(\s*\}\s*KeyValueFloat: \*\d+ \{\s*)a: [^\n]*/g, (_, n, rest) => `KeyTime: *2 {\na: 0,${46186158000 * 1e9}${rest}a: 0,1e15`)), 'long'],
+    'a list that holds more than it says, .fbx': [longest(blender, ({ body }) => body.set(deflateSync(Buffer.alloc(body.length * 900)))), 'broken'],
+    'a list that says more than it holds, .fbx': [longest(blender, ({ count }) => count.setUint32(0, count.getUint32(0, true) + 1, true)), 'broken'],
+    'lists without end, .fbx': [longest(blender, ({ count }) => count.setUint32(0, 2 ** 32 - 1, true)), 'big'],
+    'a list with much behind it, .fbx': [trailing, 'broken'],
+    'one long curve on three thousand joints, .fbx': [shared, 'long'],
+    'the same in a text, .fbx': [sharedText(TICKS.join(), TICKS.join()), 'long'],
+    'a curve of nothing but commas, .fbx': [sharedText(','.repeat(4e6), ','.repeat(4e6)), 'skeleton'],
+    'twenty thousand clips of one layer, .fbx': [sharedText('', '', { stacks: 20_000 }), 'long'],
+    'no person, .glb': [glbOf(legless.root, [legless.clip]), 'skeleton'],
+    'no person, .fbx': [fbxOf(legless.root, [legless.clip]), 'skeleton'],
+  }
+  // Nothing is asked of any address.
+  const asked = [], { fetch } = globalThis
+  globalThis.fetch = (url, ...more) => (asked.push(String(url.url ?? url)), fetch(url, ...more))
+  for (const [what, [bytes, code]] of Object.entries(REFUSED)) {
+    const began = performance.now(), is = await gate.openFile(bytes)
+    assert.ok(performance.now() - began < 10_000, `${what}: it took ${performance.now() - began} ms to say no`)
+    assert.deepEqual([is.refused, is.missing?.length > 0], [code, code === 'skeleton'], what)
+  }
+  assert.deepEqual(asked.filter((url) => !/^(data|blob):/.test(url)), [], 'a file may have the page ask an address')
+  // Nothing in a file stops the page.
+  const { warn, error } = console
+  console.warn = console.error = () => {}
+  const kinds = [file, glbOf(root, [clip], { gltf: true }), fbxOf(root, [clip]), blender], codes = new Set()
+  for (let i = 0; i < 320; i++) {
+    const odd = kinds[i % 4].slice()
+    for (let n = 1 + random(5); n; n--) odd[random(i % 8 < 4 ? 6000 : odd.length)] = random(256)
+    const began = performance.now()
+    try {
+      const is = await gate.openFile(odd)
+      if (!is.refused) for (const n of is.clips.keys()) is.read(n)
+      codes.add(is.refused ?? 'read')
+    } catch (e) { check(false, `odd file ${i} of another program stops the reader: ${e.message}`) }
+    check(performance.now() - began < 3000, `odd file ${i} of another program takes ${Math.round(performance.now() - began)} ms`)
+  }
+  Object.assign(console, { warn, error })
+  show('odd files of other programs:', [...codes].join(', '))
+}
+
 for (const text of bad) console.error('  ' + text)
 if (bad.length) { say(`${bad.length} faults`); process.exit(1) }
-say(`${Object.keys(SHAPES).length} kinds of files, ${BASE.length} motions from body to body, ${Object.keys(BROKEN).length + ODDS} broken files`)
+say(`${Object.keys(SHAPES).length} kinds of files, ${BASE.length} motions from body to body, ${Object.keys(BROKEN).length + ODDS} broken files, ${files} whole files of other programs`)
 say('ok')

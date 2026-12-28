@@ -131,7 +131,8 @@ Every dialog of the kit has `data-dialog` on its content (`dialog({ name })`, `a
 | `note`, `note-discard` | The note being written, and the question before it is thrown away. |
 | `shader-preset`, `skill-preset` | The name asked for by **Lưu preset** in the Shader tab and in the Kỹ năng tab. |
 | `ask` | **Ask an agent** (AX9, `apps/studio/mount/ask.ts`). |
-| `motions` | **Add a motion** (`apps/studio/motions/chooser.ts`). |
+| `motions` | **Add a motion**, and the clips of a file that was opened (`apps/studio/motions/chooser.ts`). |
+| `motion-credit` | **Where does … come from?**, asked when a motion from a file is kept (`apps/studio/motions/asking.ts`). |
 | `takers` | **Give to another character** (`apps/studio/motions/takers.ts`). |
 | `request`, `request-discard` | **Nhờ agent** in Xưởng nhân vật, and the question before an edited request is thrown away. |
 | `project`, `project-conflicts` | **Tài nguyên**, and the question which window's change to keep. |
@@ -162,12 +163,13 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `tree`, `tree-find`, `tree-item`, `tree-none`, `item-picture`, `open-notes` | The item tree (`apps/studio/tree.ts`): the tree, its search box, a row (`[data-item]`, `aria-selected`), the line when nothing matches, a row's picture and its number of open notes. |
 | `picture` | The picture for the keyboard and a screen reader (`apps/studio/ui/shell.ts`): an empty canvas over the viewport cell that takes the focus (F6), its item and its keys as its description; the commands `camera.left`, `right`, `up`, `down`, `closer` and `away` (`apps/studio/mount/staging.ts`) turn and zoom while it shows. Hidden wherever the camera's bar is. |
 | `rig-missing` | Rig: why its buttons are off (no skeleton, or a file that did not come), before them and in place of its numbers. |
-| `model-drop` | Over the picture while a file is dragged over the Studio: what can be dropped, or (`data-takes="false"`) that this workspace takes no file (`apps/studio/characters/drop.ts`). |
+| `model-drop` | Over the picture while a file is dragged over the Studio: what can be dropped, a model or a motion, or (`data-takes="false"`) that this workspace takes no file (`apps/studio/characters/drop.ts`). |
 | `picker` | The one-row item picker. |
 | `clip-group` | A group's heading in the clip list. |
 | `clip-unfit` | **Not made for this body** under a base motion's name, in its row of the clip list. |
 | `clip-lost` | **This motion is missing** under the name of one whose file did not come; the row is off and `data-cmd="clip.takeOut"` stands under it. |
 | `motions`, `motions-none`, `motions-shelf` | The window **Add a motion** (`apps/studio/motions/chooser.ts`, `[data-dialog="motions"]`): the list, each row `data-motion` the id of the motion; the line when nothing matches; why the project's files are not there. The bar while one is tried is `[data-ui="trying"]`, with `data-motion`; the card in **Soi clip** is `[data-ui="clip-motion"]`. |
+| `motion-files`, `credit-keep` | The hidden box that asks this computer for files with motions (`apps/studio/motions/opening.ts`), pressed by `clip.open`; **Keep** in the window that asks where such a motion comes from (`[data-dialog="motion-credit"]`), whose fields are `[data-credit="author"]`, `source` and `licence`. |
 | `takers`, `takers-none` | The window **Give to another character** (`apps/studio/motions/takers.ts`, `[data-dialog="takers"]`): the list, each row `[data-taker="<id>"]` the item that would take it; the line when nobody can. |
 | `trying-feet` | In the bar while a motion from elsewhere is tried: how far a foot slides here and in the original. `data-far="true"` from 20 mm on. |
 | `arms` | **Arms off the body** in that card, a number with its slider. |

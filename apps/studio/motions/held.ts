@@ -4,8 +4,11 @@ import type { Notes } from "../../../packages/animation/file";
 import type { Row } from "./given";
 
 export interface Held {
-  bytes: Uint8Array<ArrayBuffer>;
+  /** As a VRM animation. It throws words where there is none to make. */
+  bytes(): Uint8Array<ArrayBuffer>;
   rights: Notes["rights"];
+  /** It came in a file of the user's: who made it is asked before it is kept, but for what the file says itself. */
+  own?: Partial<Notes["rights"]>;
   /** Its row since the shelf has it: a Keep that failed after that does not write a second file. */
   kept?: Row;
 }

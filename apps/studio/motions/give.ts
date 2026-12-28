@@ -159,7 +159,7 @@ export function motionPassing(o: {
     if (row) return o.tryOn(to, row, from);
     const bytes = await read(c);
     if (!bytes || cast.item.id !== from.item) return false;
-    return o.tryOn(to, ofFile(hold({ bytes: bytes as Uint8Array<ArrayBuffer>, rights: rightsOf(c) }), nameOf(c)), from);
+    return o.tryOn(to, ofFile(hold({ bytes: () => bytes as Uint8Array<ArrayBuffer>, rights: rightsOf(c) }), nameOf(c)), from);
   }
 
   const give1 = button({ variant: "outline", size: "sm", cmd: "clip.give" }, t("Give to another character…")),

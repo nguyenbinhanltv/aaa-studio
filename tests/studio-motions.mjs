@@ -2,7 +2,7 @@
 // moved in the list, taken out, and chosen as the way to stand; how far the arms hang is corrected by hand. On harbour, a build
 // served by vite preview, a temporary AAA_HOME, headless Chrome with --mute-audio. The bodies are made from
 // packages/avatar/sample-vrm.mjs and the motion files in tests/lib/vrma.mjs; no private model is read.
-//   node tests/studio-motions.mjs <buildDir> [try|keep|order|arms|windows|version|lost|full|give|file]
+//   node tests/studio-motions.mjs <buildDir> [try|keep|order|arms|windows|version|lost|full|give|file|open]
 //   try      the window lists the project's files before the base motions and finds them by name; a press plays one there and
 //            writes nothing: no store, no unsaved work, the clip before in a link. Previous and Next go through the files, Back
 //            and Esc give the clip and its frame back, and so do another workspace and another item. A model that is no
@@ -23,21 +23,28 @@
 //            same file; a clip that is its character's alone and a model without a skeleton are refused in words
 //   file     a clip saved as a file says what it was made from and how the boathook is held, and opens again as the same motion;
 //            one of the library names its maker, and a file that says "only here" stays that whatever is asked
+//   open     a motion from this computer: a .vrma, a .glb, a .gltf and an .fbx that hold the library's wave as other programs would
+//            write it move the hand as our own file of it does; a file with two clips shows both; Back leaves nothing; Keep asks who
+//            made it, with what the file says filled in, and makes one file of the shelf that names the file it came from; a
+//            .vrma is kept as it came; an .fbx can be dropped on the stage; what is no motion of a person, or stands beside a
+//            character that takes none, is refused in one sentence and changes nothing
 import './lib/harbour.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { build } from 'esbuild'
 import { agent } from './lib/avatar-agent.mjs'
 import { clipGlb } from './lib/clip-glb.mjs'
 import { demoURL } from './lib/demo-url.mjs'
+import { fbxOf, glbOf } from './lib/motion-files.mjs'
 import { buildDir, launch } from './lib/studio-page.mjs'
 import { temporary } from './lib/tmp.mjs'
 import { bodyVRM, longer } from './lib/vrm-bodies.mjs'
 import { vrma } from './lib/vrma.mjs'
 
-const PARTS = ['try', 'keep', 'order', 'arms', 'windows', 'version', 'lost', 'full', 'give', 'file']
+const PARTS = ['try', 'keep', 'order', 'arms', 'windows', 'version', 'lost', 'full', 'give', 'file', 'open']
 const outDir = buildDir(`node tests/studio-motions.mjs <buildDir> [${PARTS.join('|')}]`, true)
 const part = process.argv[3], does = (name) => !part || part === name
 if (part && !PARTS.includes(part)) throw Error('unknown part ' + part)
@@ -611,6 +618,147 @@ try {
     same(await mine.getAttribute('aria-disabled') ?? String(await mine.isDisabled()), 'true', 'everybody has it')
     await q.close()
     say(`file: the boathook in the hand, what it was made from, the same turns within ${most.toFixed(4)} rad, the library's own`)
+  }
+
+  if (does('open')) {
+    const out = await build({ entryPoints: ['packages/animation/gate/given.ts'], bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error' })
+    const gate = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64'))
+    const figure = gate.dressed(gate.BODIES.figure())
+    const foreign = (id, name, shape) => {
+      const { root, clip } = gate.foreign(gate.motionOf(gate.BASE.find((e) => e.id === id).is, figure), figure, shape)
+      clip.name = name
+      return { root, clip }
+    }
+    const mixamo = { names: 'mixamo', units: 100, axes: [90, 0, 0] }, wave = (shape) => foreign('wave-1', 'mixamo.com', shape)
+    const of = ({ root, clip }, make, o) => make(root, [clip], o)
+    // Two clips of one skeleton, and what a shop writes of its maker.
+    const pair = wave(mixamo), jump = foreign('jump-1', 'Jump', mixamo)
+    pair.clip.name = 'Wave'
+    for (const track of jump.clip.tracks) track.name = pair.root.getObjectByName(jump.root.getObjectByProperty('uuid', track.name.split('.')[0]).name).uuid + '.' + track.name.split('.')[1]
+    const bent = clipGlb(), apart = JSON.parse(new TextDecoder().decode(of(wave(mixamo), glbOf, { gltf: true })))
+    apart.buffers[0].uri = 'wave.bin'
+    // The same wave as one of ours: what the others are held against.
+    const own = gate.motionOf(gate.BASE.find((e) => e.id === 'wave-1').is, figure)
+    const FILES = {
+      'Vẫy.vrma': gate.fileOf(gate.recordingOf(own, figure), { rights: { scope: 'redistributable', author: 'AAA Studio', source: 'packages/animation', licence: 'CC0-1.0' } }),
+      'Vẫy.fbx': of(wave(mixamo), fbxOf, { late: 1 / 30 }),
+      'Vẫy.glb': of(wave({ names: 'blender', back: 2, lies: 'rest', axes: [0, 0, 90] }), glbOf),
+      'Vẫy.gltf': of(wave({ names: 'unreal', units: 100, back: 5, axes: [0, 90, 90], arms: 45 }), glbOf, { gltf: true }),
+      'Hai.glb': glbOf(pair.root, [pair.clip, jump.clip], { asset: { extras: { author: 'Ai đó', license: 'CC-BY-4.0', source: 'https://example.com/m' } } }),
+      'Giơ tay.vrma': vrma(),
+      'Hộp.glb': bent,
+      'Thiếu.gltf': new TextEncoder().encode(JSON.stringify(apart)),
+      'ảnh.fbx': new TextEncoder().encode('not a model'),
+    }
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'studio-open-')), at = (name) => path.join(dir, name)
+    for (const [name, bytes] of Object.entries(FILES)) writeFileSync(at(name), bytes)
+    const shelf = () => ask('GET', '/motions'), had = (await shelf()).length
+    const p = await open()
+    const taken = async (name) => {
+      await p.setInputFiles('[data-hook="motion-files"]', at(name))
+      await p.waitForFunction((was) => /^new:/.test(window.__studio.tl.clip) && window.__studio.tl.clip !== was && window.__studio.now().name === window.__studio.tl.clip, opened, { timeout: 40000 })
+      opened = await p.evaluate(() => window.__studio.tl.clip)
+      await shows(p, opened)
+      return opened
+    }
+    const said = (words) => p.locator('[data-ui="toasts"]').getByText(words).waitFor({ timeout: 20000 })
+    let opened = null
+    /** The hand at moments of the clip. */
+    const hand = async () => {
+      const out = []
+      for (const t of [0.1, 0.7, 1.1]) {
+        await p.evaluate((t) => (window.__studio.tl.stop(true), window.__studio.tl.seek(t)), t)
+        await frames(p, 4)
+        out.push(await bone(p, 'rightHand'))
+      }
+      return out
+    }
+    const far = (a, b) => Math.max(...a.map((x, i) => Math.hypot(...x.map((v, c) => v - b[i][c]))))
+
+    await run(p, 'clip.play', 'wave-1')
+    await plays(p, 'wave-1')
+    const beside = []
+    let ours
+    // The window has the way to a file, and the browser asks for one.
+    await run(p, 'clip.add')
+    const [chooser] = await Promise.all([p.waitForEvent('filechooser'), p.click('[data-dialog="motions"] [data-cmd="clip.open"]')])
+    same(chooser.isMultiple(), true)
+    for (const name of ['Vẫy.vrma', 'Vẫy.fbx', 'Vẫy.glb', 'Vẫy.gltf']) {
+      const id = await taken(name)
+      same([await p.locator('[data-dialog="motions"]').count(), (await p.locator('[data-ui="trying"]').innerText()).split('\n')[0]], [0, 'Đang thử: Vẫy'], name)
+      const is = await hand()
+      ours ??= is
+      assert.ok(far([is[0]], [is[1]]) > 0.2, name + ' waves')
+      beside.push(100 * far(is, ours))
+      assert.ok(beside.at(-1) < 1, `${name}: the hand ${beside.at(-1).toFixed(2)} cm beside our own file's`)
+      await p.click('[data-cmd="clip.back"]')
+      await plays(p, 'wave-1')
+      await shows(p, null)
+      assert.ok(!(await listed(p)).includes(id))
+    }
+    await p.waitForTimeout(1300)
+    same([await kept(p), (await shelf()).length, await unsaved(p)], [{}, had, false], 'nothing is written before Keep')
+
+    // Two clips: a list. What the file says of its maker stands in the window, and Keep makes one file.
+    await p.setInputFiles('[data-hook="motion-files"]', at('Hai.glb'))
+    const list = p.locator('[data-dialog="motions"]')
+    await list.waitFor({ timeout: 40000 })
+    assert.match(await list.innerText(), /Động tác trong Hai\.glb[\s\S]*Wave\s*2\.15\s*s\s*Jump\s*1\.85\s*s/)
+    await list.locator('[data-motion]', { hasText: 'Jump' }).click()
+    await p.waitForFunction(() => /^new:/.test(window.__studio.tl.clip) && window.__studio.now().name === window.__studio.tl.clip, null, { timeout: 40000 })
+    await shows(p, await p.evaluate(() => window.__studio.tl.clip))
+    await p.click('[data-cmd="clip.tryPrev"]')
+    await p.locator('[data-ui="trying"]').getByText('Đang thử: Wave').waitFor()
+    const asks = p.locator('[data-dialog="motion-credit"]'), fields = () => asks.locator('[data-credit]').evaluateAll((all) => all.map((x) => [x.value, x.disabled]))
+    await p.click('[data-cmd="clip.keep"]')
+    await asks.waitFor()
+    same(await fields(), [['Ai đó', false], ['https://example.com/m', false], ['CC-BY-4.0', false]])
+    await asks.locator('[data-credit="author"]').fill('Người khác')
+    await p.keyboard.press('Enter')
+    await p.waitForFunction(() => /^m_/.test(window.__studio.tl.clip) && window.__studio.now().name === window.__studio.tl.clip, null, { timeout: 20000 })
+    const made = (await shelf()).at(-1)
+    same([(await shelf()).length, made.name, made.rights, await files(p)], [had + 1, 'Wave', { scope: 'private', author: 'Người khác', source: 'https://example.com/m', licence: 'CC-BY-4.0' }, [made.id]])
+    const file = gate.openMotion(new Uint8Array(await (await fetch(origin + made.url)).arrayBuffer()))
+    same(file.notes.of, { clip: 'Wave', sha256: createHash('sha256').update(FILES['Hai.glb']).digest('hex') }, 'the file it came from')
+    // The other clip is still there to be tried.
+    await run(p, 'clip.add')
+    same(await list.locator('[data-motion^="new:"]').allInnerTexts().then((all) => all.map((x) => x.split('\n')[0])), ['Jump'])
+    await p.keyboard.press('Escape')
+
+    // A .vrma is kept as it came. Not to know is an answer.
+    await taken('Giơ tay.vrma')
+    await p.click('[data-cmd="clip.keep"]')
+    await asks.locator('[data-hook="credit-keep"]').click()
+    await p.waitForFunction((had) => /^m_/.test(window.__studio.tl.clip) && window.__studio.tl.clip !== had, made.id, { timeout: 20000 })
+    const plain = (await shelf()).at(-1)
+    same([plain.name, plain.rights, plain.sha256], ['Giơ tay', { scope: 'private', author: '', source: '', licence: '' }, createHash('sha256').update(FILES['Giơ tay.vrma']).digest('hex')])
+
+    // Dropped on the picture.
+    const cdp = await p.context().newCDPSession(p), [x, y] = await p.evaluate(() => { const r = window.__studio.ui.viewport(); return [r.x + 60, r.y + 90] })
+    const drop = async (name) => {
+      for (const type of ['dragEnter', 'dragOver', 'drop']) await cdp.send('Input.dispatchDragEvent', { type, x, y, data: { items: [], files: [at(name)], dragOperationsMask: 1 } })
+    }
+    await drop('Vẫy.fbx')
+    await p.locator('[data-ui="trying"]').getByText('Đang thử: Vẫy').waitFor({ timeout: 40000 })
+    await p.click('[data-cmd="clip.back"]')
+    await shows(p, null)
+
+    // Refused in a sentence, and all is as it was.
+    const was = [await p.evaluate(() => window.__studio.tl.clip), await kept(p), (await shelf()).length]
+    for (const [name, words] of [['Hộp.glb', 'Không mở được Hộp.glb: khung xương không phải của người'], ['Thiếu.gltf', 'Không mở được Thiếu.gltf: một phần của nó nằm ở tệp khác bên cạnh'], ['ảnh.fbx', 'Không mở được ảnh.fbx: không phải tệp .vrma, .fbx, .glb hay .gltf']]) {
+      await p.setInputFiles('[data-hook="motion-files"]', at(name))
+      await said(words)
+      await shows(p, null)
+    }
+    same([await p.evaluate(() => window.__studio.tl.clip), await kept(p), (await shelf()).length], was)
+    await p.evaluate(() => window.__studio.choose('keeper'))
+    await p.waitForFunction(() => window.__studio.state().item === 'keeper')
+    await drop('Vẫy.fbx')
+    await said('Không mở được Vẫy.fbx: chỉ dùng cho nhân vật của Xưởng nhân vật')
+    same(await p.evaluate(() => window.__studio.state().item), 'keeper')
+    await p.close()
+    rmSync(dir, { recursive: true, force: true })
+    say(`open: the hand at most ${Math.max(...beside).toFixed(2)} cm beside our own file's in .fbx, .glb and .gltf; a list, who made it, a .vrma as it came, a drop, and four refusals`)
   }
   same(errors, [])
 } finally {

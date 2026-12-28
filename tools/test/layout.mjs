@@ -55,6 +55,7 @@ const ON_PURPOSE = {
   'tests/fixtures/projects/minimal/content/triangle.glb': { made: 'one triangle, written by hand' },
   'tests/fixtures/avatar-fbx/assembled-part.fbx': { made: "a small part out of the workshop's own export (tests/avatar-fbx.mjs)" },
   'tests/fixtures/avatar-fbx/rigged-cube.fbx': { made: 'a cube with bones out of Blender (tests/avatar-sources.mjs)' },
+  'tests/fixtures/motion-files/walk.fbx': { made: "a figure of boxes with the library's walk, out of Blender (walk.py beside it; tests/motion-transfer.mjs)" },
 }
 const holds = (dir) =>
   execFileSync('git', ['ls-files', '-z', '--format=%(objectsize) %(path)'], { cwd: dir, encoding: 'utf8', maxBuffer: 2 ** 26 })
