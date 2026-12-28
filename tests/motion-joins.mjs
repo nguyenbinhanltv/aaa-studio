@@ -1,6 +1,6 @@
 // Motions that follow one another (docs/planning/motion-library.md, "Two kinds of motion"), in Node: no browser, no build, no
 // model file. The package is bundled in memory by esbuild.
-//   node tests/motion-joins.mjs            the check, about 6 s
+//   node tests/motion-joins.mjs            the check, about 20 s
 //   node tests/motion-joins.mjs --table    shows every number
 // Proves, on the five bodies of the gate and on the grey figure: every motion of the shelf that does not go round begins in the
 // first frame of the loop before it and ends in the first frame of the one after it, each joint in its place, each bone turned
