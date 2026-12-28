@@ -5,14 +5,16 @@
 import { t } from "../lang";
 import * as T from "three";
 import { catalog, sceneOk } from "virtual:vfx-vendor";
+import type { Clip } from "../../../packages/project-api/scene";
 import type { EffectCost } from "../perf";
 import type { VendorEntry } from "./adapters/vendor";
-import { follower, followOf } from "./follow";
-import { bestAnchor, placeEffect, type Anchor, type PlaceHost, type Placed } from "./place";
+import { follower, followOf, type Spans } from "./follow";
+import { bestAnchor, placeEffect, START, type Anchor, type PlaceHost, type Placed } from "./place";
 import { onPlacements, placements, type Placement } from "./placed";
 import { startOf } from "../project/laid";
+import { beginsOn, comesWith, rowAt, type Begin } from "../project/starts";
 import type { Actions } from "../toast";
-import type { Bar } from "../ui/bars";
+import { liesOn, type Bar } from "../ui/bars";
 import { shotOf } from "./shots";
 import { goesOn } from "./tags";
 import { tweakOf, type Tweak } from "./tweaks";
@@ -33,6 +35,14 @@ interface Live {
   /** The tweak it was built with, as text. */
   tweak: string;
 }
+/** Where one of them begins on the clip that plays. */
+interface On {
+  begins: readonly Begin[];
+  /** The same in seconds. */
+  starts: readonly number[];
+  /** The seconds that are its own, where it comes with parts of the clip. */
+  spans: Spans | null;
+}
 export interface SceneHost {
   stage: PlaceHost;
   /** The item on the stage. */
@@ -41,6 +51,8 @@ export interface SceneHost {
   on(): boolean;
   /** Frames a second of the clip that plays. */
   fps(): number;
+  /** What a clip of the item is called. */
+  clipSays(name: string): string;
   /** The cost of an object in the Studio's scene. */
   cost(root: T.Object3D): EffectCost | null;
   toast(text: string, o?: { error?: boolean; action?: Actions }): void;
@@ -60,7 +72,23 @@ export function sceneEffects(o: SceneHost) {
     /** Those that belong on the stage now. */
     wanted: string[] = [],
     building = "";
-  const plays = (p: Placement) => p.item === item && (!p.clip || p.clip === clip);
+  /** The clip that plays, where it is one of the item's own. */
+  let bar: Clip | null = null,
+    rate = 0;
+  const places = new Map<Placement, On>();
+  function onClip(p: Placement): On {
+    const fps = o.fps();
+    if (fps !== rate) (rate = fps), places.clear();
+    let is = places.get(p);
+    if (!is) {
+      const plays = bar ?? { name: clip, dur: Infinity },
+        begins = p.item === item ? beginsOn(plays, p.clip, startOf(p, fps), fps) : [];
+      is = { begins, starts: begins.map((b) => b.frame / fps), spans: comesWith(plays, p.clip) ? begins.map((b) => [b.frame / fps, b.to / fps] as const) : null };
+      places.set(p, is);
+    }
+    return is;
+  }
+  const plays = (p: Placement) => onClip(p).begins.length > 0;
   let rows: Bar[] | null = null;
   const tell = () => {
     rows = null;
@@ -82,11 +110,16 @@ export function sceneEffects(o: SceneHost) {
     const anchor = anchorOf(at, entry);
     const make = await loadEffect(entry);
     if (placements().get(id)?.effect !== at.effect) return;
-    const l: Live = { at, anchor, p: null!, used: turn, tweak: settings(entry)[1] };
+    const l: Live = { at, anchor, p: null!, used: turn, tweak: settings(entry)[1] },
+      follow = follower(entry, stage, anchor, () => onClip(l.at).spans);
     l.p = placeEffect(entry, make, stage, anchor, {
-      follow: follower(entry, stage, anchor),
+      follow,
       changed: tell,
-      starts: () => (on && plays(l.at) ? startOf(l.at, o.fps()) / o.fps() : null),
+      starts() {
+        const { starts, spans } = onClip(l.at);
+        // What follows the move says itself where in the clip it shows.
+        return !on || !starts.length ? [] : spans && follow && anchor.kind === "clip" ? START : starts;
+      },
     });
     live.set(id, l);
     await l.p.warm();
@@ -122,6 +155,7 @@ export function sceneEffects(o: SceneHost) {
   function follow() {
     changed = true;
     failed.clear();
+    places.clear();
     const all = placements();
     for (const [id, l] of live) {
       const p = all.get(id);
@@ -164,9 +198,13 @@ export function sceneEffects(o: SceneHost) {
       const here = o.item(),
         // A clip that has run out is the last one still: what it began goes on.
         name = stage.now?.()?.name || (here === item ? clip : ""),
-        shows = o.on();
-      if (changed || here !== item || name !== clip || shows !== on) {
-        const other = here !== item || name !== clip;
+        shows = o.on(),
+        other = here !== item || name !== clip,
+        its = stage.clip?.() ?? (other ? null : bar);
+      // The row of the clip says something new.
+      if (its !== bar) (bar = its), places.clear(), (rows = null), (changed = true);
+      if (changed || other || shows !== on) {
+        if (other) places.clear();
         [item, clip, on, changed] = [here, name, shows, false];
         turn++;
         wanted = on ? [...placements()].flatMap(([id, p]) => (plays(p) && known(p.effect) ? [id] : [])) : [];
@@ -183,6 +221,8 @@ export function sceneEffects(o: SceneHost) {
     },
     /** The item and the clip as the effects know them now. */
     now: () => ({ item, clip }),
+    /** What the clip is called that it lies on, where it comes with a part of the one that plays; else empty. */
+    comesOn: (p: Placement) => (plays(p) && onClip(p).spans ? o.clipSays(p.clip!) : ""),
     get: (id: string) => live.get(id),
     /** Those on the clip that plays, as rows of the timeline: a new list when one of them is another. */
     rows(): readonly Bar[] {
@@ -190,17 +230,14 @@ export function sceneEffects(o: SceneHost) {
         const e = entries.get(p.effect);
         if (!e || !plays(p) || !clip) return [];
         const l = live.get(id),
-          fps = o.fps(),
-          moves = (l?.anchor.kind ?? p.anchor) === "clip";
-        return [
-          {
-            id,
-            label: labelOf(p.effect),
-            frame: p.clip ? startOf(p, fps) : 0,
-            frames: moves || goesOn(e) ? Infinity : Math.max(1, Math.round((l?.p?.duration ?? e.seconds) * fps)),
-            fixed: moves ? t("it follows the move") : p.clip ? "" : t("it plays on every clip"),
-          },
-        ];
+          moves = (l?.anchor.kind ?? p.anchor) === "clip",
+          label = labelOf(p.effect),
+          long = goesOn(e) ? Infinity : Math.max(1, Math.round((l?.p?.duration ?? e.seconds) * o.fps())),
+          { begins, spans } = onClip(p);
+        if (!spans) return [{ id, label, frame: begins[0].frame, frames: moves ? Infinity : long, fixed: moves ? t("it follows the move") : p.clip ? "" : t("it plays on every clip") }];
+        const fixed = liesOn(o.clipSays(p.clip!));
+        // It goes on past its part, until it begins again.
+        return begins.map((b, i) => ({ id: rowAt(id, b), label, frame: b.frame, frames: moves ? b.to - b.frame : Math.min(long, (begins[i + 1]?.frame ?? Infinity) - b.frame), fixed, comes: true }));
       }));
     },
     failed: (id: string) => failed.get(id),
