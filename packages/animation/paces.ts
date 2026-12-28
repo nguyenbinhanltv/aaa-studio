@@ -292,8 +292,8 @@ function stopping(g: Gait, stood: Pose, body: Body, n: number, stands: Record<Si
     [lands] = stands.right[1],
     over = weight(stands, n),
     // The body goes on for a moment after the feet have stopped it, and comes back; and so do the arms, each on its own way.
-    [leans, dips] = [bump([0, 0], [9, -2.5], [24, 5], [42, -1], [n, 0]), bump([0, 0], [11, -0.014], [lands, -0.009], [lands + 14, 0], [n, 0])],
-    [runsOn, swingsOn] = [bump([12, 0], [lands, 0.018], [n - 4, 0]), bump([6, 0], [25, 0.085], [n - 8, 0])],
+    [leans, dips] = [bump([0, 0], [9, -4], [24, 7], [42, -1.5], [n, 0]), bump([0, 0], [11, -0.014], [lands, -0.009], [lands + 14, 0], [n, 0])],
+    [runsOn, swingsOn] = [bump([12, 0], [lands, 0.018], [n - 4, 0]), bump([6, 0], [25, 0.13], [40, -0.02], [n - 4, 0])],
     swung = (is: Arm, by: number): Arm => ({ ...is, at: plus(is.at, [0, 0, by]) });
   return {
     feet: {
