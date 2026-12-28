@@ -17,8 +17,8 @@ const CROUCHED: Gait = {
 /** The toes come down first and feel for the floor. */
 const SNEAKS: Gait = {
   frames: 116, speed: 0.42, stance: 0.68, front: 0.21, wide: 0.075, strike: 26, off: 48, lift: 0.13, surge: 0.036,
-  bob: 0.024, low: -0.075, mid: 0.06, sway: 0.034, yaw: 6, list: 3, lean: 9, chest: 14, twist: 7, swing: 0.3, bent: 1.5, loose: 5,
-  hands: { roll: 58, bend: [-24, 0] },
+  bob: 0.024, low: -0.075, mid: 0.06, sway: 0.034, yaw: 7, list: 3.5, lean: 9, chest: 15, twist: 11, swing: 0.9, bent: 1.15, loose: 14,
+  hands: { roll: 26, bend: [-9, 0] },
 };
 const GRACEFUL: Gait = {
   frames: 74, speed: 1, stance: 0.63, front: 0.29, wide: 0.04, strike: -12, off: 64, lift: 0.028, nod: -3,
