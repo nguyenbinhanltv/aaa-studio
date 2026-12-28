@@ -3,7 +3,7 @@
 // the tests are all this one. It has no time of its own and knows no stage: whoever plays says how much time has gone. What happens
 // inside a step happens at its own time and not at the end of the step, so the same presses give the same fight at any frame rate.
 import * as T from "three";
-import { armsOver, counted, goingOver, HERE, momentOf, placed, placedFrame, postureAt, roundsTo, standing, staying, type Place, type Posture, type Rounds, type Stays } from "./blend";
+import { armsOver, counted, goingOver, HERE, momentOf, placed, placedFrame, postureAt, roundsTo, standing, staying, turnedBy, type Place, type Posture, type Rounds, type Stays } from "./blend";
 import { carry, type Body, type Frame } from "./body";
 import type { Motion } from "./clip";
 import { ease, runs } from "./curve";
@@ -128,10 +128,9 @@ const ahead = (yaw: number) => ({ x: Math.sin(yaw), z: Math.cos(yaw) });
 /** Where somebody is after so many seconds. */
 function along({ speed, parts }: Path, seconds: number): Place {
   const { x, z, yaw, from, turns, round } = parts.filter((part) => part.from <= seconds).pop() ?? parts[0],
-    [by, goes] = [turns * (seconds - from), speed * (seconds - from)],
-    // The way that a foot is left behind on, and that turned round the foot.
-    [far, wide] = [x + goes * Math.sin(yaw) - round.x, z + goes * Math.cos(yaw) - round.z];
-  return { x: round.x + far * Math.cos(by) + wide * Math.sin(by), z: round.z + wide * Math.cos(by) - far * Math.sin(by), yaw: yaw + by };
+    [by, goes] = [turns * (seconds - from), speed * (seconds - from)];
+  // The way that a foot is left behind on, and that turned round the foot.
+  return { ...turnedBy({ x: x + goes * Math.sin(yaw), z: z + goes * Math.cos(yaw) }, by, round), yaw: yaw + by };
 }
 /** Which way a motion goes by itself, up to its blow or to where it is furthest from its beginning. Null: it stays about where it is. */
 function travels({ k }: Body, { frames, loop, hits }: Motion): { x: number; z: number } | null {
@@ -147,13 +146,9 @@ function travels({ k }: Body, { frames, loop, hits }: Motion): { x: number; z: n
 /** The same motion on a way that is turned: whoever jumps back can jump to any side and look where he looked. Each foot leaves the
  *  floor and comes down again, and what stands stays. */
 function turnedAside(now: Posture, first: Posture, by: number): Posture {
-  const [cos, sin] = [Math.cos(by), Math.sin(by)],
-    goes = (a: { x: number; z: number }, b: { x: number; z: number }) => ({ x: a.x + (b.x - a.x) * cos + (b.z - a.z) * sin, z: a.z + (b.z - a.z) * cos - (b.x - a.x) * sin }),
-    hips = goes(first.hips, now.hips);
-  return {
-    ...now, hips: new T.Vector3(hips.x, now.hips.y, hips.z),
-    feet: { left: { ...now.feet.left, ...goes(first.feet.left, now.feet.left) }, right: { ...now.feet.right, ...goes(first.feet.right, now.feet.right) } },
-  };
+  const hips = turnedBy(now.hips, by, first.hips),
+    foot = (side: Side) => ({ ...now.feet[side], ...turnedBy(now.feet[side], by, first.feet[side]) });
+  return { ...now, hips: new T.Vector3(hips.x, now.hips.y, hips.z), feet: { left: foot("left"), right: foot("right") } };
 }
 const weight = ({ since, fade }: Layer, t: number) => (fade ? ease((t - since) / fade) : 1);
 
@@ -459,7 +454,10 @@ export class Player {
 
   // ---- The body
   private frameOf({ from, since }: Layer, t = this.t) {
-    return from + (t - since) * FPS;
+    const at = from + (t - since) * FPS,
+      whole = Math.round(at);
+    // Not 11.9999999: a swing would begin a frame late.
+    return Math.abs(at - whole) < 1e-6 ? whole : at;
   }
   private at(layer: Layer, t: number): Posture {
     const { motion, path, aside, rounds, from } = layer,
@@ -479,10 +477,9 @@ export class Player {
   /** The body as it stands now, in the axes of the floor. */
   frame(): Frame {
     const [only, more] = this.layers,
-      at = this.frameOf(only),
-      frame = Math.round(at);
+      frame = this.frameOf(only);
     // Alone and on a whole frame it is the frame of the motion itself.
-    if (!more && !only.aside && Math.abs(at - frame) < 1e-5) return placedFrame(only.motion.frames[momentOf(only.motion, frame)], along(only.path, this.t - only.path.since));
+    if (!more && !only.aside && Number.isInteger(frame)) return placedFrame(only.motion.frames[momentOf(only.motion, frame)], along(only.path, this.t - only.path.since));
     return standing(this.body, this.posture());
   }
   get now(): Now {

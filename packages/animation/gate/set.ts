@@ -4,6 +4,7 @@ import * as T from "three";
 import { postureAt } from "../blend";
 import { carry, type Body, type Frame } from "../body";
 import { clipOf, motionOf, type Motion } from "../clip";
+import { runs } from "../curve";
 import { SIDES, type Side } from "../human";
 import { knownOf } from "../moveset";
 import { BASE } from "../shelf/base";
@@ -36,15 +37,8 @@ export function library(body: Body) {
 const none = () => ({ left: [], right: [] });
 /** Frames as a motion, with which foot is said to stand in which. */
 export function madeOf(frames: Frame[], stood: readonly Record<Side, boolean>[]): Motion {
-  const stands: Record<Side, [number, number][]> = none();
-  for (const side of SIDES)
-    stood.forEach((is, i) => {
-      const last = stands[side][stands[side].length - 1];
-      if (!is[side]) return;
-      if (last && last[1] === i - 1) last[1] = i;
-      else stands[side].push([i, i]);
-    });
-  return { frames, loop: false, speed: 0, stands, free: none(), rests: none(), sits: [], down: [], leans: [], sword: "right" };
+  const stands = (side: Side) => runs(stood, (on) => on[side]);
+  return { frames, loop: false, speed: 0, stands: { left: stands("left"), right: stands("right") }, free: none(), rests: none(), sits: [], down: [], leans: [], sword: "right" };
 }
 export function verdicts(body: Body, motion: Motion, kind: About["kind"]) {
   const played = play(clipOf("tried", motion, body), body, motion),

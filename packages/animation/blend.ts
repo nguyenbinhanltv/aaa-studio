@@ -17,10 +17,12 @@ const { DEG2RAD: RAD, smoothstep } = T.MathUtils,
   UP = new T.Vector3(0, 1, 0),
   TURN = Math.PI * 2;
 
-/** A place on the floor, metres, and the way somebody looks there: radians from +z, + to his left. */
-export interface Place {
+interface Spot {
   x: number;
   z: number;
+}
+/** A place on the floor, metres, and the way somebody looks there: radians from +z, + to his left. */
+export interface Place extends Spot {
   yaw: number;
 }
 export const HERE: Place = { x: 0, z: 0, yaw: 0 };
@@ -54,6 +56,11 @@ const TRUNK = ["spine", "chest", "upperChest", "neck", "head"] as const;
 const LEGS = SIDES.flatMap((side) => [`${side}UpperLeg`, `${side}LowerLeg`] as const);
 const HANDS = Object.fromEntries(SIDES.map((side) => [side, HUMANS.filter((bone) => new RegExp(`^${side}(Thumb|Index|Middle|Ring|Little)`).test(bone))])) as Record<Side, Human[]>;
 const both = <Of>(of: (side: Side) => Of): Record<Side, Of> => ({ left: of("left"), right: of("right") });
+/** A spot on the floor, turned to the left round another one. */
+export const turnedBy = ({ x, z }: Spot, by: number, round: Spot = { x: 0, z: 0 }): Spot => ({
+  x: round.x + (x - round.x) * Math.cos(by) + (z - round.z) * Math.sin(by),
+  z: round.z + (z - round.z) * Math.cos(by) - (x - round.x) * Math.sin(by),
+});
 const about = (yaw: number) => new T.Quaternion().setFromAxisAngle(UP, yaw);
 
 // ---- Reading a body ----------------------------------------------------------------------------------------------------------
@@ -235,11 +242,9 @@ export const counted = (p: Posture, by: Rounds): Posture => ({
   arms: both((side) => ({ ...p.arms[side], elbow: p.arms[side].elbow + by.elbows[side] })),
 });
 
-/** A way on the floor, turned to the left. */
-export const turnedBy = ({ x, z }: { x: number; z: number }, by: number) => ({ x: x * Math.cos(by) + z * Math.sin(by), z: z * Math.cos(by) - x * Math.sin(by) });
 /** The same body at another place on the floor, looking another way. */
 export function placed(p: Posture, { x, z, yaw }: Place): Posture {
-  const at = (is: { x: number; z: number }) => {
+  const at = (is: Spot) => {
     const way = turnedBy(is, yaw);
     return { x: x + way.x, z: z + way.z };
   };

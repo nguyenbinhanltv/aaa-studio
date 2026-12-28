@@ -7,7 +7,8 @@
 // second and with uneven ones, at the same moments and with the same body; the chain read by seeking is the chain that plays, and a
 // frame of a cut is found in it once; out of any moment of a move, a walk or a run into the next one a foot that stands stays within
 // a millimetre, no arm is in the body, no shin in the other and no forearm wrung; the arms with the sword over walk and run pass the
-// rules of the gate; the sword hangs in the hand of every body where the package says it does.
+// rules of the gate; the sword hangs in the hand of every body where the package says it does. And in fights made up by chance: no
+// joint jumps when something changes, nobody drags a foot or turns it against his hips, every fight ends in the stance.
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 
@@ -29,6 +30,8 @@ const broken = {
   'a stance that is not there': [(s) => (s.stance = 'sword-stance-9'), 'motion', 'stance'],
   'a stance that ends': [(s) => (s.stance = 'sword-slash-1'), 'loop', 'stance'],
   'legs that do not go on': [(s) => (s.walk.legs = 'sword-slash-1'), 'loop', 'walk.legs'],
+  'legs that go nowhere': [(s) => (s.walk.legs = 'sword-ready-1'), 'legs', 'walk.legs'],
+  'legs that go backwards': [(s) => (s.run.legs = 'back-1'), 'legs', 'run.legs'],
   'a third arm': [(s) => (s.run.free = 'middle'), 'form', 'run.free'],
   'a motion that is not there': [(s) => (s.moves.slash.motion = 'nothing'), 'motion', 'moves.slash.motion'],
   'a move that is not there': [(s) => (s.moves.slash.next.attack = 'nothing'), 'move', 'moves.slash.next.attack'],
@@ -47,6 +50,14 @@ for (const [what, [breaks, code, at]] of Object.entries(broken)) {
     given = breaks(data)
   const said = movesetOf(what === 'no object' ? given : data, known)
   check(said.refused === code && said.at === at, `${what}: ${JSON.stringify(said).slice(0, 90)}, not ${code} at ${at}`)
+}
+
+{
+  // 4.1 seconds are 246 frames, and 245.99999999999997 for a computer
+  const late = JSON.parse(JSON.stringify(SWORD_SET))
+  Object.assign(late.moves.heavy, { takes: 4, leaves: 4.1 })
+  const said = movesetOf(late, (id) => (id === late.moves.heavy.motion ? { ...known(id), frames: 300, hits: [246] } : known(id)))
+  check(!said.refused, `a move that is left on its blow is refused: ${JSON.stringify(said).slice(0, 90)}`)
 }
 
 // ---- presses, on the grey figure
@@ -82,11 +93,42 @@ check(plays([[from, 'press', 'attack'], [from + 0.1, 'press', 'hurt']], 3).hits.
   check(after.player.now.move === 'guard' && after.began.join() === 'slash,guard', 'a guard held in a cut comes after it')
 }
 
+{
+  // Whoever holds a key to walk goes on out of the first cut at once. The second one still counts until its time closes.
+  const walks = (at, x = 'attack') => plays([[0, 'go', { x: 0, z: 1 }], [from, 'press', 'attack'], [from + at, 'press', x]], 3).began.join()
+  check(walks(0.5) === 'slash,backhand', `a second press while he walks on gives ${walks(0.5)}`)
+  check(walks(0.6) === 'slash,slash', `a second press too late, while he walks on, gives ${walks(0.6)}`)
+  check(walks(0.5, 'dodge') === 'slash,dodge', `another press while he walks on gives ${walks(0.5, 'dodge')}`)
+}
+{
+  // a set that says more than the sword's: a cut out of the guard alone, and a guard that only a cut leads to
+  const more = JSON.parse(JSON.stringify(SWORD_SET))
+  Object.assign(more.moves, { answer: more.moves.thrust, block: { motion: 'sword-guard-1', next: { attack: 'answer' } } })
+  more.moves.slash.next.guard = 'block'
+  delete more.begins.guard
+  const other = movesetOf(more, known)
+  check(!other.refused, `a set with an answer out of the guard is refused: ${JSON.stringify(other).slice(0, 80)}`)
+  const p = new Player(other, figure, onFigure), began = []
+  for (const [at, does, x] of [[0.1, 'press', 'attack'], [0.3, 'press', 'guard'], [1.5, 'press', 'attack'], [1.6, 'release', 'guard']]) p[does](x, at)
+  for (let i = 1; i <= 240; i++) began.push(...p.stepTo(i / FPS).began.map((b) => b.move))
+  check(began.join() === 'slash,block,answer' && p.now.does === 'stance', `a guard that follows a cut, and a cut that follows the guard: ${began}, then ${p.now.does}`)
+}
+{
+  // what a page may tell by mistake
+  const keys = { x: 0, z: 1 }, p = player()
+  p.go(keys); p.stepTo(0.5); keys.z = 0
+  check(p.step(NaN).hits.length === 0 && p.now.time === 0.5, 'a step of no length at all is taken')
+  p.stepTo(1)
+  check(p.now.does === 'walk', 'the page changes its own keys and he stops')
+  p.go({ x: NaN, z: 0 }); p.stepTo(2)
+  check(p.now.does === 'stance' && Number.isFinite(p.now.at.x), 'a stick that says NaN is taken for a way')
+}
+
 // ---- each blow once, whatever the steps are
 const FIGHT = [[0.1, 'press', 'attack'], [0.4, 'press', 'attack'], [0.8, 'press', 'attack'], [1.4, 'press', 'heavy'], [2.4, 'press', 'skill'], [3.4, 'go', { x: 0, z: 1 }], [3.6, 'press', 'attack'], [4.6, 'go', { x: 1, z: 0, run: true }], [5.5, 'press', 'dodge']]
 let seed = 7
 const odd = () => 0.002 + 0.09 * ((seed = (seed * 16807) % 2147483647) / 2147483647)
-const fights = Object.fromEntries([['60', () => 1 / 60], ['30', () => 1 / 30], ['120', () => 1 / 120], ['4', () => 1 / 4], ['uneven', odd]].map(([name, steps]) => [name, plays(FIGHT, 6.5, steps)]))
+const fights = Object.fromEntries([['60', () => 1 / 60], ['30', () => 1 / 30], ['120', () => 1 / 120], ['2', () => 1 / 2], ['uneven', odd]].map(([name, steps]) => [name, plays(FIGHT, 6.5, steps)]))
 const blows = ({ hits }) => hits.map((h) => `${h.move} ${h.blow} ${h.at.toFixed(5)}`).join(', ')
 const strikes = fights[60].began.filter((move) => known(set.moves[move].motion).hits?.length)
 check(fights[60].hits.map((h) => h.move).join() === strikes.join(), `blows ${blows(fights[60])} of ${fights[60].began}`)
@@ -97,6 +139,47 @@ for (const [name, fight] of Object.entries(fights)) {
   check(blows(fight) === blows(fights[60]), `with ${name} steps a second: ${blows(fight)}`)
   check(fight.began.join() === fights[60].began.join(), `with ${name} steps a second it plays ${fight.began}`)
   check(apart(fight.player.frame(), fights[60].player.frame()) < 1e-4, `with ${name} steps a second the body ends ${apart(fight.player.frame(), fights[60].player.frame())} m away`)
+}
+
+// ---- fights by chance
+{
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = (list) => list[Math.floor(rnd() * list.length)]
+  const turned = (a, b) => (360 / Math.PI) * Math.acos(Math.min(1, Math.abs(a.dot(b))))
+  for (const name of ['figure', 'robe']) {
+    const body = name === 'figure' ? figure : gate.dressed(BODIES[name]()), motionOf = name === 'figure' ? onFigure : gate.library(body)
+    const own = Math.max(...['walk-1', 'run-1', ...Object.values(set.moves).map(({ motion }) => motion)].map((id) => gate.slips(body, motionOf(id))))
+    let jump = 0, drags = 0, open = 0, other = 0, where = ''
+    for (let n = 0; n < 60; n++) {
+      const tells = []
+      let at = 0.05
+      for (let i = 0; i < 8; i++) {
+        at += rnd() * (rnd() < 0.5 ? 0.12 : 0.6)
+        const way = rnd() * 7
+        tells.push(rnd() < 0.35 ? [at, 'go', { x: Math.sin(way), z: Math.cos(way), run: rnd() < 0.5 }] : [at, 'press', pick(['attack', 'attack', 'heavy', 'skill', 'dodge', 'guard', 'hurt'])])
+      }
+      tells.push([at + 0.2, 'go', { x: 0, z: 0 }], [at + 0.3, 'release', 'guard'])
+      // Once by the moments in which something is told, and a millionth of a second before and after each of them; once by pictures.
+      const p = new Player(set, body, motionOf), q = new Player(set, body, motionOf), ends = at + 0.5, frames = [], stood = [], said = [[], []]
+      for (const [when, does, x] of tells) for (const one of [p, q]) one[does](x, when)
+      const sees = (one, until, into) => { const { began, hits } = one.stepTo(until); into.push(...began.map((b) => `${b.move} ${b.at.toFixed(6)}`), ...hits.map((h) => `${h.move} lands ${h.at.toFixed(6)}`)); return one.frame() }
+      for (const [when] of tells) {
+        const [a, b] = [-1e-6, 1e-6].map((by) => sees(p, when + by, said[0])), far = Math.max(1000 * apart(a, b), ...Array.from(a.turn, ([bone, turn]) => turned(turn, b.turn.get(bone))))
+        if (far > jump) (jump = far), (where = tells.map(([at, , x]) => `${at.toFixed(2)} ${typeof x === 'string' ? x : 'go'}`) + `, at ${when.toFixed(2)}`)
+      }
+      sees(p, ends, said[0])
+      for (let i = 0; i / FPS < ends; i++) { frames.push(sees(q, i / FPS, said[1])); stood.push(q.now.stands) }
+      sees(q, ends, said[1])
+      other += +(said[0].sort().join() !== said[1].sort().join())
+      // A foot that stays from one motion into the next brings what both of them do by themselves.
+      drags = Math.max(drags, gate.slips(body, gate.madeOf(frames, stood)) - 2 * own)
+      p.stepTo(at + 4)
+      open += +(p.now.does !== 'stance')
+    }
+    check(jump < 0.1, `${name}: a joint jumps by ${jump.toFixed(2)} mm or degrees: ${where}`)
+    check(drags < 1, `${name}: a foot that stands goes ${drags.toFixed(1)} mm more than in the motions`)
+    check(!other, `${name}: ${other} fights go another way in other steps`)
+    check(!open, `${name}: ${open} fights never come back to the stance`)
+  }
 }
 
 // ---- where it goes
@@ -116,7 +199,7 @@ for (const [name, fight] of Object.entries(fights)) {
  *  broken off stops at once, so `even` allows 16 cm as in a cut. Neither may be laid to the blend where one of its two motions does
  *  as much by itself on that body: what counts is what the blend adds. Whoever is hit in the middle of a swing is thrown out of it at
  *  once, and that is meant to be seen; whoever turns into a cut has only the time up to its blow. So much more for those. */
-const HOLDS = ['floor', 'arms', 'legs', 'wrist'], SLIP = 1, EVEN = 16, JOLT = 8, ROUND = 3
+const HOLDS = ['floor', 'arms', 'legs', 'wrist'], SLIP = 1, EVEN = 16, JOLT = 8, ROUND = 3, TWIST = 90
 for (const [name, make] of Object.entries(BODIES)) {
   const body = gate.dressed(make()), motionOf = gate.library(body), worst = {}
   const keeps = (rule, much, where) => { if (!(rule in worst) || much > worst[rule].much) worst[rule] = { much, where } }
@@ -135,6 +218,12 @@ for (const [name, make] of Object.entries(BODIES)) {
   check(parts.every((part, i) => part.to === (parts[i + 1]?.from ?? motion.frames.length)), `${name}: the parts of the chain leave a hole`)
   check(motion.hits.length === 3 && chain.swings.length === 3 && chain.swings.every(([a, b], i) => a <= motion.hits[i] && motion.hits[i] <= b), `${name}: hits ${motion.hits}, swings ${JSON.stringify(chain.swings)}`)
   check(inChain(parts, 'sword-slash-1', 22).join() === String(parts[1].from + 22) && !inChain(parts, 'sword-slash-1', 60).length, `${name}: frame 22 of the first cut is at ${inChain(parts, 'sword-slash-1', 22)}`)
+  {
+    const cuts = new Player(set, body, motionOf), swing = []
+    for (const at of [24, 42, 65]) cuts.press('attack', at / FPS)
+    for (let f = 0; f < motion.frames.length; f++) { cuts.stepTo(f / FPS); if (cuts.now.swing !== null) swing.push(f) }
+    check(swing.join() === chain.swings.flatMap(([a, b]) => Array.from({ length: b - a + 1 }, (_, i) => a + i)).join(), `${name}: the blade cuts in ${swing}, the chain says ${JSON.stringify(chain.swings)}`)
+  }
   const presses = parts.slice(0, 3).map(({ move, from }) => (from + (move ? Math.round(set.moves[move].takes * FPS) : 24)) / FPS)
   for (let f = 0; f < motion.frames.length; f += name === 'figure' ? 1 : 9) {
     const p = new Player(set, body, motionOf)
@@ -142,6 +231,18 @@ for (const [name, make] of Object.entries(BODIES)) {
     p.stepTo(f / FPS)
     const far = apart(motion.frames[f], p.frame())
     if (far > 1e-5) { check(false, `${name}: frame ${f} of the chain is ${far} m off when it is sought`); break }
+  }
+
+  if (name === 'figure') {
+    // a guard is let go again, a last pose ends, a press that does nothing holds nobody up, and a move that is broken off is left there
+    const less = JSON.parse(JSON.stringify(SWORD_SET)), chained = (set, ...presses) => { const { motion, parts, leaves } = chainOf(set, body, motionOf, presses); return `${parts.map((part) => part.move ?? '-')} ${motion.frames.length < 400} ${parts.filter((part) => part.move).every((part, i) => leaves[i] >= part.from && leaves[i] <= part.to)}` }
+    delete less.begins.heavy
+    for (const move of Object.values(less.moves)) for (const time of ['takes', 'leaves', 'closes']) delete move[time]
+    check(chained(set, 'attack', 'guard', 'heavy') === '-,slash,guard,heavy,- true true', `a chain with a guard: ${chained(set, 'attack', 'guard', 'heavy')}`)
+    check(chained(set, 'win') === '-,win true true', `a chain that ends in a pose: ${chained(set, 'win')}`)
+    check(chained(set, 'attack', 'hurt', 'attack') === '-,slash,hurt,slash,- true true', `a chain that is broken off: ${chained(set, 'attack', 'hurt', 'attack')}`)
+    check(chained(less, 'attack', 'attack') === '-,slash,backhand,- true true', `a chain of moves without times: ${chained(less, 'attack', 'attack')}`)
+    check(chained(less, 'heavy', 'attack') === '-,slash,- true true', `a chain with a press that does nothing: ${chained(less, 'heavy', 'attack')}`)
   }
 
   // the arms with the sword over the legs of walk and run
@@ -159,6 +260,9 @@ for (const [name, make] of Object.entries(BODIES)) {
     if (!alone.has(id)) { const motion = motionOf(id); alone.set(id, { slip: gate.slips(body, motion), even: gate.verdicts(body, motion, 'cut').body.find(({ rule }) => rule === 'even').worst }) }
     return alone.get(id)
   }
+  /** How far a foot looks away from where the hips look, degrees. One that hangs down looks nowhere. */
+  const looks = ({ x, y, z, w }) => [2 * (x * z + w * y), 1 - 2 * (x * x + y * y)]
+  const twist = (hips, foot) => { const [[a, b], [c, d]] = [looks(hips), looks(foot)]; return Math.hypot(c, d) < 0.7 ? 0 : Math.abs(Math.atan2(c * b - d * a, d * b + c * a)) * (180 / Math.PI) }
   const every = name === 'figure' ? 7 : 19
   const goes = (label, tells, at) => {
     const p = new Player(set, body, motionOf), frames = [], stood = [], ids = new Set()
@@ -173,6 +277,7 @@ for (const [name, make] of Object.entries(BODIES)) {
     const blend = gate.madeOf(frames, stood)
     const most = (what) => Math.max(...Array.from(ids, (id) => own(id)[what])), slip = gate.slips(body, blend)
     keeps('slip', slip, label)
+    for (const { turn } of frames) for (const side of ['left', 'right']) keeps('twist', twist(turn.get('hips'), turn.get(`${side}Foot`)), label)
     keeps('more slip', slip - most('slip'), label)
     for (const { rule, worst } of gate.verdicts(body, blend, 'cut').body) {
       if (['planted', 'even', ...HOLDS].includes(rule)) keeps(rule, worst ?? Infinity, label)
@@ -195,11 +300,15 @@ for (const [name, make] of Object.entries(BODIES)) {
     const go = { x: Math.sin((yaw * Math.PI) / 180), z: Math.cos((yaw * Math.PI) / 180) }
     for (const next of ['attack', 'heavy', 'dodge']) goes(`${next} towards ${yaw}`, [[9, 'go', go], [9, 'press', next]], 9)
     goes(`walk towards ${yaw}`, [[9, 'go', go]], 9)
+    // out of another move, too
+    for (const [first, at] of [['attack', 30], ['skill', 80], ['dodge', 33]]) for (const next of ['attack', 'guard']) goes(`${first}, then ${next} towards ${yaw}`, [[5, 'press', first], [5 + at, 'go', go], [5 + at, 'press', next]], 5 + at)
+    // on out of a cut, and then the second one
+    goes(`attack, on towards ${yaw}, attack`, [[5, 'press', 'attack'], [30, 'go', go], [35, 'press', 'attack']], 35)
   }
   show(name.padEnd(7), Object.entries(worst).map(([rule, { much, where }]) => `${rule} ${much.toFixed(2)} (${where})`).join(' | '))
   check(worst['more slip'].much <= SLIP, `${name}: a foot that stands goes ${worst['more slip'].much.toFixed(1)} mm more than in its motions, ${worst['more slip'].where}`)
   check(worst['more even'].much <= 0, `${name}: a step changes by ${worst['more even'].much.toFixed(1)} cm more than it may, ${worst['more even'].where}`)
-  for (const [rule, most] of [['floor', 3], ['arms', 0.01], ['legs', 0.01], ['wrist', 0.5]]) check(worst[rule].much <= most, `${name}: ${rule} ${worst[rule].much.toFixed(2)}, ${worst[rule].where}`)
+  for (const [rule, most] of [['twist', TWIST], ['floor', 3], ['arms', 0.01], ['legs', 0.01], ['wrist', 0.5]]) check(worst[rule].much <= most, `${name}: ${rule} ${worst[rule].much.toFixed(2)}, ${worst[rule].where}`)
 }
 // a fault put into a good chain is seen
 {

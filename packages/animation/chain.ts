@@ -4,7 +4,8 @@
 import { HERE } from "./blend";
 import type { Body, Frame } from "./body";
 import type { Motion } from "./clip";
-import { SIDES, type Side } from "./human";
+import { runs } from "./curve";
+import type { Side } from "./human";
 import type { Span } from "./keys";
 import type { Moveset, Press } from "./moveset";
 import { Player, swingsOf } from "./playset";
@@ -34,17 +35,9 @@ const RESTS = 24,
 export function chainOf(set: Moveset, body: Body, motionOf: (id: string) => Motion, presses: readonly Press[]): Chain {
   const player = new Player(set, body, motionOf, HERE),
     frames: Frame[] = [player.frame()],
-    stands: Record<Side, [number, number][]> = { left: [], right: [] },
+    stood = [player.now.stands],
     parts: Part[] = [{ motion: set.stance, move: null, from: 0, to: 1, at: 0 }],
-    hits: number[] = [],
-    seen = (i: number) => {
-      for (const side of SIDES) {
-        if (!player.now.stands[side]) continue;
-        const last = stands[side][stands[side].length - 1];
-        if (last && last[1] === i - 1) last[1] = i;
-        else stands[side].push([i, i]);
-      }
-    };
+    hits: number[] = [];
   let next = 0,
     asked = 0,
     since = 0;
@@ -54,7 +47,6 @@ export function chainOf(set: Moveset, body: Body, motionOf: (id: string) => Moti
     if (next < presses.length) player.press(presses[next++], at);
     asked = at;
   };
-  seen(0);
   press(RESTS / FPS);
   for (let i = 1; ; i++) {
     // Every frame at its own second, so that nothing adds up.
@@ -67,7 +59,7 @@ export function chainOf(set: Moveset, body: Body, motionOf: (id: string) => Moti
       parts.push({ motion: now.motion, move: now.move, from: i, to: i + 1, at: Math.round(now.frame) });
     }
     frames.push(player.frame());
-    seen(i);
+    stood.push(now.stands);
     for (const { at } of blows) hits.push(Math.round(at * FPS));
     if (began.length) press(Math.max(now.counts, loop ? (i + HOLDS) / FPS : 0));
     // The last one led nowhere.
@@ -76,9 +68,10 @@ export function chainOf(set: Moveset, body: Body, motionOf: (id: string) => Moti
   }
   parts[parts.length - 1].to = frames.length;
   const none = () => ({ left: [], right: [] }),
+    stands = (side: Side) => runs(stood, (on) => on[side]),
     moves = parts.filter(({ move }) => move !== null);
   return {
-    motion: { frames, loop: false, speed: 0, stands, free: none(), rests: none(), sits: [], down: [], leans: [], sword: motionOf(set.stance).sword, hits },
+    motion: { frames, loop: false, speed: 0, stands: { left: stands("left"), right: stands("right") }, free: none(), rests: none(), sits: [], down: [], leans: [], sword: motionOf(set.stance).sword, hits },
     parts,
     swings: moves.flatMap((part) => swingsOf(body, motionOf(part.motion)).map(([from, to]): Span => [placeIn(part, from), Math.min(part.to - 1, placeIn(part, to))]).filter(([from, to]) => from <= to)),
     leaves: moves.map((part) => {
