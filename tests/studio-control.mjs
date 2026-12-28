@@ -325,6 +325,20 @@ async function back() {
   await v(() => window.__studio.choose('figure'))
   await page.waitForTimeout(300)
   same([(await now()).steps, await stored()], [kept.steps, text], 'back: the history and the document')
+
+  // The set goes out of the list while somebody plays, as when another window takes it out.
+  const outOf = async (page) => {
+    await run(page, 'clip.play', SET)
+    await takes(page, '[data-ui="clip-motion"]')
+    await run(page, 'clip.takeOut', SET)
+    await page.waitForFunction((set) => !window.__studio.tl.list().some((c) => c.name === set), SET)
+    same(await who(page), 'set', 'back: the play goes on without its clip')
+    await page.keyboard.press('Escape')
+    await left(page)
+    await page.waitForTimeout(500)
+    return page.evaluate(() => [window.__studio.tl.clip, window.__studio.now().name])
+  }
+  same(await outOf(page), ['stand-1', 'stand-1'], 'back: from a set that is gone, with a run before')
   await page.context().close()
 
   // Esc while the moves are made ready.
@@ -341,8 +355,12 @@ async function back() {
   await fresh.waitForFunction(() => document.querySelector('[data-ui="trying"] [data-cmd="control.take"]').getAttribute('aria-busy') === 'false')
   await fresh.waitForTimeout(1500)
   same([await who(fresh), await fresh.evaluate(() => document.querySelector('[data-ui="trying"]').dataset.motion), await fresh.evaluate(() => !!hand.post())], [null, SET, false], 'back: called off')
+  await run(fresh, 'clip.keep')
+  await fresh.waitForFunction((set) => window.__studio.tl.list().some((c) => c.name === set), SET)
+  await fresh.evaluate(() => window.__studio.ui.show('tab:clip'))
+  same(await outOf(fresh), ['stand-1', 'stand-1'], 'back: from a set that is gone, and nothing was ever played')
   await fresh.context().close()
-  say('back: Esc, the mouse let go, another workspace, another item, called off')
+  say('back: Esc, the mouse let go, another workspace, another item, a set that is gone, called off')
 }
 
 async function last() {

@@ -103,8 +103,10 @@ export function takeControl(o: {
           each = null;
           const again = [...document.querySelectorAll<HTMLElement>('[data-cmd="control.take"]')].find((b) => b.checkVisibility());
           if (keyboard && (document.activeElement ?? document.body) === document.body) again?.focus({ preventScroll: true });
-          // The one before is gone from the bar with its clip.
-          if (o.tl()!.clip === LAST && run.inputs.length) o.tl()!.pick(o.motions().has(set.id) ? set.id : cast.restClip(item.id));
+          // The run before is gone from the bar with its clip. And where another window took the set out meanwhile, the bar has nothing,
+          // or that run, because the play goes under its name.
+          const on = o.tl()!.clip;
+          if (!on || (on === LAST && (run.inputs.length || clip !== LAST))) o.tl()!.pick(o.motions().has(set.id) ? set.id : cast.restClip(item.id));
           if (keepLast(item.id, run)) void tell(item);
         },
       });

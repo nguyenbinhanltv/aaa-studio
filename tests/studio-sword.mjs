@@ -313,6 +313,16 @@ try {
       })
       await tries(p, SET)
       same(await looks(), ['own', false, false], `${how}: its own weapon`)
+      // Its user cuts with it too.
+      await p.evaluate((id) => window.__studio.commands.run('control.take', id), SET)
+      await p.waitForSelector('[data-hook="take-bar"]', { timeout: 60000 })
+      const none = await p.locator('[data-hook="take-hits"]').innerText()
+      await p.keyboard.press('q')
+      await p.waitForFunction((none) => document.querySelector('[data-hook="take-hits"]').innerText !== none, none, { timeout: 15000 })
+      same(await looks(), ['own', false, false], `${how}: its own weapon in the hands of the user`)
+      await p.keyboard.press('Escape')
+      await p.waitForSelector('[data-hook="take-bar"]', { state: 'detached' })
+      same(await looks(), ['own', false, false], `${how}: its own weapon afterwards`)
       await p.evaluate(async () => {
         window.__studio.characters.saved.stand(window.__studio.state().item).vrm.scene.getObjectByName('OwnBlade').visible = false
         for (let n = 0; n < 2; n++) await new Promise(requestAnimationFrame)

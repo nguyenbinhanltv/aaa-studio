@@ -242,10 +242,11 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
   }
   const swordIn = ({ sword }: Motion) => sword && inHand(body, sword);
   /** A motion of the library as a file, or one put together of such: `from` says whose it is. */
-  function asFile(motion: Motion, { from }: Pick<Entry, "from">) {
+  function asFile(motion: Motion, { id, from: { author, source, licence } }: Pick<Entry, "id" | "from">) {
     const sword = swordIn(motion);
     return fileOf(recordingOf(motion, body), {
-      rights: { scope: "redistributable", ...from },
+      // What somebody wrote for this project is his own, until he says otherwise.
+      rights: { scope: isOwn(id) ? "private" : "redistributable", author, source, licence },
       // Who sits down goes back with the hips while the feet stay: "In place" leaves that alone here, and has to do so in the file.
       ...(goes(motion) && { inPlace: false }),
       ...(sword && { sword: noteOf(body, sword, motion.frames.length - 1) }),
