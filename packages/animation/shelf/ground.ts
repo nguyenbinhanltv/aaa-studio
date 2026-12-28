@@ -20,7 +20,7 @@ const eased = (pose: Pose, t: number, over: number, chest: V3, head: V3, more: P
 const SEAT: Pose = {
   hips: [-0.21, -0.735, -0.205], pelvis: [-2, -42, 10], chest: [0, 30, -9], head: [4, 10, -2], down: true,
   L: { from: "leftKnee", at: [0.07, 0.1, -0.19], rest: "leg", elbow: [0.9, 0, -0.5], fingers: [-0.75, -0.1, 0.6], palm: [0, -1, -0.1], curl: 0.2 },
-  R: { from: "rightKnee", at: [0.05, 0.1, -0.12], rest: "leg", elbow: [-0.9, 0, -0.5], fingers: [0.35, -0.1, 0.9], palm: [0, -1, -0.1], curl: 0.2 },
+  R: { from: "rightKnee", at: [0.02, 0.1, -0.15], rest: "leg", elbow: [-0.9, 0, -0.5], fingers: [0.35, -0.1, 0.9], palm: [0, -1, -0.1], curl: 0.2 },
   l: { ankle: [0.11, 0.05, 0.07], lies: true, yaw: 85, pitch: 0, tip: -65, knee: [-0.67, 0.05, 0.75] },
   r: { ankle: [-0.067, 0.05, -0.055], lies: true, yaw: 100, pitch: 0, tip: 65, knee: [-0.67, 0, 0.75] },
 };
@@ -72,7 +72,7 @@ const SITS: Key[] = [
   { t: 1.42, pose: SQUAT },
   { t: 1.6, pose: TIPPED },
   { t: 1.84, pose: { ...SEAT, pelvis: [11, -42, 14], chest: [16, 6, 17], head: [-2, 0, -12], L: thigh(-0.13, 0.03), R: PROP } },
-  { t: 2.26, pose: { ...SEAT, pelvis: [2, -42, 11], chest: [6, 21, -1], head: [2, 8, -6], L: slides, R: { ...SEAT.R, at: [-0.08, 0.15, -0.15], rest: undefined, elbow: [-0.6, -0.6, -0.5], curl: 0.26 } } },
+  { t: 2.26, pose: { ...SEAT, pelvis: [2, -42, 11], chest: [6, 21, -1], head: [2, 8, -6], L: slides, R: { ...SEAT.R, at: [-0.11, 0.15, -0.18], rest: undefined, elbow: [-0.6, -0.6, -0.5], curl: 0.26 } } },
   // It lies in the lap before the head has come up.
   { t: 2.62, pose: { ...SEATED, pelvis: [-1, -42, 10], chest: [1, 29, -8], head: [7, 9, -3] } },
   { t: 2.95, pose: SEATED },
