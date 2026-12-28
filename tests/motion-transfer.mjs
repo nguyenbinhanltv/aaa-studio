@@ -19,7 +19,7 @@ import { deflateSync } from 'node:zlib'
 import { build } from 'esbuild'
 import { MeshoptEncoder } from 'meshoptimizer'
 import { AnimationClip, Matrix4 } from 'three'
-import { fbxOf, glbOf } from './lib/motion-files.mjs'
+import { binaryFbx, fbxOf, glbOf, VALUE } from './lib/motion-files.mjs'
 import { records, START } from '../packages/avatar/fbx-records.mjs'
 
 const out = await build({ entryPoints: ['packages/animation/gate/given.ts'], bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error' })
@@ -348,6 +348,18 @@ let files = 0
     change({ count: new DataView(copy.buffer, at + 1, 4), body: copy.subarray(at + 13, at + 13 + long) })
     return copy
   }
+  const { text: word, id, list } = VALUE, LANES = Array.from({ length: 3000 }, (_, i) => i + 100), KEYS = 1e6
+  /** A hundred numbers, and 60 MB after them. */
+  const trailing = binaryFbx(['Objects', [], [['Geometry', [id(1), word('a'), word('Mesh')], [['Vertices', [list('d', 100, Buffer.concat([deflateSync(Buffer.alloc(800)), Buffer.alloc(6e7)]))]]]]]])
+  /** A million keys at one time are 10 KB, and three thousand joints share them. */
+  const shared = binaryFbx(
+    ['Objects', [], [
+      ['Model', [id(1), word('Hips'), word('LimbNode')]], ['AnimationStack', [id(2), word('a'), word('')]], ['AnimationLayer', [id(3), word('l'), word('')]],
+      ['AnimationCurve', [id(7), word('c'), word('')], [['KeyTime', [list('l', KEYS, deflateSync(Buffer.alloc(8 * KEYS)))]], ['KeyValueFloat', [list('f', KEYS, deflateSync(Buffer.alloc(4 * KEYS)))]]]],
+      ...LANES.map((i) => ['AnimationCurveNode', [id(i), word('R'), word('')]]),
+    ]],
+    ['Connections', [], [[1, 0], [3, 2], ...LANES.flatMap((i) => [[i, 3], [i, 1, 'Lcl Rotation'], [7, i, 'd|X']])].map(([a, b, as]) => ['C', [word(as ? 'OP' : 'OO'), id(a), id(b), ...(as ? [word(as)] : [])]])],
+  )
   const REFUSED = {
     'nothing': [new Uint8Array(), 'format'],
     'a picture': [Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10), 'format'],
@@ -367,6 +379,8 @@ let files = 0
     'a list that holds more than it says, .fbx': [longest(blender, ({ body }) => body.set(deflateSync(Buffer.alloc(body.length * 900)))), 'broken'],
     'a list that says more than it holds, .fbx': [longest(blender, ({ count }) => count.setUint32(0, count.getUint32(0, true) + 1, true)), 'broken'],
     'lists without end, .fbx': [longest(blender, ({ count }) => count.setUint32(0, 2 ** 32 - 1, true)), 'big'],
+    'a list with much behind it, .fbx': [trailing, 'broken'],
+    'one long curve on three thousand joints, .fbx': [shared, 'long'],
     'no person, .glb': [glbOf(legless.root, [legless.clip]), 'skeleton'],
     'no person, .fbx': [fbxOf(legless.root, [legless.clip]), 'skeleton'],
   }
@@ -374,7 +388,8 @@ let files = 0
   const asked = [], { fetch } = globalThis
   globalThis.fetch = (url, ...more) => (asked.push(String(url.url ?? url)), fetch(url, ...more))
   for (const [what, [bytes, code]] of Object.entries(REFUSED)) {
-    const is = await gate.openFile(bytes)
+    const began = performance.now(), is = await gate.openFile(bytes)
+    assert.ok(performance.now() - began < 10_000, `${what}: it took ${performance.now() - began} ms to say no`)
     assert.deepEqual([is.refused, is.missing?.length > 0], [code, code === 'skeleton'], what)
   }
   assert.deepEqual(asked.filter((url) => !/^(data|blob):/.test(url)), [], 'a file may have the page ask an address')
