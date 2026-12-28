@@ -18,7 +18,7 @@ import { isTweaked, tweakOf } from "./tweaks";
 import { tweakPanel } from "./library-tweaks";
 import type { LabHost } from "./labhost";
 import { followOf } from "./follow";
-import { ANCHORS, bestAnchor, hasBlade, lightCount, placeEffect, socketsOf, weaponHand, type Anchor, type AnchorKind, type PlaceHost, type Placed } from "./place";
+import { ANCHORS, bestAnchor, bladeOn, hasBlade, lightCount, placeEffect, socketsOf, weaponHand, type Anchor, type AnchorKind, type PlaceHost, type Placed } from "./place";
 import { beginsAt, newId, startOf } from "../project/laid";
 import { PER_CLIP, placements, SCALE, tooMany, type Placement } from "./placed";
 import { placeStep, startStep } from "./steps";
@@ -554,7 +554,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     const names = socketsOf(ctx.place).map((b) => b.name),
       blade = hasBlade(ctx.place),
       follows = followOf(e),
-      has: Record<AnchorKind, boolean> = { clip: !!follows && !!ctx.place.bones?.().length, pos: true, tip: blade, hilt: blade && !!ctx.place.hilt, socket: names.length > 0 };
+      has: Record<AnchorKind, boolean> = { clip: !!follows && !!ctx.place.bones?.().length, pos: true, tip: blade, hilt: blade && (!!ctx.place.hilt || !!bladeOn(ctx.place)), socket: names.length > 0 };
     // Few effects can follow a move: the others do not offer it.
     if (follows) anchorSelect.select.prepend(moveOption);
     else moveOption.remove();
@@ -628,15 +628,18 @@ export function libraryPanel(ctx: LibraryCtx) {
       ...mine.map(([id, p]) => {
         const label = ctx.scene!.labelOf(p.effect),
           why = ctx.scene!.failed(id),
-          where = !p.clip ? t("every clip") : p.anchor === "clip" ? clipWords(p.clip) : t("{clip}, frame {n}", { clip: clipWords(p.clip), n: frameOf(p) }),
+          // One on a cut is there while a chain with the cut plays.
+          comes = ctx.scene!.comesOn(p),
+          on = comes || (p.clip && clipWords(p.clip)),
+          where = !on ? t("every clip") : p.anchor === "clip" ? on : t("{clip}, frame {n}", { clip: on, n: frameOf(p) }),
           // On the clip that plays, its frame says enough.
-          brief = p.clip && p.clip !== clip ? clipWords(p.clip) : p.clip && p.anchor !== "clip" ? t("frame {n}", { n: frameOf(p) }) : where;
+          brief = comes ? where : p.clip && p.clip !== clip ? clipWords(p.clip) : p.clip && p.anchor !== "clip" ? t("frame {n}", { n: frameOf(p) }) : where;
         return laidRow({
           id,
           label,
           title: why ?? `${label}: ${where}`,
           at: why ? t("not loaded") : brief,
-          away: !!p.clip && p.clip !== clip,
+          away: !!p.clip && p.clip !== clip && !comes,
           chosen: id === chosen,
           cmd: "lib.placed",
           out: "lib.unplace",
@@ -852,7 +855,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     chosen = id;
     const p = placedNow();
     if (!p) return;
-    const best = bestAnchor(ctx.place, !p.frame && !!followOf(entries.find((e) => e.id === p.effect)!));
+    const best = bestAnchor(ctx.place, !p.frame && !!followOf(entries.find((e) => e.id === p.effect)!), !!p.clip);
     Object.assign(anchor, { kind: p.anchor ?? best.kind, bone: p.bone ?? best.bone, offset: [...p.offset], scale: p.scale });
     offset.set(anchor.offset);
     void sceneCost();

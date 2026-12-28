@@ -10,6 +10,10 @@
 //   shots   a volley is in the hand until the blow, leaves from there and flies at the target
 //   steps   a print where and when a foot lands, the foot that comes down as the walk starts over too; on the spot the prints
 //           go back with the ground, on a walk that travels they stay where they were made, over several rounds
+//   chain   a clip put together from others (Clip.parts): an effect on a cut goes along the blade each time the cut comes, with
+//           the same strokes and in no other part; a volley leaves and a foot steps there only; a sweep asks for a blade a hair
+//           long everywhere else. The blade its clip names is taken before anything else in the hand, also where it is the
+//           Studio's own, and a swing with that blade put away leaves no trail
 //   beat    a round played on is counted; the clip moved back by hand is in its first round again; what a clip that ran
 //           out began goes on
 //   node tests/vfx-follow.mjs
@@ -39,6 +43,8 @@ const LONG = 1.1,
   HAND = [0.2, 1.2, 0.3]
 /** The blade's angle from upright, towards +z: two cuts, 0.6 to 0.75 s and 1.1 to 1.2 s. */
 const ease = (t, a, b) => T.MathUtils.smoothstep(t, a, b)
+/** The second of its own clip at a second of a chain. */
+const own = (clip, t) => ((part) => (part ? part.at + t - part.from : t))(clip?.parts?.findLast((x) => x.from <= t + 1e-9))
 const angle = (t) => -0.6 + 2.6 * ease(t, 0.6, 0.75) - 2.4 * ease(t, 1.1, 1.2)
 const bladeAt = (t, share) => new T.Vector3(HAND[0], HAND[1] + LONG * share * Math.cos(angle(t)), HAND[2] + LONG * share * Math.sin(angle(t)))
 /** A foot of the walk, 1 m a second on the spot: down for 0.6 of its second, then forward through the air. Foot 0 comes down
@@ -71,8 +77,8 @@ function rig(clip) {
     /** Stand the rig at second `t` of its clip. */
     pose(t) {
       s.t = t
-      hand.rotation.x = angle(t)
-      feet.forEach((b, f) => (s.clip?.walk ? b.position.fromArray(footAt(t, f)) : b.position.set(f ? -0.1 : 0.1, 0.02, 0)))
+      hand.rotation.x = angle(own(s.clip, t))
+      feet.forEach((b, f) => (s.clip?.walk ? b.position.fromArray(footAt(own(s.clip, t), f)) : b.position.set(f ? -0.1 : 0.1, 0.02, 0)))
       // Under the middle of the foot, as follow.ts takes it.
       feet.forEach((b) => (b.position.z -= 0.1))
       stand.position.z = s.clip?.travels ? s.turns + t : 0
@@ -255,6 +261,80 @@ try {
     }
   }
   say('steps', kinds.steps.map((e) => e.id).join(' '))
+
+  // ---- chain ----
+  {
+    const { beginsOn } = await server.ssrLoadModule('/apps/studio/project/starts.ts'),
+      ROUND = 1.5, LAST = 2 * ROUND, FPS = 60, SHORT = 0.8 / LONG,
+      part = (clip, n) => ({ clip, from: n * ROUND, to: (n + 1) * ROUND, at: 0 }),
+      later = (list, by) => list.map((x) => (Array.isArray(x) ? later(x, by) : x + by)),
+      CHAIN = {
+        name: 'chain', dur: 3 * ROUND, parts: [part('cut', 0), part('other', 1), part('cut', 2)], blade: { node: 'sword', hand: 'right' },
+        hits: [0, 1, 2].flatMap((n) => later(CUT.hits, n * ROUND)), swings: [0, 1, 2].flatMap((n) => later(CUT.swings, n * ROUND)),
+      }
+    /** The rig with a second blade in the hand, shorter than the first and the Studio's own: the one the clip names. */
+    const armed = (clip) => {
+      const s = rig(clip), sword = new T.Group(), steel = new T.Mesh(new T.BoxGeometry(0.02, 0.02, 0.8).translate(0, 0, -0.4), new T.MeshStandardMaterial())
+      steel.userData.studio = true
+      sword.name = 'sword'
+      sword.rotation.x = Math.PI / 2
+      // A node of the character's own by that name, which comes first.
+      const back = new T.Mesh(new T.BoxGeometry(0.1, 0.1, 3), new T.MeshStandardMaterial())
+      back.name = 'sword'
+      s.bones[0].children.unshift(back)
+      back.parent = s.bones[0]
+      s.bones.find((x) => x.name === 'RightHand').add(sword.add(steel))
+      return s
+    }
+    const spans = (of, frame = 0) => beginsOn(CHAIN, of, frame, FPS).map((x) => [x.frame / FPS, x.to / FPS])
+    assert.deepEqual([spans('cut'), spans('other'), spans('chain'), spans('none')], [[[0, ROUND], [LAST, 3 * ROUND]], [[ROUND, LAST]], [[0, 3 * ROUND]], []])
+    for (const e of kinds.blade.filter((e) => e.preset)) {
+      const s = armed(CHAIN), on = (of) => follower(e, s.host, anchor, () => (of ? spans(of) : null)), f = on('cut'), whole = on(null), other = on('other'), alone = follower(e, armed({ ...CUT, blade: CHAIN.blade }).host, anchor)
+      for (const x of [f, whole, other, alone]) x.look()
+      assert.deepEqual([f.found, whole.found, other.found], [4, 6, 2], `${e.id}: the swings it goes with`)
+      const plays = f.plan({}, e.seconds), first = alone.plan({}, e.seconds), group = new T.Group(), strokes = (p) => p.settings.bladePaths.map((x) => [+x.start.toFixed(6), +x.end.toFixed(6)])
+      // The second time the cut comes it is what it was the first time, and what it is on the cut by itself.
+      for (const n of [0, 1]) for (const p of [plays[n], plays[n + 2]]) assert.deepEqual(strokes(p), strokes(first[n]), `${e.id}: the strokes of swing ${n}`)
+      plays.forEach((p, n) => {
+        const [opens] = spans('cut')[n >> 1], [from, to] = CHAIN.swings[n < 2 ? n : n + 2]
+        assert(p.at(b(opens - 0.01)) < 0 || opens === 0, `${e.id}: swing ${n} shows before its part`)
+        assert(p.at(b(from)) >= 0, `${e.id}: swing ${n} does not show as it begins`)
+        p.dress?.(group)
+        p.pose(group, b(to))
+        group.updateMatrixWorld(true)
+        const mine = p.settings.bladePaths.filter((x) => x.start < 1)
+        if (mine.length > 1) return
+        for (const u of [0, 0.5, 1]) near(group.localToWorld(new T.Vector3().fromArray(mine[0].sample(u, 0.78))), bladeAt(own(CHAIN, from + u * (to - from)), 0.78 * SHORT), 0.01, `${e.id}, swing ${n}, ${u} of the way`)
+      })
+    }
+    // In the other part, whose arm swings as well, none of the eight has one that begins there.
+    const swung = armed(CHAIN), away = follower(of('eteru-rock-splitter-iron'), swung.host, anchor, () => spans('cut'))
+    away.look()
+    for (const p of away.plan({}, 1.94)) assert(!(p.at(b(ROUND + 0.7)) >= 0 && p.at(b(ROUND + 0.7)) < 0.7), 'a trail begins in a part that is not its own')
+    swung.clip = { ...CHAIN, name: 'put away', blade: { ...CHAIN.blade, drawn: [[0, ROUND]] } }
+    const put = follower(of('eteru-rock-splitter-iron'), swung.host, anchor)
+    put.look()
+    assert.equal(put.found, 2, 'swings with the blade put away')
+    // Where one goes that nobody chose a place for: to the point of that blade, unless it plays on every clip.
+    const { bestAnchor, bladeOn } = await server.ssrLoadModule('/apps/studio/vfx/place.ts'), held = armed(CHAIN).host
+    assert.deepEqual([bestAnchor(held, false).kind, bestAnchor(held, false, false).kind, bestAnchor(armed(CUT).host, false).kind], ['tip', 'socket', 'socket'])
+    near(bladeOn(held).point, new T.Vector3(0, 0, -0.8), 1e-6, 'the point of the blade in its own space')
+    // The sweeps.
+    const sweep = follower(of('weapon-smear'), armed(CHAIN).host, anchor, () => spans('cut')), grip = new T.Vector3(), tip = new T.Vector3(), long = (t) => (assert(sweep.blade(t, grip, tip)), grip.distanceTo(tip))
+    sweep.look()
+    for (const t of [0.68, LAST + 0.68]) assert(Math.abs(long(t) - 0.8) < 0.01), near(tip, bladeAt(0.68, SHORT), 0.01, 'the point of the blade that is named')
+    assert(Math.abs(long(ROUND + 0.1) - 0.8) < 0.01 && long(ROUND + 0.7) < 1e-3 && long(LAST - 0.01) < 1e-3, 'a sweep in a part that is not its own')
+    // Volleys: one for each blow of its parts; steps: those in its parts.
+    const shots = follower(of('eteru-ember-arrow'), armed(CHAIN).host, anchor, () => spans('other'))
+    shots.look()
+    assert.equal(shots.found, 2, 'the volleys of one part')
+    const volleys = shots.plan({}, 2.6)
+    assert(volleys.every((p) => p.at(b(ROUND - 0.05)) < 0) && volleys.some((p) => p.at(b(ROUND + 0.75)) >= 0), 'volleys outside their part')
+    const legs = follower(of('eteru-hiking-boots-clay'), rig({ name: 'steps', dur: 3, walk: true, parts: [0, 1, 2].map((n) => ({ clip: n === 1 ? 'mid' : 'walk', from: n, to: n + 1, at: 0 })) }).host, anchor, () => [[1, 2]])
+    legs.look()
+    assert.equal(legs.found, 2, 'the steps of one part')
+    say('chain ok')
+  }
 
   // ---- beat ----
   {
