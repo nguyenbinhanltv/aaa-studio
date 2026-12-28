@@ -48,6 +48,9 @@ const numbers = (sentence) => {
 
 // ---- the library as data
 execFileSync(process.execPath, ['tools/motion/texts.mjs'], { stdio: 'inherit' })
+const example = [...page.matchAll(/`(\w+-\d+)`: ([\w ]+)/g)]
+assert.ok(example.length, `${PAGE} names no motion to begin from`)
+for (const [, id, name] of example) check(libraryMotions().find((m) => m.id === id)?.name.toLowerCase() === name, `the page calls ${id} "${name}", the library does not`)
 
 // ---- the texts of the page
 const texts = [...page.matchAll(/^```json\n([\s\S]*?)^```$/gm)].map(([, json]) => JSON.parse(json))

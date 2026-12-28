@@ -2,7 +2,7 @@
 
 For a pose or a motion the library does not have. [Start](../agents.md)
 
-1. `find` it in the list `motions` first; if it is there, go to 4. `read_settings` with `motion` shows how one is written: begin from the nearest (`akimbo-1`: hand on hip).
+1. `find` it in the list `motions` first; if it is there, go to 4. `read_settings` with `motion` shows how one is written: begin from the nearest (`akimbo-1`: hands on hips).
 2. `give_motion` to the item `figure`, with a `name` and your `text`.
 3. Look: `take_picture` of the clip with `round: [0, 90, 180]`, or `frames` of one that moves; beside the user's picture with its id as `reference`. Then `check_motion`. To correct it, send the new `text` with `motion: "own-…"`: the clip stays. After three tries at one fault, stop and say so.
 4. `give_motion` to the character, with that `motion` alone.
