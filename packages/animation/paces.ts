@@ -213,12 +213,12 @@ const bump = (...points: readonly (readonly [i: number, much: number])[]) => smo
 function starting(g: Gait, stood: Pose, body: Body, n: number, stands: Record<Side, Span[]>): Plan {
   const goes = gaitOf(g, body),
     step = { left: stepOf(g, body, "left"), right: stepOf(g, body, "right") },
-    // The speed comes evenly, and is all there some frames before the end.
-    [begins, full] = [1, n - 10],
-    run = Array.from({ length: n + 1 }, (_, i) => (g.speed * ease((i - begins) / (full - begins))) / FPS),
+    lands = stands.right[1][0],
+    // The body leans into it and has begun to fall before the first foot leaves; when that one lands most of the speed is there.
+    speeds = smoothly([0, FIRST.waits, lands, n - 14, n], [0, 0.27, 0.86, 1, 1]),
+    run = Array.from({ length: n + 1 }, (_, i) => (g.speed * speeds(i)) / FPS),
     way = run.map((_, i): Way => [0, run.slice(0, i + 1).reduce((sum, x) => sum + x, 0) - run[i] / 2]),
     [, gone] = way[n],
-    lands = stands.right[1][0],
     /** The feet of the loop, where the floor has been going at its speed all the time. */
     ofLoop = (side: Side, u: number, i: number): Foot => {
       const is = step[side](u);
@@ -231,7 +231,7 @@ function starting(g: Gait, stood: Pose, body: Body, n: number, stands: Record<Si
     swings = bump([1, 0], [18, 1], [lands + 6, 0]),
     swung = (is: Arm, out: number, by: number): Arm => ({ ...is, at: plus(is.at, [out, 0, by]) }),
     // It bends into the first step, and rises out of it.
-    [leans, dips] = [bump([0, 0], [14, 4], [34, 3], [n, 0]), bump([0, 0], [15, -0.007], [lands + 4, -0.004], [n, 0])];
+    [leans, dips] = [bump([0, 0], [16, 5], [34, 3], [n, 0]), bump([0, 0], [15, -0.007], [lands + 4, -0.004], [n, 0])];
   return {
     feet: {
       left: [
@@ -243,7 +243,7 @@ function starting(g: Gait, stood: Pose, body: Body, n: number, stands: Record<Si
         { span: stands.right[1], at: (i) => ofLoop("right", (i - lands) / g.frames, i) },
       ],
     },
-    lift: g.lift + 0.015,
+    lift: g.lift,
     way,
     pose(i) {
       const w = ease((i - 6) / (n - 16)),
@@ -254,9 +254,9 @@ function starting(g: Gait, stood: Pose, body: Body, n: number, stands: Record<Si
         L: swung(is.L, 0, 0.1 * swings(i)),
         R: swung(is.R, -0.02 * swings(i), -0.2 * swings(i)),
         hips: plus(is.hips, [0.05 * over(i) * (1 - w), dips(i), way[i][1]]),
-        pelvis: plus(is.pelvis, [0.5 * lean, 0, 0]),
-        chest: plus(is.chest, [0.6 * lean, 0, 2 * over(i) * (1 - w)]),
-        head: plus(is.head, [-0.8 * lean, 0, 0]),
+        pelvis: plus(is.pelvis, [0.8 * lean, 0, 0]),
+        chest: plus(is.chest, [0.4 * lean, 0, 2 * over(i) * (1 - w)]),
+        head: plus(is.head, [-0.9 * lean, 0, 0]),
       };
     },
   };
@@ -291,8 +291,10 @@ function stopping(g: Gait, stood: Pose, body: Body, n: number, stands: Record<Si
     way = Array.from({ length: n + 1 }, (_, i): Way => [to[0] * ease(i / slows), ahead(i)]),
     [lands] = stands.right[1],
     over = weight(stands, n),
-    // The body goes on for a moment after the feet have stopped it, and comes back.
-    [leans, dips] = [bump([0, 0], [9, -2.5], [24, 5], [42, -1], [n, 0]), bump([0, 0], [11, -0.014], [lands, -0.009], [lands + 14, 0], [n, 0])];
+    // The body goes on for a moment after the feet have stopped it, and comes back; and so do the arms, each on its own way.
+    [leans, dips] = [bump([0, 0], [9, -2.5], [24, 5], [42, -1], [n, 0]), bump([0, 0], [11, -0.014], [lands, -0.009], [lands + 14, 0], [n, 0])],
+    [runsOn, swingsOn] = [bump([12, 0], [lands, 0.018], [n - 4, 0]), bump([6, 0], [25, 0.085], [n - 8, 0])],
+    swung = (is: Arm, by: number): Arm => ({ ...is, at: plus(is.at, [0, 0, by]) });
   return {
     feet: {
       left: [{ span: stands.left[0], at: left }],
@@ -314,7 +316,15 @@ function stopping(g: Gait, stood: Pose, body: Body, n: number, stands: Record<Si
         is = partWay(goes((i / g.frames) % 1), stood, w),
         lean = leans(i),
         [x, z] = way[i];
-      return { ...is, hips: plus(is.hips, [x + 0.045 * over(i) * w, dips(i), z]), pelvis: plus(is.pelvis, [0.4 * lean, 0, 0]), chest: plus(is.chest, [0.7 * lean, 0, 0]), head: plus(is.head, [-0.6 * lean, 0, 0]) };
+      return {
+        ...is,
+        L: swung(is.L, swingsOn(i)),
+        R: swung(is.R, -swingsOn(i)),
+        hips: plus(is.hips, [x + 0.045 * over(i) * w, dips(i), z + runsOn(i)]),
+        pelvis: plus(is.pelvis, [0.4 * lean, 0, 0]),
+        chest: plus(is.chest, [0.7 * lean, 0, 0]),
+        head: plus(is.head, [-0.6 * lean, 0, 0]),
+      };
     },
   };
 }
