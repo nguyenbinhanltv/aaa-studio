@@ -21,7 +21,7 @@ The user works in Vietnamese. This page records what is true now: standing decis
 
 | Topic | Decision |
 |---|---|
-| Changes to main | Only through a GitHub PR that the user merges (user, 2026-12-21; replaces the old "merge when the gate is green"). Each piece of work goes on its own branch and worktree, passes the gate, then the branch is pushed and a PR opened. Agents never merge into or push `main` themselves, except the Studio upgrade loop, which merges its own PRs when the checks pass and there is no conflict (user, 2026-12-22; rules in [the loop state](../studio-loop-state.md)). |
+| Changes to main | Only through a GitHub PR that the user merges (user, 2026-12-21; replaces the old "merge when the gate is green"). Each piece of work goes on its own branch and worktree, passes the gate, then the branch is pushed and a PR opened. Agents never merge into or push `main` themselves, except the Studio upgrade loop, which merges its own PRs when the checks pass and there is no conflict (user, 2026-12-22; rules in [the loop state](../studio-loop-state.md)), and the pull requests of the Motion library's plan, which its session merges and deploys by the same rule (user, 2026-12-28). |
 | Build | Never build into `dist/` unless the user says so. Build trials into `work/<name>`. |
 | `public/` | Writing or deleting files there needs approval each time. |
 | Landing page | Drawn live by its own code. It holds no screenshot, picture, video or model file and shows no character of a project. Its style is its own and unlike the user's personal site, alandev.io.vn (user, 2026-12-26; replaces the wall of works of 2026-12-22). |
@@ -40,6 +40,15 @@ The user works in Vietnamese. This page records what is true now: standing decis
 | Game Tu Tiên | The Studio does not deliver to it: the trial connector, its commands and milestone P10 are gone (user, 2026-12-23). They are in Git history up to `dc4c2087`. |
 | Rin's work folders | Deleted from `work/` on 2026-12-22 at the user's word, which replaces the earlier "Giữ lại" (keep) decision. The rest of that cleanup and what is left are in the cleanup record among Studio Demo's documents. |
 | Documentation | One current page per topic, written in English (user, 2026-12-21). Chat with the user stays Vietnamese. The Studio speaks English by default and Vietnamese by choice (user, 2026-12-22, [plan](../planning/languages.md)); older pages quote its labels in Vietnamese, and the [glossary](../../.agents/skills/studio-ui/references/terms.md) gives both. No numbered pages or copies. |
+
+## Motion library (2026-12-28)
+
+[The plan](../planning/motion-library.md) has 13 rounds, approved on 2026-12-25 without the trial of moves on Tạ Hồi Yến.
+
+- **In `main`:** ML1a, ML1b, ML2, ML3, ML4, ML5, ML6 and ML7 (PRs up to #221). A character has 14 base motions by itself and takes 40 poses, files, and motions of other characters; the grey figure stands in on an empty stage.
+- **Being built:** ML8, the page **Motion library**, on `codex/studio-motion-8`: the cards, the groups, the wide cards of the grid, the workspace's contract and trying from the page are written; the page itself, its place in the shell, the search by name, tests and documents are not. ML12 (31 everyday motions) on `codex/studio-motion-12` and the package's part of ML10 (the one-handed sword set) on `codex/studio-motion-10`.
+- **Not begun:** the Studio's part of ML10, ML9, ML11.
+- **Waits for the user:** a yes to the look of the first sword set, on one film, before a second set is written.
 
 ## Open debt
 
