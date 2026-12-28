@@ -342,6 +342,8 @@ export class Player {
       keys = x || z ? Math.atan2(x, z) : undefined;
     this.lay({ does: "move", move: name, id: motion, fade, yaw: aims === "body" ? (to ?? keys) : undefined, way: aims === "way" ? keys : undefined, sudden: press === "hurt" });
     this.told.began.push({ move: name, motion, at: this.t });
+    // A blow on its first frame lands as it begins; `passes` says those that come later.
+    this.top.motion.hits?.forEach((hit, blow) => hit === this.top.from && this.told.hits.push({ move: name, motion, blow, at: this.t }));
     this.open = false;
     this.follows = { next, closes: this.held && closes === undefined ? undefined : this.when(closes) };
     return true;

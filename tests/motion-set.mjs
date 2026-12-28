@@ -169,6 +169,21 @@ for (const [name, fight] of Object.entries(fights)) {
   check(fight.began.join() === fights[60].began.join(), `with ${name} steps a second it plays ${fight.began}`)
   check(apart(fight.player.frame(), fights[60].player.frame()) < 1e-4, `with ${name} steps a second the body ends ${apart(fight.player.frame(), fights[60].player.frame())} m away`)
 }
+{
+  // blows on the first frame, on the last one, and two of them
+  const hits = [0, 20, known('sword-slash-1').frames], text = (id) => (id === 'sword-slash-1' ? { ...known(id), hits } : known(id)), slash = { ...onFigure('sword-slash-1'), hits }, motionOf = (id) => (id === 'sword-slash-1' ? slash : onFigure(id))
+  const more = JSON.parse(JSON.stringify(SWORD_SET))
+  for (const time of ['takes', 'leaves', 'closes']) delete more.moves.slash[time]
+  const other = movesetOf(more, text), says = hits.map((hit, blow) => `${blow} ${(0.1 + hit / FPS).toFixed(5)}`).join()
+  for (const steps of [1 / 60, 1 / 30, 1 / 2, 3]) {
+    const p = new Player(other, figure, motionOf), landed = []
+    p.press('attack', 0.1)
+    for (let i = 1; i * steps <= 3 + 1e-9; i++) landed.push(...p.stepTo(i * steps).hits)
+    check(landed.map(({ blow, at }) => `${blow} ${at.toFixed(5)}`).join() === says, `blows at ${hits}, in steps of ${steps.toFixed(3)} s: ${landed.map(({ blow, at }) => `${blow} ${at.toFixed(5)}`)}`)
+  }
+  const { motion, parts } = chainOf(other, figure, motionOf, ['attack'])
+  check(motion.hits.join() === hits.map((hit) => parts[1].from + hit).join(), `a chain with blows at ${hits} from ${parts[1].from} on has them at ${motion.hits}`)
+}
 
 // ---- fights by chance
 {
