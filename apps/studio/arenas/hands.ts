@@ -36,7 +36,8 @@ export const hands = {
     if (hands.who) throw new Error("the keys are taken: " + hands.who);
     change({ leave });
   },
-  /** The moveset has them no longer. */
+  /** The moveset has them no longer. For its `leave` alone: everybody else, its own Esc too, calls leave() below, so that who
+   *  asks meanwhile waits for the stage. */
   giveBack() {
     if (set) change(null);
   },
