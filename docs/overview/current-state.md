@@ -46,9 +46,9 @@ The user works in Vietnamese. This page records what is true now: standing decis
 [The plan](../planning/motion-library.md) has 13 rounds, approved on 2026-12-25 without the trial of moves on Tạ Hồi Yến.
 
 - **In `main`:** ML1a, ML1b, ML2, ML3, ML4, ML5, ML6, ML7, ML8 and ML12. A character has 45 base motions by itself and takes 40 poses, files, and motions of other characters; the grey figure stands in on an empty stage. The page **Motion library** (Alt+8) shows all of them as cards; a press tries one on.
-- **Being built:** the package's part of ML10 (the one-handed sword set) on `codex/studio-motion-10`.
-- **Not begun:** the Studio's part of ML10, ML9, ML11.
-- **Waits for the user:** a yes to the look of the first sword set, on one film, before a second set is written.
+- **Written, on its way to `main`:** ML10, the one-handed sword as a set of ten moves. One press keeps it on a character, its chain plays as one clip, and effects and sounds laid on a cut play in the chain.
+- **Being built:** ML9, the pose you miss. **Not begun:** ML11, keys and mouse.
+- **Waits for the user:** a yes to the look of the sword set, on its film, before a second set is written.
 
 ## Open debt
 
