@@ -498,7 +498,7 @@ async function windows() {
   // A field has its keys while somebody plays: M would mute, W walk and the arrows turn.
   await plays(page, 1.5)
   await run(page, 'guide.toggle')
-  const search = page.locator('.st-guide input[type="search"]')
+  const search = page.locator('[data-dialog="guide"] input[type="search"]')
   await search.focus()
   await v(() => (mine.ran.length = 0))
   await page.keyboard.type('m wasd')
