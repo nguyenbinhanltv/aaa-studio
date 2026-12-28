@@ -339,10 +339,10 @@ try {
       const REF = '#studio [data-pane="reference"] [data-cmd="agent.ask"]', clip = await p.evaluate(() => (window.__studio.tl.stop(true), window.__studio.tl.clip))
       await p.setInputFiles('#studio [data-act="ref-file"]', { name: `dáng “${lang}”.png`, mimeType: 'image/png', buffer: png(40, 60, lang === 'vi' ? 0x60 : 0xa0) })
       await p.waitForFunction(() => window.__studio.ref.state().loaded)
-      // What the other language kept with this clip is in the way.
-      for (const what of ['kept', 'agents']) {
+      // In the second language the clip has the picture of the first: the new one takes its place.
+      for (const [what, press] of [['kept', '[data-hook="ref-keep"]'], ['agents', '[data-hook="ref-agents"]']]) {
         assert.equal(await p.locator(REF).isDisabled(), true, 'write: a picture nobody may see: ' + what)
-        await p.click(`#studio [data-hook="ref-${what === 'kept' ? 'keep' : 'agents'}"]`)
+        await p.click('#studio ' + press)
         await p.waitForFunction((what) => window.__studio.ref.state()[what], what)
       }
       await p.waitForFunction((b) => !document.querySelector(b).disabled, REF)

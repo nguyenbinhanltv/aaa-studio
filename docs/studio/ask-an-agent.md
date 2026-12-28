@@ -57,6 +57,7 @@ One sentence is enough, in any language the agent speaks. Name the project when 
 | What it costs | Use AAA Studio: what does the fireball on Keeper cost in a frame? |
 | An effect | Use AAA Studio: put a fireball on Keeper from frame 20 of Slash and save it. |
 | Sound | Use AAA Studio: turn the parry clang down to 80%. |
+| A motion that is missing | Use AAA Studio: write the motion "yawn with a hand on the chin" for the grey figure, look at it and check it. |
 | A project online | Use AAA Studio: send my project Harbour online. |
 | The same one again | Use AAA Studio: I changed two sounds in Harbour. Send it again. |
 | The online one here | Use AAA Studio: bring my online project Harbour back to this computer. |
@@ -68,6 +69,19 @@ Three things to add when they matter:
 - **"Change nothing"** when you only ask.
 - **"Try it first and tell me"** to hear what a change would do before it is saved.
 - **"In the window I have open"** when it should show you, not only itself.
+
+### A motion that is missing
+
+The Studio writes this request for you, and you paste it to the agent. It names the place, and the page that tells the agent how a motion is written. The buttons are where you miss the motion:
+
+| Where | Button | What the request says |
+|---|---|---|
+| **Motion library**, when your words match no motion | **Ask an agent to write it** | Your words, for the character on the stage, or for the grey figure when that one takes no motions |
+| **Add a motion** in **Animation**, when your words match no motion | **Ask an agent to write it** | The same |
+| **Motion library**, tab **Selected motion** (or press `J` there) | **Ask an agent** | Nothing yet: say what you want, or press **Like this, but sitting**, **standing** or **with the other hand**, where that fits the motion. The agent can also show you how the motion is written. A motion from a file has no button, because only its movement is known |
+| **Animation**, tab **Reference**, with a picture kept with the clip | **Ask an agent to write this pose** | The pose in the picture. Switch on **Agents may see it** first: the picture then goes to the company that runs the agent's model |
+
+The sentence in the box is yours to change. Close the window without a change and it is forgotten; what you wrote yourself waits there until you copy it. The agent needs **Agents may edit this project** to give the motion to a character. On the server an agent has no pictures, so it cannot look at what it wrote: look yourself. In a project that somebody shared with you these buttons are not there.
 
 ## What you switch on yourself
 
