@@ -348,22 +348,22 @@ let files = 0
     change({ count: new DataView(copy.buffer, at + 1, 4), body: copy.subarray(at + 13, at + 13 + long) })
     return copy
   }
-  const { text: word, id, list } = VALUE, LANES = Array.from({ length: 3000 }, (_, i) => i + 100), KEYS = 1e6
+  const { text: word, id, list } = VALUE, LANES = Array.from({ length: 3000 }, (_, i) => i + 100), KEYS = 1e5, TICKS = Array.from({ length: KEYS }, (_, i) => i * 1e6)
   /** A hundred numbers, and 60 MB after them. */
   const trailing = binaryFbx(['Objects', [], [['Geometry', [id(1), word('a'), word('Mesh')], [['Vertices', [list('d', 100, Buffer.concat([deflateSync(Buffer.alloc(800)), Buffer.alloc(6e7)]))]]]]]])
-  /** A million keys at one time are 10 KB, and three thousand joints share them. */
+  /** One curve that three thousand joints share. */
   const shared = binaryFbx(
     ['Objects', [], [
       ['Model', [id(1), word('Hips'), word('LimbNode')]], ['AnimationStack', [id(2), word('a'), word('')]], ['AnimationLayer', [id(3), word('l'), word('')]],
-      ['AnimationCurve', [id(7), word('c'), word('')], [['KeyTime', [list('l', KEYS, deflateSync(Buffer.alloc(8 * KEYS)))]], ['KeyValueFloat', [list('f', KEYS, deflateSync(Buffer.alloc(4 * KEYS)))]]]],
+      ['AnimationCurve', [id(7), word('c'), word('')], [['KeyTime', [list('l', KEYS, deflateSync(Buffer.from(BigInt64Array.from(TICKS, BigInt).buffer)))]], ['KeyValueFloat', [list('f', KEYS, deflateSync(Buffer.alloc(4 * KEYS)))]]]],
       ...LANES.map((i) => ['AnimationCurveNode', [id(i), word('R'), word('')]]),
     ]],
     ['Connections', [], [[1, 0], [3, 2], ...LANES.flatMap((i) => [[i, 3], [i, 1, 'Lcl Rotation'], [7, i, 'd|X']])].map(([a, b, as]) => ['C', [word(as ? 'OP' : 'OO'), id(a), id(b), ...(as ? [word(as)] : [])]])],
   )
-  const sharedText = (list) => new TextEncoder().encode(['; FBX 7.4.0 project file', ...record('FBXHeaderExtension: ', 'FBXVersion: 7400'),
-    ...record('Objects: ', record('Model: 1, "Model::Hips", "LimbNode"'), record('AnimationStack: 2, "AnimStack::a", ""'), record('AnimationLayer: 3, "AnimLayer::l", ""'),
-      record('AnimationCurve: 7, "AnimCurve::", ""', ['KeyTime', 'KeyValueFloat'].map((name) => record(`${name}: *${KEYS / 4}`, 'a: ' + list)).flat()), ...LANES.map((i) => record(`AnimationCurveNode: ${i}, "AnimCurveNode::R", ""`))),
-    ...record('Connections: ', 'C: "OO",1,0', 'C: "OO",3,2', ...LANES.flatMap((i) => [`C: "OO",${i},3`, `C: "OP",${i},1, "Lcl Rotation"`, `C: "OP",7,${i}, "d|X"`])), ''].join('\n'))
+  const sharedText = (times, values, { stacks = 1 } = {}) => new TextEncoder().encode(['; FBX 7.4.0 project file', ...record('FBXHeaderExtension: ', 'FBXVersion: 7400'),
+    ...record('Objects: ', record('Model: 1, "Model::Hips", "LimbNode"'), ...Array.from({ length: stacks }, (_, i) => record(`AnimationStack: ${2 + i * 1e4}, "AnimStack::a", ""`)), record('AnimationLayer: 3, "AnimLayer::l", ""'),
+      record('AnimationCurve: 7, "AnimCurve::", ""', [['KeyTime', times], ['KeyValueFloat', values]].map(([name, list]) => record(`${name}: *${KEYS}`, 'a: ' + list)).flat()), ...LANES.map((i) => record(`AnimationCurveNode: ${i}, "AnimCurveNode::R", ""`))),
+    ...record('Connections: ', 'C: "OO",1,0', ...Array.from({ length: stacks }, (_, i) => `C: "OO",3,${2 + i * 1e4}`), ...LANES.flatMap((i) => [`C: "OO",${i},3`, `C: "OP",${i},1, "Lcl Rotation"`, `C: "OP",7,${i}, "d|X"`])), ''].join('\n'))
   const REFUSED = {
     'nothing': [new Uint8Array(), 'format'],
     'a picture': [Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10), 'format'],
@@ -385,8 +385,9 @@ let files = 0
     'lists without end, .fbx': [longest(blender, ({ count }) => count.setUint32(0, 2 ** 32 - 1, true)), 'big'],
     'a list with much behind it, .fbx': [trailing, 'broken'],
     'one long curve on three thousand joints, .fbx': [shared, 'long'],
-    'the same in a text, .fbx': [sharedText(Array(KEYS / 4).fill(0).join()), 'long'],
-    'nothing but commas, .fbx': [sharedText(','.repeat(4 * KEYS)), 'long'],
+    'the same in a text, .fbx': [sharedText(TICKS.join(), TICKS.join()), 'long'],
+    'a curve of nothing but commas, .fbx': [sharedText(','.repeat(4e6), ','.repeat(4e6)), 'skeleton'],
+    'twenty thousand clips of one layer, .fbx': [sharedText('', '', { stacks: 20_000 }), 'long'],
     'no person, .glb': [glbOf(legless.root, [legless.clip]), 'skeleton'],
     'no person, .fbx': [fbxOf(legless.root, [legless.clip]), 'skeleton'],
   }
