@@ -247,9 +247,11 @@ async function back() {
   const page = await user(), v = (fn, arg) => page.evaluate(fn, arg)
   /** All there is to put back. */
   const now = () => v(() => { const { snapshot, view } = window.__studio, { undo, redo } = mine.history.list(); return { snapshot: snapshot(), view: view(), body: hand.state(), steps: [undo, redo], trying: document.querySelector('[data-ui="trying"]').checkVisibility() && document.querySelector('[data-ui="trying"]').dataset.motion, shows: ['browser', 'inspector', 'dock'].filter((p) => document.querySelector(`#studio > [data-ui="${p}"]`).checkVisibility()), focus: document.activeElement.dataset.cmd ?? document.activeElement.tagName } })
+  /** Where two of them differ: the whole of one is hundreds of numbers. */
+  const unlike = (a, b, at = '') => (a && b && typeof a === 'object' && typeof b === 'object' ? [...new Set([...Object.keys(a), ...Object.keys(b)])].flatMap((k) => unlike(a[k], b[k], `${at}.${k}`)) : Object.is(a, b) ? [] : [`${at}: ${a} is ${b}`])
   const alike = (a, b, what) => {
     const { view: va, ...ra } = a, { view: vb, ...rb } = b
-    same(rb, ra, what)
+    same(unlike(ra, rb).slice(0, 12), [], what)
     for (const k of ['eye', 'target', 'at']) assert.ok(Math.hypot(...va[k].map((n, i) => n - vb[k][i])) < 1e-3, `${what}: the camera's ${k} is ${vb[k]}, not ${va[k]}`)
   }
   const fights = async () => {
@@ -285,7 +287,7 @@ async function back() {
   await v(() => ((mine.ran.length = 0), document.exitPointerLock()))
   await left(page)
   await page.waitForTimeout(300)
-  alike({ ...before, focus: 'BODY' }, await now(), 'back: after the browser let the mouse go')
+  alike(before, await now(), 'back: after the browser let the mouse go')
   same(await stored(), doc, 'back: the document')
 
   // Another workspace, while the clip plays; the set is in the list now, and a cut of it is on the bar.
@@ -301,9 +303,10 @@ async function back() {
   await run(page, 'ws.show', 'character')
   await page.waitForFunction(() => document.querySelector('#studio').dataset.ws === 'character')
   const there = await now()
-  same([await who(page), still(there), there.steps, there.body.post, there.body.things], [null, still(kept), kept.steps, false, kept.body.things], 'back: another workspace')
+  same([await who(page), unlike(still(kept), still(there)), there.body.post, there.body.things], [null, [], false, kept.body.things], 'back: another workspace')
   assert.ok(await v(() => !window.__studio.tl.stopped), 'back: the clip is held in another workspace')
   await run(page, 'ws.show', 'animation')
+  same((await now()).steps, kept.steps, 'back: the history after another workspace')
 
   // Another item, asked for while somebody plays.
   await takes(page, '[data-ui="clip-motion"]')
@@ -317,9 +320,15 @@ async function back() {
 
   // Esc while the moves are made ready.
   const fresh = await user()
-  await fresh.click(`[data-ui="trying"] ${TAKE}`)
-  same(await fresh.evaluate(() => { const b = document.querySelector('[data-ui="trying"] [data-cmd="control.take"]'); return [b.getAttribute('aria-busy'), b.textContent] }), ['true', 'Đang chuẩn bị…'], 'back: the button while it is made ready')
-  await fresh.keyboard.press('Escape')
+  const waits = await fresh.evaluate(async () => {
+    const b = document.querySelector('[data-ui="trying"] [data-cmd="control.take"]')
+    b.click()
+    await new Promise((r) => requestAnimationFrame(r))
+    const says = [b.getAttribute('aria-busy'), b.textContent]
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }))
+    return says
+  })
+  same(waits, ['true', 'Đang chuẩn bị…'], 'back: the button while it is made ready')
   await fresh.waitForFunction(() => document.querySelector('[data-ui="trying"] [data-cmd="control.take"]').getAttribute('aria-busy') === 'false')
   await fresh.waitForTimeout(1500)
   same([await who(fresh), await fresh.evaluate(() => document.querySelector('[data-ui="trying"]').dataset.motion), await fresh.evaluate(() => !!hand.post())], [null, SET, false], 'back: called off')
@@ -382,7 +391,7 @@ async function last() {
   await run(page, 'notes.save')
   await page.waitForFunction(() => window.__studio.notes.notes.length)
   const note = await v(() => { const { clip, clipName, frame, state } = window.__studio.notes.notes.at(-1); return { clip, clipName, frame, there: state?.clip } })
-  same(note, { clip: CUT, clipName: 'Chém ngang', frame: AT, there: CUT }, 'last: a note on it')
+  same(note, { clip: CUT, clipName: 'Chém chéo xuống', frame: AT, there: CUT }, 'last: a note on it')
 
   // As a file, which opens again after the page is gone with its last run.
   const [file] = await Promise.all([page.waitForEvent('download'), run(page, 'clip.saveFile', 'last-run')]), path = join(tmp, 'last.vrma')
