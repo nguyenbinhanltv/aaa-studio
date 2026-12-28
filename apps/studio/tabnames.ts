@@ -17,6 +17,7 @@ const NAMES: Record<string, readonly [now: string, was: string]> = {
   skill: [t("Skill"), "Kỹ năng"], // words: name
   sound: [t("Selected sound"), "Âm đang chọn"], // words: name
   effect: [t("Effect"), "Hiệu ứng"], // words: name
+  entry: [t("Selected motion"), "entry"],
   checks: [t("Testing"), "Kiểm thử"], // words: name
   notes: [t("Notes"), "Ghi chú"], // words: name
   // dock
