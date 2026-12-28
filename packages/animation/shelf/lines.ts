@@ -42,34 +42,45 @@ export interface Foot {
   pitch: Line;
   /** How high its ankle is carried in the middle of a step. */
   high?: number;
-  /** Where its ankle goes in the air, when that is not straight from one place to the next. */
+  /** Where its ankle is in a leap, from the hips as they are turned: aside, how far the leg is drawn up, and in front. Without it the
+   *  foot goes straight from one place to the next. */
   air?: Line;
 }
 /** From the toe joint back to the ankle, and how high that is over a foot that stands. */
 const [LONG, ANKLE] = [0.115, 0.08];
-function footOf({ steps, yaw, pitch, high = 0.17, air }: Foot) {
+function footOf({ steps, yaw, pitch, high = 0.17, air = [] }: Foot, hips: ReturnType<typeof along>, pelvis: ReturnType<typeof along>) {
   const [turns, lifts] = [along(yaw), along(pitch)],
-    round = air && along(air),
     ankle = ({ toe: [x, z] }: Step, frame: number) => {
       const [[y], [p]] = [turns(frame), lifts(frame)],
         back = LONG * Math.cos(p * RAD);
       return [x - back * Math.sin(y * RAD), ANKLE + LONG * Math.sin(Math.max(0, p) * RAD), z - back * Math.cos(y * RAD)];
-    };
-  /** `trunk`: which way the hips look. The knee goes between them and the foot. */
-  return (frame: number, trunk: number): Leg => {
-    const [[yaw], [pitch]] = [turns(frame), lifts(frame)],
+    },
+    flights = steps.slice(1).map((is, i) => {
+      const was = steps[i],
+        [a, b] = [ankle(was, was.to), ankle(is, is.from)],
+        over = air
+          .filter(([frame]) => frame > was.to && frame < is.from)
+          .map(([frame, x, up, z]) => {
+            const [hx, hy, hz] = hips(frame),
+              [sin, cos] = [Math.sin(pelvis(frame)[1] * RAD), Math.cos(pelvis(frame)[1] * RAD)];
+            return [frame, hx + x * cos + z * sin, ANKLE + hy + up, hz - x * sin + z * cos] as const;
+          });
+      if (over.length) return along([[was.to, ...a], ...over, [is.from, ...b]]);
+      const low = Math.max(a[1], b[1]);
+      return (frame: number) => {
+        const share = (frame - was.to) / (is.from - was.to),
+          gone = share * share * (3 - 2 * share),
+          [x, y, z] = a.map((v, c) => v + (b[c] - v) * gone);
+        return [x, y + Math.max(0, high - low) * 4 * share * (1 - share), z];
+      };
+    });
+  return (frame: number): Leg => {
+    const [[yaw], [pitch], [, trunk]] = [turns(frame), lifts(frame), pelvis(frame)],
+      // The knee goes between the way the hips look and that of the foot.
       knee = (trunk + (yaw - trunk) * 0.6) * RAD,
       way = { yaw: Math.round(yaw * 10) / 10, pitch: Math.round(pitch * 10) / 10 + 0, knee: rounded([Math.sin(knee), 0, Math.cos(knee)]) },
       stands = steps.find(({ from, to }) => frame >= from && frame <= to);
-    if (stands) return { toe: stands.toe, ...way };
-    if (round && frame >= air[0][0] && frame <= air.at(-1)![0]) return { ankle: rounded(round(frame)), ...way };
-    const next = steps.findIndex(({ from }) => from > frame),
-      [was, is] = [steps[next - 1], steps[next]],
-      share = (frame - was.to) / (is.from - was.to),
-      gone = share * share * (3 - 2 * share),
-      [a, b] = [ankle(was, was.to), ankle(is, is.from)],
-      [x, y, z] = a.map((v, c) => v + (b[c] - v) * gone);
-    return { ankle: rounded([x, Math.max(y, y + (high - Math.min(high, Math.max(a[1], b[1]))) * 4 * share * (1 - share)), z]), ...way };
+    return stands ? { toe: stands.toe, ...way } : { ankle: rounded(flights[steps.findIndex(({ from }) => from > frame) - 1](frame)), ...way };
   };
 }
 
@@ -108,7 +119,7 @@ const NECK = 68;
 /** Its key poses. */
 export function keysOf({ keys, hits = [], l, r, ...lines }: Lines): Key[] {
   const [hips, pelvis, chest, look, hand, lies, elbow, free, bent, wrist] = (["hips", "pelvis", "chest", "look", "hand", "blade", "elbow", "free", "bent", "wrist"] as const).map((name) => along(lines[name])),
-    [left, right] = [footOf(l), footOf(r)];
+    [left, right] = [footOf(l, hips, pelvis), footOf(r, hips, pelvis)];
   return keys.map((frame): Key => {
     const trunk = turned(pelvis(frame)).multiply(turned(chest(frame))),
       { x, y, z } = new T.Euler().setFromQuaternion(trunk.clone().invert().multiply(turned([...look(frame), 0])), "YXZ"),
@@ -121,7 +132,7 @@ export function keysOf({ keys, hits = [], l, r, ...lines }: Lines): Key[] {
       pose: Pose = {
         hips: rounded(hips(frame)), pelvis: rounded(pelvis(frame), 10), chest: rounded(chest(frame), 10),
         head: rounded([x / RAD, Math.max(-NECK, Math.min(NECK, y / RAD)), z / RAD], 10),
-        L, R, l: left(frame, pelvis(frame)[1]), r: right(frame, pelvis(frame)[1]),
+        L, R, l: left(frame), r: right(frame),
       };
     return { t: Math.round((frame / FPS) * 1e4) / 1e4, pose, ...(hits.includes(frame) && { hit: true as const }) };
   });
