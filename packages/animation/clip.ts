@@ -185,7 +185,15 @@ export function posedBy(body: Body): (frame: Frame) => void {
   };
 }
 /** As a clip on the bones that a clip turns. */
-export function clipOf(name: string, { frames }: Pick<Motion, "frames">, body: Body) {
+export function clipOf(name: string, motion: Pick<Motion, "frames">, body: Body): T.AnimationClip {
+  const steps = clipping(name, motion, body);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
+/** The same one bone after another, for a page that draws pictures in the meantime: a minute of frames takes a quarter of a second. */
+export function* clipping(name: string, { frames }: Pick<Motion, "frames">, body: Body): Generator<undefined, T.AnimationClip> {
   const times = Float32Array.from(frames, (_, i) => i / FPS),
     tracks: T.KeyframeTrack[] = [],
     turn = new T.Quaternion(),
@@ -207,6 +215,7 @@ export function clipOf(name: string, { frames }: Pick<Motion, "frames">, body: B
       frames.forEach((frame, i) => hipsIn(body, frame, place).toArray(places, i * 3));
       tracks.push(new T.VectorKeyframeTrack(`${node.name}.position`, times, places));
     }
+    yield;
   }
   return new T.AnimationClip(name, times[frames.length - 1], tracks);
 }

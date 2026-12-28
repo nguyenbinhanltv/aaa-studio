@@ -81,11 +81,22 @@ export interface Goes {
   run?: boolean;
   to?: number;
 }
-/** Where keys point: so far to the right and so far ahead, seen by a camera that looks along `yaw`. */
-export const wayOf = (right: number, ahead: number, yaw: number): { x: number; z: number } => ({
-  x: ahead * Math.sin(yaw) - right * Math.cos(yaw),
-  z: ahead * Math.cos(yaw) + right * Math.sin(yaw),
-});
+/** Where keys point: so far to the right and so far ahead, seen by a camera that looks along `yaw`. The camera counts in whole degrees:
+ *  while somebody looks round, not every picture is another way. */
+export const wayOf = (right: number, ahead: number, yaw: number): { x: number; z: number } => {
+  const looks = Math.round(yaw * T.MathUtils.RAD2DEG) * T.MathUtils.DEG2RAD;
+  return { x: ahead * Math.sin(looks) - right * Math.cos(looks), z: ahead * Math.cos(looks) + right * Math.sin(looks) };
+};
+const same = (a: Goes, b: Goes) => a.x === b.x && a.z === b.z && !a.run === !b.run && a.to === b.to;
+/** Something that the machine was told, and when, in seconds of its own time. */
+export type Input = { at: number } & ({ press: Press } | { release: "guard" } | { goes: Goes });
+/** What somebody played with a set, up to that second. It is all there is to keep: told the same at the same seconds, a machine does the
+ *  same again, on this body or on another one (`replaying`, chain.ts). */
+export interface Run {
+  set: string;
+  inputs: readonly Input[];
+  to: number;
+}
 /** A move began, or its blow of that number landed: at so many seconds of the machine's time. */
 export interface Began {
   move: string;
@@ -98,6 +109,14 @@ export interface Hit extends Began {
 export interface Step {
   began: Began[];
   hits: Hit[];
+}
+/** A motion was laid over what played before, at that second and from its own frame `frame` on. The stance, a walk and a run are no
+ *  moves. */
+export interface Laid {
+  motion: string;
+  move: string | null;
+  at: number;
+  frame: number;
 }
 export interface Now {
   time: number;
@@ -146,8 +165,6 @@ interface Layer {
   rounds: Rounds;
   stays: Stays;
 }
-type Input = { at: number } & ({ press: Press } | { release: "guard" } | { goes: Goes });
-
 const NOBODY: Rounds = { yaw: 0, feet: { left: 0, right: 0 }, elbows: { left: 0, right: 0 } },
   NONE: Stays = { left: null, right: null };
 const wrapped = (angle: number) => angle - Math.round(angle / (2 * Math.PI)) * 2 * Math.PI;
@@ -195,6 +212,9 @@ export class Player {
    *  be followed until its key is let go. */
   private follows: { next?: Move["next"]; closes?: number } = {};
   private told: Step = { began: [], hits: [] };
+  private readonly heard: Input[] = [];
+  /** All that it has laid so far, the stance first. */
+  readonly laid: Laid[];
   private readonly motions = new Map<string, Motion>();
   constructor(
     readonly set: Moveset,
@@ -203,6 +223,7 @@ export class Player {
     at: Place = HERE,
   ) {
     this.layers = [{ does: "stance", move: null, id: set.stance, motion: this.motion(set.stance), from: 0, since: 0, fade: 0, path: { since: 0, speed: 0, parts: [{ ...at, from: 0, turns: 0, round: at }] }, aside: 0, rounds: NOBODY, stays: NONE }];
+    this.laid = [{ motion: set.stance, move: null, at: 0, frame: 0 }];
   }
 
   // ---- What it is told. `at`: when, in its own seconds; a time that is over counts as now.
@@ -217,9 +238,15 @@ export class Player {
     this.input({ goes: { x: x || 0, z: z || 0, run, to: Number.isFinite(to) ? to : undefined }, at });
   }
   private input(input: Input) {
-    input.at = Math.max(input.at, this.t);
-    const i = this.inputs.findIndex(({ at }) => at > input.at);
-    this.inputs.splice(i < 0 ? this.inputs.length : i, 0, input);
+    // What happened by itself up to now came before it. That little later it comes after that once more when the run is played again.
+    input.at = Math.max(input.at, this.t + TINY);
+    let i = this.inputs.length;
+    while (i > 0 && this.inputs[i - 1].at > input.at) i--;
+    this.inputs.splice(i, 0, input);
+  }
+  /** What was played with it so far. */
+  get run(): Run {
+    return { set: this.set.id, inputs: [...this.heard], to: this.t };
   }
   step(seconds: number): Step {
     return this.stepTo(this.t + seconds);
@@ -245,8 +272,6 @@ export class Player {
       }
     }
     this.passes(until);
-    // What a newer motion covers whole is no more seen.
-    while (this.layers.slice(1).some(({ since, fade }) => since + fade <= this.t)) this.layers.shift();
     return this.told;
   }
 
@@ -294,8 +319,13 @@ export class Player {
         if (at > this.t && at <= until) this.told.hits.push({ move, motion: id, blow, at });
       });
     this.t = Math.max(this.t, until);
+    // What a newer motion covers whole is no more seen. It goes at once: in a long step they would pile up, and each new one looks at all.
+    while (this.layers.slice(1).some(({ since, fade }) => since + fade <= this.t)) this.layers.shift();
   }
   private takes(input: Input) {
+    // A page says in every picture where its keys point.
+    if ("goes" in input && same(input.goes, this.goes)) return;
+    this.heard.push(input);
     if ("goes" in input) {
       this.goes = input.goes;
       if (this.open && !this.held) this.walks();
@@ -405,6 +435,7 @@ export class Player {
         .reduce((a, b) => (b.needs < a.needs ? b : a)),
       most = sudden ? THROWN : motion.hits?.length ? (motion.hits[0] - BEFORE) / FPS : Infinity;
     this.layers.push({ ...layer, rounds, fade: Math.max(0, Math.min(most, Math.max(fade, needs))) });
+    this.laid.push({ motion: layer.id, move, at: t, frame: from });
   }
   /** How many seconds a motion takes at least to be laid over what plays now, for feet, hands and blade to stay even. An arm goes round
    *  its shoulder and a body that turns round its middle: such a step changes its way too, so it is measured and not reckoned. */
