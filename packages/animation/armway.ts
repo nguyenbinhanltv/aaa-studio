@@ -1,7 +1,8 @@
 // The way of an arm from one key pose to the next (keys.ts). It goes round its shoulder, not straight through the body, and a
 // hand that lies on something goes with it.
 import * as T from "three";
-import { ease, runs, smoothly, softly } from "./curve";
+import type { breathOver } from "./breath";
+import { ease, roundClosed, runs, smoothly, softly } from "./curve";
 import { alike, CLOSED, type Closed } from "./fingers";
 import { SIDES, type Side } from "./human";
 import { armsOn, hanging, hangsFrom, needs, reachOut, type Standing } from "./solve";
@@ -56,24 +57,27 @@ interface Put {
   text: Arm;
   is: ReturnType<typeof armsOn>[Side];
 }
-/** Both arms in every frame, on trunks and legs that stand already. `at`: the frames of the keys. */
-export function armsOf(keys: readonly Key[], at: readonly number[], on: Standing[]) {
+/** What the breath of a loop does to a hanging hand. */
+type Breath = ReturnType<typeof breathOver> | null;
+/** Both arms in every frame, on trunks and legs that stand already. `at`: the frames of the keys. `breath`: that of a loop, which
+ *  goes on over its end. */
+export function armsOf(keys: readonly Key[], at: readonly number[], on: Standing[], breath: Breath) {
   const arm = (key: Key, side: Side): Arm => (side === "left" ? key.pose.L : key.pose.R),
     // The keys as the solver finds them, on the trunk as it stands in their frames.
     found = keys.map(({ pose }, j) => armsOn(on[at[j]], pose)),
     // A hand that lies on the other arm comes after it.
     last = (side: Side) => +keys.some((key) => /arm|hand/.test(arm(key, side).rest ?? "") || arm(key, side).from === "otherHand");
-  for (const side of [...SIDES].sort((a, b) => last(a) - last(b))) armOf(at, on, side, keys.map((key, j) => ({ text: arm(key, side), is: found[j][side] })));
+  for (const side of [...SIDES].sort((a, b) => last(a) - last(b))) armOf(at, on, side, keys.map((key, j) => ({ text: arm(key, side), is: found[j][side] })), breath);
   for (const frame of on) for (const bone of frame.body.at.keys()) frame.place(bone);
 }
-function armOf(at: readonly number[], on: Standing[], side: Side, keys: Put[]) {
+function armOf(at: readonly number[], on: Standing[], side: Side, keys: Put[], breath: Breath) {
   const own = keys.map(({ text, is }, j) => {
     const hangs = text.from === "shoulder" && !text.rest;
     return read(on[at[j]], side, hangs ? new T.Vector3(...text.at) : fromShoulder(on[at[j]], side, on[at[j]].place(`${side}Hand`)), is, +hangs);
   });
   // Half a turn more or less is the same elbow: it goes the short way.
   for (let j = 1; j < own.length; j++) own[j].elbow -= Math.round((own[j].elbow - own[j - 1].elbow) / (2 * Math.PI)) * 2 * Math.PI;
-  const through = (name: keyof Numbers, slopes?: ReadonlyMap<number, number>) => smoothly(at, own.map((key) => key[name]), slopes),
+  const through = (name: keyof Numbers, slopes?: ReadonlyMap<number, number>) => smoothly(at, own.map((key) => key[name]), slopes, !!breath),
     elbows = through("elbow"),
     // The fingers of a hand that lies on something are closed alike.
     closes = through("middle"),
@@ -105,11 +109,16 @@ function armOf(at: readonly number[], on: Standing[], side: Side, keys: Put[]) {
     free = on.map((frame, i) => {
       const now = Object.fromEntries(NUMBERS.map((name) => [name, goes[name](i)])) as Numbers,
         hand = AXES[side].front.clone().applyQuaternion(wayTo(side, now.out, now.up)).multiplyScalar(now.far);
+      if (breath) {
+        const [out, up, front] = breath(i).hand;
+        hand.addScaledVector(new T.Vector3(side === "left" ? out : -out, up, front), now.room);
+      }
       return { now, hand, need: now.room * needs(frame, side, hand) };
     }),
-    // Not beside a hand that lies on something: it leaves from its place.
-    near = (i: number) => Math.min(...lying.flatMap(([a, b]) => [Math.abs(i - at[a]), Math.abs(i - at[b])]), WIDE + 4),
-    room = softly(free.map(({ need }) => need), WIDE).map((much, i) => much * ease(near(i) / (WIDE + 4)));
+    // Not beside a hand that lies on something: it leaves from its place. Of a loop that may lie on the other side of the seam.
+    ends = lying.flatMap(([a, b]) => [at[a], at[b]]).flatMap((i) => (breath ? [i - on.length + 1, i, i + on.length - 1] : [i])),
+    near = (i: number) => Math.min(...ends.map((end) => Math.abs(i - end)), WIDE + 4),
+    room = roundClosed(free.map(({ need }) => need), !!breath, (list) => softly(list, WIDE)).map((much, i) => much * ease(near(i) / (WIDE + 4)));
   for (const [i, { now, hand }] of free.entries())
     if (!lies.has(i)) reachOut(on[i], side, hanging(on[i], side, hand, room[i]), { elbow: pole(on[i], side, now), wrist: { roll: now.roll, bend: [now.bendUp, now.bendFront] }, closed: now, lift: [now.liftUp, now.liftFront] }, 0);
 }

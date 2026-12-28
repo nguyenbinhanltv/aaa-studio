@@ -3,44 +3,34 @@
 // then no higher than the standing legs reach, and trunk and arms swing against the legs.
 import * as T from "three";
 import type { Body, Frame } from "./body";
-import { ease, larger, through } from "./curve";
+import { ease, through } from "./curve";
 import { SIDES, type Side } from "./human";
-import { spotAt, standsOn, toesOver } from "./shoe";
+import { toesOver } from "./shoe";
 import { back, givesWay, soleGives } from "./sole";
 import { shoesOf, solve } from "./solve";
+import { swingOf, type Step } from "./swing";
 import type { Arm, Gait, Leg, Pose, V3 } from "./text";
 
 const TAU = Math.PI * 2,
   RAD = Math.PI / 180;
-const clamp = (x: number) => Math.max(0, Math.min(1, x));
-/** From 0 to 1 with a steady middle: under way after `RAMP` of the time, and slowing down for as long. */
-const RAMP = 0.3;
-const steady = (x: number) => {
-  const t = clamp(Math.min(x, 1 - x) / RAMP),
-    way = t < 1 ? RAMP * (t ** 3 - t ** 4 / 2) : Math.min(x, 1 - x) - RAMP / 2,
-    done = way / (1 - RAMP);
-  return x < 0.5 ? done : 1 - done;
-};
-/** Where the ankle is, from the middle under the hips and from the floor, and how foot and toes are pitched. */
-interface Step {
-  x: number;
-  y: number;
-  z: number;
-  pitch: number;
-  toes: number;
-}
 
 /** One foot at the part `u` of its own cycle; at 0 it lands. */
-function stepOf(g: Gait, body: Body, side: Side): (u: number) => Step {
+export function stepOf(g: Gait, body: Body, side: Side): (u: number) => Step {
   const { shoes, roll } = shoesOf(body),
     shoe = shoes[side],
     ankle = roll[side],
+    sg = side === "left" ? 1 : -1,
     // Wide shoes on short legs stand further apart.
-    wide = (side === "left" ? 1 : -1) * Math.max(g.wide, body.thick.shoe / body.k + 0.012),
+    wide = Math.max(g.wide, body.thick.shoe / body.k + 0.012),
     yaw = turnOut(g, side) * RAD,
     stride = (g.speed * g.frames) / 60,
+    // How far the floor goes by in a cycle, to the side and ahead.
+    beside = g.aside ? (g.aside === "left" ? stride : -stride) : 0,
+    ahead = g.aside ? 0 : stride,
+    lands = sg * wide + (g.aside === side ? beside / 2 : 0),
     { stance } = g,
-    flat = g.run ? 0.03 : 0.075,
+    // Who lands on the toes lets the heel down slowly.
+    flat = g.run ? 0.03 : g.strike > 0 ? 0.24 : 0.075,
     rise = g.run ? stance * 0.42 : 0.3,
     // On a high heel the foot stands steeply already, and has less of its turn left.
     off = Math.min(g.off, 88 - shoe.heeled),
@@ -50,7 +40,7 @@ function stepOf(g: Gait, body: Body, side: Side): (u: number) => Step {
     const w = (u - rise) / (stance - rise),
       pitch = u < flat ? g.strike * (1 - ease(u / flat)) : w > 0 ? off * ((1 - late) * w ** 2 + late * w ** 4) : 0,
       { y, z } = ankle(pitch);
-    return { x: wide + z * Math.sin(yaw), y, z: g.front - stride * u + z * Math.cos(yaw), pitch, toes: toesOver(shoe, pitch) };
+    return { x: lands - beside * u + z * Math.sin(yaw), y, z: g.front - ahead * u + z * Math.cos(yaw), pitch, toes: toesOver(shoe, pitch) };
   };
 
   // In the air. The foot turns on with the speed it left the floor with, comes over and points its toes up for the landing.
@@ -58,46 +48,26 @@ function stepOf(g: Gait, body: Body, side: Side): (u: number) => Step {
     from = planted(stance),
     to = planted(0),
     rate = (off * (2 + 2 * late) * span) / (stance - rise),
-    pitches = through(
-      g.run
-        ? [[0, off, rate], [0.36, 98 - shoe.heeled, 0], [0.93, g.strike, 0], [1, g.strike, 0]]
-        : [[0, off, rate], [0.12, off + rate * 0.054, 0], [0.86, g.strike - 2, 0], [1, g.strike, 0]],
-    ),
-    bent = off - from.toes;
-  const flying = (w: number): Step => {
-    const pitch = pitches(w),
-      toes = pitch - bent * (1 - ease(w / 0.3)) - (g.run ? 0 : 12 * Math.sin(Math.PI * clamp(w / 0.7)) ** 2);
-    // It turns about the spot it left the floor with, and more and more about the one it will land on. Both stand still on the
-    // floor, so nothing slides while the shoe is near it.
-    const tip = spotAt(shoe, leaves, pitch, toes),
-      heel = spotAt(shoe, lands, pitch, toes),
-      way = steady(w),
-      forward = (a: number, b: number, turn: number) => (a - tip.z * turn) * (1 - way) + (b - heel.z * turn) * way,
-      cos = Math.cos(yaw),
-      sin = Math.sin(yaw);
-    const low = -standsOn(shoe, pitch, toes).y,
-      air = Math.sin(Math.PI * w),
-      frames = w * span * g.frames,
-      left = (1 - w) * span * g.frames,
-      // Up at once and down at the last moment: over the floor before it moves on.
-      clear = 0.012 * (1 - Math.exp(-frames / 1.5)) * (1 - Math.exp(-left / 1.5)),
-      lift = g.lift * (g.run ? Math.sin(Math.PI * w ** 0.78) ** 1.4 : air ** 2),
-      carried = larger(-tip.y, -heel.y, 0.03 * air ** 2) + clear + lift;
-    return {
-      x: forward(from.x + tip0.z * sin, to.x + heel0.z * sin, sin),
-      y: larger(carried, low + clear, 0.012 * air ** 2),
-      z: forward(from.z + tip0.z * cos, to.z + heel0.z * cos + stride * span, cos) - stride * span * w,
-      pitch,
-      toes,
-    };
+    air = swingOf(shoe, from, { ...to, x: to.x + beside * span, z: to.z + ahead * span }, {
+      frames: span * g.frames,
+      yaw: [turnOut(g, side), turnOut(g, side)],
+      pitch: through(
+        g.run
+          ? [[0, off, rate], [0.36, 98 - shoe.heeled, 0], [0.93, g.strike, 0], [1, g.strike, 0]]
+          : [[0, off, rate], [0.12, off + rate * 0.054, 0], [0.86, g.strike - 2, 0], [1, g.strike, 0]],
+      ),
+      lift: (w) => g.lift * (g.run ? Math.sin(Math.PI * w ** 0.78) ** 1.4 : Math.sin(Math.PI * w) ** 2),
+      up: g.run ? 0 : 12,
+    });
+  return (u) => {
+    if (u < stance) return planted(u);
+    const w = (u - stance) / span,
+      { x, z, ...step } = air(w);
+    return { ...step, x: x - beside * span * w, z: z - ahead * span * w };
   };
-  const { spot: leaves } = standsOn(shoe, off, from.toes),
-    { spot: lands } = standsOn(shoe, g.strike, to.toes),
-    tip0 = spotAt(shoe, leaves, off, from.toes),
-    heel0 = spotAt(shoe, lands, g.strike, to.toes);
-  return (u) => (u < stance ? planted(u) : flying((u - stance) / span));
 }
-const turnOut = (g: Gait, side: Side) => (side === "left" ? 1 : -1) * (g.run ? 3 : 6);
+/** How far a foot points outwards, + to the left. */
+export const turnOut = (g: Gait, side: Side) => (side === "left" ? 1 : -1) * (g.run ? 3 : 6);
 
 /** One cycle, frame by frame. The left foot lands in the first one and the right foot in the middle; backwards it is the same
  *  cycle from its end. */
@@ -128,17 +98,26 @@ function made(g: Gait, body: Body, side: Side, frames: Frame[]): V3[] {
 export function gaitOf(g: Gait, body: Body): (phase: number) => Pose {
   const step = { left: stepOf(g, body, "left"), right: stepOf(g, body, "right") },
     own = (side: Side, ph: number) => (side === "left" ? ph : (ph + 0.5) % 1),
-    wave = (ph: number, at: number) => Math.cos(TAU * (ph - at));
+    wave = (ph: number, at: number) => Math.cos(TAU * (ph - at)),
+    // Whoever goes sideways leans and looks a little that way.
+    way = g.aside ? (g.aside === "left" ? 1 : -1) : 0,
+    /** Sideways the legs are together once in a cycle, not twice: how far apart they are, 1 at most and -1 at least. The foot that
+     *  steps out to the right lands half a cycle later than the one to the left. */
+    apart = (ph: number, at: number) => wave(way < 0 ? ph + 0.5 : ph, at),
+    /** The other leg pushes it that way as the first one steps out, and it is slower as they close. */
+    pushed = (ph: number) => way * (g.surge ?? 0) * apart(ph, 0.27);
   const hips = (ph: number) => ({
-    sway: g.sway * Math.sin(TAU * (ph - 0.05)),
+    sway: g.sway * Math.sin(TAU * (ph - 0.05)) + pushed(ph),
     turn: [g.lean + (g.run ? 1.5 * wave(2 * ph, 0.2) : 0.8 * wave(2 * ph, 0.1)), -g.yaw * wave(ph, 0), g.list * Math.sin(TAU * (ph + 0.02))] as const,
-    bob: -g.bob * wave(2 * ph, 2 * g.mid),
+    bob: -g.bob * (way ? apart(ph, g.mid) : wave(2 * ph, 2 * g.mid)),
+    // Furthest behind as a foot comes down.
+    surge: way ? 0 : -(g.surge ?? 0) * wave(2 * ph, 0.04),
   });
 
   /** How high over their place at rest the hips may be at a moment, so that no leg that stands is pulled off its spot, and none
    *  is so straight as it leaves the floor that its knee snaps. */
   const ceiling = (ph: number) => {
-    const { sway, turn } = hips(ph),
+    const { sway, surge, turn } = hips(ph),
       about = new T.Quaternion().setFromEuler(new T.Euler(turn[0] * RAD, turn[1] * RAD, turn[2] * RAD, "YXZ"));
     let top = Infinity;
     for (const side of SIDES) {
@@ -146,7 +125,7 @@ export function gaitOf(g: Gait, body: Body): (phase: number) => Pose {
         joint = body.offset.get(`${side}UpperLeg`)!.clone().applyQuaternion(about).divideScalar(body.k),
         long = ((body.offset.get(`${side}LowerLeg`)!.length() + body.offset.get(`${side}Foot`)!.length()) / body.k) * (g.run ? 0.982 : 0.99),
         floor = (body.at.get(`${side}Foot`)!.y - body.at.get("hips")!.y) / body.k - shoesOf(body).shoes[side].ankle,
-        up = Math.sqrt(Math.max(0.01, long ** 2 - (x - sway - joint.x) ** 2 - (z - joint.z) ** 2));
+        up = Math.sqrt(Math.max(0.01, long ** 2 - (x - sway - joint.x) ** 2 - (z - surge - joint.z) ** 2));
       top = Math.min(top, floor + y + up - joint.y);
     }
     return top;
@@ -155,7 +134,7 @@ export function gaitOf(g: Gait, body: Body): (phase: number) => Pose {
   for (let i = 0; i < 120; i++) level = Math.min(level, ceiling(i / 120) - hips(i / 120).bob);
 
   const pose = (ph: number): Pose => {
-    const { sway, turn, bob } = hips(ph),
+    const { sway, surge, turn, bob } = hips(ph),
       list = turn[2],
       twist = g.twist * wave(ph, 0.02),
       over = list * -1.25;
@@ -175,17 +154,23 @@ export function gaitOf(g: Gait, body: Body): (phase: number) => Pose {
           wrist: { roll: -12 + 8 * f, bend: [6 - 10 * f, 0] },
           curl: 0.62,
         };
-      const hangs = g.hang ? 1 : 0;
+      const hangs = g.hang ? 1 : 0,
+        { bent = 0, loose = 0, hands: { roll, bend } = { roll: 0, bend: [0, 0] } } = g,
+        // Out of the way of a leg that goes to the side, and hanging back as it is pushed.
+        open = way ? sg * 0.065 * (1.15 + apart(ph, 0.07)) + 1.6 * pushed(ph) : 0,
+        // The hand comes after its arm.
+        late = -sg * wave(ph, 0.295) * loose,
+        to = (a: number, b: number) => a + (b - a) * bent;
       return {
         from: "shoulder",
-        at: [sg * (0.224 - 0.046 * f), -0.94 + 0.03 * f * f, 0.09 + 0.236 * swing + 0.03 * f + 0.15 * hangs],
-        elbow: [sg * 0.35, -0.12, -1],
-        wrist: { roll: -14 + 6 * f, bend: [-4 - 8 * f, 0] },
-        curl: 0.26,
+        at: [sg * to(0.224 - 0.046 * f, 0.2 - 0.05 * f) + open, to(-0.94 + 0.03 * f * f, -0.6 + 0.08 * f), to(0.09 + 0.236 * swing + 0.03 * f + 0.15 * hangs, 0.4 + 0.2 * swing)],
+        elbow: [sg * to(0.35, 0.5), to(-0.12, -0.7), to(-1, -0.75)],
+        wrist: { roll: to(-14 + 6 * f, -6) + roll, bend: [to(-4 - 8 * f, 6) + bend[0], late + bend[1]] },
+        curl: to(0.26, 0.22),
       };
     };
-    const head: V3 = [-(turn[0] + g.chest) * 0.75 + 1 + (g.nod ?? 0), -(turn[1] + twist) * 0.9, -(list + over) * 0.7];
-    return { hips: [sway, level + bob, 0], pelvis: turn, chest: [g.chest, twist, over], head, L: arm("left"), R: arm("right"), l: leg("left"), r: leg("right") };
+    const head: V3 = [-(turn[0] + g.chest) * 0.75 + 1 + (g.nod ?? 0), -(turn[1] + twist) * 0.9 + 22 * way, -(list + over) * 0.7 + 1.5 * way];
+    return { hips: [sway, level + bob, surge], pelvis: turn, chest: [g.chest, twist, over - 2.5 * way], head, L: arm("left"), R: arm("right"), l: leg("left"), r: leg("right") };
   };
   return pose;
 }

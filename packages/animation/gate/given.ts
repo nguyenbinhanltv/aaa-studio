@@ -228,6 +228,7 @@ export const SPOILT: Record<string, { rule: Rule; of: string; spoil(motion: Moti
   "the floor goes 5 % faster than the feet": { rule: "planted", of: "walk-1", spoil: (_, about) => void (about.speed *= 1.05) },
   "the whole body is 1 cm too low": { rule: "floor", of: "walk-1", spoil: ({ frames }) => new Set(frames).forEach(({ at }) => at.get("hips")!.setY(at.get("hips")!.y - 0.01)) },
   "a hand floats over the thigh it lay on": { rule: "touch", of: "seated-1", spoil: ({ frames }) => new Set(frames).forEach(({ turn }) => turnArm(turn, "left", 8)) },
+  "who sits on the floor hangs over it": { rule: "seat", of: "floor-seat-1", spoil: ({ frames }) => new Set(frames).forEach(({ at }) => at.get("hips")!.setY(at.get("hips")!.y + 0.03)) },
   "it jerks where its source does not": { rule: "even", of: "wave-1", spoil: ({ frames }) => turnArm(frames[60].turn, "right", 25) },
 };
 function turnArm(turn: Frame["turn"], side: "left" | "right", deg: number) {

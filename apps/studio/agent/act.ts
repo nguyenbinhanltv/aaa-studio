@@ -211,9 +211,11 @@ function named(o: AgentHost, sure: boolean) {
 
 // ---- Commands -------------------------------------------------------------------------------------------------------
 const MOST = 40;
+/** A character's clips begin with the base motions, and what the user gave it comes after them: an agent has to see that too. */
+const MOST_CHOICES = 100;
 function choices(id: string) {
   const list = id.startsWith("room.") ? roomChoices(id) : choicesOf(id)?.map((c) => ({ takes: c.args, is: c.label }));
-  return list?.length ? { choices: list.slice(0, MOST), more: list.length > MOST ? list.length - MOST : undefined } : {};
+  return list?.length ? { choices: list.slice(0, MOST_CHOICES), more: list.length > MOST_CHOICES ? list.length - MOST_CHOICES : undefined } : {};
 }
 /** Why a command does nothing now, in its own words. Those of one that waits for a job have its name in them. */
 function offBecause(c: Command, item: string) {

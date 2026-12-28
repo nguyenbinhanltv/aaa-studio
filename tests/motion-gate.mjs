@@ -1,6 +1,6 @@
 // The gate of the Motion library (docs/planning/motion-library.md, "The gate every entry passes"), in Node: no browser, no
 // build, no model file. The package is bundled in memory by esbuild.
-//   node tests/motion-gate.mjs            the check, about 25 s: each body has a thread of its own
+//   node tests/motion-gate.mjs            the check, about a minute: each body has a thread of its own
 //   node tests/motion-gate.mjs --write    writes the numbers beside the shelves (packages/animation/shelf/*.json) anew
 //   node tests/motion-gate.mjs --table    shows every number
 //   node tests/motion-gate.mjs --bodies <file>   measures real characters too: a list {"name": "path of a VRM"} that stays
@@ -9,7 +9,8 @@
 // cards, read on the clip as it plays; the
 // arithmetic the rules read the skin by is what three.js draws, within 0.1 mm; a broken example of each rule fails that
 // rule, and what cannot be read fails too; a character is read alike when it was turned and moved, when its clothes took the
-// place of its skin, when they have few faces, and when it holds something; hands lie on the skin and the clothes they should
+// place of its skin, when they have few faces, when it has no toe bones, and when it holds something; what a text may say though
+// no entry says it yet is solved right, and one that nobody can solve says why; hands lie on the skin and the clothes they should
 // touch, and whoever sits, kneels or leans is on seat, floor or wall; each of the five bodies shows the faults its shoes and clothes were made for, when
 // a foot is held at its toe joint and the arms get no room; the numbers and the places of hands, feet, hips and head and
 // the tags are those kept beside the shelf, so a change of the solver that moves an approved motion shows; ids, names, rights and groups are as
@@ -95,6 +96,7 @@ for (const { id } of ALL) {
     if (made[name]) now[id].gate[name] = numbers(all[id].verdicts)
   }
   check(tags.length, `${id} has no tag, so no search by what it does finds it`)
+  check(!tags.includes('bows') || !tags.some((tag) => ['air', 'sits'].includes(tag)), `${id} is found as a bow: ${tags.join(', ')}`)
 }
 function table(name, { k, room, found }) {
   console.log(`\n${name}: leg ${(k * 0.767).toFixed(2)} m, arms out ${Math.round(room * 100)} cm`)
@@ -145,7 +147,7 @@ const walk = BASE.find((e) => e.as === 'walk')
 const sits = BASE.find((e) => e.id === 'sit-down-1')
 const same = (what, odd, plain, off) => check(Object.entries(plain).every(([k, x]) => Math.abs(odd[k] - x) <= off), `${what}: ${JSON.stringify(odd)}, else ${JSON.stringify(plain)}`)
 const readOf = (body) => ({ leg: body.k, room: body.room, heel: Math.min(...body.soles.left.map((s) => s.at.z)), tip: Math.max(...body.soles.left.map((s) => s.at.z)) })
-const passes = (what, body) => { for (const e of [walk, sits]) for (const v of gate.tried(e, body).verdicts) check(v.ok, `${e.id} of ${what}: ${told(v)}`) }
+const passes = (what, body, entries = [walk, sits]) => { for (const e of entries) for (const v of gate.tried(e, body).verdicts) check(v.ok, `${e.id} of ${what}: ${told(v)}`) }
 for (const name of ['stiff', 'coat']) {
   const body = gate.dressed(gate.ODD.moved(BODIES[name]()))
   same(`${name}, turned and moved before it is read`, readOf(body), readOf(bodies[name]), 1e-6)
@@ -161,6 +163,60 @@ const coarse = gate.dressed(gate.coarse())
 // Straight from ring to ring it is narrower than the fine one.
 check(coarse.room > 0.06, `the arms beside a coat of large faces hang out ${coarse.room} m, ${bodies.coat.room} m beside the fine one`)
 passes('a coat of large faces', coarse)
+// Many files have no toe bones. Then the foot is one piece, and its heel comes up higher where somebody squats.
+for (const name of ['small', 'coat']) passes(`${name}, without toe bones`, gate.dressed(gate.ODD.toeless(BODIES[name]())), [walk, sits, ...BASE.filter((e) => /^floor-(down|up)/.test(e.id))])
+
+// ---- what a text may say though none of the shelves says it yet
+const poseOf = (id) => ALL.find((e) => e.id === id).is.pose
+const STAND = poseOf('stand-1'), WALL = poseOf('wall-1'), SEAT = poseOf('seated-1')
+const textOn = (name, is) => gate.tried({ id: 'text-1', is, from: BASE[0].from }, bodies[name])
+/** Where a joint is after so many seconds, centimetres on the leg of the texts. */
+const placeOn = (name, { frames }, bone, t = 0) => frames[Math.round(t * 60)].at.get(bone).clone().multiplyScalar(100 / bodies[name].k)
+const inAir = ({ toe: [x, z], yaw }, up, ahead, pitch) => ({ ankle: [x, up, z + ahead], yaw, pitch })
+/** Both feet so far to the left of where they stand, metres. */
+const beside = (left, right, hips) => ({ ...STAND, hips: [hips, -0.03, 0], l: { ...STAND.l, toe: [STAND.l.toe[0] + left, STAND.l.toe[1]] }, r: { ...STAND.r, toe: [STAND.r.toe[0] + right, STAND.r.toe[1]] } })
+const lifts = (pose, side) => ({ ...pose, [side]: inAir(pose[side], 0.12, -0.1) })
+const ASIDE = [[0, STAND], [0.3, beside(0, 0, -0.07)], [0.45, lifts(beside(0.08, 0, 0), 'l')], [0.6, beside(0.15, 0, 0.07)], [0.75, lifts(beside(0.15, 0.08, 0.18), 'r')], [0.9, beside(0.15, 0.15, 0.15)], [1.05, lifts(beside(0.23, 0.15, 0.15), 'l')], [1.2, beside(0.3, 0.15, 0.22)], [1.35, lifts(beside(0.3, 0.23, 0.33), 'r')], [1.5, beside(0.3, 0.3, 0.3)], [1.9, beside(0.3, 0.3, 0.3)]]
+const HIP = { from: 'hips', at: [0.2, 0.09, 0], elbow: [1, 0.05, -0.35], fingers: [-0.55, -0.35, 0.75], palm: [-0.85, -0.3, -0.45], curl: 0.2, rest: 'trunk' }
+const keysOf = (list, more) => ({ keys: list.map(([t, pose]) => ({ t, pose })), ...more })
+for (const name of ['figure', 'coat', 'small']) {
+  // A foot that lies against the wall stays there, by keys as in a held pose.
+  const [held, moved] = [{ pose: WALL }, keysOf([[0, WALL], [2, WALL]], { loop: true })].map((is) => placeOn(name, textOn(name, is).motion, 'rightFoot'))
+  check(held.distanceTo(moved) < 1, `a foot against the wall is ${held.distanceTo(moved).toFixed(1)} cm away from it in a motion by keys on ${name}`)
+  // Who sits with both feet up sits, and does not fly.
+  const up = { ...SEAT, l: inAir(SEAT.l, 0.22, 0.1, 20), r: inAir(SEAT.r, 0.22, 0.1, 20) }
+  for (const v of textOn(name, keysOf([[0, SEAT], [0.5, up], [1.2, up], [1.7, SEAT]])).verdicts) if (['seat', 'even'].includes(v.rule)) check(v.ok, `sitting with both feet up on ${name}: ${told(v)}`)
+  // Two steps to the left: each foot stands where its step ends, also before the last one.
+  const steps = textOn(name, keysOf(ASIDE, { goes: [0.3, 0] })).motion, right = [0, 0.9, 1.6].map((t) => placeOn(name, steps, 'rightFoot', t).x)
+  check(Math.abs(right[1] - right[0] - 15) < 2 && Math.abs(right[2] - right[0] - 30) < 2, `two steps of 15 cm aside put the right foot at ${right.map((x) => x.toFixed(1))} cm on ${name}`)
+  // A walk so slow that the foot leaves the floor late still has the time to land where it stops.
+  for (const v of textOn(name, { stop: { ...walk.is.gait, frames: 120, stance: 0.8, speed: 0.4 }, stand: { pose: STAND } }).verdicts) check(v.ok, `the end of a slow walk on ${name}: ${told(v)}`)
+}
+{
+  // A hand comes to the hip as slowly before the seam of a loop as in the middle of it.
+  const rests = { ...STAND, L: HIP }, { motion } = textOn('coat', keysOf([[0, rests], [0.8, rests], [1.6, STAND], [2.4, rests]], { loop: true })), n = motion.frames.length - 1
+  const step = (i) => placeOn('coat', motion, 'leftHand', i / 60).distanceTo(placeOn('coat', motion, 'leftHand', (i + 1) / 60))
+  check(step(n - 1) < 0.2 && step(n - 1) <= step(n - 2), `a hand jumps ${step(n - 1).toFixed(2)} cm onto the hip in the last frame of a loop`)
+  const stays = textOn('figure', keysOf([[0, STAND], [1, STAND]], { goes: [0, 0] })).motion
+  check(!stays.way?.flat().some(Number.isNaN), 'a motion that goes nowhere has a way that is no number')
+}
+/** What no body can be solved for says why. */
+const WHY = {
+  'a turn is one by': [{ turn: 0, stand: { pose: STAND } }, { turn: 270, stand: { pose: STAND } }],
+  'begin and end in a stand': [{ start: walk.is.gait, stand: { pose: poseOf('akimbo-1') } }, { turn: 90, stand: { pose: SEAT } }, { stop: walk.is.gait, stand: { pose: { ...STAND, l: { ankle: [0.1, 0.08, 0], yaw: 13 } } } }],
+  'a walk straight on': [{ start: { ...walk.is.gait, back: true }, stand: { pose: STAND } }, { stop: { ...walk.is.gait, aside: 'left' }, stand: { pose: STAND } }, { start: BASE.find((e) => e.as === 'run').is.gait, stand: { pose: STAND } }],
+  'two of them': [keysOf([[0, STAND]], { loop: true })],
+  'not at 0 s': [keysOf([[0.5, STAND], [1, STAND]])],
+  'not a frame after': [keysOf([[0, STAND], [1, STAND], [1.005, STAND]]), keysOf([[0, STAND], [1, STAND], [0.5, STAND]])],
+  'even number': [{ gait: { ...walk.is.gait, frames: 63 } }],
+  'half of the cycle': [{ gait: { ...walk.is.gait, stance: 0.3 } }],
+  'not both': [{ gait: { ...walk.is.gait, back: true, aside: 'left' } }],
+}
+for (const [why, texts] of Object.entries(WHY)) for (const is of texts) {
+  let said = 'nothing'
+  try { gate.motionOf(is, bodies.figure) } catch (error) { said = error.message }
+  check(said.includes(why), `a text that cannot be solved says "${said}", not "${why}": ${JSON.stringify(is).slice(0, 90)}`)
+}
 
 // ---- what the five bodies are for
 for (const [name, body] of Object.entries(bodies)) {

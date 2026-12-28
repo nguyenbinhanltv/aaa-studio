@@ -27,13 +27,17 @@ export interface Solved {
   clip: T.AnimationClip;
   /** Metres a second it travels, - backwards. */
   speed: number;
+  /** The same to its left, - to its right. */
+  aside?: number;
+  /** How far it goes inside the clip itself, by each frame. "In place" takes that out, and nothing of how the hips sway. */
+  way?: Motion["way"];
   /** Rounds it travels before it begins again where it stood. */
   cycles: number;
   /** It begins again where it ends. */
   loop: boolean;
   /** What it sits on and leans against. */
   on: Things;
-  /** Its hips go somewhere inside the clip. */
+  /** Its hips go somewhere inside the clip, and nothing says how much of that is its way. */
   goes?: boolean;
   /** "In place" holds them. */
   held?: boolean;
@@ -127,7 +131,7 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
   function* solving(of: Of): Generator<undefined, Solved | null> {
     try {
       const motion = isLaid(of) ? yield* giving(of.recorded, body) : motionOf(of.is, body),
-        { frames, speed, loop, seat, wall } = motion,
+        { frames, speed, aside, way, loop, seat, wall } = motion,
         clip = clipOf(of.id, motion, body),
         about = isLaid(of) ? aboutRecorded(of.recorded, motion) : { ...aboutOf(of, motion), elsewhere: true as const };
       if (!clip.tracks.every(({ values }) => values.every((x) => Number.isFinite(x)))) throw Error("a bone would be nowhere");
@@ -137,10 +141,12 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
       return {
         clip: new T.AnimationClip(of.id, clip.duration, [...clip.tracks, ...(isLaid(of) ? of.face : eyesOf(vrm, of))]),
         speed,
+        aside,
+        way,
         cycles: about.kind === "run" ? 2 : about.kind === "walk" ? 3 : 1,
         loop,
         on: { seat, wall },
-        goes: isLaid(of) && !speed && goes(frames),
+        goes: isLaid(of) && !speed && !aside && goes(frames),
         held: isLaid(of) && of.notes.inPlace !== false,
       };
     } catch (e) {
@@ -231,7 +237,12 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
     },
     /** One of them as a file. `said`: what the shelf says of it, and the stricter word counts. */
     file(of: Of, said?: Notes["rights"]) {
-      if (!isLaid(of)) return fileOf(recordingOf(motionOf(of.is, body), body), { rights: { scope: "redistributable", ...of.from } });
+      if (!isLaid(of)) {
+        const motion = motionOf(of.is, body),
+          { frames, speed, aside, way } = motion;
+        // Who sits down goes back with the hips while the feet stay: "In place" leaves that alone here, and has to do so in the file.
+        return fileOf(recordingOf(motion, body), { rights: { scope: "redistributable", ...of.from }, ...(!speed && !aside && !way && goes(frames) && { inPlace: false }) });
+      }
       const { rights, ...notes } = of.notes;
       return fileOf(of.recorded, { ...notes, rights: said ? { scope: stricter(rights.scope, said.scope), author: said.author || rights.author, source: said.source || rights.source, licence: said.licence || rights.licence } : rights });
     },

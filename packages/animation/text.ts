@@ -7,6 +7,8 @@ import type { Side } from "./human";
 /** Frames a second of every written motion. */
 export const FPS = 60;
 export type V3 = readonly [x: number, y: number, z: number];
+/** A way over the floor. */
+export type Way = readonly [left: number, ahead: number];
 
 /** How a hand is held against its forearm, so that no phase of a loop can fold or wring it: `roll` about the forearm (+ turns
  *  the palm back), `bend` of the wrist: [up, to the front]. */
@@ -39,8 +41,9 @@ export interface Arm {
   shape?: HandShape;
   /** The shoulder, degrees over what the arm asks of it. */
   lift?: readonly [up: number, front: number];
-  /** The hand belongs behind the back here. */
-  behind?: true;
+  /** The hand belongs behind the back here. `near`: `at` is from the hips and says how far its wrist is behind whatever the body
+   *  wears there, so that on a wide coat the hand is not in the cloth and on a narrow back not in the air. */
+  behind?: true | "near";
 }
 export interface Leg {
   /** Where the toe joint stands on the floor, or where the ankle is, with its height over the floor. */
@@ -84,12 +87,12 @@ export interface Gait {
   frames: number;
   /** Metres a second. */
   speed: number;
-  /** The part of the cycle a foot stands on the floor. */
+  /** The part of the cycle a foot stands on the floor: half of it or more, and less in a run. */
   stance: number;
   /** How far before the hips a foot lands, and how far beside the middle it stands. */
   front: number;
   wide: number;
-  /** The pitch of the foot as it lands (- toes up) and as it leaves the floor. */
+  /** The pitch of the foot as it lands (- toes up, + on the toes, with the heel let down after them) and as it leaves the floor. */
   strike: number;
   off: number;
   /** How high the shoe is carried over the floor at most. */
@@ -99,6 +102,9 @@ export interface Gait {
   low: number;
   mid: number;
   sway: number;
+  /** How far the hips wait behind a foot that comes down, and go on over it once it stands. Sideways: how far they run ahead of
+   *  an even way as the other leg pushes, and fall back behind it as the feet close. */
+  surge?: number;
   /** The turns of the hips, degrees: about the upright, to the side, and the lean forward. */
   yaw: number;
   list: number;
@@ -112,10 +118,19 @@ export interface Gait {
   run?: true;
   /** The head's pitch, + down. */
   nod?: number;
-  /** Backwards. */
+  /** Backwards, and not to a side then. */
   back?: true;
   /** The arms hang before a bowed trunk. */
   hang?: true;
+  /** Sideways: the foot on that side steps out and the other one closes up, and neither crosses. `front` is then how far before
+   *  the hips the feet are, and `wide` half of what is left between them when they are nearest. */
+  aside?: Side;
+  /** How far the elbows are bent: 0 the arms hang, 1 the hands are held before the waist, and higher with more. */
+  bent?: number;
+  /** How far the hands trail behind the swing of a loose wrist, degrees. */
+  loose?: number;
+  /** How the hands are held, over the way they hang by themselves. */
+  hands?: Wrist;
 }
 
 /** A pose held as a loop that breathes. `sway`: how much the weight goes over from one leg to the other, 1 as in standing. */
@@ -125,12 +140,26 @@ export interface Held {
 }
 /** A motion by its key poses, `t` seconds from its beginning. Between two of them everything goes over evenly. A foot with a
  *  `toe` stands there from the first pose that says so to the last one, and rolls as its pitch changes; one with an `ankle` is
- *  in the air. While neither foot stands the body flies: how high the hips are follows from where they leave and land. */
+ *  in the air. While neither foot stands the body flies: how high the hips are follows from where they leave and land. With
+ *  `loop` the last pose is the first one again: all goes on over the seam, and the body breathes on top of it. The first key is
+ *  at 0, and each of the others at least a frame after the one before it. */
 export interface Key {
   t: number;
   pose: Pose;
 }
-export type Text = Held | { gait: Gait } | { keys: readonly Key[] };
+export interface Keyed {
+  keys: readonly Key[];
+  loop?: true;
+  /** It ends somewhere else than it began, as after a hop: so far to its left and ahead, and the last pose stands there. **In
+   *  place** takes that way out again. */
+  goes?: Way;
+}
+/** Steps between a stand and something else, as a formula (paces.ts): out of the stand into a way of going, so that its loop goes
+ *  on from its first frame; out of that loop, where it begins again, into the stand; or round on the spot by so many degrees, + to
+ *  the left and 200 at most, into the same stand turned so. The stand has both feet flat on the floor, with `toe` and `yaw`, and both
+ *  arms hang from the shoulder with `elbow`, `wrist` and `curl`; the gait is a walk straight on. */
+export type Paces = { stand: Held } & ({ start: Gait } | { stop: Gait } | { turn: number });
+export type Text = Held | { gait: Gait } | Keyed | Paces;
 
 /** Who made it and under which licence, by the names the record of a saved model has (apps/api/rights.ts): `source` is the
  *  page. `seen` names the picture or film a text was written after, and keeps it out of the library. */
@@ -155,4 +184,6 @@ export interface Entry {
   as?: Use;
 }
 
+/** Nothing but its feet carries the body. */
+export const onItsFeet = ({ sits, down, wall }: Pose) => !sits && !down && !wall;
 export const other = (side: Side): Side => (side === "left" ? "right" : "left");

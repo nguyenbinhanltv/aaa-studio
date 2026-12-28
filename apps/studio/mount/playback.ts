@@ -62,6 +62,10 @@ export function playback(o: {
       avatar.inPlace(on);
       for (const s of vrmStands) s.inPlace(on);
     },
+    taken() {
+      const o = own();
+      return o && "taken" in o ? o.taken() : undefined;
+    },
     // Each play starts a stand's clip from its first frame; Tạ Hồi Yến's sword player goes back to her stance.
     settle() {
       const o = own();
