@@ -363,6 +363,13 @@ try {
 
   if (wants('stop')) {
     const p = await page()
+    // Its long job takes two frames for each of the clip, and has to outlast the 20 s that a call waits for it, on a screen of
+    // any speed: so the page gets its frames later until that job has ended.
+    await p.evaluate(() => {
+      const own = window.requestAnimationFrame
+      window.requestAnimationFrame = (f) => own.call(window, () => setTimeout(() => f(performance.now()), 12))
+      window.__fast = () => void (window.requestAnimationFrame = own)
+    })
     await open(p)
     const clip = await p.evaluate(() => window.__studio.timeline.list().find((c) => c.dur > 8).name)
     await get('open', { clip })
@@ -380,6 +387,7 @@ try {
     // Esc ends it, and a call that takes two seconds.
     await run(p, 'agent.stop')
     await until('its long job went on', async () => !(await jobs()).length)
+    await p.evaluate(() => window.__fast())
     await open(p)
     const long = ask('cost'), next = ask('state')
     await p.waitForFunction(() => document.querySelector('[data-ui="agent"]')?.dataset.works === 'true')
