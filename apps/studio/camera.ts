@@ -518,8 +518,8 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
       }
       const f = framing(),
         cutting = !ready,
-        // A cut is there at once, however short the frame is: on a fast screen it lacked a thousandth of the way, and more.
-        left = cutting ? 0 : exp(-9 * dt);
+        // A cut is there at once, also with the short frames of a fast screen, where it lacked a thousandth of the way and more.
+        left = exp(cutting ? -1e3 * max(dt, 1 / 60) : -9 * dt);
       ready = true;
       cy = ease(cy, yaw, left);
       // Use the authored cut only on the full shot. The eased orbit continues behind it.
