@@ -12,6 +12,8 @@ export interface Sample {
   feet: [number, number, number][];
   /** Studio v2 A3: the watched bones (apps/studio/inspect.ts), in the order they were asked for. */
   bones?: [number, number, number][];
+  /** How far a clip that goes some of the way and not at one speed has gone by then, where "In place" takes that out. */
+  taken?: readonly [x: number, z: number];
 }
 /** One planted stretch of one foot (Studio v2 A3): from and to (seconds), the samples it spans, how far the foot slid
  *  while planted with the speed both planted feet share taken out (cm, the skate of the motion table), and where it
@@ -42,8 +44,10 @@ export function footLocks(s: Sample[]) {
     for (let i = 1; i < s.length; i++) {
       const a = s[i - 1].feet[f],
         b = s[i].feet[f],
-        dt = s[i].t - s[i - 1].t;
-      if (dt > 0 && down(a, s[i - 1].root) && down(b, s[i].root) && Math.abs(b[1] - a[1]) / dt < STILL) out.push({ i, vx: (b[0] - a[0]) / dt, vz: (b[2] - a[2]) / dt, dt });
+        dt = s[i].t - s[i - 1].t,
+        [x, z] = s[i].taken ?? [0, 0],
+        [x0, z0] = s[i - 1].taken ?? [0, 0];
+      if (dt > 0 && down(a, s[i - 1].root) && down(b, s[i].root) && Math.abs(b[1] - a[1]) / dt < STILL) out.push({ i, vx: (b[0] + x - a[0] - x0) / dt, vz: (b[2] + z - a[2] - z0) / dt, dt });
     }
     return out;
   });

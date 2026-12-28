@@ -1,6 +1,6 @@
 // Recorded motion on another body (docs/planning/motion-library.md, "Motion from elsewhere"), in Node: no browser, no build, no
 // model file. The package is bundled in memory by esbuild.
-//   node tests/motion-transfer.mjs            the check, about 40 s
+//   node tests/motion-transfer.mjs            the check, about two minutes
 //   node tests/motion-transfer.mjs --table    shows every number
 // Proves: a motion of the library that lies in a file as another program makes it is read within 2 degrees at its keys and comes
 // back within 2 degrees, a walk within 3 to 4.5 where the file has 24 or 30 keys a second or no toes; whatever the skeleton is
@@ -89,7 +89,15 @@ for (const [id, on] of [['ease-1', { left: 'trunk' }], ['seated-1', { left: 'leg
 
 // ---- from body to body
 const on = (from, id) => { const motion = gate.motionOf(entry(id).is, bodies[from]); return { motion, recorded: gate.recordedOf(gate.sourceOfBody(bodies[from]), gate.clipOf(id, motion, bodies[from])) } }
-const apart = (a, b, bone) => 100 * Math.max(...a.frames.map((f, i) => f.at.get(bone).distanceTo(b.frames[Math.min(i, b.frames.length - 1)].at.get(bone))))
+/** How far a joint is beside its place at most, centimetres. `further`: so far all of the first one has gone beyond the other by right. */
+const apart = (a, b, bone, further) =>
+  100 * Math.max(...a.frames.map((f, i) => {
+    const { x, y, z } = b.frames[Math.min(i, b.frames.length - 1)].at.get(bone), [left, ahead] = further?.[i] ?? [0, 0], at = f.at.get(bone)
+    return Math.hypot(at.x - left - x, at.y - y, at.z - ahead - z)
+  }))
+/** A stop ends where the shoe that landed takes it: written for a longer foot it goes on for longer, but its recording goes as far as it
+ *  went on the figure, by the leg. That much lies between the two in each frame, and hips and head are compared without it. */
+const furtherOn = (body, motion, text) => motion.way?.map((far, i) => [0, 1].map((c) => (far[c] * body.k) / figure.k - text.way[i][c]))
 for (const { id } of BASE) {
   const { motion, recorded } = on('figure', id)
   for (const [name, body] of Object.entries(bodies)) {
@@ -97,7 +105,8 @@ for (const { id } of BASE) {
     for (const v of verdicts) check(v.ok, `${id} of the figure on ${name}: ${told(v)}`)
     check(here.frames.length === motion.frames.length, `${id} has ${here.frames.length - 1} frames on ${name}, ${motion.frames.length - 1} on the figure`)
     const text = gate.motionOf(entry(id).is, body)
-    const [hips, head, hands, feet] = [['hips'], ['head'], ['leftHand', 'rightHand'], ['leftFoot', 'rightFoot']].map((bones) => Math.max(...bones.map((bone) => apart(here, text, bone))))
+    const further = furtherOn(body, motion, text), [hips, head] = ['hips', 'head'].map((bone) => apart(here, text, bone, further))
+    const [hands, feet] = ['Hand', 'Foot'].map((limb) => Math.max(...['left', 'right'].map((side) => apart(here, text, side + limb))))
     show(id.padEnd(11), name.padEnd(7), `hips ${hips.toFixed(1)} head ${head.toFixed(1)} hands ${hands.toFixed(1)} feet ${feet.toFixed(1)} cm beside the text`)
     // The clothes of each body hold the arms out, and wide shoes stand wider.
     check(hips < 2 && head < 2 && feet < 7 && hands < 15, `${id} on ${name} is beside its text: hips ${hips.toFixed(1)}, head ${head.toFixed(1)}, hands ${hands.toFixed(1)}, feet ${feet.toFixed(1)} cm`)
@@ -117,6 +126,16 @@ for (const [from, to] of [['coat', 'small'], ['small', 'coat'], ['robe', 'figure
 for (const [what, { rule, of, spoil }] of Object.entries(gate.SPOILT)) {
   const v = gate.spoilt(on('figure', of).recorded, figure, spoil).find((v) => v.rule === rule)
   check(!v.ok, `not found: ${what} (${told(v)})`)
+}
+// A stop that goes 3 cm less or more than it should, on a leg of the texts, also where that brings it nearer to its text there.
+for (const more of [-0.03, 0.03]) {
+  const { motion, recorded } = on('figure', 'halt-1')
+  recorded.frames.forEach(({ at }, i, { length }) => (at.get('hips').z += (more * i) / (length - 1)))
+  for (const name of ['stiff', 'coat']) {
+    const text = gate.motionOf(entry('halt-1').is, bodies[name]), hips = apart(gate.given(recorded, bodies[name]).motion, text, 'hips', furtherOn(bodies[name], motion, text))
+    show(`halt-1, ${more * 100} cm further on ${name}: hips ${hips.toFixed(1)} cm beside the text`)
+    check(hips > 2, `not found: a stop that goes ${more * 100} cm further on ${name} (hips ${hips.toFixed(1)} cm)`)
+  }
 }
 for (const name of ['stiff', 'small', 'coat']) {
   const { planted, floor } = Object.fromEntries(gate.careless(on('figure', 'walk-1').recorded, bodies[name]).map((v) => [v.rule, v]))

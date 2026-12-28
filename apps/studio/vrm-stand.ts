@@ -4,6 +4,7 @@ export type {VrmCharacter, VrmRow} from "../../packages/project-api/characters"
 import type { VRM } from "@pixiv/three-vrm";
 import type { Notes } from "../../packages/animation/file";
 import { layFloor } from "../../packages/animation/springs";
+import type { Way } from "../../packages/animation/text";
 import { errorWords } from "./avatar/api";
 import { madeAt } from "./characters/mixer";
 import { freeVrm, loadVrm, loadVrma, readVrma, studioLook, vrmLoader, vrmaClip, type VRMAnimation } from "./characters/vrm";
@@ -44,6 +45,8 @@ interface Entry extends Row {
   parts: Seg[];
   dur: number;
   speed: number;
+  /** Metres a second to its left, - to its right. */
+  aside?: number;
   cycles: number;
   /** Worked out for this body (./motions/onbody.ts). */
   written?: boolean;
@@ -51,6 +54,8 @@ interface Entry extends Row {
   stays?: boolean;
   /** Its hips go somewhere, and the camera goes with them. */
   goes?: boolean;
+  /** How far all of it goes inside the clip, metres to its left and ahead, at even distances from the first frame to the last. */
+  way?: Solved["way"];
   /** What it sits on and leans against. */
   on?: Solved["on"];
 }
@@ -86,6 +91,13 @@ export interface Motley {
   heard(): void;
 }
 
+/** How far a motion has gone, `share` of its length in. */
+function gone(way: NonNullable<Solved["way"]>, share: number): Way {
+  const at = share * (way.length - 1),
+    i = Math.min(way.length - 2, Math.floor(at)),
+    [a, b] = [way[i], way[i + 1]];
+  return [a[0] + (b[0] - a[0]) * (at - i), a[1] + (b[1] - a[1]) * (at - i)];
+}
 /** Whether a take can go round: it ends about as it begins, but for the way it goes. */
 function goesRound(clip: T.AnimationClip) {
   const from = new T.Quaternion(),
@@ -435,11 +447,13 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
   const springs = () => [...(vrm?.springBoneManager?.joints ?? [])] as unknown as { bone: T.Object3D; _currentTail?: T.Vector3; _prevTail?: T.Vector3 }[];
 
   /** A motion that was worked out for this body as a row that plays. */
-  const rowOf = (name: string, { clip, speed, cycles, loop, on, goes, held }: Solved): Entry => ({
+  const rowOf = (name: string, { clip, speed, aside, way, cycles, loop, on, goes, held }: Solved): Entry => ({
     ...entryOf({ name, label: name, loop, files: [], speed, cycles }, [partOf(clip)]),
     written: true,
     stays: !goes || !held,
     goes,
+    aside,
+    way,
     on,
   });
 
@@ -455,7 +469,8 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
       player.pose(playing, t);
       return;
     }
-    const span = e.speed && !inPlace ? e.dur * e.cycles : e.dur;
+    const travels = !inPlace && !!(e.speed || e.aside);
+    const span = travels ? e.dur * e.cycles : e.dur;
     let t = e.loop ? clock % span : Math.min(clock, e.dur);
     // Which part of a chain, and how far the parts before it carried her.
     let i = 0;
@@ -478,27 +493,29 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
       prev.part.action.time = Math.min(prev.len + t, prev.part.dur - 1e-4);
     }
     mixer.update(0);
-    const before = body.position.clone();
+    const stays = e.speed || e.aside || e.stays,
+      seconds = e.loop ? clock % span : clock;
+    /** How far the clip itself has taken it. */
+    let [left, ahead]: Way = e.way ? gone(e.way, seg.part.action.time / e.dur) : [0, 0];
     body.position.set(0, 0, 0);
-    if (e.speed || e.stays) {
-      if (!inPlace) body.position.z = (e.loop ? clock % span : clock) * e.speed;
-    } else if (inPlace) {
+    if (travels) body.position.set((e.aside ?? 0) * seconds, 0, e.speed * seconds);
+    else if (e.way && inPlace) body.position.set(-left, 0, -ahead);
+    else if (!stays && inPlace) {
       // "Tại chỗ": keep the weight shifts, take out the travel of the hips since the first frame.
       holder.updateMatrixWorld(true);
       hipsAt(v).sub(e.parts[0].start);
       body.position.set(-v.x, 0, -v.z);
-    } else {
+    } else if (!stays) {
       const from = prev ? v.copy(prev.end).lerp(seg.start, w) : seg.start;
       body.position.copy(carried).sub(from).add(e.parts[0].start);
     }
     holder.updateMatrixWorld(true);
+    if (e.goes) ({ x: left, z: ahead } = hipsAt(v).sub(e.parts[0].start));
+    const { x, z } = at;
+    at.x = holder.position.x + body.position.x + left;
+    at.z = holder.position.z + body.position.z + ahead;
     // A jump of more than a stride (a travelled loop going back, a new clip) carries the springs with it.
-    const dx = body.position.x - before.x,
-      dz = body.position.z - before.z;
-    if (Math.hypot(dx, dz) > 0.5) carrySprings(dx, dz);
-    const gone = e.goes ? hipsAt(v).sub(e.parts[0].start) : v.set(0, 0, 0);
-    at.x = holder.position.x + body.position.x + gone.x;
-    at.z = holder.position.z + body.position.z + gone.z;
+    if (Math.hypot(at.x - x, at.z - z) > 0.5) carrySprings(at.x - x, at.z - z);
     vrm.update(dt);
   }
 
@@ -524,15 +541,20 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     vrm.humanoid.setNormalizedPose(standPose);
     still();
   }
+  /** A long floor under the whole way, to the side, forward or back. */
+  function floorUnder([left, ahead]: Way) {
+    floor.scale.set((Math.abs(left) + 2.4) / 2.4, (Math.abs(ahead) + 2.4) / 2.4, 1);
+    floor.position.x = left / 2;
+    floor.position.z = ahead / 2;
+  }
   /** At its place on the stand, with the face and the hair at rest. */
   function still() {
     motions?.furnish({}, holder);
     vrm!.expressionManager?.resetValues();
     body.position.set(0, body.position.y, 0);
-    floor.position.z = 0;
+    floorUnder([0, 0]);
     at.x = holder.position.x;
     at.z = holder.position.z;
-    floor.scale.y = 1;
     size.wide = character.size.wide;
     vrm!.update(0);
     vrm!.springBoneManager?.reset();
@@ -561,15 +583,8 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     current = e;
     clock = 0;
     const duration = e.dur * e.cycles;
-    const travel = inPlace ? 0 : program ? program.travel(name, duration) : e.speed * duration;
-    floor.scale.set(1, 1, 1);
-    floor.position.z = 0;
-    if (travel) {
-      // A long floor under the whole travel, forward or back.
-      floor.scale.y = (Math.abs(travel) + 2.4) / 2.4;
-      floor.position.z = travel / 2;
-    }
-    size.wide = e.speed ? 1.6 : character.size.wide;
+    floorUnder(inPlace ? [0, 0] : program ? [0, program.travel(name, duration)] : (e.way?.at(-1) ?? [(e.aside ?? 0) * duration, e.speed * duration]));
+    size.wide = e.speed || e.aside || e.way ? 1.6 : character.size.wide;
     if (program) size.wide = rig!.width(name);
     pose(0);
     // In its first frame it stands where its seat has to be.
@@ -709,6 +724,8 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
       clock = Math.max(0, Math.min(t, e.dur));
       pose(0);
     },
+    /** How far a start, a stop or a hop has gone, where "In place" takes that out. */
+    taken: (): Way | undefined => (inPlace && current?.way ? [-body.position.x, -body.position.z] : undefined),
     /** Which round of a walk it is in, and how its hair and cloth hang (apps/studio/subject.ts, keep). */
     keep() {
       const on = playing,

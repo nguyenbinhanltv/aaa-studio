@@ -20,10 +20,22 @@ export const GROUPS: Record<"poses" | "base", readonly Group[]> = {
     { id: "props", name: { en: "With a thing", vi: "Với đồ vật" }, has: ["wall-1"] },
   ],
   base: [
-    { id: "still", name: { en: "Standing still", vi: "Đứng tại chỗ" }, has: ["stand-1", "ease-1"] },
-    { id: "going", name: { en: "Walking and running", vi: "Đi và chạy" }, has: ["walk-1", "back-1", "jog-1", "run-1", "tired-1", "proud-1"] },
-    { id: "jumping", name: { en: "Jumping and dodging", vi: "Nhảy và né" }, has: ["jump-1"] },
-    { id: "down", name: { en: "Down and up", vi: "Ngồi xuống, đứng lên" }, has: ["sit-down-1", "seated-1", "stand-up-1"] },
-    { id: "people", name: { en: "Among people", vi: "Với người khác" }, has: ["wave-1", "bow-1"] },
+    { id: "still", name: { en: "Standing still", vi: "Đứng tại chỗ" }, has: ["stand-1", "ease-1", "guard-1", "weary-1", "hands-back-1", "look-about-1"] },
+    {
+      id: "going", name: { en: "Walking and running", vi: "Đi và chạy" },
+      has: [
+        "walk-1", "back-1", "jog-1", "run-1", "tired-1", "proud-1", "side-left-1", "side-right-1", "crouch-walk-1", "sneak-1", "graceful-1", "dash-1",
+        "start-1", "halt-1", "turn-left-1", "turn-round-1",
+      ],
+    },
+    { id: "jumping", name: { en: "Jumping and dodging", vi: "Nhảy và né" }, has: ["jump-1", "hop-1", "hop-back-1", "sidestep-1"] },
+    {
+      id: "down", name: { en: "Down and up", vi: "Ngồi xuống, đứng lên" },
+      has: ["sit-down-1", "seated-1", "stand-up-1", "floor-down-1", "floor-seat-1", "floor-up-1", "kneel-down-1", "kneeling-1"],
+    },
+    {
+      id: "people", name: { en: "Among people", vi: "Với người khác" },
+      has: ["wave-1", "bow-1", "nod-1", "shake-head-1", "point-out-1", "clap-1", "hooray-1", "talk-1", "talk-2", "listen-1", "shrug-shoulders-1"],
+    },
   ],
 };

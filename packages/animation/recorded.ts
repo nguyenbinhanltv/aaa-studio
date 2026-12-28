@@ -3,6 +3,7 @@ import * as T from "three";
 import type { Body, Frame } from "./body";
 import type { Motion } from "./clip";
 import { contactsOf, type Contacts } from "./contacts";
+import { downIn } from "./floor";
 import type { Human, Side } from "./human";
 import type { Span } from "./keys";
 import { framesOf, sample, spacing, type Seen } from "./sample";
@@ -16,10 +17,13 @@ export interface Recorded {
    *  its first frame once more at its end and stays over one spot. */
   frames: Frame[];
   loop: boolean;
-  /** Metres a second that it travels, on such a leg. */
+  /** Metres a second that it travels, on such a leg, and to its left. */
   speed: number;
+  aside?: number;
   /** When each foot stands. */
   stands: Record<Side, Span[]>;
+  /** When trunk or legs are on the floor, for a motion that goes down there. */
+  down?: Span[];
   /** What each hand lies on, and when both hold one thing. */
   rests: Contacts["rests"];
   hilts: Contacts["hilts"];
@@ -67,23 +71,26 @@ function heard({ body }: Source, seen: Frame[], duration: number, step: number, 
   seen = withLastKey(seen, body, Math.round((duration + step) * FPS) - seen.length + 1);
   const loop = closes(seen, body);
   if (loop) close(seen);
-  const { floor, belt, stands } = stoodOf(body, seen, loop !== null, ((loop?.z ?? 0) / (seen.length - 1)) * FPS, Math.max(1, step * FPS));
+  const fast = FPS / (seen.length - 1),
+    goes = loop && (loop.x || loop.z) ? { ahead: loop.z * fast, left: loop.x * fast } : null,
+    { floor, belt, stands } = stoodOf(body, seen, loop !== null, goes, Math.max(1, step * FPS));
   lower(seen, floor, 1);
   const touched = contactsOf(body, seen),
-    own = toldOf(body, seen, { stands, speed: belt, loop: loop !== null }, 0);
+    down = downIn(body, seen),
+    own = toldOf(body, seen, { stands, speed: belt.ahead, aside: belt.left, loop: loop !== null }, 0);
   lower(seen, 0, 1 / body.k);
-  return { frames: seen, loop: loop !== null, speed: belt / body.k, stands, ...touched, own, offset };
+  return { frames: seen, loop: loop !== null, speed: belt.ahead / body.k, ...(belt.left && { aside: belt.left / body.k }), stands, ...(down.length && { down }), ...touched, own, offset };
 }
 /** The same of a motion that is on a body already, by its own word: when its feet stand and what its hands touch. */
-export function recordingOf({ frames, loop, speed, stands, rests }: Motion, body: Body): Recorded {
+export function recordingOf({ frames, loop, speed, aside, stands, rests, down }: Motion, body: Body): Recorded {
   const own = new Map([...new Set(frames)].map((frame) => [frame, { turn: new Map(frame.turn), at: new Map([...frame.at].map(([bone, at]) => [bone, at.clone()])) }])),
     seen = frames.map((frame) => own.get(frame)!),
     offset = offsetOf(body, seen);
   lower(seen, standsAt(body), 1);
   const { hilts } = contactsOf(body, seen),
-    told = toldOf(body, seen, { stands, speed, loop }, 0);
+    told = toldOf(body, seen, { stands, speed, aside, loop }, 0);
   lower(seen, 0, 1 / body.k);
-  return { frames: seen, loop, speed: speed / body.k, stands, rests, hilts, own: told, offset };
+  return { frames: seen, loop, speed: speed / body.k, ...(aside && { aside: aside / body.k }), stands, ...(down.length && { down }), rests, hilts, own: told, offset };
 }
 /** The skeleton as the motion has it, on a leg of the texts. Some files stretch their bones a little, or have other lengths in the
  *  clip than in the skin. */
@@ -128,15 +135,31 @@ const SEAM = { turn: 4, place: 0.02 };
 /** A clip that has gone less, metres on such a leg, is no way of going. */
 const TRAVELS = 0.15;
 const FINGER = /Thumb|Index|Middle|Ring|Little/;
-/** A clip is a loop when its last frame is its first one again, but for a way straight on that it has gone. That way, or null for
- *  a clip that ends elsewhere. */
+/** The way that a clip went straight on or straight to one side, nothing for one that stayed, and null for any other way. */
+function straight({ x, z }: T.Vector3, k: number): T.Vector3 | null {
+  const [long, off] = [Math.max(Math.abs(x), Math.abs(z)), Math.min(Math.abs(x), Math.abs(z))];
+  if (long <= TRAVELS * k) return Math.abs(x) > SEAM.place * k + 0.05 * Math.abs(z) ? null : new T.Vector3();
+  if (off > SEAM.place * k + 0.05 * long) return null;
+  return long === Math.abs(z) ? new T.Vector3(0, 0, z) : new T.Vector3(x, 0, 0);
+}
+/** Whoever hops or steps aside once begins and ends in one pose too, but at rest. A way of going goes on over its end. */
+function comesToRest(frames: readonly Frame[], way: T.Vector3) {
+  const n = frames.length - 1,
+    few = Math.min(4, n),
+    hips = (i: number) => frames[i].at.get("hips")!,
+    fast = (from: number, to: number) => hips(to).clone().sub(hips(from)).dot(way) / (to - from);
+  return Math.max(fast(0, few), fast(n - few, n)) < 0.2 * fast(0, n);
+}
+/** A clip is a loop when its last frame is its first one again, but for a way that it has gone. That way, or null for a clip that
+ *  ends elsewhere. */
 function closes(frames: readonly Frame[], { k }: Body): T.Vector3 | null {
   const a = frames[0],
     b = frames[frames.length - 1],
-    way = b.at.get("hips")!.clone().sub(a.at.get("hips")!);
-  if (Math.abs(way.y) > SEAM.place * k || Math.abs(way.x) > SEAM.place * k + 0.05 * Math.abs(way.z)) return null;
+    gone = b.at.get("hips")!.clone().sub(a.at.get("hips")!),
+    way = straight(gone, k);
+  if (!way || Math.abs(gone.y) > SEAM.place * k || (way.lengthSq() && comesToRest(frames, way))) return null;
   for (const [bone, turn] of a.turn) if (!FINGER.test(bone) && turn.angleTo(b.turn.get(bone)!) > SEAM.turn * T.MathUtils.DEG2RAD) return null;
-  return Math.abs(way.z) > TRAVELS * k ? way.setX(0).setY(0) : new T.Vector3();
+  return way;
 }
 /** Many programs leave the last key of a loop out, because it is the first one again. Then the way from the last pose to the first
  *  is as long as from one key to the next, and here it is gone too. `step`: the frames of a key. */
@@ -153,9 +176,12 @@ function withLastKey(frames: Frame[], { k }: Body, step: number): Frame[] {
     gap += far;
     goes += moves;
   }
-  const way = b.at.get("hips")!.clone().sub(a.at.get("hips")!);
-  if (gap < goes / 2 || gap > 1.7 * goes || Math.hypot(way.x, way.y) > 2 * SEAM.place * k) return frames;
-  way.set(0, 0, Math.abs(way.z) > TRAVELS * k ? (way.z * (n + step)) / n : 0);
+  const gone = b.at.get("hips")!.clone().sub(a.at.get("hips")!),
+    aside = Math.abs(gone.x) > Math.max(TRAVELS * k, Math.abs(gone.z)),
+    travels = aside || Math.abs(gone.z) > TRAVELS * k,
+    way = new T.Vector3(aside ? gone.x : 0, 0, travels && !aside ? gone.z : 0);
+  if (gap < goes / 2 || gap > 1.7 * goes || Math.hypot(aside ? gone.z : gone.x, gone.y) > 2 * SEAM.place * k || (travels && comesToRest(frames, way))) return frames;
+  way.multiplyScalar((n + step) / n);
   return [
     ...frames,
     ...Array.from({ length: step }, (_, u): Frame => {
