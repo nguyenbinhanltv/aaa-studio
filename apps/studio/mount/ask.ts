@@ -196,7 +196,7 @@ export function askAgent(o: {
       waited = draft,
       begun = [waited, first].filter(Boolean).join(" ");
     let copied = false;
-    const words = textarea({ rows: first ? 4 : 2, maxLength: 4000, value: begun, placeholder: keyText(t("As you would ask a person (Ctrl+Enter to copy)")), data: { field: "ask-words" } }),
+    const words = textarea({ rows: 2, maxLength: 4000, value: begun, placeholder: keyText(t("As you would ask a person (Ctrl+Enter to copy)")), data: { field: "ask-words" } }),
       text = textarea({ readOnly: true, rows: 6, class: TEXT_BOX, spellcheck: "false", data: { field: "ask-text" } });
     const say = (hint: string) => h("p", { class: "m-0 text-xs text-dim" }, hint),
       notes = h("div", { class: "grid gap-1 empty:hidden", role: "status", data: { hook: "ask-hints" } }, ...hints.map(say));
@@ -220,7 +220,7 @@ export function askAgent(o: {
       name: "ask",
       body: [
         field({ label: t("What should it do?"), control: words }).root,
-        h("div", { class: `flex flex-wrap gap-2 empty:hidden ${WRAP}`, role: "group", "aria-label": t("Examples"), data: { hook: "ask-examples" } }, ...offers.map((e, i) => button({ variant: "outline", size: "sm", attrs: { data: { example: String(i) } }, onClick: () => take(e) }, e))),
+        h("div", { class: `flex flex-wrap gap-2 empty:hidden [&>button]:max-w-full ${WRAP}`, role: "group", "aria-label": t("Examples"), data: { hook: "ask-examples" } }, ...offers.map((e, i) => button({ variant: "outline", size: "sm", attrs: { data: { example: String(i) } }, onClick: () => take(e) }, e))),
         field({ label: t("What is copied"), control: text }).root,
         notes,
       ],

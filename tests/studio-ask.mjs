@@ -1,5 +1,5 @@
 // "Ask an agent" (docs/planning/agent-access.md, AX9): the text a person copies for Claude Code or Codex, and its window.
-//   node tests/studio-ask.mjs <buildDir> [vi|en|window]        on harbour (tests/lib/harbour.mjs)
+//   node tests/studio-ask.mjs <buildDir> [vi|en|window|write]        on harbour (tests/lib/harbour.mjs)
 // Port 14293 (or STUDIO_ASK_PORT, to run parts beside each other), a temporary AAA_HOME, headless Chrome with --mute-audio, every request off the machine refused.
 //   vi, en   the whole text for each kind of place: a clip held at a frame, one that plays, an effect of the library, one
 //            placed on a character, a room, a note, a workspace that is about the project, a model saved in the project;
@@ -7,17 +7,23 @@
 //   window   by the keys alone: J, the words, one press or Ctrl+Enter, the clipboard; words not copied are there the next time; from the
 //            palette; without a clipboard the text to copy by hand; no accessibility fault in either theme; how to connect,
 //            on this computer and on a hosted Studio; while agents may only look, one press to the switch
+//   write    ML9, a motion that is missing, in both languages: from the empty search of the Motion library and of Add a motion, from a
+//            chosen card and by J there, and after a reference picture, for the grey figure, for a character that takes motions, for one
+//            its user keeps to themself and on a hosted Studio. The sentence that stands there is forgotten when nobody touched it, and
+//            what the person wrote never is. Nothing of it in a project that was shared
 import './lib/harbour.mjs'
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
-import { mkdtempDisposableSync } from 'node:fs'
+import { mkdtempDisposableSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { png } from './lib/avatar-sample.mjs'
 import { clipGlb } from './lib/clip-glb.mjs'
 import { buildDir, launch, show, still } from './lib/studio-page.mjs'
+import { sampleVRM } from '../packages/avatar/sample-vrm.mjs'
 
-const outDir = buildDir('node tests/studio-ask.mjs <buildDir> [vi|en|window]', true)
+const outDir = buildDir('node tests/studio-ask.mjs <buildDir> [vi|en|window|write]', true)
 const parts = process.argv.slice(3)
 const wants = (part) => !parts.length || parts.includes(part)
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
@@ -61,6 +67,36 @@ const WORDS = {
     keeper: 'item: keeper (Harbour keeper)', playing: /The clip is playing/, unsaved: /not saved yet/, own: /only its id/, look: /only look at this project/, picture: /^Take a picture/, hits: /^How long is this clip/, place: /^Place this effect here/, half: /half as large/, answer: /^Answer this note/, waiting: /^Which of my notes/,
   },
 }
+/** What is asked for a motion that is missing. */
+const MOTIONS = {
+  vi: {
+    figure: '(Người mẫu xám)', hello: '(Giơ tay chào)', named: 'ảnh', own: /chỉ có mã của nó\. Agent viết/, show: 'Cho tôi xem động tác này được viết thế nào. Đừng sửa gì.',
+    words: (s) => ({
+      figure: `Viết động tác “${s}” cho người mẫu xám, xem và soát lỗi.`,
+      character: `Viết động tác “${s}”. Thử trên người mẫu xám, xem và soát lỗi, rồi đưa cho nhân vật này.`,
+      online: `Viết động tác “${s}” rồi đưa cho nhân vật này.`, nobody: `Viết động tác “${s}” cho người mẫu xám.`,
+    }),
+    like: {
+      figure: Object.fromEntries([['sits', 'nhưng ngồi'], ['stands', 'nhưng đứng'], ['hand', 'nhưng bằng tay kia']].map(([k, but]) => [k, `Viết một động tác giống động tác này ${but}, cho người mẫu xám. Xem và soát lỗi.`])),
+      online: Object.fromEntries([['sits', 'nhưng ngồi'], ['hand', 'nhưng bằng tay kia']].map(([k, but]) => [k, `Viết một động tác giống động tác này ${but}, rồi đưa cho nhân vật này.`])),
+    },
+    picture: { character: 'Viết dáng trong ảnh tham khảo của clip này. Thử trên người mẫu xám, so với ảnh rồi sửa. Sau đó đưa cho nhân vật này, kèm ảnh đó bên cạnh.' },
+  },
+  en: {
+    figure: '(Grey figure)', hello: '(Hand up in greeting)', named: 'the picture', own: /only its id\. The agent writes/, show: 'Show me how this motion is written. Change nothing.',
+    words: (s) => ({
+      figure: `Write the motion “${s}” for the grey figure, look at it and check it.`,
+      character: `Write the motion “${s}”. Try it on the grey figure, look at it and check it, then give it to this character.`,
+      online: `Write the motion “${s}” and give it to this character.`, nobody: `Write the motion “${s}” for the grey figure.`,
+    }),
+    like: {
+      figure: Object.fromEntries([['sits', 'sitting'], ['stands', 'standing'], ['hand', 'with the other hand']].map(([k, but]) => [k, `Write one like this motion, but ${but}, for the grey figure. Look at it and check it.`])),
+      online: Object.fromEntries([['sits', 'sitting'], ['hand', 'with the other hand']].map(([k, but]) => [k, `Write one like this motion, but ${but}, and give it to this character.`])),
+    },
+    picture: { character: 'Write the pose in the reference picture of this clip. Try it on the grey figure, compare it with the picture and correct it. Then give it to this character, with the picture beside it.' },
+  },
+}
+const { stand: STAND } = JSON.parse(readFileSync('apps/api/motion-library.json', 'utf8'))
 const ASK = '[data-dialog="ask"]'
 
 let browser
@@ -194,6 +230,160 @@ try {
     await localEditor({ action: 'save', base: back.revision, state: back.state, rights: [{ id: model, hash: back.modelHashes[model], scope: 'private', author: '', source: '', licence: '' }] })
     await next.context().close()
     say(`${lang}: a clip held and playing, an effect, one placed, a room, the project, four notes, two private models`)
+  }
+
+  if (wants('write')) {
+    // One that agents may know, one its user keeps to themself, and two texts: the second only that one has.
+    const save = async (o) => { const { revision, state } = await localEditor(); return localEditor({ action: 'save', base: revision, state, ...o }) }
+    const upload = async (label) => (await save({ upload: { label, base64: Buffer.from(sampleVRM({ name: label })).toString('base64') } })).state.models.at(-1).id
+    const mine = await upload('Mẫu của tôi.vrm'), theirs = await upload('Mẫu để thử.vrm'), now = await localEditor()
+    const given = (item, own, name) => ({ [`${item} ${own}`]: { item, text: { pose: STAND }, name, from: { author: 'Codex', source: '', licence: '' }, order: 1000 } })
+    await localEditor({
+      action: 'save', base: now.revision, rights: [{ id: theirs, hash: now.modelHashes[theirs], scope: 'local-test', author: 'Maker', source: '', licence: '' }],
+      state: { ...now.state, extensions: { ...now.state.extensions, 'motion.given': { version: 1, data: JSON.stringify({ ...given('figure', 'own-0a1b2c3d', 'Chống cằm'), ...given('model:' + mine, 'own-1a2b3c4d', 'Lời bí mật') }) } } },
+    })
+    for (const lang of ['vi', 'en']) {
+      const w = WORDS[lang], m = MOTIONS[lang], page_ = 'page: docs/studio/agents/poses.md', figure = 'item: figure ' + m.figure, link = (item, ws) => ({ ...(ws && { ws }), item })
+      const p = await page('?project=harbour&ws=motions&item=keeper', { lang }), said = p.locator('[data-field="ask-words"]')
+      const SEARCH = '[data-hook="motions-search"]', NONE = '#studio [data-hook="motions-none"] [data-cmd="agent.ask"]', CARD = '#studio [data-hook="motion-facts"] [data-cmd="agent.ask"]'
+      const stands = (item) => p.waitForFunction((i) => window.__studio.state().item === i && window.__studio.tl.clip, item, { timeout: 40000 })
+      const choose = async (item) => (await p.evaluate((i) => window.__studio.choose(i), item), stands(item))
+      const search = async (words) => (await p.fill(SEARCH, words), p.evaluate(() => new Promise(requestAnimationFrame)))
+      const press = async (button) => (await p.click(button), read(p))
+      const is2 = (got, what, asked, lines, at) => is({ text: got.text.replace(asked, '…') }, w, lines, at, what)
+      const plays = (clip) => p.waitForFunction((c) => window.__studio.now().name === c && window.__studio.tl.clip === c, clip, { timeout: 40000 })
+      /** What stands in the box as it opens, and what of it is chosen, to write over. */
+      const begins = async (button) => {
+        await (button ? p.click(button) : p.keyboard.press('j'))
+        await p.locator(ASK).waitFor()
+        return said.evaluate((e) => [e.value, e.value.slice(e.selectionStart, e.selectionEnd)])
+      }
+      const leaves = async () => (await p.keyboard.press('Escape'), closed(p))
+      await stands('keeper')
+      await p.waitForSelector('#studio [data-main="motions"] [data-hook="card"]')
+
+      // The keeper takes no motions: the grey figure does it. No card is chosen yet: J is about the project.
+      is(await ask(p), w, [], {}, 'write: no card')
+      await search('ngáp rồi “vươn vai”')
+      const nobody = await press(NONE), first = m.words("ngáp rồi 'vươn vai'").figure
+      is2(nobody, 'write: an empty search', first, [page_, figure], link('figure', 'motions'))
+      assert.deepEqual([nobody.examples, nobody.text.split('\n')[0]], [[], w.first + first], 'write: the sentence is there')
+      assert.match(nobody.hints, w.look)
+
+      // Forgotten when nobody touched it, and what the person wrote is before it the next time, alone when they come from elsewhere.
+      assert.deepEqual(await begins(NONE), [first, first])
+      await leaves()
+      await search('')
+      await p.evaluate(() => document.activeElement.blur())
+      assert.deepEqual(await begins(), ['', ''], 'write: a sentence nobody touched stays')
+      await p.keyboard.type('nhanh lên')
+      await leaves()
+      await search('ngáp')
+      const yawn = m.words('ngáp').figure
+      for (const time of ['once', 'again']) {
+        assert.deepEqual(await begins(NONE), ['nhanh lên ' + yawn, yawn], 'write: what waited, ' + time)
+        await leaves()
+      }
+      await begins(NONE)
+      await p.keyboard.type('viết chậm')
+      await leaves()
+      await search('')
+      await p.evaluate(() => document.activeElement.blur())
+      assert.deepEqual(await begins(), ['nhanh lên viết chậm', 'nhanh lên viết chậm'], 'write: what the person wrote over it')
+      await said.fill('')
+      await leaves()
+
+      // A card, for the grey figure: others like it, and how it is written. J asks the same.
+      await run(p, 'motions.try', 'hello-1')
+      await plays('hello-1')
+      const card = await press(CARD), like = m.like.figure
+      is(card, w, [`motion: hello-1 ${m.hello}`, page_, figure], link('figure', 'motions'), 'write: a card')
+      assert.deepEqual(card.examples, [like.sits, like.hand, m.show])
+      assert.deepEqual(await ask(p), card, 'write: J')
+      await begins(CARD)
+      for (const n of [0, 1]) await p.click(`[data-example="${n}"]`)
+      assert.equal(await said.inputValue(), like.hand, 'write: one example in place of the other')
+      await leaves()
+      assert.deepEqual(await begins(CARD), ['', ''], 'write: an example nobody wrote on stays')
+      await p.click('[data-example="0"]')
+      await p.locator(`${ASK} [data-act="copy-request"]`).click()
+      await p.locator(`${ASK}[data-stage="copied"]`).waitFor()
+      const copy = await p.evaluate(async () => (await navigator.clipboard.readText()).replaceAll('\r\n', '\n'))
+      assert.equal(copy, card.text.replace('…', like.sits))
+      say(`${lang}, copied:\n${copy}`)
+      await leaves()
+      await run(p, 'motions.grid')
+      for (const [id, want] of [['chair-1', [like.stands, m.show]], ['walk-1', [m.show]], ['sit-down-1', [m.show]]]) assert.deepEqual((await (await run(p, 'agent.ask', { write: { like: id } }), read(p))).examples, want, id)
+      is(await ask(p, { write: { like: 'own-0a1b2c3d' } }), w, ['motion: own-0a1b2c3d (Chống cằm)', page_, figure], link('figure', 'motions'), 'write: a text of the project')
+
+      // A character that takes motions, from Add a motion and by a card.
+      const THEIRS = `item: model:${theirs} (Mẫu để thử`
+      await choose('model:' + theirs)
+      await show(p, 'ws:animation')
+      await p.click('[data-cmd="clip.add"]')
+      await p.locator('[data-dialog="motions"] input').fill('ngáp')
+      await p.locator('[data-dialog="motions"] [data-act="write"]').waitFor()
+      assert.equal(await p.locator('[data-dialog="motions"] [data-hook="motions-none"] button:visible').count(), 2)
+      await p.click('[data-dialog="motions"] [data-act="write"]')
+      const chosen = await read(p)
+      assert.equal(await p.locator('[data-dialog="motions"]').count(), 0, 'write: two windows')
+      assert.equal(chosen.text.split('\n')[0], w.first + m.words('ngáp').character)
+      assert.deepEqual([chosen.text.includes('\n' + THEIRS), chosen.text.split('\n')[4]], [true, page_], chosen.text)
+
+      // After a picture, once it is kept and agents may see it: with its clip.
+      await show(p, 'tab:reference')
+      const REF = '#studio [data-pane="reference"] [data-cmd="agent.ask"]', clip = await p.evaluate(() => (window.__studio.tl.stop(true), window.__studio.tl.clip))
+      await p.setInputFiles('#studio [data-act="ref-file"]', { name: `dáng “${lang}”.png`, mimeType: 'image/png', buffer: png(40, 60, lang === 'vi' ? 0x60 : 0xa0) })
+      await p.waitForFunction(() => window.__studio.ref.state().loaded)
+      // What the other language kept with this clip is in the way.
+      for (const what of ['kept', 'agents']) {
+        assert.equal(await p.locator(REF).isDisabled(), true, 'write: a picture nobody may see: ' + what)
+        await p.click(`#studio [data-hook="ref-${what === 'kept' ? 'keep' : 'agents'}"]`)
+        await p.waitForFunction((what) => window.__studio.ref.state()[what], what)
+      }
+      await p.waitForFunction((b) => !document.querySelector(b).disabled, REF)
+      const seen = await press(REF), its = seen.text.split('\n')
+      assert.equal(its[0], w.first + m.picture.character)
+      assert.match(its[4], new RegExp(`^reference: ref-[0-9a-f]{10} \\(${m.named} “dáng '${lang}'\\.png”\\)$`))
+      assert.deepEqual([its[5], its[6].startsWith(THEIRS), its[7].startsWith(`clip: ${clip} (`), seen.examples], [page_, true, true, []], seen.text)
+      await p.evaluate(() => window.__studio.ref.saved())
+
+      // One its user keeps to themself: its id, and nothing more of it anywhere.
+      await choose('model:' + mine)
+      await run(p, 'agent.ask', { write: { words: 'ngáp' } })
+      const kept = await read(p)
+      is2(kept, 'write: a private character', m.words('ngáp').character, [page_, 'item: model:' + mine], link('model:' + mine))
+      assert.match(kept.hints, m.own)
+      await run(p, 'agent.ask', { write: { like: 'own-1a2b3c4d' } })
+      const secret = await read(p)
+      is(secret, w, ['motion: own-1a2b3c4d', page_, 'item: model:' + mine], link('model:' + mine), 'write: its own motion')
+      for (const got of [kept, secret]) assert.ok(!/Mẫu của tôi|bí mật/.test(got.all + got.text), 'write: a name is in the window')
+
+      // On a server an agent has no pictures to look at.
+      await p.evaluate(() => void (document.documentElement.dataset.account = '1'))
+      await run(p, 'agent.ask', { write: { words: 'ngáp' } })
+      const online = await read(p)
+      assert.equal(online.text.split('\n')[0], w.online + m.words('ngáp').online)
+      assert.doesNotMatch(online.hints, m.own)
+      await run(p, 'agent.ask', { write: { like: 'hello-1' } })
+      assert.deepEqual((await read(p)).examples, [m.like.online.sits, m.like.online.hand, m.show])
+      await choose('figure')
+      await run(p, 'agent.ask', { write: { words: 'ngáp' } })
+      assert.equal((await read(p)).text.split('\n')[0], w.online + m.words('ngáp').nobody)
+
+      // Somebody else's project: only its owner lets agents in, and no button offers it.
+      await show(p, 'ws:motions')
+      await p.click('#studio [data-ui="viewport"] [data-cmd="motions.grid"]').catch(() => {})
+      await search('ngáp')
+      assert.equal(await p.locator(NONE).isVisible(), true)
+      await p.evaluate(() => void (document.documentElement.dataset.shared = 'edit'))
+      await search('ngáp ngáp')
+      await run(p, 'motions.try', 'akimbo-1')
+      await plays('akimbo-1')
+      assert.deepEqual([await p.locator(NONE).isVisible(), await p.locator(CARD).count()], [false, 0], 'write: a button in a shared project')
+      await p.context().close()
+      say(`write ${lang}: both empty searches, a card, a picture; the figure, two characters, a server, a shared project`)
+    }
   }
 
   if (wants('window')) {
