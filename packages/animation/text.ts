@@ -7,6 +7,8 @@ import type { Side } from "./human";
 /** Frames a second of every written motion. */
 export const FPS = 60;
 export type V3 = readonly [x: number, y: number, z: number];
+/** A way over the floor. */
+export type Way = readonly [left: number, ahead: number];
 
 /** How a hand is held against its forearm, so that no phase of a loop can fold or wring it: `roll` about the forearm (+ turns
  *  the palm back), `bend` of the wrist: [up, to the front]. */
@@ -141,6 +143,9 @@ export interface Key {
 export interface Keyed {
   keys: readonly Key[];
   loop?: true;
+  /** It ends somewhere else than it began, as after a hop: so far to its left and ahead, and the last pose stands there. **In
+   *  place** takes that way out again. */
+  goes?: Way;
 }
 /** Steps between a stand and something else, as a formula (paces.ts): out of the stand into a way of going, so that its loop goes
  *  on from its first frame; out of that loop, where it begins again, into the stand; or round on the spot by so many degrees, + to

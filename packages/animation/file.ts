@@ -83,7 +83,7 @@ export function fileOf(recorded: Recorded, notes: Notes): Uint8Array {
 
   const { author, licence, source } = notes.rights,
     credit = [author, licence, source].filter(Boolean).join(", "),
-    { loop, speed, stands, rests, hilts, own } = recorded;
+    { loop, speed, aside, stands, rests, hilts, own } = recorded;
   return bin.file({
     asset: { version: "2.0", generator: "METAGRIT Motion library", ...(credit && { copyright: credit }) },
     scene: 0,
@@ -92,7 +92,7 @@ export function fileOf(recorded: Recorded, notes: Notes): Uint8Array {
     animations: [{ channels, samplers }],
     extensionsUsed: ["VRMC_vrm_animation"],
     extensions: { VRMC_vrm_animation: { specVersion: "1.0", humanoid: { humanBones: Object.fromEntries(bones.map((bone, node) => [bone, { node }])) } } },
-    extras: { motion: { ...notes, frames: frames.length - 1, loop, speed, stands, rests, hilts, own } },
+    extras: { motion: { ...notes, frames: frames.length - 1, loop, speed, ...(aside && { aside }), stands, rests, hilts, own } },
   });
 }
 const round5 = (x: number) => Math.round(x * 1e5) / 1e5 + 0;
@@ -176,8 +176,8 @@ function spansOf(x: unknown, frames: number): Span[] | null {
 }
 /** What the file says of its own motion, whole or not at all: then it is found out as for any other file. */
 function saidOf(says: Json, frames: number): Said | undefined {
-  const { loop, speed, stands, rests, hilts, own } = says;
-  if (says.frames !== frames || typeof loop !== "boolean" || !isNumber(speed, 30) || !isJson(stands) || !isJson(rests) || !isJson(own)) return;
+  const { loop, speed, aside, stands, rests, hilts, own } = says;
+  if (says.frames !== frames || typeof loop !== "boolean" || !isNumber(speed, 30) || !(aside === undefined || isNumber(aside, 30)) || !isJson(stands) || !isJson(rests) || !isJson(own)) return;
   const most = (span: Span) => span[1] <= (loop ? 2 : 1) * frames,
     [left, right, both] = [stands.left, stands.right, hilts].map((x) => spansOf(x, frames)),
     lies = SIDES.map((side) => {
@@ -189,5 +189,5 @@ function saidOf(says: Json, frames: number): Said | undefined {
     { slides, deep, wrist, inside, jerks } = own,
     told = [slides, deep, wrist, inside, jerks];
   if (!left || !right || !both || ![...left, ...right, ...both].every(most) || !lies[0] || !lies[1] || !told.every((x): x is number => isNumber(x, 1e6) && x >= 0)) return;
-  return { loop, speed, stands: { left, right }, rests: { left: lies[0], right: lies[1] }, hilts: both, own: { slides: told[0], deep: told[1], wrist: told[2], inside: told[3], jerks: told[4] } };
+  return { loop, speed, ...(aside && { aside }), stands: { left, right }, rests: { left: lies[0], right: lies[1] }, hilts: both, own: { slides: told[0], deep: told[1], wrist: told[2], inside: told[3], jerks: told[4] } };
 }

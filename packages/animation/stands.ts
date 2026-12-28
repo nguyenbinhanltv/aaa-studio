@@ -40,16 +40,20 @@ function feetOf(body: Body, frames: readonly Frame[]) {
 }
 type Feet = ReturnType<typeof feetOf>;
 
-/** How a recorded motion stands: `floor` is its height in the axes of the body, `belt` how fast a floor goes back under one that
- *  stays over its place, metres a second. */
+/** Metres a second that somebody goes who stays over one spot, while the floor goes by the other way. */
+export interface Belt {
+  ahead: number;
+  left: number;
+}
+/** How a recorded motion stands: `floor` is its height in the axes of the body. */
 export interface Stood {
   floor: number;
-  belt: number;
+  belt: Belt;
   stands: Record<Side, Span[]>;
 }
-/** `goes`: the metres a second that a loop travelled, where its file says so. `step`: the frames from one key of the file to the
+/** `goes`: how a loop travelled, where its file says so. `step`: the frames from one key of the file to the
  *  next. In between a foot that stands creeps a little. */
-export function stoodOf(body: Body, frames: readonly Frame[], loop: boolean, goes = 0, step = 1): Stood {
+export function stoodOf(body: Body, frames: readonly Frame[], loop: boolean, goes: Belt | null = null, step = 1): Stood {
   const { k } = body,
     feet = feetOf(body, frames),
     n = frames.length - 1,
@@ -59,14 +63,14 @@ export function stoodOf(body: Body, frames: readonly Frame[], loop: boolean, goe
       const [a, b] = loop ? [i - before, i + after] : [Math.max(0, i - before), Math.min(n, i + after)];
       return at(b)[side][zone].clone().sub(at(a)[side][zone]).multiplyScalar(FPS / Math.max(1, b - a));
     },
-    belt = goes || (loop ? beltOf(feet, speed, k) : 0),
-    floor = floorOf(feet, (side, zone, i) => Math.hypot(speed(side, zone, i).x, speed(side, zone, i).z + belt), k);
+    belt = goes ?? (loop ? beltOf(feet, speed, k) : { ahead: 0, left: 0 }),
+    floor = floorOf(feet, (side, zone, i) => Math.hypot(speed(side, zone, i).x + belt.left, speed(side, zone, i).z + belt.ahead), k);
   /** Metres a second against the floor. In the first and the last frame that it stands a foot is still on one side only. */
   const creeps = (side: Side, zone: number, i: number) =>
     Math.min(
       ...([[1, 0], [0, 1]] as const).map(([before, after]) => {
         const v = speed(side, zone, i, before, after);
-        return !loop && (i - before < 0 || i + after > n) ? Infinity : Math.hypot(v.x, v.y, v.z + belt);
+        return !loop && (i - before < 0 || i + after > n) ? Infinity : Math.hypot(v.x + belt.left, v.y, v.z + belt.ahead);
       }),
     );
   const spans = (side: Side): Span[] => {
@@ -101,15 +105,21 @@ export function stoodOf(body: Body, frames: readonly Frame[], loop: boolean, goe
 }
 
 const middleOf = (list: number[]) => list.sort((a, b) => a - b)[list.length >> 1];
-/** A walk that stays over one spot has its feet drawn back under it, all at one speed. A shoe that lies flat says it best. */
-function beltOf(feet: Feet, speed: (side: Side, zone: number, i: number) => T.Vector3, k: number) {
+/** A walk that stays over one spot has its feet drawn back under it, or to one side, all at one speed. A shoe that lies flat says it
+ *  best. */
+function beltOf(feet: Feet, speed: (side: Side, zone: number, i: number) => T.Vector3, k: number): Belt {
   const low = feet.reduce((least, frame) => Math.min(least, ...frame.left.map(({ y }) => y), ...frame.right.map(({ y }) => y)), Infinity),
     flat = feet.slice(0, -1).flatMap((frame, i) =>
       SIDES.filter((side) => frame[side].every(({ y }) => y < low + 0.035 * k)).map((side) => frame[side].reduce((sum, _, zone) => sum.add(speed(side, zone, i)), new T.Vector3()).divideScalar(frame[side].length)),
     ),
-    back = -middleOf(flat.map(({ z }) => z)),
-    alike = flat.filter(({ x, z }) => Math.hypot(x, z + back) < 0.25 * Math.abs(back));
-  return Math.abs(back) > 0.3 * k && alike.length > 0.6 * flat.length ? back : 0;
+    ways: Belt[] = [{ ahead: -middleOf(flat.map(({ z }) => z)), left: 0 }, { ahead: 0, left: -middleOf(flat.map(({ x }) => x)) }];
+  return (
+    ways.find(({ ahead, left }) => {
+      const fast = Math.abs(ahead + left),
+        alike = flat.filter(({ x, z }) => Math.hypot(x + left, z + ahead) < 0.25 * fast);
+      return fast > 0.3 * k && alike.length > 0.6 * flat.length;
+    }) ?? { ahead: 0, left: 0 }
+  );
 }
 /** The height at which feet stand still. A file may count from the hips, or float a little; but feet that hang over the floor of
  *  their file, as when somebody sits on something, do not stand. */

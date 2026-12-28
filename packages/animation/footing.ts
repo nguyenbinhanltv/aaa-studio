@@ -11,8 +11,7 @@ import { standsAt, type Recorded } from "./recorded";
 import { toesOver } from "./shoe";
 import { shoesOf, type Standing } from "./solve";
 import { soleGives } from "./sole";
-import { FPS } from "./text";
-import { rolls, soleUnder } from "./told";
+import { beltUnder, rolls, soleUnder } from "./told";
 
 const RAD = Math.PI / 180,
   UP = new T.Vector3(0, 1, 0),
@@ -197,7 +196,8 @@ class Steps {
   stand() {
     const { raw, stands, body, floor, n } = this,
       { k } = body,
-      belt = (this.recorded.speed * k) / FPS,
+      { speed, aside = 0 } = this.recorded,
+      belt = beltUnder(speed * k, aside * k),
       under = this.on.map((frame) => {
         for (const limb of ["LowerLeg", "Foot", "Toes"] as const) if (body.at.has(`${this.side}${limb}`)) frame.place(`${this.side}${limb}`);
         return soleUnder(body, frame, this.side);

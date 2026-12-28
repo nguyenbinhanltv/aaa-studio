@@ -73,8 +73,9 @@ export interface About {
   kind: "stand" | "walk" | "run" | "gesture" | "jump";
   /** It begins again where it ends. */
   loop: boolean;
-  /** Metres a second it travels. */
+  /** Metres a second it travels, ahead and to its left. */
   speed: number;
+  aside?: number;
   /** When each foot stands, for a motion that says so. */
   stands?: Motion["stands"];
   /** When each hand hangs free and when it lies on something, for a motion that says so; when it sits, and on what. */
@@ -96,17 +97,21 @@ export interface About {
 export function aboutOf({ is, from }: Pick<Entry, "is" | "from">, { frames: _, ...says }: Omit<Motion, "frames"> & { frames?: unknown }): About {
   const all = { ...says, from };
   if ("gait" in is) return { ...all, kind: is.gait.run ? "run" : "walk" };
+  if ("stand" in is) {
+    const gait = "start" in is ? is.start : "stop" in is ? is.stop : null;
+    return { ...all, kind: gait ? (gait.run ? "run" : "walk") : "gesture" };
+  }
   const poses = "pose" in is ? [is.pose] : is.keys.map(({ pose }) => pose),
     flies = poses.some(({ l, r }, i) => l.ankle && r.ankle && i > 0);
   return { ...all, kind: "pose" in is ? "stand" : flies ? "jump" : "gesture", behind: SIDES.filter((s) => poses.some(({ L, R }) => (s === "left" ? L : R).behind)) };
 }
 /** The same of a recorded motion on another body (transfer.ts). */
-export function aboutRecorded({ own }: Recorded, { speed, loop, stands, free, rests, sits, frames }: Motion): About {
+export function aboutRecorded({ own }: Recorded, { speed, aside, loop, stands, free, rests, sits, frames }: Motion): About {
   const n = frames.length - 1,
     stand = (i: number) => SIDES.some((side) => within(stands[side], i) || (loop && within(stands[side], i + n))),
     flies = runs(frames, (_, i) => !stand(i)).some(([from, to]) => to - from > 2),
-    kind = speed ? (flies ? "run" : "walk") : flies ? "jump" : "gesture";
-  return { kind, loop, speed, stands, free, rests, sits, elsewhere: true, own, from: { author: "", source: "", licence: "" } };
+    kind = speed || aside ? (flies ? "run" : "walk") : flies ? "jump" : "gesture";
+  return { kind, loop, speed, aside, stands, free, rests, sits, elsewhere: true, own, from: { author: "", source: "", licence: "" } };
 }
 
 // ---- The clip as it plays ---------------------------------------------------------------------------------------------
@@ -233,7 +238,7 @@ const within = (spans: readonly Span[] | undefined, i: number) => !!spans?.some(
 
 /** A foot that rolls or turns has one spot that lies still. It slides when no spot on the floor keeps its place. Read over
  *  two rounds of a loop, since a stance may go on over its end. And where a foot is said to stand, it has to be down. */
-function planted({ body, carried }: Played, { speed, stands, loop }: About): Worst {
+function planted({ body, carried }: Played, { speed, aside = 0, stands, loop }: About): Worst {
   const found = most(),
     floor = floorOf(body),
     n = carried.length - 1,
@@ -248,7 +253,7 @@ function planted({ body, carried }: Played, { speed, stands, loop }: About): Wor
     for (let i = 0; i <= (loop ? 2 : 1) * n && (i <= n || lifted); i++) {
       const now = spots.map((spot) => {
         placeOf(spot, carried[loop ? i % n : i], p);
-        return { x: p.x, z: p.z + (speed * i) / FPS, low: p.y < floor + NEAR };
+        return { x: p.x + (aside * i) / FPS, z: p.z + (speed * i) / FPS, low: p.y < floor + NEAR };
       });
       const lies = now.some((s) => s.low);
       if (!lies) lifted = true;

@@ -10,11 +10,9 @@ import { spotAt, standsOn, toesOver } from "./shoe";
 import { givesAll, soleGives } from "./sole";
 import { headroom, shoesOf, solve } from "./solve";
 import { swingOf, type Step } from "./swing";
-import { FPS, type Arm, type Gait, type Leg, type Paces, type Pose, type V3 } from "./text";
+import { FPS, type Arm, type Gait, type Leg, type Paces, type Pose, type V3, type Way } from "./text";
 
 const RAD = Math.PI / 180;
-/** Where the body has gone inside the clip, metres to its left and ahead of where it stood. */
-export type Way = readonly [left: number, ahead: number];
 interface Foot extends Step {
   yaw: number;
 }

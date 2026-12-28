@@ -22,7 +22,7 @@ export function givenTo(recorded: Recorded, body: Body): Motion {
 }
 /** The same with rests between its parts, for a page that has a picture to draw. */
 export function* giving(recorded: Recorded, body: Body): Generator<undefined, Motion> {
-  const { frames, loop, speed, stands } = recorded,
+  const { frames, loop, speed, aside, stands } = recorded,
     // The first frame of a loop comes once more at its end, and is solved once.
     own = loop ? frames.slice(0, -1) : frames,
     turns = turnsFor(recorded, body),
@@ -47,7 +47,7 @@ export function* giving(recorded: Recorded, body: Body): Generator<undefined, Mo
     return { turn, at };
   });
   if (loop) out.push(out[0]);
-  return { frames: out, loop, speed: speed * body.k, stands, free, rests: recorded.rests, sits: [], down: [], leans: [] };
+  return { frames: out, loop, speed: speed * body.k, ...(aside && { aside: aside * body.k }), stands, free, rests: recorded.rests, sits: [], down: [], leans: [] };
 }
 /** Where the hips are: the middle between the legs is as high over the ankles as it was, by the length of the leg. */
 function hipsOf(recorded: Recorded, body: Body) {

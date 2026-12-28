@@ -1,17 +1,17 @@
 // A written motion on a body: solved once for every frame, then an ordinary clip that the Studio plays like any other.
 import * as T from "three";
 import { carry, lies, type Body, type Frame } from "./body";
+import { BREATHS, breathing } from "./breath";
 import { backOf, settled } from "./floor";
 import { goes } from "./gait";
 import { HUMANS, type Side } from "./human";
 import { play, timesOfKeys, type Span } from "./keys";
+import { paces, timesOfPaces } from "./paces";
 import { seatOf, type Seat } from "./seat";
 import { headroom, solve } from "./solve";
-import { FPS, type Arm, type Held, type Leg, type Part, type Pose, type Text, type V3 } from "./text";
+import { FPS, type Arm, type Held, type Leg, type Part, type Pose, type Text, type Way } from "./text";
 
 export { FPS };
-/** A held pose comes round again after two breaths of 2.4 s. */
-const BREATHS = 288;
 
 export interface Motion {
   /** The body in every frame, and of a loop the first frame once more at its end. */
@@ -19,6 +19,13 @@ export interface Motion {
   loop: boolean;
   /** Metres a second that it travels on this body, - backwards. The clip itself stays over one spot. */
   speed: number;
+  /** The same to its left, - to its right. */
+  aside?: number;
+  /** How far all of it has gone inside the clip by each frame, metres to its left and ahead of where it began: what **In place**
+   *  takes out. How the hips sway over that belongs to the motion. */
+  way?: readonly Way[];
+  /** How far it has turned round on the spot by its end, degrees, + to the left. */
+  turns?: number;
   /** When each foot is planted, time after time: from the frame it comes down to the last one it stands. That one may lie after
    *  the loop's end. */
   stands: Record<Side, Span[]>;
@@ -37,7 +44,7 @@ export interface Motion {
 
 /** What a text says of its time before it is solved, alike on every body. */
 export function timesOf(text: Text): Omit<Motion, "frames" | "speed" | "seat" | "wall"> & { frames: number } {
-  if ("keys" in text) return timesOfKeys(text.keys);
+  if ("keys" in text) return timesOfKeys(text.keys, text.loop);
   if ("pose" in text) {
     const { L, R, l, r, sits, down, wall } = text.pose,
       always: Span[] = [[0, BREATHS]],
@@ -49,6 +56,10 @@ export function timesOf(text: Text): Omit<Motion, "frames" | "speed" | "seat" | 
       rests: { left: lying(L), right: lying(R) },
       sits: sits ? always : [], down: down ? always : [], leans: wall ? always : [],
     };
+  }
+  if ("stand" in text) {
+    const { frames, stands } = timesOfPaces(text);
+    return { frames, loop: false, stands, free: { left: [[0, frames]], right: [[0, frames]] }, rests: { left: [], right: [] }, sits: [], down: [], leans: [] };
   }
   const { frames: n, stance, back } = text.gait,
     planted = (side: Side): Span => {
@@ -65,21 +76,50 @@ export function timesOf(text: Text): Omit<Motion, "frames" | "speed" | "seat" | 
 export function motionOf(text: Text, body: Body): Motion {
   const times = timesOf(text);
   if ("pose" in text) {
-    const pose = breathing({ ...text, pose: settled(apart(text.pose, body), body) }),
+    const { pose, lower } = holding(text, body),
       // The elbows find their place once and keep it: looked for in every frame they would jump.
-      { found } = solve(pose(0), body),
-      // No leg is pulled off its spot, on a body with shorter ones either: then all of it goes a little lower.
-      down = Math.min(0, ...Array.from({ length: 24 }, (_, i) => headroom(pose(i / 24), body))),
-      lower = (p: Pose): Pose => ({ ...p, hips: [p.hips[0], p.hips[1] + down, p.hips[2]] });
+      { found } = solve(pose(0), body);
     const frames = closed(Array.from({ length: BREATHS }, (_, i) => solve(lower(pose(i / BREATHS)), body, found)));
     return { ...times, frames, speed: 0, ...thingsOf(times, frames, body) };
   }
   if ("keys" in text) {
-    const frames = play(text.keys.map((key) => ({ ...key, pose: settled(apart(key.pose, body), body) })), body);
-    return { ...times, frames, speed: 0, ...thingsOf(times, frames, body) };
+    const frames = play(text.keys.map((key) => ({ ...key, pose: settled(apart(key.pose, body), body) })), body, text.loop);
+    return { ...times, frames, speed: 0, ...(text.goes && { way: wayOf(frames, text.goes, body) }), ...thingsOf(times, frames, body) };
   }
-  const { gait } = text;
-  return { ...times, frames: closed(goes(gait, body)), speed: (gait.back ? -1 : 1) * gait.speed * body.k };
+  if ("stand" in text) {
+    const { pose, lower } = holding(text.stand, body),
+      made = paces(text, lower(pose(0)), body);
+    return { ...times, ...made, speed: 0, ...("turn" in text && { turns: text.turn }) };
+  }
+  const { gait } = text,
+    fast = gait.speed * body.k,
+    frames = closed(goes(gait, body));
+  if (gait.aside) return { ...times, frames, speed: 0, aside: gait.aside === "left" ? fast : -fast };
+  return { ...times, frames, speed: gait.back ? -fast : fast };
+}
+/** A held pose at each part of its loop, and how much lower all of it goes so that no leg is pulled off its spot, on a body with
+ *  shorter ones either. */
+function holding(text: Held, body: Body) {
+  const pose = breathing({ ...text, pose: settled(apart(text.pose, body), body) }),
+    down = Math.min(0, ...Array.from({ length: 24 }, (_, i) => headroom(pose(i / 24), body)));
+  return { pose, lower: (p: Pose): Pose => ({ ...p, hips: [p.hips[0], p.hips[1] + down, p.hips[2]] }) };
+}
+/** How far a motion by its keys has gone: as far as its hips, which go back before a hop and on after it, and then stand still. */
+function wayOf(frames: readonly Frame[], goes: Way, { k }: Body): Way[] {
+  const [left, ahead] = goes.map((x) => x * k),
+    { x, z } = frames[0].at.get("hips")!;
+  let most = 0;
+  const gone = frames.map(({ at }) => {
+    const hips = at.get("hips")!;
+    return (most = Math.min(1, Math.max(most, ((hips.x - x) * left + (hips.z - z) * ahead) / (left ** 2 + ahead ** 2))));
+  });
+  gone[gone.length - 1] = 1;
+  // Without a corner where it sets off and where it arrives.
+  return gone.map((_, i): Way => {
+    const wide = Math.min(5, i, gone.length - 1 - i),
+      share = gone.slice(i - wide, i + wide + 1).reduce((sum, x) => sum + x, 0) / (2 * wide + 1);
+    return [left * share, ahead * share];
+  });
 }
 /** The seat and the wall, where this body needs them: once it has sat down, or before it gets up. */
 function thingsOf({ sits: [sat], leans: [leant] }: Pick<Motion, "sits" | "leans">, frames: readonly Frame[], body: Body): Pick<Motion, "seat" | "wall"> {
@@ -102,38 +142,6 @@ function apart(pose: Pose, body: Body): Pose {
 }
 /** The last frame is the first one itself, so there is no seam. */
 const closed = (frames: Frame[]) => [...frames, frames[0]];
-
-/** Two breaths, the weight over to one leg and to the other, and the eyes a little about: on top of the pose as it is written. */
-function breathing({ pose, sway = 0.3 }: Held) {
-  const plus = (a: V3 = [0, 0, 0], b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-  return (ph: number): Pose => {
-    const wave = (times: number, late = 0) => Math.sin(Math.PI * 2 * (times * ph - late)),
-      breath = wave(2),
-      after = wave(2, 0.09),
-      over = wave(1) * sway,
-      follows = wave(1, 0.06) * sway;
-    /** A hanging arm is lifted by the breath and trails behind the weight. */
-    const hangs = (arm: Arm, sg: number): Arm =>
-      arm.from === "shoulder" && arm.wrist
-        ? {
-            ...arm,
-            at: plus(arm.at, [sg * 0.008 * after, 0.008 * after, sg * 0.012 * follows]),
-            wrist: { roll: arm.wrist.roll + after, bend: [arm.wrist.bend[0] - 1.5 * after, arm.wrist.bend[1]] },
-          }
-        : arm;
-    // Whoever sits or leans breathes with the chest alone.
-    const free = +!(pose.sits || pose.down || pose.wall);
-    return {
-      ...pose,
-      hips: plus(pose.hips, [0.028 * over * free, -0.003 * breath * free, 0.004 * follows * free]),
-      pelvis: plus(pose.pelvis, [0.4 * breath * free, 1.5 * over * free, -2.6 * over * free]),
-      chest: plus(pose.chest, [-1.3 * breath, 1.2 * follows, 3.1 * follows]),
-      head: plus(pose.head, [0.8 * after, -3.3 * wave(1, -0.2), -1.2 * follows]),
-      L: hangs(pose.L, 1),
-      R: hangs(pose.R, -1),
-    };
-  };
-}
 
 /** As a clip on the bones that a clip turns. */
 export function clipOf(name: string, { frames }: Pick<Motion, "frames">, body: Body) {

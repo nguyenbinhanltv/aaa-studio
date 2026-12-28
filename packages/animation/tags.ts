@@ -8,6 +8,8 @@ export const TAGS = {
   stands: { en: "Standing", vi: "Đứng" },
   goes: { en: "Going", vi: "Đi" },
   runs: { en: "Running", vi: "Chạy" },
+  aside: { en: "Sideways", vi: "Sang ngang" },
+  turns: { en: "Turning", vi: "Quay người" },
   sits: { en: "Sitting", vi: "Ngồi" },
   floor: { en: "On the floor", vi: "Trên sàn" },
   kneels: { en: "Kneeling", vi: "Quỳ" },
@@ -33,11 +35,18 @@ export function tagsOf(motion: Motion, body: Body): Tag[] {
   const last = motion.frames.length - 1,
     found = new Map<Tag, number>();
   for (let s = 0; s <= LOOKS; s++) for (const tag of at(motion, body, Math.round((last * s) / LOOKS))) found.set(tag, (found.get(tag) ?? 0) + 1);
-  if (motion.speed) found.set(motion.stands.left.some(([from, to]) => to - from > last / 2) ? "goes" : "runs", LOOKS);
+  const { speed, aside, way, turns } = motion,
+    [left, ahead] = way?.[last] ?? [0, 0],
+    far = Math.hypot(left, ahead);
+  if (speed || aside) found.set(motion.stands.left.some(([from, to]) => to - from > last / 2) ? "goes" : "runs", LOOKS);
+  // From a stand into a walk and back. Who hops or dodges is in the air for a while.
+  else if (far > 0.1 * body.k && !found.has("air")) found.set("goes", LOOKS);
+  if (aside || Math.abs(left) > 0.7 * Math.max(0.1 * body.k, far)) found.set("aside", LOOKS);
+  if (turns) found.set("turns", LOOKS);
   // What is over in a moment is on the way to something else.
   return (Object.keys(TAGS) as Tag[]).filter((tag) => (found.get(tag) ?? 0) > LOOKS / 8);
 }
-function at({ frames, sits, down, leans, rests, stands, speed }: Motion, body: Body, i: number): Tag[] {
+function at({ frames, sits, down, leans, rests, stands, speed, aside }: Motion, body: Body, i: number): Tag[] {
   const frame: Frame = frames[i],
     { k } = body,
     within = (spans: readonly (readonly [number, number])[]) => spans.some(([a, b]) => i >= a && i <= b),
@@ -63,7 +72,7 @@ function at({ frames, sits, down, leans, rests, stands, speed }: Motion, body: B
   if (lying) tags.push("floor");
   if (kneels.length) tags.push("kneels");
   if (within(leans)) tags.push("wall");
-  if (!sitting && !lying && !speed) {
+  if (!sitting && !lying && !speed && !aside) {
     if (!feet.length) tags.push("air");
     else if (hips.y < 0.72 * (body.at.get("hips")!.y / k)) tags.push("crouches");
     else tags.push(Math.atan2(lean.z, lean.y) > 0.38 ? "bows" : "stands");

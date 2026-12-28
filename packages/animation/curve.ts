@@ -21,9 +21,8 @@ export const through = (points: readonly (readonly [x: number, y: number, slope:
 export function smoothly(xs: readonly number[], ys: readonly number[], slopes?: ReadonlyMap<number, number>, loop = false): (x: number) => number {
   if (loop && xs.length > 2) {
     const end = xs.length - 1,
-      long = xs[end] - xs[0],
-      over = smoothly([xs[end - 1] - long, ...xs, xs[1] + long], [ys[end - 1], ...ys, ys[1]], slopes);
-    return over;
+      long = xs[end] - xs[0];
+    return smoothly([xs[end - 1] - long, ...xs, xs[1] + long], [ys[end - 1], ...ys, ys[1]], slopes);
   }
   const step = (i: number) => (ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]);
   return through(
@@ -68,6 +67,12 @@ export function round(list: number[], loop: boolean, by: (list: number[]) => num
   const n = list.length,
     more = Math.min(n, 24);
   return by([...list.slice(n - more), ...list, ...list.slice(0, more)]).slice(more, more + n);
+}
+/** The same for frames of a loop of which the last one is the first once more. */
+export function roundClosed(list: number[], loop: boolean, by: (list: number[]) => number[]) {
+  if (!loop) return by(list);
+  const out = round(list.slice(0, -1), true, by);
+  return [...out, out[0]];
 }
 /** The runs in a list that say so, by their first and their last place. */
 export function runs<Item>(list: readonly Item[], says: (item: Item, i: number) => unknown): [number, number][] {

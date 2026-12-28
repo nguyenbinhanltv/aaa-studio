@@ -2,7 +2,7 @@
 // changed once it is out, since effects, sounds and notes lie on its frames. A better one is a new entry that names the one
 // it `follows`. base.json beside it holds the numbers of the gate for each of them.
 // words: list
-import type { Entry, Gait, Pose } from "../text";
+import type { Entry, Gait, Held, Pose } from "../text";
 import { AIR } from "./air";
 import { PEOPLE } from "./people";
 import { SEATS } from "./seats";
@@ -45,7 +45,9 @@ const PROUD: Gait = {
   bob: 0.02, low: -0.024, mid: 0.06, sway: 0.028, yaw: 8, list: 3, lean: -1, chest: -7, twist: 19, swing: 1.35,
 };
 
-export const BASE: readonly Entry[] = [
+/** The first ways to stand and to go. How far the arms of a body hang from its clothes is measured on these (clothes.ts), so none
+ *  is ever added to them. */
+export const LOOPS: readonly (Entry & { is: Held | { gait: Gait } })[] = [
   { id: "stand-1", name: { en: "Stand", vi: "Đứng yên" }, order: 1000, as: "stand", is: { pose: STAND, sway: 1 }, from: OURS },
   { id: "ease-1", name: { en: "At ease", vi: "Đứng thoải mái" }, order: 2000, is: { pose: EASE }, from: OURS },
   { id: "walk-1", name: { en: "Walk", vi: "Đi bộ" }, order: 3000, as: "walk", is: { gait: WALK }, from: OURS },
@@ -54,6 +56,9 @@ export const BASE: readonly Entry[] = [
   { id: "run-1", name: { en: "Run", vi: "Chạy" }, order: 6000, as: "run", is: { gait: RUN }, from: OURS },
   { id: "tired-1", name: { en: "Tired walk", vi: "Đi mệt mỏi" }, order: 7000, is: { gait: TIRED }, from: OURS },
   { id: "proud-1", name: { en: "Proud walk", vi: "Đi oai vệ" }, order: 8000, is: { gait: PROUD }, from: OURS },
+];
+export const BASE: readonly Entry[] = [
+  ...LOOPS,
   ...AIR,
   ...SEATS,
   ...PEOPLE,
