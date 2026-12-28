@@ -2,10 +2,10 @@
 // for three's own reader pairs the keys of the three angles of a joint by their number and not by their time: right for a file with a
 // key on every frame, wrong for one that Blender or Maya made smaller, where each angle has keys of its own.
 import * as T from "three";
-import { unzlibSync } from "three/addons/libs/fflate.module.js";
+import { Unzlib, unzlibSync } from "three/addons/libs/fflate.module.js";
 import { isBinary, records, START, type FbxRecord } from "../avatar/fbx-records.mjs";
 import { parseFBX } from "../avatar/fbx.mjs";
-import { Broken, TooLong } from "./glb";
+import { Broken, TooBig, TooLong } from "./glb";
 
 /** A line of the file with what stands in it. An id is a text here: it may have 19 digits. */
 interface Entry {
@@ -25,8 +25,9 @@ export function openFbx(bytes: Uint8Array): { root: T.Object3D; clips: T.Animati
   // A picture may be named by a path of the computer the file was made on: nothing is asked for it.
   const manager = new T.LoadingManager();
   manager.setURLModifier(() => "data:,");
-  const model = parseFBX(bytes, manager, { skipTextures: true, skipClips: true }),
-    file = isBinary(bytes) ? ofBinary(bytes) : ofText(new TextDecoder().decode(bytes)),
+  const binary = isBinary(bytes),
+    model = parseFBX(bytes, manager, { skipTextures: true, skipClips: true, before: binary ? weigh : undefined }),
+    file = binary ? ofBinary(bytes) : ofText(new TextDecoder().decode(bytes)),
     says = numbersOf(of([file], "GlobalSettings")),
     axis = says.get("UpAxis"),
     // Not the root itself, whose own place says nothing of what is in it. The size and the way it looks are found on the skeleton.
@@ -47,7 +48,9 @@ function clipsOf(file: Entry, model: T.Object3D): T.AnimationClip[] {
     /** By what each of them hangs on. */
     under = new Map<string, { child: string; as: string }[]>(),
     on = new Map<string, { parent: string; as: string }[]>(),
-    nodes = new Map<string, T.Object3D>();
+    nodes = new Map<string, T.Object3D>(),
+    /** One curve can hang on many joints, and one wide turn can ask for many keys: they count where they are used. */
+    spend = purse(KEYS, () => new TooLong("curves"));
   const put = <V>(map: Map<string, V[]>, key: string, value: V) => void (map.get(key)?.push(value) ?? map.set(key, [value]));
   for (const link of of(of([file], "Connections"), "C")) {
     const [, child, parent, as] = link.values().map(String);
@@ -74,7 +77,7 @@ function clipsOf(file: Entry, model: T.Object3D): T.AnimationClip[] {
             const entry = curves.get(has.find(({ as }) => as === axis)?.child ?? "");
             return entry && curveOf(entry);
           });
-        return trackOf(node, LANES[to.as], axes as Axes<Curve | undefined>, restOf(lane, node, LANES[to.as].rest)) ?? [];
+        return trackOf(node, LANES[to.as], axes as Axes<Curve | undefined>, restOf(lane, node, LANES[to.as].rest), spend) ?? [];
       });
     // Blender puts the name of the skeleton before the clip's own.
     return new T.AnimationClip(nameOf(stack).split("|").pop(), -1, tracks);
@@ -99,7 +102,15 @@ function restOf(lane: Entry, node: T.Object3D, lies: "translation" | "rotation" 
 }
 /** The units of time of an FBX in a second. */
 const TICKS = 46186158000;
+/** Keys of a curve, and of all curves of a file. */
 const MANY = 1e6;
+const KEYS = 1e7;
+/** Takes from a sum as long as there is any. */
+function purse(left: number, empty: () => Error): (n: number) => void {
+  return (n) => {
+    if (!((left -= n) >= 0)) throw empty();
+  };
+}
 function curveOf(entry: Entry): Curve {
   const times = listOf(entry, "KeyTime").map((tick) => tick / TICKS),
     values = listOf(entry, "KeyValueFloat");
@@ -127,9 +138,10 @@ const numbersOf = (list: readonly Entry[]) =>
 /** Between two keys further apart than this, a wide turn goes the way its angles say, and not the short way round. */
 const APART = 0.06;
 const WIDE = 30;
-function trackOf(node: T.Object3D, { property }: (typeof LANES)[string], axes: Axes<Curve | undefined>, rest: number[]): T.KeyframeTrack | undefined {
+function trackOf(node: T.Object3D, { property }: (typeof LANES)[string], axes: Axes<Curve | undefined>, rest: number[], spend: (keys: number) => void): T.KeyframeTrack | undefined {
   let times = [...new Set(axes.flatMap((curve) => curve?.times ?? []))].sort((a, b) => a - b);
   if (!times.length) return undefined;
+  spend(times.length);
   const reads = axes.map((curve, c) => (curve?.times.length ? reader(curve) : () => rest[c])),
     at = (time: number) => reads.map((read) => read(time));
   if (property !== "quaternion") return new T.VectorKeyframeTrack(`${node.uuid}.${property}`, times, times.flatMap(at));
@@ -139,9 +151,9 @@ function trackOf(node: T.Object3D, { property }: (typeof LANES)[string], axes: A
     const was = at(times[i - 1]),
       wide = Math.max(...at(time).map((angle, c) => Math.abs(angle - was[c]))),
       steps = wide > WIDE ? Math.min(Math.ceil(wide / WIDE), Math.ceil(gap / (APART / 3))) : 1;
+    spend(steps - 1);
     return Array.from({ length: steps }, (_, step) => time - gap * (1 - (step + 1) / steps));
   });
-  if (times.length > MANY) throw new TooLong("curve");
   const { preRotation, postRotation, eulerOrder = "ZYX" } = saidOf(node),
     turn = ([x, y, z]: number[], order: T.EulerOrder) => new T.Quaternion().setFromEuler(new T.Euler(x * T.MathUtils.DEG2RAD, y * T.MathUtils.DEG2RAD, z * T.MathUtils.DEG2RAD, order)),
     before = turn(preRotation ?? [0, 0, 0], "ZYX"),
@@ -201,13 +213,70 @@ function valuesOf(bytes: Uint8Array, { values, inside }: FbxRecord): ReturnType<
         [count, packed, long] = [0, 4, 8].map((by) => view.getUint32(at + by, true)),
         lies = bytes.subarray(at + 12, at + 12 + long);
       if (count > MANY) throw new TooLong("list");
-      const plain = packed ? unzlibSync(lies) : lies,
+      // No more is unpacked than the list says it has.
+      const plain = packed ? unzlibSync(lies, { out: new Uint8Array(count * wide) }) : lies,
         numbers = new DataView(plain.buffer, plain.byteOffset, plain.byteLength);
       if (plain.length < count * wide) throw new Broken("list");
       out.push(Array.from({ length: count }, (_, i) => read(numbers, i * wide)));
       at += 12 + long;
     } else return out;
   }
+  return out;
+}
+/** Numbers in all lists of a file: a character of a million triangles has half of it. */
+const NUMBERS = 2 ** 26;
+/** How many bytes a value takes by its letter, and a number of a list. */
+const VALUES: Record<string, number> = { C: 1, Y: 2, I: 4, F: 4, L: 8, D: 8 };
+const WIDTHS: Record<string, number> = { b: 1, c: 1, i: 4, f: 4, l: 8, d: 8 };
+/** three.js unpacks every list whole, however much comes out. So the file is walked before, in the same steps: each list has to
+ *  hold what it says it has, and all together no more than a page can take. */
+function weigh(bytes: Uint8Array): void {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength),
+    step = view.getUint32(23, true) >= 7500 ? 8 : 4,
+    number = (at: number) => (step === 8 ? Number(view.getBigUint64(at, true)) : view.getUint32(at, true)),
+    spend = purse(NUMBERS, () => new TooBig("lists"));
+  /** Where the value ends that begins here. */
+  const after = (at: number): number => {
+    const kind = String.fromCharCode(view.getUint8(at++));
+    if (kind in VALUES) return at + VALUES[kind];
+    if (kind === "S" || kind === "R") return at + 4 + view.getUint32(at, true);
+    if (!(kind in WIDTHS)) throw new Broken("value");
+    const [count, packed, long] = [0, 4, 8].map((by) => view.getUint32(at + by, true)),
+      size = count * WIDTHS[kind];
+    spend(count);
+    at += 12;
+    if (!packed) return at + size;
+    if (unpacked(bytes.subarray(at, at + long), size) !== size) throw new Broken("list");
+    return at + long;
+  };
+  const walk = (from: number, over: (at: number) => boolean): number => {
+    let at = from;
+    while (!over(at)) {
+      const end = number(at),
+        inside = at + step * 3 + 1 + view.getUint8(at + step * 3);
+      // An empty record closes a list.
+      if (!end) {
+        at = inside;
+        continue;
+      }
+      let value = inside;
+      for (let left = number(at + step); left > 0; left--) value = after(value);
+      if (value !== inside + number(at + step * 2) || end > bytes.length || walk(value, (i) => i >= end) !== end) throw new Broken("record");
+      at = end;
+    }
+    return at;
+  };
+  // The last 176 bytes are no records, and up to 15 more where the whole file is even: so three.js has it.
+  const size = bytes.length;
+  walk(START, (at) => (size % 16 ? at + 176 >= size : Math.floor((at + 176) / 16) * 16 >= size));
+}
+/** How many bytes come out, counted no further than a little over so many. */
+function unpacked(packed: Uint8Array, most: number): number {
+  const STEP = 4096;
+  let out = 0;
+  const unzip = new Unzlib((part) => (out += part.length));
+  // The last step is never so short that it cuts the four bytes at the end.
+  for (let at = 0, last = false; !last && out <= most; at += STEP) unzip.push(packed.subarray(at, (last = at + STEP * 2 > packed.length) ? undefined : at + STEP), last);
   return out;
 }
 /** A text FBX: `Name: value, "value" {`, and a line "}" at the end of what is in it. */

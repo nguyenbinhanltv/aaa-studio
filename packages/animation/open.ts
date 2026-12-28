@@ -5,7 +5,7 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { openFbx } from "./fbx";
 import { openMotion, SCOPES, type Filed, type Notes, type Unread } from "./file";
-import { Broken, isJson, readGlb, TooLong, type Json } from "./glb";
+import { Broken, isJson, readGlb, TooBig, TooLong, type Json } from "./glb";
 import { recordedOf, turnsAny } from "./recorded";
 import type { Human } from "./human";
 import { sourceOf, type Source } from "./source";
@@ -45,12 +45,12 @@ export async function openFile(bytes: Uint8Array): Promise<Opened | Unopened> {
       const { root, clips } = openFbx(bytes);
       return ofScene(root, clips, NOBODY);
     }
-    if (/^(\xEF\xBB\xBF)?\s*\{/.test(head)) return await ofText(JSON.parse(new TextDecoder().decode(bytes)) as unknown);
+    if (/^(\xEF\xBB\xBF)?\s*\{/.test(head)) return await ofGltf(JSON.parse(new TextDecoder().decode(bytes)) as unknown);
     return no("format");
   } catch (e) {
     // The loaders of three.js throw all kinds of errors at a file that does not hold what it says.
     console.info("a motion file could not be read:", e);
-    return no(e instanceof TooLong ? "long" : "broken");
+    return no(e instanceof TooLong ? "long" : e instanceof TooBig ? "big" : "broken");
   }
 }
 
@@ -70,37 +70,45 @@ const LOOKS = ["meshes", "materials", "textures", "images", "samplers", "cameras
 /** How numbers may lie in it. Everything else that a file wants of its reader is about its looks. */
 const PACKED = ["EXT_meshopt_compression", "KHR_mesh_quantization"];
 
-/** A .gltf, which is a text: its numbers stand in it as letters, or in files beside it, of which the page knows nothing. */
-async function ofText(json: unknown): Promise<Opened | Unopened> {
+/** The numbers lie in the file, or as letters in its text, or in files beside it, of which the page knows nothing. What is read
+ *  after this has one buffer, which is ours: nothing that a file says of its buffers comes through, and no address in it is asked. */
+async function ofGltf(json: unknown, inside?: Uint8Array): Promise<Opened | Unopened> {
   if (!isJson(json) || !isJson(json.asset)) return no("format");
-  const uris = listOf(json.buffers).map(({ uri }) => uri);
-  if (uris.some((uri) => typeof uri !== "string")) throw new Broken("buffer");
-  if (uris.some((uri) => !(uri as string).startsWith("data:"))) return no("parts");
-  const parts = (uris as string[]).map((uri) => Uint8Array.from(atob(uri.slice(uri.indexOf(",") + 1)), (letter) => letter.charCodeAt(0))),
+  const buffers = Array.isArray(json.buffers) ? (json.buffers as unknown[]) : [],
+    uris = buffers.map((buffer) => (isJson(buffer) ? buffer.uri : null));
+  if (uris.some((uri) => typeof uri === "string" && !uri.startsWith("data:"))) return no("parts");
+  const parts = uris.map((uri, i) => {
+      if (typeof uri === "string") return Uint8Array.from(atob(uri.slice(uri.indexOf(",") + 1)), (letter) => letter.charCodeAt(0));
+      if (uri !== undefined || i || !inside) throw new Broken("buffer");
+      return inside;
+    }),
     // Each begins where any kind of number may begin.
     from = parts.map((_, i) => parts.slice(0, i).reduce((sum, { length }) => sum + Math.ceil(length / 8) * 8, 0)),
     bin = new Uint8Array(parts.length ? from[parts.length - 1] + parts[parts.length - 1].length : 0),
     /** The same place in the one buffer they all make. */
-    moved = (view: Json): Json => (typeof view.buffer === "number" && from[view.buffer] ? { ...view, buffer: 0, byteOffset: ((view.byteOffset as number | undefined) ?? 0) + from[view.buffer] } : view);
+    moved = (view: Json): Json => {
+      const at = from[view.buffer as number];
+      if (at === undefined) throw new Broken("buffer");
+      return { ...view, buffer: 0, byteOffset: ((view.byteOffset as number | undefined) ?? 0) + at };
+    };
   parts.forEach((part, i) => bin.set(part, from[i]));
-  const views = listOf(json.bufferViews).map((view) => {
-    const packed = isJson(view.extensions) && view.extensions.EXT_meshopt_compression;
-    return { ...moved(view), ...(isJson(packed) && { extensions: { EXT_meshopt_compression: moved(packed) } }) };
-  });
-  return ofGltf({ ...json, buffers: [{ byteLength: bin.length }], bufferViews: views }, bin);
-}
-async function ofGltf(json: Json, bin: Uint8Array): Promise<Opened | Unopened> {
-  if (!isJson(json.asset)) return no("format");
-  if (listOf(json.buffers).some(({ uri }) => typeof uri === "string" && !uri.startsWith("data:"))) return no("parts");
   const packed = (x: unknown) => (Array.isArray(x) ? x.filter((name) => PACKED.includes(name as string)) : []),
     bare: Json = {
       ...Object.fromEntries(Object.entries(json).filter(([key]) => !LOOKS.includes(key))),
+      buffers: [{ byteLength: bin.length }],
+      bufferViews: listOf(json.bufferViews).map((view) => {
+        const is = isJson(view.extensions) && view.extensions.EXT_meshopt_compression;
+        // Of a packed one the buffer beside it is a stand-in for readers that cannot unpack: it may be missing.
+        return isJson(is) ? { ...view, buffer: 0, extensions: { EXT_meshopt_compression: moved(is) } } : { ...moved(view), extensions: undefined };
+      }),
       extensions: undefined,
       extensionsUsed: packed(json.extensionsUsed),
       extensionsRequired: packed(json.extensionsRequired),
       nodes: listOf(json.nodes).map(({ mesh: _, camera: __, extensions: ___, ...node }) => node),
     },
-    gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(glbOf(bare, bin), "");
+    // Whatever is still an address leads nowhere.
+    nowhere = new T.LoadingManager().setURLModifier(() => "data:,"),
+    gltf = await new GLTFLoader(nowhere).setMeshoptDecoder(MeshoptDecoder).parseAsync(glbOf(bare, bin), "");
   // A skin says how the character stood when it was made, which is not always how it lies in the file. This one covers nothing.
   for (const i of listOf(json.skins).keys()) {
     const skin = new T.SkinnedMesh();

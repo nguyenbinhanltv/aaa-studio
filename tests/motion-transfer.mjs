@@ -15,10 +15,12 @@
 // its window (tests/fixtures/motion-files/walk.fbx); what is no such file is refused with a code too.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { deflateSync } from 'node:zlib'
 import { build } from 'esbuild'
 import { MeshoptEncoder } from 'meshoptimizer'
 import { AnimationClip, Matrix4 } from 'three'
 import { fbxOf, glbOf } from './lib/motion-files.mjs'
+import { records, START } from '../packages/avatar/fbx-records.mjs'
 
 const out = await build({ entryPoints: ['packages/animation/gate/given.ts'], bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error' })
 const gate = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64'))
@@ -330,12 +332,30 @@ let files = 0
   // In the middle of a step, and no skin that knows better.
   const caught = made('walk-1', { names: 'mixamo' })
   for (const { name, values } of caught.clip.tracks) if (name.endsWith('.quaternion')) caught.root.getObjectByProperty('uuid', name.split('.')[0]).quaternion.fromArray(values, 40)
+  /** A copy whose longest packed list was changed: how many it says it has, and what lies in it. */
+  const longest = (fbx, change) => {
+    const copy = fbx.slice(), view = new DataView(copy.buffer), found = []
+    const look = (from, to) => {
+      for (const { name, values, inside, end } of records(copy, from, to)) {
+        // The curves are read by us, all else by three.js.
+        if (name === 'AnimationCurve') continue
+        if (inside > values && 'bcifld'.includes(String.fromCharCode(copy[values])) && view.getUint32(values + 5, true)) found.push([values, view.getUint32(values + 9, true)])
+        look(inside, end)
+      }
+    }
+    look(START, copy.length)
+    const [at, long] = found.sort((a, b) => b[1] - a[1])[0]
+    change({ count: new DataView(copy.buffer, at + 1, 4), body: copy.subarray(at + 13, at + 13 + long) })
+    return copy
+  }
   const REFUSED = {
     'nothing': [new Uint8Array(), 'format'],
     'a picture': [Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10), 'format'],
     'some JSON': [new TextEncoder().encode('{"name": "x"}'), 'format'],
     'a .gltf with its numbers beside it': [text((json) => ((json.buffers[0].uri = 'wave.bin'), json)), 'parts'],
     'a .gltf that names an address': [text((json) => ((json.buffers[0].uri = 'https://example.com/wave.bin'), json)), 'parts'],
+    'addresses that no list of buffers shows': [text((json) => ({ ...json, buffers: { 0: { byteLength: 64, uri: 'https://example.com/wave.bin' }, length: 1 } })), 'broken'],
+    'a buffer that is not there': [text((json) => ((json.bufferViews[3].buffer = 7), json)), 'broken'],
     'a .gltf that was cut off': [glbOf(root, [clip], { gltf: true }).slice(0, 5000), 'broken'],
     'a .glb that was cut off': [file.slice(0, 5000), 'broken'],
     'an FBX of a kind that nobody reads': [new TextEncoder().encode('Kaydara FBX Binary  \0\x1a\0' + 'x'.repeat(80)), 'broken'],
@@ -343,13 +363,21 @@ let files = 0
     'a clip that moves nobody': [glbOf(root, [still]), 'clip'],
     'a skeleton caught in a step, .glb': [glbOf(caught.root, [caught.clip]), 'rest'],
     'a skeleton caught in a step, .fbx': [fbxOf(caught.root, [caught.clip]), 'rest'],
+    'a turn without end, .fbx': [new TextEncoder().encode(new TextDecoder().decode(fbxOf(root, [clip])).replace(/KeyTime: \*(\d+) \{\s*a: [^\n]*(\s*\}\s*KeyValueFloat: \*\d+ \{\s*)a: [^\n]*/g, (_, n, rest) => `KeyTime: *2 {\na: 0,${46186158000 * 1e9}${rest}a: 0,1e15`)), 'long'],
+    'a list that holds more than it says, .fbx': [longest(blender, ({ body }) => body.set(deflateSync(Buffer.alloc(body.length * 900)))), 'broken'],
+    'a list that says more than it holds, .fbx': [longest(blender, ({ count }) => count.setUint32(0, count.getUint32(0, true) + 1, true)), 'broken'],
+    'lists without end, .fbx': [longest(blender, ({ count }) => count.setUint32(0, 2 ** 32 - 1, true)), 'big'],
     'no person, .glb': [glbOf(legless.root, [legless.clip]), 'skeleton'],
     'no person, .fbx': [fbxOf(legless.root, [legless.clip]), 'skeleton'],
   }
+  // Nothing is asked of any address.
+  const asked = [], { fetch } = globalThis
+  globalThis.fetch = (url, ...more) => (asked.push(String(url.url ?? url)), fetch(url, ...more))
   for (const [what, [bytes, code]] of Object.entries(REFUSED)) {
     const is = await gate.openFile(bytes)
     assert.deepEqual([is.refused, is.missing?.length > 0], [code, code === 'skeleton'], what)
   }
+  assert.deepEqual(asked.filter((url) => !/^(data|blob):/.test(url)), [], 'a file may have the page ask an address')
   // Nothing in a file stops the page.
   const { warn, error } = console
   console.warn = console.error = () => {}

@@ -6,6 +6,8 @@ import * as T from "three";
 export class Broken extends Error {}
 /** All of it may fit, but it is more than one motion can be. */
 export class TooLong extends Broken {}
+/** Unpacked it is more than the page can hold. */
+export class TooBig extends Broken {}
 export type Json = Record<string, unknown>;
 export interface Glb {
   json: Json;
