@@ -51,8 +51,8 @@ function swingOf(player: Player, t: number): string | undefined {
 }
 
 /** What a player has played so far as one clip, whose end nobody knows (Clip.open): the motions it laid, one after another. The clip is
- *  another one whenever something new is laid, and before a loop has come to the end of its last round. */
-function growing(player: Player, held: InHand, t: () => number): () => Clip {
+ *  another one whenever something new is laid, and before a loop has come to the end of its last round. `blade`: the one that is seen. */
+function growing(player: Player, t: () => number, blade: () => Clip["blade"]): () => Clip {
   const { set, laid } = player,
     open = [...new Set([...movesOf(set), ...[set.walk, set.run].flatMap(({ legs, arms }) => [legs, arms])])];
   let clip: Clip | null = null,
@@ -70,7 +70,7 @@ function growing(player: Player, held: InHand, t: () => number): () => Clip {
       ends = began + long * (loop ? round + 1 : 1);
     [knew, until] = [laid.length, loop ? began + long * round : Infinity];
     clip = {
-      name: LAST, dur: ends / FPS, fps: FPS, open, blade: { node: "sword", hand: held.hand },
+      name: LAST, dur: ends / FPS, fps: FPS, open, blade: blade(),
       parts: partsOf(laid, 0, ends, (id) => player.motion(id))
         .filter(({ to }) => to > now - KEEPS * FPS)
         .map((p) => ({ clip: p.motion, from: p.from / FPS, to: p.to / FPS, at: p.at / FPS })),
@@ -88,7 +88,8 @@ export function* driving(stand: ReturnType<typeof vrmStand>, set: string): Gener
     { body } = player,
     held = inHand(body, player.motion(of.stance).sword ?? "right"),
     reach = reachOf(player, held),
-    clip = growing(player, held, () => t),
+    // Nobody knows where the blade of a weapon of the character's own runs (../onbody.ts).
+    clip = growing(player, () => t, () => (stand.sword() === "own" ? undefined : { node: "sword", hand: held.hand })),
     changed = new Set<() => void>(),
     bladeIn = (frame: Frame): Blade => bladeOf(held, [carry(body, frame)])[0];
   yield;
