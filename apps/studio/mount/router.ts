@@ -31,14 +31,14 @@ export function workspaceRouter(o: {
   /** The item on stage is a character that can fight as itself. */
   ownStand(): boolean;
   clean(): void;
-  /** Another workspace is about to open. */
-  leaves(): void;
+  /** Another workspace, this one, is about to open. */
+  leaves(to: WorkspaceId): void;
 }) {
   const { sh, access, stage, modes, room } = o;
   /** Another workspace, and its stage. */
   function toWs(id: WorkspaceId) {
     if (id !== sh.ws.peek()) {
-      o.leaves();
+      o.leaves(id);
       modes.remember();
     }
     sh.setWs(id);

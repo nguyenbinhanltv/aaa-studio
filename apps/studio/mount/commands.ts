@@ -68,15 +68,16 @@ export function pageCommands(o: {
         // Between two calls of an agent too: while the window is open to it, Esc on the bare stage closes the window to it.
         else if (closeToAgents("stopped")) return;
         // Nothing floating: the focus goes back to the stage. Already there, an effect tried on it gives way to the grid of
-        // Thư viện VFX (mount/library.ts says when), and in Hoạt ảnh a motion that is only tried to the clip before. In Xưởng
-        // nhân vật an image open large is the stage: it gives way to all the images.
+        // Thư viện VFX (mount/library.ts says when), in Hoạt ảnh a motion that is only tried to the clip before, and in Thư viện
+        // động tác to the grid of motions. In Xưởng nhân vật an image open large is the stage: it gives way to all the images.
         else {
           const at = document.activeElement as HTMLElement | null;
-          if (at && at !== document.body && at.tagName !== "CANVAS" && at.dataset.hook !== "avatar-art") release(at);
+          // The buttons of a trial are of the stage: Esc gives the motion back from there too.
+          if (at && at !== document.body && at.tagName !== "CANVAS" && at.dataset.hook !== "avatar-art" && !at.closest('[data-ui="trying"]')) release(at);
           else {
             release();
             const ws = sh.ws.peek();
-            void commands.run(ws === "charakuru" ? "avatar.imageBack" : ws === "animation" ? "clip.back" : "lib.grid", "Escape");
+            void commands.run(ws === "charakuru" ? "avatar.imageBack" : ws === "animation" ? "clip.back" : ws === "motions" ? "motions.grid" : "lib.grid", "Escape");
           }
         }
       },
@@ -143,7 +144,7 @@ export function shellCommands(o: {
         else showTarget(at);
       },
     },
-    // Studio v2 L4: workspaces (Alt+1 .. Alt+7 since Studio v3 W1), the panels, and F6 between the regions.
+    // Studio v2 L4: workspaces (Alt+1 .. Alt+8), the panels, and F6 between the regions.
     {
       id: "ws.show",
       title: t("Open a workspace by id"),

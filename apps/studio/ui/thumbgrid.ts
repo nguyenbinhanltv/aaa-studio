@@ -30,12 +30,14 @@ export function thumbGrid<T>(o: {
   cell: { width: number; height: number };
   caption: number;
   gap?: number;
+  /** How many cells wide a card is: 1 where nothing says so. */
+  span?(item: T): number;
   key(item: T): string;
   /** A card's content; the grid gives it its role, id and place. */
   card(item: T): HTMLElement;
   pick(item: T): void;
   /** Shown when there is no item. */
-  empty: string;
+  empty: string | Node;
 }): ThumbGrid<T> {
   const gap = o.gap ?? 8;
   let rowH = o.cell.height + o.caption + gap,
@@ -54,7 +56,10 @@ export function thumbGrid<T>(o: {
     picked: string | null = null,
     queued = false,
     toShow = false,
-    pressing = false;
+    pressing = false,
+    /** Where each card lies, and the first card of each row. */
+    places: { row: number; at: number; wide: number }[] = [],
+    starts: number[] = [];
   const built = new Map<string, HTMLElement>(),
     inDom = new Map<string, HTMLElement>();
   const cardOf = (item: T) => {
@@ -75,30 +80,41 @@ export function thumbGrid<T>(o: {
     return el;
   };
   function layout() {
-    // Out of sight (the stage shows in its place): the grid stays as it was for when it comes back.
-    if (!root.clientWidth) return;
-    cols = Math.max(1, Math.floor((root.clientWidth + gap) / (o.cell.width + gap)));
-    cardW = Math.max(o.cell.width, Math.floor((root.clientWidth + gap) / cols) - gap);
-    const cardH = Math.round((cardW * o.cell.height) / o.cell.width);
-    rowH = cardH + o.caption + gap;
-    root.style.setProperty("--cell-w", cardW + "px");
-    root.style.setProperty("--cell-h", cardH + "px");
-    sizer.style.height = Math.max(0, Math.ceil(items.length / cols) * rowH - gap) + "px";
+    // Out of sight (the stage shows in its place) the cards keep the size they had: other items still get their places.
+    if (root.clientWidth) {
+      cols = Math.max(1, Math.floor((root.clientWidth + gap) / (o.cell.width + gap)));
+      cardW = Math.max(o.cell.width, Math.floor((root.clientWidth + gap) / cols) - gap);
+      const cardH = Math.round((cardW * o.cell.height) / o.cell.width);
+      rowH = cardH + o.caption + gap;
+      root.style.setProperty("--cell-w", cardW + "px");
+      root.style.setProperty("--cell-h", cardH + "px");
+    }
+    let at = 0;
+    starts = items.length ? [0] : [];
+    places = items.map((item, i) => {
+      const wide = Math.min(cols, o.span?.(item) ?? 1);
+      if (at + wide > cols) (at = 0), starts.push(i);
+      const place = { row: starts.length - 1, at, wide };
+      at += wide;
+      return place;
+    });
+    sizer.style.height = Math.max(0, starts.length * rowH - gap) + "px";
   }
+  const widthOf = (wide: number) => wide * (cardW + gap) - gap;
   function paint() {
     queued = false;
     const top = root.scrollTop,
       first = Math.max(0, Math.floor(top / rowH) - 1),
-      last = Math.min(Math.ceil(items.length / cols), Math.ceil((top + root.clientHeight) / rowH) + 1);
+      last = Math.ceil((top + root.clientHeight) / rowH) + 1;
     const want = new Map<string, HTMLElement>();
-    for (let i = first * cols; i < Math.min(items.length, last * cols); i++) {
+    for (let i = starts[first] ?? items.length; i < (starts[last] ?? items.length); i++) {
       const item = items[i],
         k = o.key(item),
         el = cardOf(item);
-      const x = (i % cols) * (cardW + gap),
-        y = Math.floor(i / cols) * rowH;
-      const at = `translate(${x}px, ${y}px)`;
+      const { row, at: column, wide } = places[i],
+        at = `translate(${column * (cardW + gap)}px, ${row * rowH}px)`;
       if (el.style.transform !== at) el.style.transform = at;
+      if (o.span) el.style.setProperty("--cell-w", widthOf(wide) + "px");
       const on = k === picked;
       if (el.getAttribute("aria-selected") !== String(on)) el.setAttribute("aria-selected", String(on));
       el.classList.toggle("is-cursor", i === cursor);
@@ -134,14 +150,24 @@ export function thumbGrid<T>(o: {
   function move(to: number) {
     if (!items.length) return;
     cursor = Math.max(0, Math.min(items.length - 1, to));
-    const y = Math.floor(cursor / cols) * rowH;
+    const y = places[cursor].row * rowH;
     if (y < root.scrollTop) root.scrollTop = y;
     else if (y + rowH - gap > root.scrollTop + root.clientHeight) root.scrollTop = y + rowH - gap - root.clientHeight;
     paint();
   }
+  /** The card over or under the cursor's, by the middle; past the first row the first, past the last the last. */
+  function beside(by: 1 | -1) {
+    const { row, at, wide } = places[cursor],
+      from = starts[row + by];
+    if (from === undefined) return by * items.length;
+    const off = (i: number) => Math.abs(places[i].at + places[i].wide / 2 - at - wide / 2);
+    let best = from;
+    for (let i = from; places[i]?.row === row + by; i++) if (off(i) < off(best)) best = i;
+    return best;
+  }
   root.addEventListener("keydown", (e) => {
-    const by: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols };
-    if (e.key in by) move(cursor + by[e.key]);
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") move(cursor + (e.key === "ArrowRight" ? 1 : -1));
+    else if (e.key === "ArrowDown" || e.key === "ArrowUp") items.length && move(beside(e.key === "ArrowDown" ? 1 : -1));
     else if (e.key === "Home") move(0);
     else if (e.key === "End") move(items.length - 1);
     else if ((e.key === "Enter" || e.key === " ") && items[cursor] !== undefined) o.pick(items[cursor]);

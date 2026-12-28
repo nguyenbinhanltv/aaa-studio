@@ -1,6 +1,6 @@
 // Studio v3, round F2 (v2's L8): the `a11y` part of tests/studio-ui.mjs (node tests/studio-ui.mjs <buildDir> a11y).
-// axe-core (tags wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa, so `target-size` too) on the whole page in nine states at
-// 1366x768: the six workspaces a project without a Training room has, the guide dialog open, the Ctrl+K palette open and the
+// axe-core (tags wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa, so `target-size` too) on the whole page in ten states at
+// 1366x768: the seven workspaces a project without a Training room has, the guide dialog open, the Ctrl+K palette open and the
 // Cảnh layer open. The Phòng tập, also with the controls captured, is Studio Demo's: projects/studio-demo/tests/browser/
 // studio-ui.mjs asks for it (`arena`). Each state: 0 `serious` or `critical` violations, and 0 color-contrast results
 // "incomplete" inside the panels (browser, inspector, dock, transport, top bar, status; a row cut by the bottom of its
@@ -16,7 +16,7 @@ import { still } from './studio-page.mjs'
 
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
-export const WORKSPACE_IDS = ['character', 'charakuru', 'animation', 'vfx', 'sfx', 'library']
+export const WORKSPACE_IDS = ['character', 'charakuru', 'animation', 'vfx', 'sfx', 'library', 'motions']
 /** Words of the old game page that must not show in the Studio (STUDIO_PLAN_V2.md L8). "Victory" as a clip name
  *  (Victory_Sheathe) is a clip code, not a label: only the word on its own counts. */
 export const OLD_WORDS = ['Combat Test', 'Reset Fight', 'Fox Incarnate', 'Bloom on', 'Victory', 'Synchronizing', 'Mute Audio', 'Master', 'Audio Mix', 'Display']
@@ -174,7 +174,7 @@ export async function a11y({ open, outDir, errors, colorScheme, arena = false })
   report.summary = Object.fromEntries(states.map((s) => [s, { serious: report.states[s].bad.reduce((a, v) => a + v.n, 0), lesser: report.states[s].lesser.reduce((a, v) => a + v.n, 0), contrastIncomplete: report.states[s].contrastIncomplete.length, rechecked: report.states[s].contrastRechecked.length }]))
   fs.writeFileSync(path.join(outDir, colorScheme === 'dark' ? 'studio-ui-a11y-dark.json' : 'studio-ui-a11y.json'), JSON.stringify(report, null, 2))
   console.log('studio-ui a11y ->', path.join(outDir, colorScheme === 'dark' ? 'studio-ui-a11y-dark.json' : 'studio-ui-a11y.json'))
-  assert.equal(states.length, arena ? 2 : 9, 'the states: ' + states)
+  assert.equal(states.length, arena ? 2 : 10, 'the states: ' + states)
   for (const s of states) {
     assert.equal(report.summary[s].serious, 0, `${s}: axe serious/critical: ` + report.states[s].bad.map((v) => v.id).join(', '))
     assert.equal(report.summary[s].contrastIncomplete, 0, `${s}: color-contrast incomplete in the panels`)

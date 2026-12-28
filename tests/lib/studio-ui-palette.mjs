@@ -19,7 +19,7 @@
 //   focus     Esc closes the palette and the focus goes back to the control it came from
 //   project   in a project made in the Studio, with no moves, sounds, effects or Training room, each of those
 //             workspaces has one row, locked with its reason, and no other row names it or a tab only it has; harbour,
-//             which lacks only the Training room, keeps every other row (Studio Demo has all seven: its own test)
+//             which lacks only the Training room, keeps every other row (Studio Demo has all eight: its own test)
 //   long      a model with a name of 150 letters keeps the rows inside the search box: two lines of it, all of it on the
 //             row one is on
 //   nothing   "Không thấy gì khớp" shows when no row does, and not under locked rows that match
@@ -271,8 +271,8 @@ export async function palette({ open, outDir }) {
   assert.deepEqual(report.nothing, { locked: [true, false], none: [false, true], all: [true, false] }, '[rows show, "Không thấy gì khớp" shows]: ' + JSON.stringify(report.nothing))
   await bare.close()
   report.project = { harbour, empty }
-  const ALL = ['character', 'charakuru', 'animation', 'vfx', 'sfx', 'library', 'arena'],
-    HAS = ['character', 'charakuru', 'animation', 'library'],
+  const ALL = ['character', 'charakuru', 'animation', 'vfx', 'sfx', 'library', 'arena', 'motions'],
+    HAS = ['character', 'charakuru', 'animation', 'library', 'motions'],
     GONE = ['tab:skill', 'tab:sound', 'dock:compare', 'dock:dossier'],
     LOCKED = (list, has) => [list.map(([id, says]) => [id, /Khóa: Dự án chưa có/.test(says)]), ALL.filter((id) => !has.includes(id)).map((id) => ['ws.' + id, true])]
   const own = ALL.filter((id) => id !== 'arena')

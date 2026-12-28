@@ -1,13 +1,13 @@
 // Studio v3, round W1: the `workspaces` part of tests/studio-ui.mjs (node tests/studio-ui.mjs <buildDir> workspaces).
-// The workspaces of the rail and their contracts (apps/studio/workspaces.ts), at 1366x768, on harbour: six of the seven, as
+// The workspaces of the rail and their contracts (apps/studio/workspaces.ts), at 1366x768, on harbour: seven of the eight, as
 // it has no Training room (the Phòng tập's contract and controls: projects/studio-demo/tests/browser/studio-ui.mjs):
-//   rail      six tabs in three named groups (UX4: Tạo hình, Diễn và đánh, Thư viện), each with its icon and its name:
+//   rail      seven tabs in three named groups (UX4: Tạo hình, Diễn và đánh, Thư viện), each with its icon and its name:
 //             written beside it once "Chữ ở thanh bên" is on, and not cut; the tooltip's before that. Alt+1..6 open
-//             them in the user's order (Nhân vật, Xưởng nhân vật, Hoạt ảnh, Kỹ năng VFX, Thư viện SFX, Thư viện VFX);
-//             Alt+7, the Phòng tập's, opens nothing
+//             six of them in the user's order (Nhân vật, Xưởng nhân vật, Hoạt ảnh, Kỹ năng VFX, Thư viện SFX, Thư viện VFX);
+//             Alt+7, the Phòng tập's, opens nothing, and Alt+8 Thư viện động tác
 //   contract  in each workspace (__studio.ui.workspace()): the browser shows exactly the parts its contract names, the
 //             inspector and dock tabs that show are its contract's, and the tree lists every row of its kinds and no
-//             other (weapons only in Nhân vật, cutscenes only in Hoạt ảnh, no tree in Thư viện SFX or VFX); Hoạt ảnh
+//             other (weapons only in Nhân vật, cutscenes only in Hoạt ảnh, no tree in a library); Hoạt ảnh
 //             and Nhân vật do not list the same rows
 //             the browser's tab is named after the item, where the workspace shows one, then the workspace
 //   transport (UX5) the row under the picture shows where the contract says so: not in Xưởng nhân vật and Thư viện SFX, and
@@ -27,7 +27,7 @@
 //             and Hiệu năng) and no button: in the browser (tree rows aside) and in each of their own inspector and dock
 //             tabs, buttons told apart by command and words. The rooms, the Twin Casts and the test sources are the
 //             library's; the move list is the Kỹ năng VFX's
-//   keys      F6 reaches the browser in Thư viện SFX (its list has buttons); Ctrl+K lists the six workspaces
+//   keys      F6 reaches the browser in Thư viện SFX (its list has buttons); Ctrl+K lists the seven workspaces
 //   links     restore({ws}) takes ids, labels with or without marks and old names (library, vrm), and skips a name
 //             it does not know and a workspace the project does not have (practice); a page opened on ?ws=library is
 //             in Thư viện VFX, one on ?ws=vrm in Xưởng nhân vật, and link() from Thư viện SFX opens Thư viện SFX
@@ -37,7 +37,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 
-/** Every workspace, in the order of Alt+1..7. */
+/** Every workspace, in the order of Alt+1..8. */
 export const ORDER = [
   ['character', 'Nhân vật'],
   ['charakuru', 'Xưởng nhân vật'],
@@ -46,11 +46,12 @@ export const ORDER = [
   ['sfx', 'Thư viện SFX'],
   ['library', 'Thư viện VFX'],
   ['arena', 'Phòng tập'],
+  ['motions', 'Thư viện động tác'],
 ]
 /** Those of a project without a Training room. */
 const OFFERED = ORDER.filter(([id]) => id !== 'arena')
 /** UX5: where the transport row shows; "effect" is only while an effect or a room is on it, or (UX13) a fighter of the project's in Phòng tập. */
-const TRANSPORT = { character: 'always', charakuru: 'never', animation: 'always', vfx: 'always', sfx: 'never', library: 'effect', arena: 'effect' }
+const TRANSPORT = { character: 'always', charakuru: 'never', animation: 'always', vfx: 'always', sfx: 'never', library: 'effect', arena: 'effect', motions: 'effect' }
 
 /** What a workspace shows, beside its contract. */
 export const look = (page) => page.evaluate(() => {
@@ -94,7 +95,7 @@ export function meets(id, label, p, itemName) {
   assert.equal(c.id, id, 'ui.workspace() is not ' + id)
   assert.equal(p.crumb, label, 'the browser is not headed ' + label)
   // The browser's own tab: the item first where the workspace shows one, then the workspace, the product last.
-  const shows = ['character', 'animation', 'vfx'].includes(id)
+  const shows = ['character', 'animation', 'vfx', 'motions'].includes(id)
   assert.equal(p.page, (shows ? itemName + ' · ' : '') + label + ' · AAA Studio', "the name of the browser's tab in " + label)
   // UX5: the transport row, by the contract; without it the picture takes its 40 px.
   assert.equal(c.transport, TRANSPORT[id], id + ': the contract\'s transport')
@@ -128,7 +129,7 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
   const ws = () => ev(() => document.querySelector('#studio').dataset.ws)
 
   // ---- rail ----
-  const RAIL = [['Tạo hình', 'character', 'charakuru'], ['Diễn và đánh', 'animation', 'vfx'], ['Thư viện', 'sfx', 'library']]
+  const RAIL = [['Tạo hình', 'character', 'charakuru'], ['Diễn và đánh', 'animation', 'vfx'], ['Thư viện', 'motions', 'sfx', 'library']]
   const bare = await ev(() => [...document.querySelectorAll('#studio [data-ui="rail"] [role="tab"]:not([hidden])')].map((t) => ({ name: t.getAttribute('aria-label'), title: t.title, text: !!t.querySelector('[data-hook="rail-label"]')?.checkVisibility() })))
   report.bareRail = bare
   assert(bare.every((r) => r.name && r.title.includes(r.name) && !r.text), 'the rail at 1366 px shows no icon only, or an icon without a name: ' + JSON.stringify(bare))
@@ -151,9 +152,9 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
   await ev(() => window.__studio.commands.run('rail.labels')); await wait(120)
   await ev(() => document.activeElement?.blur())
   const byAlt = []
-  for (let n = 1; n <= 7; n++) { await page.keyboard.press('Alt+' + n); await wait(150); byAlt.push(await ws()) }
+  for (let n = 1; n <= 8; n++) { await page.keyboard.press('Alt+' + n); await wait(150); byAlt.push(await ws()) }
   report.alt = byAlt
-  assert.deepEqual(byAlt, [...OFFERED.map(([id]) => id), 'library'], 'Alt+1..7: ' + byAlt)
+  assert.deepEqual(byAlt, ['character', 'charakuru', 'animation', 'vfx', 'sfx', 'library', 'library', 'motions'], 'Alt+1..8: ' + byAlt)
 
   // ---- contract, per workspace ----
   await ev(() => window.__studio.ui.show('panel:browser')); await wait(120)
@@ -271,7 +272,7 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
   await page.waitForSelector('#studio [data-ui="browser"] [data-sfx]', { timeout: 30000 })
   report.sfxRows = await ev(() => document.querySelectorAll('#studio [data-ui="browser"] [data-sfx]').length)
 
-  // ---- keys: F6 into the Thư viện SFX's browser; Ctrl+K lists the six ----
+  // ---- keys: F6 into the Thư viện SFX's browser; Ctrl+K lists the seven ----
   await ev(() => window.__studio.ui.show('ws:sfx')); await wait(150)
   await ev(() => document.activeElement?.blur())
   const regions = []
@@ -283,12 +284,12 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
   await ev(() => window.__studio.palette.close())
   const listed = OFFERED.map(([id, label]) => rows.some((r) => r.id === 'ws.' + id && r.label === 'Workspace ' + label))
   report.palette = listed
-  assert(listed.every(Boolean), 'Ctrl+K does not list the six workspaces: ' + JSON.stringify(rows.filter((r) => r.id.startsWith('ws.'))))
+  assert(listed.every(Boolean), 'Ctrl+K does not list the seven workspaces: ' + JSON.stringify(rows.filter((r) => r.id.startsWith('ws.'))))
 
   // ---- links ----
   await ev(() => window.__studio.ui.show('ws:animation')); await wait(150)
   report.restore = {}
-  for (const [name, want] of [['library', 'library'], ['Thư viện VFX', 'library'], ['thu vien sfx', 'sfx'], ['vrm', 'charakuru'], ['character', 'character'], ['nope', null], ['practice', undefined]]) {
+  for (const [name, want] of [['library', 'library'], ['Thư viện VFX', 'library'], ['thu vien sfx', 'sfx'], ['vrm', 'charakuru'], ['character', 'character'], ['Motion library', 'motions'], ['thu vien dong tac', 'motions'], ['nope', null], ['practice', undefined]]) {
     const before = await ws()
     const r = await ev((name) => window.__studio.restore({ ws: name }), name)
     await wait(150)

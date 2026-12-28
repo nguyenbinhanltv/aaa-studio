@@ -49,6 +49,8 @@ export function motionPassing(o: {
     const is = typeof name === "string" ? name : o.tl()?.clip;
     return cast.weaponOf() ? undefined : playback.clips().find((c) => c.name === is);
   };
+  /** One that is only tried can be saved too. */
+  const toSave = (name?: unknown) => clipOf(name) ?? (cast.weaponOf() || playback.borrowed() ? undefined : playback.hidden(typeof name === "string" ? name : (o.tl()?.clip ?? "")));
   /** Its file on the project's shelf, or its text in the library, where it has one. */
   const rowOf = (c: Clip) => ((who) => (who && "takes" in who && who.takes ? motionsOf(cast.item.id).find((r) => r.id === c.name) : undefined))(cast.own());
 
@@ -136,10 +138,10 @@ export function motionPassing(o: {
       title: t("Save the motion as a file"),
       group,
       also: t("VRMA, export, download"),
-      enabled: () => !stays(clipOf()),
-      why: () => stays(clipOf()),
+      enabled: () => !stays(toSave()),
+      why: () => stays(toSave()),
       async run(clip) {
-        const c = clipOf(clip);
+        const c = toSave(clip);
         if (!c || stays(c)) return false;
         const bytes = await bytesOf(c);
         if (!bytes) return false;
@@ -177,6 +179,7 @@ export function motionPassing(o: {
       return !!c;
     },
     clipOf,
+    toSave,
     nameOf,
     notGiven,
     stays,

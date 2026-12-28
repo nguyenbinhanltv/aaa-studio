@@ -1,11 +1,11 @@
 ---
 title: Các phần của Studio
-description: Bảy không gian làm việc của Studio, mỗi cái dùng để làm gì, và dự án phải có gì thì nó mới hiện.
+description: Tám không gian làm việc của Studio, mỗi cái dùng để làm gì, và dự án phải có gì thì nó mới hiện.
 sidebar:
   label: Tổng quan
 ---
 
-Studio là một cửa sổ với bảy không gian làm việc. Chúng dùng chung sân khấu, dòng thời gian, ghi chú, hoàn tác và bảng lệnh, nên mục bạn chọn vẫn được giữ khi đổi không gian.
+Studio là một cửa sổ với tám không gian làm việc. Chúng dùng chung sân khấu, dòng thời gian, ghi chú, hoàn tác và bảng lệnh, nên mục bạn chọn vẫn được giữ khi đổi không gian.
 
 | Không gian | Phím | Dùng để | Hiện khi dự án |
 |---|---|---|---|
@@ -16,6 +16,7 @@ Studio là một cửa sổ với bảy không gian làm việc. Chúng dùng ch
 | **Thư viện SFX** | Alt+5 | Nghe và đo từng âm, đặt mức phát | có thư viện âm thanh |
 | **Thư viện VFX** | Alt+6 | Thử 220 hiệu ứng tham khảo và đặt lên nhân vật | luôn có |
 | **Phòng tập** | Alt+7 | Sandbox: đi lại, đánh, đổi đối thủ, chụp frame | có phòng tập |
+| **Thư viện động tác** | Alt+8 | Thử dáng và động tác nền trên nhân vật, rồi giữ lại cái bạn thích | luôn có |
 
 Không gian không dùng được vẫn giữ phím của nó. Bấm vào, Studio sẽ nói còn thiếu gì.
 
@@ -23,10 +24,11 @@ Không gian không dùng được vẫn giữ phím của nó. Bấm vào, Studi
 
 1. Model vào qua **Tài nguyên**, hoặc được dựng trong **Xưởng nhân vật**.
 2. **Nhân vật** cho biết model dùng được chưa: xương, tam giác, texture, ngân sách.
-3. **Hoạt ảnh** cho biết chuyển động đúng chưa: tiếp đất, tốc độ, số frame.
-4. **Thư viện VFX** và **Kỹ năng VFX** đặt hiệu ứng vào những frame cần nó.
-5. **Thư viện SFX** đặt độ lớn của từng âm.
-6. **Phòng tập** cho biết tất cả có ăn khớp khi chơi hay không.
+3. **Thư viện động tác** cho nhân vật cách đứng, ngồi, đi và chạy, khi nó chưa có động tác riêng.
+4. **Hoạt ảnh** cho biết chuyển động đúng chưa: tiếp đất, tốc độ, số frame.
+5. **Thư viện VFX** và **Kỹ năng VFX** đặt hiệu ứng vào những frame cần nó.
+6. **Thư viện SFX** đặt độ lớn của từng âm.
+7. **Phòng tập** cho biết tất cả có ăn khớp khi chơi hay không.
 
 Chỗ nào chưa ổn, để lại ghi chú ngay trên frame đó (phím N). Ghi chú giữ frame, góc máy và một bức hình; bạn hoặc agent trả lời sau.
 
@@ -35,7 +37,7 @@ Chỗ nào chưa ổn, để lại ghi chú ngay trên frame đó (phím N). Ghi
 | | Tạo trong Studio | Gói dự án |
 |---|---|---|
 | Là gì | Dữ liệu trong kho của bạn | Thư mục `projects/<id>/` có mã và nội dung |
-| Không gian làm việc | Nhân vật, Xưởng nhân vật, Hoạt ảnh, Thư viện VFX | Những gì mã và [năng lực](/docs/vi/contracts/project#năng-lực) mang theo |
+| Không gian làm việc | Nhân vật, Xưởng nhân vật, Hoạt ảnh, Thư viện VFX, Thư viện động tác | Những gì mã và [năng lực](/docs/vi/contracts/project#năng-lực) mang theo |
 | Tạo bằng | **Dự án mới** trong danh sách dự án | [project.json](/docs/vi/contracts/project) và `studio/index.ts` |
 
 Studio Demo, dự án trong hình của các trang này, là một gói dùng đủ mọi thứ. Nó mở trên Studio của site này, nơi chỉ vào được khi có lời mời.

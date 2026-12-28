@@ -26,8 +26,8 @@ const ROOM = "the words on one of the room's buttons, or the number or true/fals
 const LOOK: Record<string, string> = {
   // Where the window is
   "item.choose": "the id of an item",
-  "ws.show": "character, animation, vfx, sfx, library, arena or charakuru",
-  "ws.character": "", "ws.charakuru": "", "ws.animation": "", "ws.vfx": "", "ws.sfx": "", "ws.library": "", "ws.arena": "",
+  "ws.show": "character, animation, motions, vfx, sfx, library, arena or charakuru",
+  "ws.character": "", "ws.charakuru": "", "ws.animation": "", "ws.motions": "", "ws.vfx": "", "ws.sfx": "", "ws.library": "", "ws.arena": "",
   "ui.show": "the id of a panel or a tab; or one setting, row:shader:<material>|<uniform> or row:rig:<mesh>|<blend shape>", "ui.toggle": "the id of a panel or a tab",
   "panel.toggle": "browser, inspector or dock", "panels.toggle": "",
   "perf.hud": ON,
@@ -53,11 +53,13 @@ const LOOK: Record<string, string> = {
   // The effect library
   "lib.grid": "", "lib.search": "words", "lib.group": "the id of a group", "lib.filter": '{"kind": "<filter>", "value": "<value>"}', "lib.filter.clear": "",
   "lib.pick": "the id of an effect", "lib.room": "the id of an effect; without it, the chosen one", "lib.placed": "the id of a placed effect",
+  // The motion library: its cards. A motion is tried by the user
+  "motions.grid": "", "motions.search": "words", "motions.group": "the id of a group: base, poses, project, or one within a shelf such as poses:standing",
   // Sounds, looked at only
   "version.show": "the id of a kept version", "version.view": "over, beside or off", "version.effects": ON, "version.go": "the row of what is different, from 0", "version.note": "the id of a note",
   "sfx.pick": "the id of a sound", "sfx.placed": "the id of a placed sound", "sfx.measure": "",
   // A part of the Studio that did not open, once more
-  "lib.load": "", "sfx.load": "", "dossier.load": "",
+  "lib.load": "", "motions.load": "", "sfx.load": "", "dossier.load": "",
   // Looking closer
   "rig.skeleton": "", "rig.sockets": "", "rig.gaze": "", "rig.mode": "the id of a mode", "rig.weights": "", "rig.reread": "", "rig.wire": "", "rig.clay": "", "rig.face": "",
   "parts.toggle": "the id of a part", "parts.only": "the id of a part; once more brings all of them back", "parts.all": "",
@@ -115,7 +117,7 @@ const NEVER: [why: string, commands: string][] = [
       "measure.line measure.setTall ref.fit pad.erase pad.undo pad.reset pad.size pad.shade pad.channel",
   ],
   ["It would take back what the user did. undo_changes takes back what your own tools changed.", "history.undo history.redo"],
-  ["The user tries a motion on the character, and says whether it stays.", "clip.add clip.keep clip.back clip.tryNext clip.tryPrev clip.give"],
+  ["The user tries a motion on the character, and says whether it stays.", "motions.try clip.add clip.keep clip.back clip.tryNext clip.tryPrev clip.give"],
   ["Which videos stay with the project, and whether an agent may see them, is the user's to say.", "ref.keep ref.agents"],
   ["It ends work or clears results of the user's.", "task.cancel motion.clear perf.clear char.drop ref.close room.drop"],
   ["The fight in the Training room is the user's to play.", "practice.* practice.enter practice.leave practice.swap practice.opponent practice.hud practice.standIn fight.reset"],

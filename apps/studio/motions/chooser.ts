@@ -1,7 +1,7 @@
 // The window of "Add a motion": what the library and the project's shelf hold, found by name and by what it does in both languages,
 // and the way to a file on this computer. A press plays the motion on the character (../mount/motions.ts); one the character has already plays
 // from its list. With `file` it lists the clips of the file that was just opened, and nothing else.
-import { otherWords, t } from "../lang";
+import { t } from "../lang";
 import { emptyState } from "../ui/bits";
 import { button } from "../ui/button";
 import { dialog } from "../ui/dialog";
@@ -12,12 +12,10 @@ import { commands } from "../ui/commands";
 import { icon } from "../ui/icons";
 import { effect, signal } from "../ui/store";
 import { measure } from "../ui/table";
-import { doing, SHELVES, type Row } from "./given";
+import { foundBy, SHELVES, type Row } from "./given";
 import { readShelf } from "./shelf";
 
 const ROW = "flex w-full cursor-pointer items-center justify-between gap-3 rounded-md border-0 bg-transparent px-1.5 py-1.5 text-left font-sans text-sm text-fg hover:bg-hover";
-/** What finds a motion: its name and what it does, in both languages. */
-const wordsOf = (r: Row) => written(`${r.name} ${otherWords(r.name)} ${doing(r.id)}`);
 
 export function chooser(o: {
   /** The name of the character that takes the motion. */
@@ -52,7 +50,7 @@ export function chooser(o: {
     effect(() => {
       const found = finds(looking()),
         why = shelf(),
-        all = o.rows().filter((r) => found(wordsOf(r)));
+        all = o.rows().filter((r) => found(written(foundBy(r).join(" "))));
       let group: Row["shelf"] | "" = "";
       list.replaceChildren(
         ...all.flatMap((r) => [

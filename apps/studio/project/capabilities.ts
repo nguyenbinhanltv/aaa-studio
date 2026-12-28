@@ -15,6 +15,8 @@ const NEEDS: Record<WorkspaceId, (s: ProjectSession) => boolean> = {
   vfx: (s) => Object.values(s.caps.effects?.moves ?? {}).some((list) => list.length > 0),
   // Thư viện VFX is the Studio's own, in every project. Whoever only looks changes nothing, so it does not open for them.
   library: () => !onlyLook(),
+  // So are the motions, and what one does there is to give them to a character.
+  motions: () => !onlyLook(),
   sfx: (s) => !!s.caps.audio,
   arena: (s) => !!s.caps.practice,
 };
@@ -24,6 +26,7 @@ const WHY: Record<WorkspaceId, string> = {
   charakuru: t("The project declares no \"avatar\""),
   vfx: t("The project has no moves yet"),
   library: "",
+  motions: "",
   sfx: t("The project has no sounds yet"),
   arena: t("The project has no Training room"),
 };
@@ -35,7 +38,7 @@ export function workspaceAccess(session: ProjectSession) {
     /** Why a workspace is not offered, in a few words (undefined when it is). */
     why(id: WorkspaceId) {
       if (open.has(id)) return undefined;
-      if (id === "charakuru" || id === "library") {
+      if (id === "charakuru" || id === "library" || id === "motions") {
         const only = onlyLook();
         if (only) return only;
       }

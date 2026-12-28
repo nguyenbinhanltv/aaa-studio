@@ -43,7 +43,7 @@ interface Names {
   /** Names at hand. */
   now?: () => Found[];
   /** Names that have to load: asked for with the first letter, once. If they do not come the search goes on without
-   *  them and asks again the next time. */
+   *  them and asks again the next time. With `now` beside it, `now` has them from then on. */
   later?: () => Promise<Found[]>;
   /** Too many for a row each: read with the first letter of each search, and of them only the best few show, in a group of
    *  their own under the rest (HU21). */
@@ -94,10 +94,10 @@ export function palette() {
     }
     return "";
   }
-  type Row = { id: string; cmd: Command; args?: unknown; label: string; hint?: string; keys: string; disabled: boolean };
+  type Row = { id: string; cmd: Command; args?: unknown; label: string; hint?: string; words?: string[]; keys: string; disabled: boolean };
   const foundRows = (cmdId: string, list: Found[]): Row[] => {
     const cmd = [...commands.all()].find((c) => c.id === cmdId);
-    return cmd ? list.map((f) => ({ id: `${cmdId}#${argKey(f.args)}`, cmd, args: f.args, label: f.label, hint: f.hint, keys: "", disabled: false })) : [];
+    return cmd ? list.map((f) => ({ id: `${cmdId}#${argKey(f.args)}`, cmd, args: f.args, label: f.label, hint: f.hint, words: f.words, keys: "", disabled: false })) : [];
   };
   /** What a command is found by besides its label: its id, group and title, and all of them in the other language. */
   const words = (r: Row) => {
@@ -113,7 +113,7 @@ export function palette() {
       return r ? [{ r, item: { id: r.id, label: r.label, hint: r.hint, keywords: [...keys, ...[r.label, ...(x.words ?? [])].map(otherWords)].filter(Boolean) } }] : [];
     });
   };
-  const foundGroup = (rs: Row[]) => ({ heading: t("By name"), typed: true, items: rs.map((r) => ({ id: r.id, label: r.label, hint: r.hint, keywords: [r.hint ?? ""] })) });
+  const foundGroup = (rs: Row[]) => ({ heading: t("By name"), typed: true, items: rs.map((r) => ({ id: r.id, label: r.label, hint: r.hint, keywords: [r.hint ?? "", ...(r.words ?? [])] })) });
   function rows() {
     const all = [...commands.all()],
       used = recent();
@@ -153,7 +153,7 @@ export function palette() {
       });
     }
     // Found by name: the lists at hand now, and those a search loaded before.
-    const named = finds.flatMap((f) => foundRows(f.cmd, f.got ?? f.now?.() ?? []));
+    const named = finds.flatMap((f) => foundRows(f.cmd, f.now?.() ?? f.got ?? []));
     const commandRows = out.slice();
     out.push(...named);
     const byId = new Map(out.map((r) => [r.id, r]));
@@ -219,7 +219,7 @@ export function palette() {
             f.later().then(
               (got) => {
                 f.got = got;
-                const more = foundRows(f.cmd, got);
+                const more = foundRows(f.cmd, got).filter((r) => !out.some((x) => x.id === r.id));
                 out.push(...more);
                 if (list === l) l.add(foundGroup(more));
               },

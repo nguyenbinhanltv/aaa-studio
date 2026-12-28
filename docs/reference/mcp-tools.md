@@ -603,7 +603,7 @@ Shows an item in a window the user has opened to you, at a frame of a clip or a 
 | `step` | integer | Into the move, in steps of 1/60 s. |
 | `camera` | "full", "portrait", "back", "left_arm", "right_arm", "left_hand", "right_hand", "feet" | "full": all of it, 20° round from the front; "portrait": the head; "back": from behind; else close to that part. Left out: as the window has it. |
 | `ground` | "light", "dark" | The stage and its light. |
-| `workspace` | "character", "animation", "vfx", "sfx", "library", "arena", "charakuru" | The workspace to show; left out, one that fits the place. |
+| `workspace` | "character", "animation", "motions", "vfx", "sfx", "library", "arena", "charakuru" | The workspace to show; left out, one that fits the place. |
 | `window` | string | Such as "w1", where the user opened several. |
 | `project` | string | Only a window with this project. |
 
