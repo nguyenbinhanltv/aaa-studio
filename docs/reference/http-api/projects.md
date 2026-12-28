@@ -59,12 +59,12 @@ Authorization: Bearer <read.key>
 
 ## contents
 
-What a project contains, by id: its items with their clips and moves, the arenas, the effects, the sounds, and the models and characters saved in it. All of it is about 100 KB: ask for one list, or for one item.
+What a project contains, by id: its items with their clips and moves, the arenas, the effects, the sounds, the Motion library, and the models and characters saved in it. All of it is about 110 KB: ask for one list, or for one item. The grey figure's clips include the motions it was given in this project.
 
 - `GET /studio-api/v1/projects/{project}/contents`, with the key `owner` or `read`
 - On a hosted Studio: `GET /api/v1/projects/{project}/contents`
 - An agent: look
-- Query `only` (may be left out): One of the lists. `"items" | "arenas" | "rooms" | "sounds" | "effects" | "models" | "characters"`
+- Query `only` (may be left out): One of the lists. `"items" | "arenas" | "rooms" | "sounds" | "effects" | "motions" | "models" | "characters"`
 - Query `item` (may be left out): One of "items", with its clips and moves. `string`
 - Get `Contents`
 - Refused with `CHECKSUM_FAILED`, `MISSING_ARTIFACT`, `BAD_MODEL`
@@ -305,14 +305,14 @@ X-Studio: 1
 
 ## Shapes
 
-- **Change**: One thing that was changed. `{ change: "level" | "name" | "skill-preset" | "shader-preset" | "note" | "model" | "placed-effect" | "placed-sound" | "effect" | "asset-name" | "asset" | "part" | "meant" | "given", id: string, name?: string, where?: { effect?: string, sound?: string, item: string, itemName?: string, clip?: string, frame?: integer }, how: "added" | "changed" | "removed", from?: string | number, to?: string | number }`
+- **Change**: One thing that was changed. `{ change: "level" | "name" | "skill-preset" | "shader-preset" | "note" | "model" | "placed-effect" | "placed-sound" | "effect" | "given" | "asset-name" | "asset" | "part" | "meant", id: string, name?: string, where?: { effect?: string, sound?: string, item: string, itemName?: string, clip?: string, frame?: integer }, how: "added" | "changed" | "removed", from?: string | number, to?: string | number }`
   - `id`: The sound's level, the model, the name of the preset, the id of the placed effect or sound, of the mark, or the effect; a motion given, as "`<item>` `<motion>`", or the item alone for how far its arms hang from the body; the asset; the part of a tool; "note" for the project's note.
   - `where`: Of a placed effect or sound: its id in the library, the item it is on, its clip, and the frame it begins at. Of a mark: the item, the clip and the worst frame. Of a motion given: the item.
   - `from`: What it was: a level, a name, a version, or the words of the note.
 - **Clip**: One animation of an item. `{ name: string, label?: string, labelVi?: string, group?: string, groupVi?: string, fps: number, frames: integer, seconds: number, hits?: integer[], phases?: { frame: integer, label: string, labelVi?: string }[] }`
   - `name`: What a link and the Studio call it.
   - `hits`: The frames its blows land on.
-- **Contents**: What a project contains; the lists that were not asked for are left out. `{ project: string, items?: { id: string, name: string, nameVi?: string, kind: string, about?: string, aboutVi?: string, private?: true, tall?: number, clips: Clip[], moves: { id: string, name: string, nameVi?: string, fps: number, frames: integer }[] }[], arenas?: { id: string, name: string, nameVi?: string }[], rooms?: { id: string, name: string, nameVi?: string, about?: string, aboutVi?: string }[], sounds?: { id: string, name: string, nameVi?: string, group?: string, groupVi?: string, level?: string }[], effects?: { id: string, name: string, nameVi?: string, group?: string, groupVi?: string, from: string, seconds: number, placeable?: true, size?: number[], largest?: number[], follows?: true, colors?: string[], fixed?: string[] }[], models?: ({ id: id, name: string, rev?: integer, scope?: "private" | "local-test" | "redistributable", triangles?: integer, bones?: integer, clips?: integer })[], characters?: ({ id: id, name: string, rev?: integer, scope?: "private" | "local-test" | "redistributable", triangles?: integer, bones?: integer, clips?: integer })[] }`
+- **Contents**: What a project contains; the lists that were not asked for are left out. `{ project: string, items?: { id: string, name: string, nameVi?: string, kind: string, about?: string, aboutVi?: string, private?: true, tall?: number, clips: Clip[], moves: { id: string, name: string, nameVi?: string, fps: number, frames: integer }[] }[], arenas?: { id: string, name: string, nameVi?: string }[], rooms?: { id: string, name: string, nameVi?: string, about?: string, aboutVi?: string }[], sounds?: { id: string, name: string, nameVi?: string, group?: string, groupVi?: string, level?: string }[], effects?: { id: string, name: string, nameVi?: string, group?: string, groupVi?: string, from: string, seconds: number, placeable?: true, size?: number[], largest?: number[], follows?: true, colors?: string[], fixed?: string[] }[], motions?: { id: string, name: string, nameVi?: string, group?: string, groupVi?: string, about?: string, aboutVi?: string, fps: number, frames: integer, seconds: number, base?: true }[], models?: ({ id: id, name: string, rev?: integer, scope?: "private" | "local-test" | "redistributable", triangles?: integer, bones?: integer, clips?: integer })[], characters?: ({ id: id, name: string, rev?: integer, scope?: "private" | "local-test" | "redistributable", triangles?: integer, bones?: integer, clips?: integer })[] }`
   - `items`: What stands on the stage: characters, bosses, weapons.
   - `items[].nameVi`: Its name in Vietnamese, where that differs.
   - `items[].private`: Its model is not part of the Studio, so nothing more is told.
@@ -332,6 +332,9 @@ X-Studio: 1
   - `effects[].follows`: It can go with a move: along its swings, steps or throws.
   - `effects[].colors`: Its colours as made. An effect that has them can have colours and numbers of its own in a project.
   - `effects[].fixed`: Of those, the ones that change nothing in it: "turbulence", or "colors.0" for the first colour.
+  - `motions`: The Motion library, for the grey figure ("figure"), the workshop's characters and saved models that are a VRM. The clip is called as the id. The settings give the text of one of them, with "motion".
+  - `motions[].nameVi`: Its name in Vietnamese, where that differs.
+  - `motions[].base`: Every character has it by itself; the others it is given (the change "given").
   - `models`: Saved models: on the stage, the item "model:`<id>`". One with only a name is private.
   - `characters`: Characters finished in the workshop: on the stage, the item "avatar:`<id>`". One with only a name is private.
 - **Fetching**: How it stands with a project that comes from the user's account online. `{ state: "none" | "asked" | "coming" | "compare" | "stopped" | "done" | "ended", name?: string, account?: { name: string, email: string }, into?: string, project?: string, same?: true, link?: string, until?: string, bytes?: integer, why?: string }`

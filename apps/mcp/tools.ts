@@ -82,9 +82,9 @@ function cut<T>(all: T[], n: number, size = PAGE) {
   return { total: all.length, page: n, pages: count, rows: all.slice((n - 1) * size, n * size) }
 }
 /** The lists as an agent sees them, and as the API names them: two would be taken for the characters on the stage. */
-const LISTS = ['items', 'effects', 'sounds', 'arenas', 'rooms', 'saved_models', 'workshop_characters'] as const
+const LISTS = ['items', 'effects', 'sounds', 'arenas', 'rooms', 'motions', 'saved_models', 'workshop_characters'] as const
 type List = (typeof LISTS)[number]
-const API = { items: 'items', effects: 'effects', sounds: 'sounds', arenas: 'arenas', rooms: 'rooms', saved_models: 'models', workshop_characters: 'characters' } as const
+const API = { items: 'items', effects: 'effects', sounds: 'sounds', arenas: 'arenas', rooms: 'rooms', motions: 'motions', saved_models: 'models', workshop_characters: 'characters' } as const
 type Contents = Awaited<ReturnType<typeof ask<'contents'>>>
 type Item = NonNullable<Contents['items']>[number]
 type Clip = Item['clips'][number]
@@ -318,7 +318,7 @@ export const TOOLS: Tool[] = [
     name: 'list_contents',
     title: 'List what a project contains',
     description:
-      'One list of a project, with ids and how many there are: "items" (characters, bosses, weapons), "effects" (those with "placeable" can stand on a character), "sounds", "arenas", "rooms" (test rooms of effects), "saved_models" (added by the user) or "workshop_characters" (finished in the character workshop). "private" marks a model the user keeps to themself. find looks by name; describe_item has an item\'s clips.',
+      'One list of a project, with ids and how many there are: "items" (characters, bosses, weapons), "effects" (those with "placeable" can stand on a character), "sounds", "arenas", "rooms" (test rooms of effects), "motions" (of the library; read_settings shows how one is written), "saved_models" (added by the user) or "workshop_characters" (finished in the character workshop). "private" marks a model the user keeps to themself. find looks by name; describe_item has an item\'s clips.',
     input: z.object({ list: z.enum(LISTS).describe('Which list.'), group: z.string().max(80).optional().describe('Only the groups whose name contains this, such as "Projectile".'), page, project }),
     example: { list: 'effects', group: 'Projectile' },
     means(a) {
@@ -503,8 +503,8 @@ export const TOOLS: Tool[] = [
   tool({
     name: 'read_settings',
     title: 'What can be changed, as it is now',
-    description: 'The project\'s note, the levels of its sounds, its presets by name, the effects and sounds placed on its items, the effects with colours of their own, and the files in its inbox: what the changing tools change. Name a preset to get its values.',
-    input: z.object({ preset: z.string().max(120).optional().describe('The name of a skill or shader preset.'), project }),
+    description: 'The project\'s note, the levels of its sounds, its presets by name, the effects and sounds placed on its items, the effects with colours of their own, the motions given to characters, and the files in its inbox: what the changing tools change. Name a preset or a motion to get its values.',
+    input: z.object({ preset: z.string().max(120).optional().describe('The name of a skill or shader preset.'), motion: z.string().max(200).optional().describe('The id of a motion, for its text.'), project }),
     example: {},
     output: z.strictObject({
       project: z.string(),
@@ -516,15 +516,17 @@ export const TOOLS: Tool[] = [
       placed: z.array(z.looseObject({ id: z.string() })).describe('The effects placed on items: which, on what, from which frame of which clip, and where. place_effect takes the id as "placed".'),
       sounds: z.array(z.looseObject({ id: z.string() })).describe('The sounds placed on clips, so for place_sound.'),
       effects: z.record(z.string(), z.unknown()).describe('The effects that have colours or numbers of their own here: adjust_effect.'),
+      motions: z.array(z.looseObject({ item: z.string(), id: z.string() })).describe('The motions given to characters, beside those that every character has: give_motion. The id is the clip\'s name. "library", "file" or "text".'),
+      motion: z.strictObject({ id: z.string(), name: z.string().optional(), text: z.unknown().describe('What a pose leaves out is as in standing.') }).optional(),
       preset: z.array(z.strictObject({ kind: z.enum(['skill', 'shader']), value: z.unknown(), leftOut: z.number().int().optional().describe('So many values are held on a model the user keeps to themself, or do not say on which. Save this under another name: under its own they are lost.') })).optional(),
       inbox: z.strictObject({
-        folder: z.string().describe('Put a .glb or .vrm file here for add_model. A hosted Studio has none.'),
-        files: z.array(z.strictObject({ name: z.string(), bytes: z.number().int(), tooLarge: z.literal(true).optional().describe('Above 90 MB.'), model: z.string().optional().describe('The saved model that has this very file.') })),
+        folder: z.string().describe('Put a .glb or .vrm file here for add_model, a .vrma, .fbx, .glb or .gltf for give_motion. A hosted Studio has none.'),
+        files: z.array(z.strictObject({ name: z.string(), bytes: z.number().int(), tooLarge: z.literal(true).optional().describe('A model above 90 MB, a motion above 64 MB.'), model: z.string().optional().describe('The saved model that has this very file.') })),
       }),
     }),
     async run(a) {
       const id = await chosen(a.project)
-      const s = await ask('changes.read', id)
+      const s = await ask('changes.read', id, { query: { motion: a.motion } })
       // Asked after the values: the user may take a model back at any moment.
       const c = a.preset === undefined ? undefined : await ask('contents', id)
       const held = ([['skill', s.skillPresets], ['shader', s.shaderPresets]] as const).flatMap(([kind, all]) => (a.preset !== undefined && Object.hasOwn(all, a.preset) ? [openPreset(c!, kind, all[a.preset])] : []))
@@ -532,6 +534,7 @@ export const TOOLS: Tool[] = [
       return {
         project: id, agents: s.agents, note: s.note, levels: s.levels, skillPresets: Object.keys(s.skillPresets), shaderPresets: Object.keys(s.shaderPresets), ...(held.length && { preset: held }),
         placed: Object.entries(s.placedEffects).map(([id, p]) => ({ id, ...(p as object) })), sounds: Object.entries(s.placedSounds).map(([id, p]) => ({ id, ...(p as object) })), effects: s.effects,
+        motions: s.motions, ...(s.motion && { motion: s.motion }),
         inbox: { ...s.inbox, files: s.inbox.files.map((f) => ({ ...f, ...(f.model && { model: 'model:' + f.model }) })) },
       }
     },

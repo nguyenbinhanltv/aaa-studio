@@ -39,6 +39,15 @@ function shorter(form: Form, keeps: (key: string, value: unknown, deep: number) 
     }),
   )
 }
+/** Without the shapes nothing points to any more, once what another tool or a page says was left out. */
+function pointed({ $defs, ...form }: Form): Form {
+  const defs = ($defs ?? {}) as Record<string, Form>, kept = new Set<string>()
+  const follow = (at: unknown) => {
+    for (const [, name] of JSON.stringify(at ?? null).matchAll(/"#\/\$defs\/([^"]+)"/g)) if (!kept.has(name)) kept.add(name), follow(defs[name])
+  }
+  follow(form)
+  return kept.size ? { ...form, $defs: Object.fromEntries(Object.entries(defs).filter(([name]) => kept.has(name))) } : form
+}
 /** Of the arguments all but the limits nobody meets; one who does is told when it is refused. */
 const asks = (k: string, v: unknown) => !['$schema', 'maxLength', 'propertyNames'].includes(k) && !(k === 'minLength' && v === 1) && !(k === 'minItems' && v === 1) && !(k === 'minimum' && v === 0) && !(k === 'default' && v === false) && Math.abs(Number(v)) !== Number.MAX_SAFE_INTEGER
 /** Of an answer the names down to the fields of a list's entries, what each is, and at the top which are always there. */
@@ -48,7 +57,7 @@ const answers = (k: string, _: unknown, deep: number) => k === 'type' || k === '
 type Standard = { validate: (value: unknown) => unknown; jsonSchema: Record<'input' | 'output', (o: { target: string }) => Form> }
 function told<S extends Tool['input'] | Tool['output']>(schema: S, keeps: Parameters<typeof shorter>[1], more: Partial<Standard> = {}, deepest?: number) {
   const { jsonSchema, ...rest } = schema['~standard'] as unknown as Standard
-  const short = (io: 'input' | 'output') => (o: { target: string }) => shorter(jsonSchema[io](o), keeps, deepest)
+  const short = (io: 'input' | 'output') => (o: { target: string }) => pointed(shorter(jsonSchema[io](o), keeps, deepest))
   return { '~standard': { ...rest, jsonSchema: { input: short('input'), output: short('output') }, ...more } } as unknown as S
 }
 /** Wrong arguments are for `wanted` to refuse, in words an agent can go on with; the library would only name the type. */

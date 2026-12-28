@@ -53,6 +53,7 @@ Any call of [the API](../http-api.md) may be refused because of who asks and how
 | `EXTRA_FILE` | 422 | The published folder holds a file the package does not name. | Restore the store from a backup. |
 | `forbidden` | 403 | This file cannot be opened. | A character serves only the files it lists. A write from the Studio's server wants the header X-Studio: 1. |
 | `FORBIDDEN` | 403 | This key, or this caller, may not make this call. | See who may make it in the description of the API. The Studio's own routes answer only this computer, and want the header X-Studio: 1. |
+| `HAS_BY_ITSELF` | 409 | Every character has this motion by itself. | Play it: the clip is called the same. For another one like it, give a text. |
 | `hosted` | 403 | This step runs on your own machine, not on the server. | Open the project in the Studio on your own machine. |
 | `in_use` | 409 | Some files are in use, so the character could not be deleted. Close other apps (such as Blender) and try again. | Nothing was deleted. |
 | `internal` | 500 | Something went wrong. Please try again. | If it stays, see the server's output. |
@@ -77,14 +78,17 @@ Any call of [the API](../http-api.md) may be refused because of who asks and how
 | `NAME_TAKEN` | 409 | A project of this name is here already. | Use that one, or choose another name. |
 | `NEWER_PART` | 409 | This part of the document was saved by a newer version of the Studio. | Update the program. |
 | `NO_BACKUP` | 422 | That save is not kept any more. | The history of the project lists the saves that are. |
+| `NO_MOTIONS` | 422 | This item takes no motions. | The grey figure does, a character finished in the workshop, and a saved model that is a VRM. |
 | `NO_SUCH_FRAME` | 422 | The clip has no such frame, or the effect has no clip to begin in: it plays on every clip, or goes with the move. | Name the clip with the frame. A clip has the frames 0 to "frames" less one; the contents of the project list them. |
 | `NO_SUCH_PASSAGE` | 409 | The note does not hold these words exactly once. | Read the settings of the project again and copy the passage as it stands, long enough to be the only one. |
 | `no_vrm` | 409 | There is no VRM to export yet. | The character needs its last step, and an author in its information. |
 | `NOT_A_CHANGE` | 422 | That revision was not made of single changes, so it cannot be undone this way. | The history of the project shows which revisions have "changes". |
+| `NOT_A_MOTION` | 422 | This file holds no motion of a person. | Send a whole .vrma. |
 | `NOT_EDITABLE` | 403 | The project has data only (AAA_PROJECTS) and no Studio workspace to edit it in. | Use the catalogue's routes (assets, bundles, releases) for it. |
 | `not_finished` | 409 | Only finished characters can be exported as VRM. | The user finishes the character in the workshop. |
 | `not_found` | 404 | The character or file was not found. | List the characters and use an id from there. |
 | `NOT_FOUND` | 404 | There is nothing at this address, or no such thing in this project. | Ask the list first (assets, contents, history) and use an id from it. |
+| `NOT_GIVEN` | 422 | This item was not given that motion. | Read the settings for what each item has. |
 | `NOT_IN_INBOX` | 422 | There is no such file in the inbox of the project. | Put the file in the inbox folder, which the settings of the project name, and give its name alone. |
 | `NOT_PLACED` | 422 | Nothing is placed under this id. | Read the settings of the project for the ids of the effects and the sounds placed in it. |
 | `not_ready` | 409 | The result is not complete yet. Register what the next step needs, then complete again. | See the text of the request. |
@@ -133,6 +137,8 @@ Any call of [the API](../http-api.md) may be refused because of who asks and how
 | `UNKNOWN_EFFECT` | 422 | The project has no such effect, or this effect cannot do that. | List the effects: one with "placeable" can stand on an item, one with "follows" can go with the move. |
 | `UNKNOWN_ITEM` | 422 | The project has no such item, or the item has no such clip. | Read the contents of the project and use the ids in it. |
 | `UNKNOWN_MODEL` | 422 | The list names a model, or a version of one, that the store does not hold. | Read the document again and use the ids and versions in it. |
+| `UNKNOWN_MOTION` | 422 | There is no such motion. | List the contents for the library's, read the settings for those of this project. |
+| `UNKNOWN_PICTURE` | 422 | No picture of this id is open to agents. | The user keeps one with a clip in Animation, Reference, and turns on "Agents may see it". A film cannot be named here. |
 | `UNKNOWN_PRESET` | 422 | There is no preset of that name to delete. | Read the settings of the project for the names. |
 | `UNKNOWN_SOUND` | 422 | The project has no such sound, or the sound has no level of its own. | List the sounds. Any of them can be put on a clip; only one with "level" can be made louder or softer everywhere. |
 | `VERSION_CONFLICT` | 409 | This is not the next version, or its number is taken. | Publish the number after the last one. |

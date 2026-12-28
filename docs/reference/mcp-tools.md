@@ -30,11 +30,11 @@ Answers: `studio`, `here`, `project`, `projects`, `contains`, `notes`, `saved`, 
 
 ### list_contents
 
-One list of a project, with ids and how many there are: "items" (characters, bosses, weapons), "effects" (those with "placeable" can stand on a character), "sounds", "arenas", "rooms" (test rooms of effects), "saved_models" (added by the user) or "workshop_characters" (finished in the character workshop). "private" marks a model the user keeps to themself. find looks by name; describe_item has an item's clips.
+One list of a project, with ids and how many there are: "items" (characters, bosses, weapons), "effects" (those with "placeable" can stand on a character), "sounds", "arenas", "rooms" (test rooms of effects), "motions" (of the library; read_settings shows how one is written), "saved_models" (added by the user) or "workshop_characters" (finished in the character workshop). "private" marks a model the user keeps to themself. find looks by name; describe_item has an item's clips.
 
 | Takes | Form | Meaning |
 |---|---|---|
-| `list`, needed | "items", "effects", "sounds", "arenas", "rooms", "saved_models", "workshop_characters" | Which list. |
+| `list`, needed | "items", "effects", "sounds", "arenas", "rooms", "motions", "saved_models", "workshop_characters" | Which list. |
 | `group` | string | Only the groups whose name contains this, such as "Projectile". |
 | `page` | integer | Long lists come in pages, from 1. |
 | `project` | string | Left out: the one studio_start names. |
@@ -67,7 +67,7 @@ Looks for words in the ids and names of everything a project contains, clips too
 | Takes | Form | Meaning |
 |---|---|---|
 | `words`, needed | string | All of them must fit, such as "parry" or "ice lance". |
-| `list` | "items", "effects", "sounds", "arenas", "rooms", "saved_models", "workshop_characters", "clips" | Only in this list. |
+| `list` | "items", "effects", "sounds", "arenas", "rooms", "motions", "saved_models", "workshop_characters", "clips" | Only in this list. |
 | `page` | integer | Long lists come in pages, from 1. |
 | `project` | string | Left out: the one studio_start names. |
 
@@ -185,14 +185,15 @@ Answers: `project`, `saves`, `next`.
 
 ### read_settings
 
-The project's note, the levels of its sounds, its presets by name, the effects and sounds placed on its items, the effects with colours of their own, and the files in its inbox: what the changing tools change. Name a preset to get its values.
+The project's note, the levels of its sounds, its presets by name, the effects and sounds placed on its items, the effects with colours of their own, the motions given to characters, and the files in its inbox: what the changing tools change. Name a preset or a motion to get its values.
 
 | Takes | Form | Meaning |
 |---|---|---|
 | `preset` | string | The name of a skill or shader preset. |
+| `motion` | string | The id of a motion, for its text. |
 | `project` | string | Left out: the one studio_start names. |
 
-Answers: `project`, `agents`, `note`, `levels`, `skillPresets`, `shaderPresets`, `placed`, `sounds`, `effects`, `preset`, `inbox`.
+Answers: `project`, `agents`, `note`, `levels`, `skillPresets`, `shaderPresets`, `placed`, `sounds`, `effects`, `motions`, `motion`, `preset`, `inbox`.
 
 - `agents`: "edit": the user lets agents change this project.
 - `note`: The project's note, one for the whole project. The user's notes on items are in list_notes.
@@ -202,9 +203,11 @@ Answers: `project`, `agents`, `note`, `levels`, `skillPresets`, `shaderPresets`,
 - `placed`: The effects placed on items: which, on what, from which frame of which clip, and where. place_effect takes the id as "placed".
 - `sounds`: The sounds placed on clips, so for place_sound.
 - `effects`: The effects that have colours or numbers of their own here: adjust_effect.
+- `motions`: The motions given to characters, beside those that every character has: give_motion. The id is the clip's name. "library", "file" or "text".
+- `motion.text`: What a pose leaves out is as in standing.
 - `preset.leftOut`: So many values are held on a model the user keeps to themself, or do not say on which. Save this under another name: under its own they are lost.
-- `inbox.folder`: Put a .glb or .vrm file here for add_model. A hosted Studio has none.
-- `inbox.files.tooLarge`: Above 90 MB.
+- `inbox.folder`: Put a .glb or .vrm file here for add_model, a .vrma, .fbx, .glb or .gltf for give_motion. A hosted Studio has none.
+- `inbox.files.tooLarge`: A model above 90 MB, a motion above 64 MB.
 - `inbox.files.model`: The saved model that has this very file.
 
 ### workshop_status
@@ -412,6 +415,66 @@ Answers: `project`, `saved`, `revision`, `changes`.
 - `changes.id`: The level of a sound, "model:<id>", the name of a preset, the id place_effect or place_sound takes as "placed", or an effect; "note" for the project's note.
 - `changes.where`: Of a placed effect or sound: its id in the library, the item it is on, its clip, and the frame it begins at. Of a mark: the item, the clip and the worst frame. Of a motion given: the item.
 - `changes.from`: What it was: a level, a name, a version, or the words of the note.
+
+### give_motion
+
+Gives a character, or the grey figure ("figure"), a motion as a clip of its own: one of the library, a file, or a "text" you write in key poses; or takes it off. How a text is written is on the page docs/studio/agents/poses.md: read it first. Write on the figure, then take_picture and check_motion, and give the same "motion" to the character. Never a sexual pose, and nothing taken over in bulk from a gallery. Only where the user lets agents edit.
+
+| Takes | Form | Meaning |
+|---|---|---|
+| `item`, needed | string | "figure", or the id of a character. |
+| `motion` | string | The id of a motion ("motions" of list_contents, or "own-…" of a text), or a motion file in the inbox. With "text": the own one it corrects. |
+| `text` | object | One pose or key poses. docs/studio/agents/poses.md says how a text is written. |
+| `text.pose` | any |  |
+| `text.sway` | number |  |
+| `text.keys` | list |  |
+| `text.keys.t`, needed | number |  |
+| `text.keys.pose`, needed | any |  |
+| `text.gait` | object |  |
+| `text.gait.frames`, needed | integer |  |
+| `text.gait.speed`, needed | number |  |
+| `text.gait.stance`, needed | number |  |
+| `text.gait.front`, needed | number |  |
+| `text.gait.wide`, needed | number |  |
+| `text.gait.strike`, needed | number |  |
+| `text.gait.off`, needed | number |  |
+| `text.gait.lift`, needed | number |  |
+| `text.gait.bob`, needed | number |  |
+| `text.gait.low`, needed | number |  |
+| `text.gait.mid`, needed | number |  |
+| `text.gait.sway`, needed | number |  |
+| `text.gait.yaw`, needed | number |  |
+| `text.gait.list`, needed | number |  |
+| `text.gait.lean`, needed | number |  |
+| `text.gait.chest`, needed | number |  |
+| `text.gait.twist`, needed | number |  |
+| `text.gait.swing`, needed | number |  |
+| `text.gait.run` | boolean |  |
+| `text.gait.nod` | number |  |
+| `text.gait.back` | boolean |  |
+| `text.gait.hang` | boolean |  |
+| `name` | string | What the user calls it. |
+| `reference` | string | The "id" of the reference picture the text was written after. |
+| `rights` | object | Of a file: who made it, where it is from, and its licence, as you were told or the file says; "not stated" when you do not know. |
+| `rights.author`, needed | string |  |
+| `rights.source`, needed | string |  |
+| `rights.licence`, needed | string |  |
+| `remove` | boolean | Takes "motion" off "item". |
+| `try` | boolean | Dry run. |
+| `project` | string | Left out: the one studio_start names. |
+
+For example `{"item":"figure","name":"Hand up","text":{"pose":{"R":{"from":"chest","at":[-0.36,0.42,0.14],"elbow":[-0.8,-0.6,0],"fingers":[-0.12,1,0.05],"palm":[0.1,0,1]}}}}`.
+
+Answers: `project`, `saved`, `revision`, `changes`, `clip`, `says`, `open`.
+
+- `saved`: false for a try, and when everything was so already.
+- `revision`: Of the project now. undo_changes takes it when "saved" is true.
+- `changes.id`: The level of a sound, "model:<id>", the name of a preset, the id place_effect or place_sound takes as "placed", or an effect; "note" for the project's note.
+- `changes.where`: Of a placed effect or sound: its id in the library, the item it is on, its clip, and the frame it begins at. Of a mark: the item, the clip and the worst frame. Of a motion given: the item.
+- `changes.from`: What it was: a level, a name, a version, or the words of the note.
+- `clip`: What the motion is called as a clip of the item, and as "motion" here.
+- `says`: What to tell the user.
+- `open`: The link that plays it, once the Studio runs (npm run dev).
 
 ### add_model
 
