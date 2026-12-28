@@ -49,7 +49,7 @@ export const LIMITS = {
   even: { limit: { stand: 1, walk: 3, gesture: 3, run: 6, jump: 13 }, unit: "cm" },
   /** Hair, cape or skirt hangs through floor or seat, once it has had a second to settle. */
   drape: { limit: 2, unit: "cm" },
-  /** The picture on the card shows a body at rest: what is missing of the way a hand, a foot or the head has gone by then. */
+  /** Of what stands on the shelves: the picture on the card shows a body at rest: what is missing of the way a hand, a foot or the head has gone by then. */
   card: { limit: 0, unit: "cm" },
   /** What is missing of author and licence, and a picture it was written after. */
   source: { limit: 0, unit: "" },
@@ -409,7 +409,7 @@ export function* judging(played: Played, about: About): Generator<Verdict> {
   const rules: Record<Rule, (played: Played, about: About) => Worst> = { planted, floor, loop, arms, clothes, legs, touch, seat, wrist, behind, even, drape, card, source: (_, about) => source(about) };
   for (const rule of Object.keys(LIMITS) as Rule[])
     // Nobody can say how a body stands that has no place, and a comparison with such a number says neither yes nor no.
-    if (!(rule === "loop" && !about.loop) && !(about.own && (rule === "behind" || rule === "source"))) yield verdict(rule, about, played.lost === undefined || rule === "source" ? rules[rule](played, about) : { worst: null, at: played.lost });
+    if (!(rule === "loop" && !about.loop) && !(rule === "card" && about.elsewhere) && !(about.own && (rule === "behind" || rule === "source"))) yield verdict(rule, about, played.lost === undefined || rule === "source" ? rules[rule](played, about) : { worst: null, at: played.lost });
 }
 function verdict(rule: Rule, about: About, found: Worst): Verdict {
   const other = about.elsewhere && (rule === "planted" || (rule === "touch" && !about.own)),
