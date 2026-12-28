@@ -229,10 +229,10 @@ export function practiceRoom(o: {
   const keys = (undraft: () => boolean): Command[] => [
     // The Phòng tập (G5): every key is the fight's but Esc (and M, C).
     // T in the fight: the next opponent (Studio Demo: stands still, or fights back). The card and the key are one choice.
-    { id: "practice.swap", title: t("Change the opponent in the fight"), group: t("Training room"), keys: ["T"], scope: "captured", enabled: () => control.captured && OPPONENTS.length > 1, run: () => void fire("practice.opponent", OPPONENTS[(OPPONENTS.findIndex(([id]) => id === against.peek()) + 1) % OPPONENTS.length][0]) },
+    { id: "practice.swap", title: t("Change the opponent in the fight"), group: t("Training room"), keys: ["T"], scope: "room", enabled: () => control.captured && OPPONENTS.length > 1, run: () => void fire("practice.opponent", OPPONENTS[(OPPONENTS.findIndex(([id]) => id === against.peek()) + 1) % OPPONENTS.length][0]) },
     // Esc takes what was opened last, as everywhere: Âm lượng opened in the fight, then the fight. The bar's button (`now`)
     // leaves at once.
-    { id: "practice.leave", title: t("Leave control"), group: t("Training room"), keys: ["Escape"], scope: "captured", enabled: () => control.captured, run: (now) => (now !== true && (undraft() || (!before && closeVolume())) ? undefined : api.leave()) },
+    { id: "practice.leave", title: t("Leave control"), group: t("Training room"), keys: ["Escape"], scope: "room", enabled: () => control.captured, run: (now) => (now !== true && (undraft() || (!before && closeVolume())) ? undefined : api.leave()) },
   ];
   const list: Command[] = [
     { id: "practice.enter", title: t("Enter the fight (direct control)"), group: t("Training room"), enabled: () => !!practice, why: () => o.open.why(), run: () => api.enter() },

@@ -1,6 +1,6 @@
 // Putting an item on stage: its stand, its clips and moves, the camera, and what the shell says of it; taken out of
 // apps/studio/studio.ts (U4.2).
-import { mode as control } from "../arenas/mode";
+import { hands } from "../arenas/hands";
 import type { ShellHost } from "../project/host";
 import { roomOf, type studioNotes } from "../notes";
 import { toast } from "../toast";
@@ -83,7 +83,7 @@ export function itemStage(o: {
   effect(() => {
     const ws = sh.ws();
     if (o.onStage.peek()) pageTitle();
-    if (playable.get(cast.item.id)?.stand.ready && !control.captured) {
+    if (playable.get(cast.item.id)?.stand.ready && !hands.who) {
       if ((ws === "animation" || ws === "arena") && !tl.clip) tl.pick(restClip(cast.item.id));
       if (ws === "character" && tl.clip) {
         playable.get(cast.item.id)?.stand.rest();
@@ -98,6 +98,8 @@ export function itemStage(o: {
   /** choose() for callers that wait: resolves once the item is on stage, loading it in the page first if it must. */
   function pick(it: Item | undefined, openIai = false): Promise<void> {
     if (!it) return Promise.reject(new Error("no such item"));
+    // Who plays a moveset gives the stage back as it was, then the item comes on it.
+    if (hands.who === "set") return hands.leave().then(() => pick(it, openIai));
     // U2.3: a saved model's file is fetched and read the first time it is chosen (a failure was told already).
     if (saved.has(it.id) && !saved.ready(it.id))
       return saved.prepare(it.id).then((ok) => {
@@ -112,6 +114,7 @@ export function itemStage(o: {
     return bring(it).then(() => choose(it, openIai));
   }
   function choose(it: Item, openIai = false) {
+    if (hands.who === "set") return void pick(it, openIai).catch(() => {});
     if (o.vfx()?.api.room()) void o.vfx()!.api.close();
     // Studio v2 G9c: an item the page has not loaded yet loads in the page first; the page never reloads.
     if (!loaded(it.id) || (saved.has(it.id) && !saved.ready(it.id))) return void pick(it, openIai).catch(() => {});
@@ -147,7 +150,7 @@ export function itemStage(o: {
         const who = own(it);
         if (who)
           void who.load().then((ok) => {
-            if (own() !== who || control.captured) return;
+            if (own() !== who || hands.who) return;
             if (!ok) {
               tl.refresh();
               // The picture says it (./character.ts). A page over the picture (Thư viện VFX) leaves it to a message, and so

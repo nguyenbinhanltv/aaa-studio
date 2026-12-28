@@ -324,7 +324,7 @@ export function studioShell(o: {
     // The browser over the picture, under 1280 px. Not saved: closing it there must not hide the list of a wide window.
     floated = false,
     cols = 1,
-    // Every panel hidden (Ctrl+\), and the Phòng tập holding the controls: neither changes what the user opened.
+    // Every panel hidden (Ctrl+\), and somebody who holds the keys: neither changes what the user opened.
     bare = false,
     captured = false,
     playing = false,
@@ -641,8 +641,8 @@ export function studioShell(o: {
       layout();
       return bare;
     },
-    /** The Phòng tập took or gave back the controls: the panels fold away while it has them, and a layer opened
-     *  meanwhile closes with it. */
+    /** Somebody took the keys or gave them back (apps/studio/arenas/hands.ts): the panels fold away meanwhile, and a layer
+     *  opened then closes with it. */
     capture(on: boolean) {
       captured = on;
       if (on) kept = [...stack];
