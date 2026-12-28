@@ -3,24 +3,31 @@
 import type { Arm, Entry, Key, Pose, V3 } from "../text";
 import { OURS, STAND } from "./stand";
 
-/** The eyes go first, the chest comes after them and the hips hardly at all; the weight goes over to the side away from there. */
-const looks = (t: number, head: V3, chest: V3, left: number): Key => ({
-  t,
-  pose: { ...STAND, hips: [left, STAND.hips[1] - 0.004, 0], pelvis: [0, -5 + chest[1] * 0.2, -90 * left], chest, head },
-});
+/** The eyes go first, the chest comes after them and the hips last; the weight goes over to the leg away from there. `late`: how far
+ *  the hands, which only hang, stay behind the turn of the chest to the left. The one that comes behind the hip there gives it room. */
+const looks = (t: number, head: V3, chest: V3, left: number, late = 0): Key => {
+  const hangs = (arm: Arm, by: number, sg: number): Arm => ({ ...arm, at: [arm.at[0] + sg * 0.0024 * Math.max(0, sg * chest[1]), arm.at[1], arm.at[2] + sg * by] });
+  return {
+    t,
+    pose: { ...STAND, hips: [left, STAND.hips[1] - 0.004, 0], pelvis: [0, -5 + chest[1] * 0.35, -110 * left], chest, head, L: hangs(STAND.L, late, 1), R: hangs(STAND.R, late, -1) },
+  };
+};
 const ABOUT: Key[] = [
-  looks(0, [2, 2, 0], [-1.5, 3, 0], 0),
-  looks(0.55, [0, 31, 1], [-1.5, 5, 0], -0.006),
-  looks(1.05, [-1, 43, 2], [-1, 15, -1.5], -0.026),
-  looks(1.75, [-3, 47, 1], [-1.5, 17, -2], -0.03),
+  looks(0, [2, 2, 0], [-1.5, 3, 0], 0, -0.01),
+  looks(0.5, [0, 30, 1], [-1.5, 5, 0], -0.008, 0.01),
+  looks(1.05, [-1, 42, 3], [0, 20, -2.5], -0.034, 0.055),
+  // It leans a little to where it looks, and looks longer there than it took to turn.
+  looks(1.65, [-5, 45, 2], [2.5, 25, -3.5], -0.044, -0.008),
+  looks(2.2, [-3, 41, 1], [1.5, 24, -3], -0.042, 0.004),
   // On the way back something near catches the eye for a moment.
-  looks(2.45, [9, 16, -1], [0, 11, -1], -0.014),
-  looks(2.95, [10, 9, -1], [0.5, 5, 0], 0.002),
-  looks(3.55, [1, -34, -1], [-1, -3, 0.5], 0.014),
-  looks(4.1, [-1, -44, -2], [-1, -14, 1.5], 0.028),
-  looks(4.85, [-4, -41, 0], [-1.5, -15, 2], 0.031),
-  looks(5.6, [1, -14, 0], [-1.5, -5, 1], 0.014),
-  looks(6.2, [2, 2, 0], [-1.5, 3, 0], 0),
+  looks(2.75, [12, 12, -2], [2, 15, -1], -0.018, -0.05),
+  looks(3.2, [13, 6, -3], [2.5, 5, 0], 0.002, -0.02),
+  looks(3.75, [1, -32, -1], [-1, -3, 0.5], 0.014, -0.02),
+  looks(4.3, [-1, -43, -3], [0, -19, 2.5], 0.036, -0.055),
+  looks(4.95, [-6, -42, -1], [2, -24, 3.5], 0.045, 0.008),
+  looks(5.5, [-3, -37, 0], [1, -22, 3], 0.042, 0),
+  looks(6.1, [2, -9, 1], [-1.5, -8, 1], 0.018, 0.05),
+  looks(6.8, [2, 2, 0], [-1.5, 3, 0], 0, -0.01),
 ];
 
 /** How far a hand is from its place. */
