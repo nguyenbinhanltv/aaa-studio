@@ -339,7 +339,7 @@ export function mount(session: ProjectSession) {
       audio: session.caps.audio,
       item: () => cast.item.id,
       playback: measured,
-      clip: () => tl?.current ?? null,
+      clip: () => measured.open() ?? tl?.current ?? null,
       on: () => sh.ws.peek() !== "arena" && sh.mainNow.peek() === null && !replay.fixed,
       own: session.own,
     });

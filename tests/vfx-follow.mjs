@@ -131,7 +131,7 @@ try {
     s.clip = CUT
     f.look()
     assert.deepEqual([s.seeks, f.found], [twice, 2], 'a clip read before is read again')
-    s.clip = { ...CUT, name: 'open', open: true }
+    s.clip = { ...CUT, name: 'open', open: [CUT.name] }
     f.look()
     assert.deepEqual([s.seeks, f.found, f.plan({}, 1).length], [twice, null, 0], 'a clip that grows was read')
     assert.equal(follower(of('fireball'), s.host, anchor), null, 'an effect with nothing to follow by')

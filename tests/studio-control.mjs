@@ -1,13 +1,15 @@
 // The character on the stage in the hands of the user, with the set of the one-handed sword (apps/studio/motions/take/). On
 // harbour, on the dev server, whose modules a page can import: the grey figure plays, and nothing of it comes from a file.
-//   node tests/studio-control.mjs [post|cost]
+//   node tests/studio-control.mjs [post|laid|cost]
 //   post    a post stands where the first cut has its point as it lands, and that cut goes through it; three cuts are three hits
 //           and a heavy one goes through it too; a cut that is turned away is none. Hit, it shakes for a third of a second, or shows
-//           another shade where less motion is wanted; hips that come near slide it along and never go through it. Effects and
-//           sounds laid on a move come with it. Leaving puts all back to the last bone: clip, moment, disc, no sword, no post; so
-//           does another clip that is asked for meanwhile, and a player that is given up half made leaves nothing behind
+//           another shade where less motion is wanted; hips that come near slide it along and never go through it. Leaving puts
+//           all back to the last bone: clip, moment, disc, no sword, no post; so does another clip that is asked for meanwhile, and
+//           a player that is given up half made leaves nothing behind
+//   laid    an effect and a sound on a cut begin at their frame each time that cut is played, those on a walk with each round of it;
+//           the effects of all moves are built before the first press, and one that follows a move draws nothing
 //   cost    the median picture of 300 while somebody plays wildly, and the longest once all is made ready
-// The parts post and cost play by the driver itself (take/drive.ts), without keys.
+// These parts play by the driver itself (take/drive.ts), without keys.
 import './lib/harbour.mjs'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
@@ -15,7 +17,7 @@ import { demoURL } from './lib/demo-url.mjs'
 import { launch } from './lib/studio-page.mjs'
 import { temporary } from './lib/tmp.mjs'
 
-const PARTS = ['post', 'cost']
+const PARTS = ['post', 'laid', 'cost']
 const part = process.argv[2], does = (name) => !part || part === name
 if (part && !PARTS.includes(part)) throw Error(`unknown part ${part}: node tests/studio-control.mjs [${PARTS.join('|')}]`)
 const say = (...a) => console.log('[studio-control]', ...a), same = assert.deepEqual
@@ -156,6 +158,99 @@ try {
     same(quiet, { hits: 1, leans: 0, shades: 2, back: true }, 'with less motion')
     await calm.context().close()
     say(`post: 1, 3, 1 and no hits; it leans over by ${(one.leans[1] * 57.3).toFixed(1)} degrees for ${one.shakes.toFixed(2)} s; walked into it slides ${walked.moved.toFixed(1)} m along`)
+  }
+
+  if (does('laid')) {
+    const page = await open()
+    if ((await page.getAttribute('#mute', 'aria-pressed')) === 'true') await page.click('#mute')
+    const CLASH = 'eteru-weapon-clash', [CUT, WALK] = ['sword-slash-1', 'walk-1']
+    const got = await page.evaluate(async ([CLASH, CUT, WALK]) => {
+      const [{ placed }, { placedSounds }] = await Promise.all([import('/apps/studio/vfx/placed.ts'), import('/apps/studio/sfx/placed.ts')]), { vfx, sounds } = window.__studio
+      const on = (clip, frame, more) => ({ item: 'figure', clip, frame, rated: true, ...more }), effect = (clip, frame, more) => on(clip, frame, { effect: CLASH, offset: [0, 0, 0], scale: 1, ...more })
+      placed.keep([['cut', effect(CUT, 22)], ['walk', effect(WALK, 10)], ['later', effect('sword-heavy-1', 30)], ['trail', effect(CUT, 0, { effect: 'eteru-rock-splitter-iron', anchor: 'clip' })]])
+      placedSounds.keep([['ring', on(CUT, 22, { sound: 'slot:clang', level: 1 })], ['step', on(WALK, 10, { sound: 'slot:clang', level: 1 })]])
+      const starts = [], start = AudioBufferSourceNode.prototype.start
+      let clock
+      AudioBufferSourceNode.prototype.start = function (when = 0, ...more) {
+        if (this.context instanceof AudioContext && this.buffer.duration > 0.01 && !this.loop) (clock = this.context), starts.push(Math.max(when, clock.currentTime))
+        return start.call(this, when, ...more)
+      }
+      await hand.takes()
+      // The first sound of a page wakes the browser's audio, whose clock may stand still for a moment then.
+      await hand.plays([[0.1, 'attack']], 1.5)
+      await vfx.settled()
+      await sounds.settled()
+      const built = vfx.placed().map((e) => [e.id, e.built, e.here]), seen = [], from = hand.seconds()
+      starts.length = 0
+      await hand.plays([[0.1, 'attack'], [1.4, 'attack'], [2.6, { x: 0, z: 1 }], [5.2, { x: 0, z: 0 }]], 6, () => seen.push({ t: hand.seconds(), clock: clock.currentTime, effects: Object.fromEntries(vfx.placed().map((e) => [e.id, e.seconds])), draws: vfx.placed().find((e) => e.id === 'trail').draws }))
+      const { player } = hand.driven, laid = player.laid.filter(({ at }) => at >= from).map(({ motion, at, frame }) => ({ motion, at, frame })), { parts, open } = hand.stand.open()
+      const round = player.motion(WALK).frames.length - 1
+      hand.leaves()
+      await hand.picture()
+      await hand.picture()
+      return { built, seen, starts, laid, parts, open, round, after: vfx.placed().map((e) => e.here) }
+    }, [CLASH, CUT, WALK])
+    same(got.built, [['cut', true, true], ['walk', true, true], ['later', true, true], ['trail', true, true]], 'what may come is not there')
+    assert.ok(got.open.length > 9 && new Set(got.open).size === got.open.length && got.parts.every((p) => got.open.includes(p.clip)), 'the clips that may come')
+    same([got.after, Math.max(...got.seen.map((s) => s.draws))], [[false, false, false, false], 0], 'after leaving, and the trail')
+    // When they have to begin: the frame of the clip each time that motion was laid, and in each round of the walk.
+    const cuts = got.laid.filter((l) => l.motion === CUT).map((l) => l.at + 22 / 60), walk = got.laid.find((l) => l.motion === WALK), ends = got.laid.find((l) => l.at > walk.at).at
+    const steps = [0, 1, 2, 3, 4, 5].map((n) => walk.at + (10 - walk.frame + n * got.round) / 60).filter((t) => t >= walk.at && t < ends)
+    assert.ok(cuts.length === 2 && steps.length > 1, `${cuts.length} cuts and ${steps.length} rounds`)
+    /** Where an effect began anew, by the second it was in when it was seen first. */
+    const begins = (id) => got.seen.flatMap(({ t, effects }, i) => (effects[id] !== null && (!i || got.seen[i - 1].effects[id] === null || effects[id] < got.seen[i - 1].effects[id]) && effects[id] < 0.2 ? [t - effects[id]] : []))
+    const near = (got, want, by, what) => (assert.equal(got.length, want.length, `${what}: ${got} for ${want}`), Math.max(...got.map((t, i) => Math.abs(t - want[i])))), off = (is, by, what) => (assert.ok(is < by, `${what} is ${is} s off`), (1000 * is).toFixed(0))
+    const heard = got.starts.map((at) => ((s) => s.t - (s.clock - at))(got.seen.find((s) => s.clock >= at) ?? got.seen.at(-1)))
+    const late = [off(near(begins('cut'), cuts, 'cut'), 0.02, 'the spark of the cut'), off(near(begins('walk'), steps), 0.02, 'the spark of the walk'), off(near(heard, [...cuts, ...steps]), 0.06, 'a sound')]
+    await page.context().close()
+    say(`laid: 2 cuts and ${steps.length} rounds of a walk; the sparks are ${late[0]} and ${late[1]} ms off their frames at worst, the sounds ${late[2]} ms`)
+  }
+
+  if (does('cost')) {
+    const page = await open()
+    const cost = await page.evaluate(async () => {
+      const middle = (list, share = 0.5) => [...list].sort((a, b) => a - b)[Math.floor(share * (list.length - 1))]
+      const steps = [], next = hand.steps, long = []
+      hand.steps = function* () {
+        for (const made = next(); ; ) {
+          const from = performance.now(), step = made.next()
+          steps.push(performance.now() - from)
+          if (step.done) return step.value
+          yield
+        }
+      }
+      let seed = 7
+      const chance = () => (seed = (seed * 16807) % 2147483647) / 2147483647, one = (list) => list[Math.floor(chance() * list.length)]
+      await hand.takes()
+      const { stand } = hand, { tick } = stand, own = []
+      stand.tick = (...of) => {
+        const from = performance.now()
+        tick.apply(stand, of)
+        own.push(performance.now() - from)
+      }
+      let last = performance.now(), at = 0
+      while (long.length < 300) {
+        const t = hand.seconds()
+        if (t >= at) {
+          at = t + 0.1 + chance() * 0.5
+          const way = chance() * 2 * Math.PI
+          if (chance() < 0.4) hand.driven.go({ x: Math.sin(way), z: Math.cos(way), run: chance() < 0.5 })
+          else hand.driven.press(one(['attack', 'attack', 'attack', 'heavy', 'skill', 'dodge', 'hurt']))
+        }
+        await hand.picture()
+        const now = performance.now()
+        long.push(now - last)
+        last = now
+      }
+      stand.tick = tick
+      const moves = hand.driven.player.laid.length, hits = hand.driven.hits
+      hand.leaves()
+      return { steps: [steps.length, middle(steps), Math.max(...steps)], long: [middle(long), middle(long, 0.95), Math.max(...long)], own: [middle(own), middle(own, 0.95), Math.max(...own)], moves, hits }
+    })
+    const ms = (list) => list.map((x) => x.toFixed(1)).join(' / ')
+    say(`cost: made ready in ${cost.steps[0]} steps, ${ms(cost.steps.slice(1))} ms (median, longest); 300 pictures with ${cost.moves} motions and ${cost.hits} hits: ${ms(cost.long)} ms from one to the next (median, 95 of 100, longest), the stand alone ${ms(cost.own)} ms`)
+    assert.ok(cost.long[0] <= 17.5, `a picture takes ${cost.long[0]} ms`)
+    await page.context().close()
   }
 
   same(errors, [])
