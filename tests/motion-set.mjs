@@ -50,6 +50,11 @@ const broken = {
   'left before the blow': [(s) => ((s.moves.heavy.takes = 0.1), (s.moves.heavy.leaves = 0.2)), 'times', 'moves.heavy.leaves'],
   'left before it takes a press': [(s) => (s.moves.slash.takes = 0.5), 'times', 'moves.slash.takes'],
   'left after its end': [(s) => (s.moves.slash.leaves = 9), 'times', 'moves.slash.leaves'],
+  'closed before it may be left': [(s) => (s.moves.slash.closes = 0.4), 'times', 'moves.slash.closes'],
+  'a time before its beginning': [(s) => (s.moves.slash.takes = -0.1), 'times', 'moves.slash.takes'],
+  'a blend that goes on and on': [(s) => (s.moves.hurt.fade = 2), 'times', 'moves.hurt.fade'],
+  'an aim nobody knows': [(s) => (s.moves.slash.aims = 'head'), 'form', 'moves.slash.aims'],
+  'a last frame of something that goes on': [(s) => (s.moves.guard.stays = true), 'loop', 'moves.guard.stays'],
   'an attack that never ends': [(s) => (s.begins.attack = 'guard'), 'loop', 'begins.attack'],
   'a guard that ends': [(s) => (s.begins.guard = 'slash'), 'loop', 'begins.guard'],
   'no moves': [(s) => (s.moves = {}), 'form', 'moves'],
@@ -361,6 +366,8 @@ for (const [name, make] of Object.entries(BODIES)) {
     check(chained(set, 'attack', 'guard', 'heavy') === '-,slash,guard,heavy,- true true', `a chain with a guard: ${chained(set, 'attack', 'guard', 'heavy')}`)
     check(chained(set, 'win') === '-,win true true', `a chain that ends in a pose: ${chained(set, 'win')}`)
     check(chained(set, 'attack', 'hurt', 'attack') === '-,slash,hurt,slash,- true true', `a chain that is broken off: ${chained(set, 'attack', 'hurt', 'attack')}`)
+    const off = chainOf(set, body, motionOf, ['attack', 'hurt'])
+    check(JSON.stringify(off.swings) === JSON.stringify([[off.parts[1].from + 12, off.parts[1].to - 1]]), `a cut that is broken off at ${off.parts[1].to} goes on cutting: ${JSON.stringify(off.swings)}`)
     const goes = JSON.parse(JSON.stringify(SWORD_SET))
     goes.moves.guard.motion = 'walk-1'
     check(chained(goes, 'attack', 'guard', 'heavy') === '-,slash,guard,heavy,- true true', `a chain with a guard that walks: ${chained(goes, 'attack', 'guard', 'heavy')}`)
