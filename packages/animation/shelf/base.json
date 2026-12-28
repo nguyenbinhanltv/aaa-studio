@@ -596,15 +596,15 @@
   "floor-up-1": {
     "frames": 174,
     "gate": {
-      "figure": {"planted": 0.04, "floor": 0, "arms": 0, "clothes": -0.6, "legs": -5.88, "touch": 0.79, "seat": 0.02, "wrist": 0, "behind": 0, "even": 0.82, "drape": -20, "card": -110.02},
-      "stiff": {"planted": 0.01, "floor": 0, "arms": 0, "clothes": -0.98, "legs": -1.68, "touch": 0.8, "seat": 0.02, "wrist": 0, "behind": 0, "even": 0.98, "drape": -20, "card": -120.26},
-      "robe": {"planted": 0.05, "floor": 0.01, "arms": 0, "clothes": 0.33, "legs": -6.17, "touch": 0.35, "seat": 0.06, "wrist": 0, "behind": 0, "even": 0.97, "drape": 0.19, "card": -114.5},
-      "small": {"planted": 0.01, "floor": 0, "arms": 0, "clothes": -0.52, "legs": -0.11, "touch": 0.54, "seat": 0.02, "wrist": 0, "behind": 0, "even": 0.87, "drape": -20, "card": -40.97},
+      "figure": {"planted": 0.04, "floor": 0, "arms": 0, "clothes": -0.6, "legs": -5.88, "touch": 0.9, "seat": 0.02, "wrist": 0, "behind": 0, "even": 1.09, "drape": -20, "card": -110.02},
+      "stiff": {"planted": 0.01, "floor": 0, "arms": 0, "clothes": -0.98, "legs": -1.68, "touch": 0.8, "seat": 0.02, "wrist": 0, "behind": 0, "even": 1.14, "drape": -20, "card": -120.26},
+      "robe": {"planted": 0.05, "floor": 0.01, "arms": 0, "clothes": 0.33, "legs": -6.17, "touch": 0.35, "seat": 0.07, "wrist": 0, "behind": 0, "even": 1.18, "drape": 0.19, "card": -114.5},
+      "small": {"planted": 0.01, "floor": 0, "arms": 0, "clothes": -0.52, "legs": -0.11, "touch": 0.53, "seat": 0.02, "wrist": 0, "behind": 0, "even": 1.08, "drape": -20, "card": -40.97},
       "coat": {"planted": 0.03, "floor": 0, "arms": 0, "clothes": -1.49, "legs": -1.7, "touch": 0.22, "seat": 0.03, "wrist": 0, "behind": 0, "even": 2.57, "drape": -20, "card": -121}
     },
     "places": {
       "hips": [[-216,149,-211],[-211,171,-204],[-105,308,-127],[-6,806,-35]],
-      "head": [[-216,649,-267],[-527,553,-197],[-412,617,115],[-37,1275,143]],
+      "head": [[-216,649,-267],[-527,553,-196],[-412,617,115],[-37,1275,143]],
       "leftHand": [[-192,264,31],[-242,241,112],[-180,420,184],[227,744,93]],
       "rightHand": [[-421,207,-63],[-433,40,-216],[-429,157,-71],[-292,744,-71]],
       "leftFoot": [[113,71,72],[104,147,93],[93,127,89],[82,76,43]],

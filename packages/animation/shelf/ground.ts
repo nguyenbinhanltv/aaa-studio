@@ -80,6 +80,8 @@ const SITS: Key[] = [
 const RISES: Key[] = [
   { t: 0, pose: SEATED },
   { t: 0.22, pose: { ...SEATED, chest: [1, 28, -8], head: [8, 2, -3] } },
+  // The hand goes over the thigh, not through it.
+  { t: 0.38, pose: { ...SEAT, pelvis: [2.6, -42, 12], chest: [6, 20, 1.5], head: [6, -1, -7], L: slides, R: { ...SEAT.R, at: [-0.14, 0.13, -0.08], rest: undefined, fingers: [0, -0.3, 0.95] } } },
   // The eyes go to where the hand goes, and the trunk goes over it.
   { t: 0.6, pose: { ...SEAT, pelvis: [10, -42, 15], chest: [15, 6, 17], head: [3, -6, -14], L: thigh(-0.13), R: PROP } },
   { t: 0.84, pose: { ...TIPPED, hips: [-0.2, -0.695, -0.19], pelvis: [21, -40, 20.5], chest: [21, -4, 17], head: [-5, -8, -13], L: thigh(-0.08) } },
