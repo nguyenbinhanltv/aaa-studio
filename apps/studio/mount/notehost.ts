@@ -25,7 +25,7 @@ const partsText = (v: StudioState["hide"]) => JSON.stringify([...(v ?? [])].sort
 
 export function noteHost(o: {
   host: Pick<ShellHost, "canvas" | "rate">;
-  cast: Pick<Cast, "items" | "item">;
+  cast: Pick<Cast, "find" | "item">;
   /** What lies under a point of the picture. */
   look: ReturnType<typeof lookUnder>;
   stage: Pick<Stage, "key">;
@@ -116,10 +116,10 @@ export function noteHost(o: {
       },
       saved: (n) => void (n.t !== undefined && n.clip && o.versions.note(n.id, n.clip)),
       before: (n) => !!o.versions.of(n.id),
-      known: (id) => cast.items.some((i) => i.id === id),
+      known: (id) => !!cast.find(id),
       copyLink: (n: Note) => void o.copyLink(n.state ? held(n.state) : undefined),
       restore(n: Note) {
-        const it = cast.items.find((i) => i.id === n.item);
+        const it = cast.find(n.item);
         // A note about an item that was removed has no view to go back to.
         if (!it) return;
         // Picked in the list, the list stays open when the note's place is in another workspace.

@@ -175,7 +175,9 @@ class Sheet {
   }
 }
 
-export function make(b: Build): Rig {
+/** A VRM has its humanoid as well. */
+export type Made = Rig & { humanoid?: VRMHumanoid };
+export function make(b: Build): Made {
   // ---- where the joints are, each after the one it hangs on
   const joints = new Map<Human | Strand, T.Vector3>(), p = (bone: Human | Strand) => joints.get(bone)!, has = (bone: Human | Strand) => joints.has(bone);
   for (const bone of HUMANS) {
@@ -318,7 +320,7 @@ export function make(b: Build): Rig {
   const humanoid = new VRMHumanoid(Object.fromEntries(people.map((name) => [name, { node: bones.get(name)! }])) as Partial<VRMHumanBones> as VRMHumanBones);
   root.add(humanoid.normalizedHumanBonesRoot);
   root.updateMatrixWorld(true);
-  return rigOf({ scene: root, humanoid, springBoneManager: springs });
+  return { ...rigOf({ scene: root, humanoid, springBoneManager: springs }), humanoid };
 }
 
 const limbOf = (bone: Human) => bone.replace(/^(left|right)/, "") as Human | Limb;

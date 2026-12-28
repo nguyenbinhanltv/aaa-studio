@@ -92,6 +92,9 @@ export const workspace = (id: WorkspaceId) => WORKSPACES.find((w) => w.id === id
 
 /** The one row of a project that lists no items: its stage, empty until a model or a character is chosen. */
 export const STAGE_ITEM = "stage";
+/** The grey figure, which every project has: motions are tried on it, and agents may see it. It is in the list once it was asked
+ *  for (./mount/cast.ts). */
+export const FIGURE_ITEM = "figure";
 
 /** An item's kind from its id: `w:` weapons, `s:` cutscenes, `local:` models from this machine, `skill:` the dev
  *  rows; a boss is said by the caller (apps/studio/mount/browser.ts). */

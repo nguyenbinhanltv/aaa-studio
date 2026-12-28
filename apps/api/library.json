@@ -1,4 +1,24 @@
 {
+  "items": [
+    { "id":"figure","name":"Grey figure","nameVi":"Người mẫu xám","kind":"character","about":"Made by the Studio: motions are tried on it, and agents may see it. Every project has it.","aboutVi":"Studio dựng sẵn: dùng để thử động tác, và agent được xem. Dự án nào cũng có.","tall":1.7,
+      "clips": [
+        {"name":"stand-1","label":"Stand","labelVi":"Đứng yên","group":"Base motions","groupVi":"Động tác cơ bản","fps":60,"frames":288,"seconds":4.8},
+        {"name":"ease-1","label":"At ease","labelVi":"Đứng thoải mái","group":"Base motions","groupVi":"Động tác cơ bản","fps":60,"frames":288,"seconds":4.8},
+        {"name":"walk-1","label":"Walk","labelVi":"Đi bộ","group":"Base motions","groupVi":"Động tác cơ bản","fps":60,"frames":64,"seconds":1.067},
+        {"name":"back-1","label":"Walk back","labelVi":"Đi lùi","group":"Base motions","groupVi":"Động tác cơ bản","fps":60,"frames":68,"seconds":1.133},
+        {"name":"jog-1","label":"Jog","labelVi":"Chạy chậm","group":"Base motions","groupVi":"Động tác cơ bản","fps":60,"frames":44,"seconds":0.733},
+        {"name":"run-1","label":"Run","labelVi":"Chạy","group":"Base motions","groupVi":"Động tác cơ bản","fps":60,"frames":40,"seconds":0.667},
+        {"name":"tired-1","label":"Tired walk","labelVi":"Đi mệt mỏi","group":"Base motions","groupVi":"Động tác cơ bản","fps":60,"frames":86,"seconds":1.433},
+        {"name":"proud-1","label":"Proud walk","labelVi":"Đi oai vệ","group":"Base motions","groupVi":"Động tác cơ bản","fps":60,"frames":68,"seconds":1.133},
+        {"name":"jump-1","label":"Jump","labelVi":"Nhảy","group":"Base motions","groupVi":"Động tác cơ bản","fps":60,"frames":111,"seconds":1.85},
+        {"name":"sit-down-1","label":"Sit down","labelVi":"Ngồi xuống","group":"Base motions","groupVi":"Động tác cơ bản","fps":60,"frames":90,"seconds":1.5},
+        {"name":"seated-1","label":"Seated","labelVi":"Ngồi","group":"Base motions","groupVi":"Động tác cơ bản","fps":60,"frames":288,"seconds":4.8},
+        {"name":"stand-up-1","label":"Stand up","labelVi":"Đứng dậy","group":"Base motions","groupVi":"Động tác cơ bản","fps":60,"frames":90,"seconds":1.5},
+        {"name":"wave-1","label":"Wave","labelVi":"Vẫy tay","group":"Base motions","groupVi":"Động tác cơ bản","fps":60,"frames":129,"seconds":2.15},
+        {"name":"bow-1","label":"Bow","labelVi":"Cúi chào","group":"Base motions","groupVi":"Động tác cơ bản","fps":60,"frames":147,"seconds":2.45}
+      ],
+      "moves": [] }
+  ],
   "effects": [
     {"id":"fireball","name":"Blazing Fireball","nameVi":"Cầu lửa","group":"Projectile","groupVi":"Đạn","from":"00gamedevs","seconds":4,"placeable":true,"size":[3,0.98],"largest":[8.1,7.7]},
     {"id":"plasma-bolt","name":"Plasma Dart","nameVi":"Phi tiêu plasma","group":"Projectile","groupVi":"Đạn","from":"00gamedevs","seconds":4,"placeable":true,"size":[2.8,1.3],"largest":[3.5,2.3]},

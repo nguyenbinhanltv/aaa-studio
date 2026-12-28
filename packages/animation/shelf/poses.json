@@ -1,7 +1,6 @@
 {
   "akimbo-1": {
     "frames": 288,
-    "tags": ["stands", "onHip"],
     "gate": {
       "figure": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -11.9, "touch": 0.06, "seat": 0, "wrist": -24.58, "behind": 0, "even": 0, "drape": -20, "card": -46.88},
       "stiff": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -8.33, "touch": 0.11, "seat": 0, "wrist": -26.92, "behind": 0, "even": 0, "drape": -20, "card": -52.35},
@@ -20,7 +19,6 @@
   },
   "folded-1": {
     "frames": 288,
-    "tags": ["stands", "folded"],
     "gate": {
       "figure": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -11.68, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 0, "drape": -20, "card": -66.56},
       "stiff": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -8.5, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 0, "drape": -20, "card": -73.24},
@@ -39,7 +37,6 @@
   },
   "hands-behind-1": {
     "frames": 288,
-    "tags": ["stands", "behind"],
     "gate": {
       "figure": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -6.28, "touch": 0, "seat": 0, "wrist": -22.74, "behind": 0, "even": 0, "drape": -20, "card": -60.71},
       "stiff": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -2.05, "touch": 0, "seat": 0, "wrist": -22.2, "behind": 0, "even": 0, "drape": -20, "card": -66.36},
@@ -58,7 +55,6 @@
   },
   "shrug-1": {
     "frames": 288,
-    "tags": ["stands"],
     "gate": {
       "figure": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -8.46, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 0, "drape": -20, "card": -32.84},
       "stiff": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -4.42, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 0, "drape": -20, "card": -36.49},
@@ -77,7 +73,6 @@
   },
   "think-1": {
     "frames": 288,
-    "tags": ["stands", "toFace"],
     "gate": {
       "figure": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -10.27, "touch": 0.86, "seat": 0, "wrist": 0, "behind": 0, "even": 0.01, "drape": -20, "card": -67.78},
       "stiff": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -6.62, "touch": 0.81, "seat": 0, "wrist": 0, "behind": 0, "even": 0.01, "drape": -20, "card": -73.56},
@@ -96,7 +91,6 @@
   },
   "wall-1": {
     "frames": 288,
-    "tags": ["stands", "wall"],
     "gate": {
       "figure": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -0.59, "legs": -12.88, "touch": 0, "seat": 0.38, "wrist": -37.37, "behind": 0, "even": 0, "drape": -20, "card": -55.49},
       "stiff": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -0.57, "legs": -10.05, "touch": 0, "seat": 0.44, "wrist": -34.17, "behind": 0, "even": 0.01, "drape": -20, "card": -62.92},
@@ -115,7 +109,6 @@
   },
   "stretch-1": {
     "frames": 288,
-    "tags": ["stands", "handsUp"],
     "gate": {
       "figure": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -2.42, "touch": 0, "seat": 0, "wrist": -16.83, "behind": 0, "even": 0, "drape": -20, "card": -77.2},
       "stiff": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -0.22, "touch": 0, "seat": 0, "wrist": -17.96, "behind": 0, "even": 0, "drape": -20, "card": -84.85},
@@ -134,7 +127,6 @@
   },
   "point-1": {
     "frames": 288,
-    "tags": ["stands", "onHip"],
     "gate": {
       "figure": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -14.39, "touch": 0.03, "seat": 0, "wrist": -9.47, "behind": 0, "even": 0, "drape": -20, "card": -78.67},
       "stiff": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -12.24, "touch": 0.06, "seat": 0, "wrist": -5.93, "behind": 0, "even": 0, "drape": -20, "card": -88.03},
@@ -153,7 +145,6 @@
   },
   "hello-1": {
     "frames": 288,
-    "tags": ["stands", "handUp"],
     "gate": {
       "figure": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -1.54, "legs": -6.05, "touch": 0, "seat": 0, "wrist": -33.85, "behind": 0, "even": 0, "drape": -20, "card": -50.98},
       "stiff": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -2.5, "legs": -1.95, "touch": 0, "seat": 0, "wrist": -29.23, "behind": 0, "even": 0.02, "drape": -20, "card": -58.68},
@@ -172,7 +163,6 @@
   },
   "v-sign-1": {
     "frames": 288,
-    "tags": ["stands", "handUp", "onHip"],
     "gate": {
       "figure": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -8.42, "touch": 0, "seat": 0, "wrist": -10.78, "behind": 0, "even": 0, "drape": -20, "card": -41},
       "stiff": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -4.71, "touch": 0.01, "seat": 0, "wrist": -7.13, "behind": 0, "even": 0, "drape": -20, "card": -45.12},
@@ -191,7 +181,6 @@
   },
   "salute-1": {
     "frames": 288,
-    "tags": ["stands", "handUp", "toFace"],
     "gate": {
       "figure": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -1.91, "legs": -6.29, "touch": 0.01, "seat": 0, "wrist": -33.22, "behind": 0, "even": 0, "drape": -20, "card": -49.86},
       "stiff": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -2.52, "legs": -2.26, "touch": 0.01, "seat": 0, "wrist": -35.46, "behind": 0, "even": 0.03, "drape": -20, "card": -56.54},
@@ -210,7 +199,6 @@
   },
   "bowed-1": {
     "frames": 288,
-    "tags": ["bows"],
     "gate": {
       "figure": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -8.9, "touch": 0.66, "seat": 0, "wrist": -22.37, "behind": 0, "even": 0, "drape": -20, "card": -66.32},
       "stiff": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -5.37, "touch": 0, "seat": 0, "wrist": -23.13, "behind": 0, "even": 0, "drape": -20, "card": -71.81},
@@ -229,7 +217,6 @@
   },
   "cheer-1": {
     "frames": 288,
-    "tags": ["stands", "handsUp"],
     "gate": {
       "figure": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -16.87, "touch": 0, "seat": 0, "wrist": -28.2, "behind": 0, "even": 0, "drape": -20, "card": -38.8},
       "stiff": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -14.01, "touch": 0, "seat": 0, "wrist": -29.1, "behind": 0, "even": 0, "drape": -20, "card": -45},
@@ -248,7 +235,6 @@
   },
   "chair-1": {
     "frames": 288,
-    "tags": ["sits"],
     "gate": {
       "figure": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -7.08, "touch": 0.36, "seat": 0, "wrist": 0, "behind": 0, "even": 0, "drape": -20, "card": -76.97},
       "stiff": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -3.56, "touch": 0.01, "seat": 0, "wrist": 0, "behind": 0, "even": 0, "drape": -20, "card": -84.69},
@@ -267,7 +253,6 @@
   },
   "hugged-knees-1": {
     "frames": 288,
-    "tags": ["sits", "floor"],
     "gate": {
       "figure": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -3.91, "touch": 0, "seat": 0, "wrist": -7.74, "behind": 0, "even": 0, "drape": -20, "card": -111.3},
       "stiff": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -0.18, "touch": 0, "seat": 0, "wrist": -21.56, "behind": 0, "even": 0, "drape": -20, "card": -118.83},
@@ -286,7 +271,6 @@
   },
   "seiza-1": {
     "frames": 288,
-    "tags": ["floor", "kneels"],
     "gate": {
       "figure": {"planted": 0, "floor": -39.05, "loop": 0, "arms": 0, "clothes": -20, "legs": -9.01, "touch": 0, "seat": 0.02, "wrist": -38.79, "behind": 0, "even": 0, "drape": -20, "card": -101.91},
       "stiff": {"planted": 0, "floor": -82.86, "loop": 0, "arms": 0, "clothes": -20, "legs": -6.06, "touch": 0, "seat": 0, "wrist": -38.54, "behind": 0, "even": 0, "drape": -20, "card": -113.5},
@@ -305,7 +289,6 @@
   },
   "cross-legged-1": {
     "frames": 288,
-    "tags": ["sits", "floor"],
     "gate": {
       "figure": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -7.2, "touch": 0, "seat": 0, "wrist": -2.22, "behind": 0, "even": 0, "drape": -20, "card": -103.56},
       "stiff": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -4.42, "touch": 0.22, "seat": 0, "wrist": 0, "behind": 0, "even": 0, "drape": -20, "card": -112.3},
@@ -324,7 +307,6 @@
   },
   "one-knee-1": {
     "frames": 288,
-    "tags": ["floor", "kneels"],
     "gate": {
       "figure": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -36.64, "touch": 0, "seat": 0.01, "wrist": -4.55, "behind": 0, "even": 0, "drape": -20, "card": -83.48},
       "stiff": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -32.97, "touch": 0, "seat": 0, "wrist": -6.17, "behind": 0, "even": 0, "drape": -20, "card": -89.21},
@@ -343,7 +325,6 @@
   },
   "crouch-1": {
     "frames": 288,
-    "tags": ["crouches"],
     "gate": {
       "figure": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -9.38, "touch": 0, "seat": 0, "wrist": -10.83, "behind": 0, "even": 0, "drape": -20, "card": -89},
       "stiff": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -5.61, "touch": 0, "seat": 0, "wrist": -9.08, "behind": 0, "even": 0, "drape": -20, "card": -98.08},
@@ -362,7 +343,6 @@
   },
   "landing-1": {
     "frames": 288,
-    "tags": ["floor", "kneels", "handUp"],
     "gate": {
       "figure": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -33.33, "touch": 0.05, "seat": 0, "wrist": 0, "behind": 0, "even": 0, "drape": -20, "card": -121.85},
       "stiff": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -30.37, "touch": 0.03, "seat": 0, "wrist": 0, "behind": 0, "even": 0, "drape": -20, "card": -132.37},
@@ -381,7 +361,6 @@
   },
   "sprint-1": {
     "frames": 288,
-    "tags": ["air"],
     "gate": {
       "figure": {"planted": 0, "floor": -270.27, "loop": 0, "arms": 0, "clothes": -20, "legs": -42.13, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 0, "drape": -20, "card": -64.71},
       "stiff": {"planted": 0, "floor": -229.53, "loop": 0, "arms": 0, "clothes": -20, "legs": -42.34, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 0, "drape": -20, "card": -77.49},
@@ -400,7 +379,6 @@
   },
   "star-jump-1": {
     "frames": 288,
-    "tags": ["air", "handsUp"],
     "gate": {
       "figure": {"planted": 0, "floor": -272.31, "loop": 0, "arms": 0, "clothes": -20, "legs": -20.24, "touch": 0, "seat": 0, "wrist": -10.52, "behind": 0, "even": 0, "drape": -20, "card": -60.1},
       "stiff": {"planted": 0, "floor": -230.71, "loop": 0, "arms": 0, "clothes": -20, "legs": -17.09, "touch": 0, "seat": 0, "wrist": -13.98, "behind": 0, "even": 0, "drape": -20, "card": -64.79},
@@ -419,7 +397,6 @@
   },
   "fists-1": {
     "frames": 288,
-    "tags": ["stands", "wide"],
     "gate": {
       "figure": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -33.04, "touch": 0, "seat": 0, "wrist": -13.57, "behind": 0, "even": 0, "drape": -20, "card": -67.7},
       "stiff": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -31.47, "touch": 0, "seat": 0, "wrist": -13.49, "behind": 0, "even": 0, "drape": -20, "card": -74.06},
@@ -438,7 +415,6 @@
   },
   "sword-stance-1": {
     "frames": 288,
-    "tags": ["stands", "wide"],
     "gate": {
       "figure": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -32.73, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 0.01, "drape": -20, "card": -68.86},
       "stiff": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -32.25, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 0, "drape": -20, "card": -75.44},
@@ -457,7 +433,6 @@
   },
   "stop-1": {
     "frames": 288,
-    "tags": ["stands"],
     "gate": {
       "figure": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -1.58, "legs": -12.43, "touch": 0, "seat": 0, "wrist": -11.76, "behind": 0, "even": 0, "drape": -20, "card": -62.47},
       "stiff": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -3.92, "legs": -9.76, "touch": 0, "seat": 0, "wrist": -9.47, "behind": 0, "even": 0.02, "drape": -20, "card": -69.17},
@@ -476,7 +451,6 @@
   },
   "thumb-up-1": {
     "frames": 288,
-    "tags": ["stands", "onHip"],
     "gate": {
       "figure": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -10.79, "touch": 0, "seat": 0, "wrist": -25.26, "behind": 0, "even": 0, "drape": -20, "card": -47.14},
       "stiff": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -7.16, "touch": 0, "seat": 0, "wrist": -23.71, "behind": 0, "even": 0, "drape": -20, "card": -52.82},
@@ -495,7 +469,6 @@
   },
   "palms-together-1": {
     "frames": 288,
-    "tags": ["stands"],
     "gate": {
       "figure": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -9.13, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 0, "drape": -20, "card": -56.92},
       "stiff": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -5.48, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 0, "drape": -20, "card": -62.52},
@@ -514,7 +487,6 @@
   },
   "heart-1": {
     "frames": 288,
-    "tags": ["stands"],
     "gate": {
       "figure": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -2.52, "legs": -7.86, "touch": 0, "seat": 0, "wrist": -19.49, "behind": 0, "even": 0, "drape": -20, "card": -58.21},
       "stiff": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -5.73, "legs": -3.87, "touch": 0, "seat": 0, "wrist": -21.88, "behind": 0, "even": 0.02, "drape": -20, "card": -64.4},
@@ -533,7 +505,6 @@
   },
   "hands-up-1": {
     "frames": 288,
-    "tags": ["stands", "handsUp"],
     "gate": {
       "figure": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -12.08, "touch": 0, "seat": 0, "wrist": -25.59, "behind": 0, "even": 0, "drape": -20, "card": -25.23},
       "stiff": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -8.89, "touch": 0, "seat": 0, "wrist": -21.92, "behind": 0, "even": 0, "drape": -20, "card": -29.34},
@@ -552,7 +523,6 @@
   },
   "facepalm-1": {
     "frames": 288,
-    "tags": ["stands", "toFace"],
     "gate": {
       "figure": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -1.43, "legs": -8.68, "touch": 0, "seat": 0, "wrist": -12.27, "behind": 0, "even": 0, "drape": -20, "card": -53.72},
       "stiff": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -3.24, "legs": -4.72, "touch": 0, "seat": 0, "wrist": -14.87, "behind": 0, "even": 0.02, "drape": -20, "card": -59.49},
@@ -571,7 +541,6 @@
   },
   "welcome-1": {
     "frames": 288,
-    "tags": ["stands"],
     "gate": {
       "figure": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -6.29, "touch": 0, "seat": 0, "wrist": -3.07, "behind": 0, "even": 0, "drape": -20, "card": -58.84},
       "stiff": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -2.26, "touch": 0, "seat": 0, "wrist": -2.86, "behind": 0, "even": 0, "drape": -20, "card": -65.26},
@@ -590,7 +559,6 @@
   },
   "look-back-1": {
     "frames": 288,
-    "tags": ["stands"],
     "gate": {
       "figure": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -3.12, "legs": -12.63, "touch": 0, "seat": 0, "wrist": -40, "behind": 0, "even": 0.01, "drape": -20, "card": -50.04},
       "stiff": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -5.08, "legs": -8.46, "touch": 0, "seat": 0, "wrist": -40, "behind": 0, "even": 0, "drape": -20, "card": -57.04},
@@ -609,7 +577,6 @@
   },
   "chair-2": {
     "frames": 288,
-    "tags": ["sits"],
     "gate": {
       "figure": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -9.46, "touch": 0, "seat": 0, "wrist": -19.67, "behind": 0, "even": 0, "drape": -20, "card": -81.7},
       "stiff": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -6.27, "touch": 0, "seat": 0, "wrist": -12.39, "behind": 0, "even": 0, "drape": -20, "card": -86.76},
@@ -628,7 +595,6 @@
   },
   "chair-3": {
     "frames": 288,
-    "tags": ["sits"],
     "gate": {
       "figure": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -16.84, "touch": 0, "seat": 0, "wrist": -31.92, "behind": 0, "even": 0, "drape": -20, "card": -86.5},
       "stiff": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -13.54, "touch": 0, "seat": 0, "wrist": -26.4, "behind": 0, "even": 0, "drape": -20, "card": -93.86},
@@ -647,7 +613,6 @@
   },
   "floor-1": {
     "frames": 288,
-    "tags": ["sits", "floor"],
     "gate": {
       "figure": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -12.86, "touch": 0, "seat": 0.01, "wrist": 0, "behind": 0, "even": 0, "drape": -20, "card": -111.02},
       "stiff": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -10.93, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 0, "drape": -20, "card": -117.13},
@@ -666,7 +631,6 @@
   },
   "punch-1": {
     "frames": 288,
-    "tags": ["stands", "wide"],
     "gate": {
       "figure": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -36.4, "touch": 0, "seat": 0, "wrist": -26.52, "behind": 0, "even": 0, "drape": -20, "card": -78.65},
       "stiff": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -30.58, "touch": 0, "seat": 0, "wrist": -26.38, "behind": 0, "even": 0, "drape": -20, "card": -89.19},
@@ -685,7 +649,6 @@
   },
   "kick-1": {
     "frames": 288,
-    "tags": ["stands", "legUp"],
     "gate": {
       "figure": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -56.66, "touch": 0, "seat": 0, "wrist": -37.51, "behind": 0, "even": 0, "drape": -20, "card": -91.96},
       "stiff": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -58.08, "touch": 0, "seat": 0, "wrist": -35.73, "behind": 0, "even": 0, "drape": -20, "card": -100.25},
@@ -704,7 +667,6 @@
   },
   "cast-1": {
     "frames": 288,
-    "tags": ["stands", "wide"],
     "gate": {
       "figure": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -38.67, "touch": 0, "seat": 0, "wrist": -9.67, "behind": 0, "even": 0, "drape": -20, "card": -68.23},
       "stiff": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -37.21, "touch": 0, "seat": 0, "wrist": -7.65, "behind": 0, "even": 0, "drape": -20, "card": -74.39},
@@ -723,7 +685,6 @@
   },
   "archer-1": {
     "frames": 288,
-    "tags": ["stands", "wide", "handUp"],
     "gate": {
       "figure": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -24.8, "touch": 0, "seat": 0, "wrist": -0.13, "behind": 0, "even": 0, "drape": -20, "card": -70.22},
       "stiff": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -24, "touch": 0, "seat": 0, "wrist": -1.63, "behind": 0, "even": 0, "drape": -20, "card": -81.74},
@@ -742,7 +703,6 @@
   },
   "sword-high-1": {
     "frames": 288,
-    "tags": ["stands", "wide", "handsUp"],
     "gate": {
       "figure": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -27.84, "touch": 0, "seat": 0, "wrist": 0, "behind": 0, "even": 0, "drape": -20, "card": -59.56},
       "stiff": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -20, "legs": -26.52, "touch": 0, "seat": 0, "wrist": -0.66, "behind": 0, "even": 0, "drape": -20, "card": -65.33},

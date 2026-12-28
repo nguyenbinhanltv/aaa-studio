@@ -182,7 +182,7 @@ export function characterPanel(
       files.textContent = spine.value = "";
       return;
     }
-    const from = e.origin === "local" ? t("this machine, gone when the page reloads") : e.origin === "project" ? t("the project's Character workshop") : t("project");
+    const from = e.origin === "local" ? t("this machine, gone when the page reloads") : e.origin === "project" ? t("the project's Character workshop") : e.origin === "studio" ? "AAA Studio" : t("project");
     about.replaceChildren(h("h3", { class: "m-0 text-lg font-semibold text-fg [overflow-wrap:anywhere]" }, e.name), h("p", { class: HINT }, `${kindName(e.kind)} · ${from}`));
     if (e.notes) about.append(h("p", { class: HINT }, e.notes));
     const made = e.origin === "project" ? o.project.character(e.item!) : undefined;

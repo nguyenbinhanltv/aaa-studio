@@ -4,8 +4,10 @@
 // show(), lift(), ground() and tick() are the one stand interface: a caller never names the kinds one by one.
 import { t } from "../lang";
 import type * as T from "three";
+import type { VRM } from "@pixiv/three-vrm";
 import { localStand } from "../characters/local";
 import { projectCharacters } from "../characters/project";
+import type { CharacterEntry } from "../characters/registry";
 import { savedModels } from "../characters/saved";
 import { armsOf, motionsOf, onGiven, standsIn } from "../motions/given";
 import { files, motionBytes, nameOf } from "../motions/shelf";
@@ -16,13 +18,15 @@ import { resources } from "../project/installed";
 import { connect, modelBytes, stageFollows, watchDocument, type Model } from "../project/session";
 import { activeProject } from "../project/storage";
 import { toast } from "../toast";
+import { part } from "../ui/chunks";
 import { effect } from "../ui/store";
 import { vrmStand, type VrmCharacter } from "../vrm-stand";
 import { weaponStand } from "../weapons";
-import { STAGE_ITEM } from "../workspaces";
+import { FIGURE_ITEM, STAGE_ITEM } from "../workspaces";
 import type { Item } from "./parts";
 
 export type Cast = ReturnType<typeof stageCast>;
+const figureChunk = part(() => import("../motions/figure"));
 
 export function stageCast(o: {
   session: Pick<ProjectSession, "project" | "caps">;
@@ -61,11 +65,11 @@ export function stageCast(o: {
    *  made or saved the way to stand of the Motion library, else "idle". */
   const restClip = (id: string) => {
     const e = playable.get(id)?.entry;
-    return e?.rig?.idle ?? e?.first ?? (made.stand(id) ?? saved.stand(id))?.opens() ?? "idle";
+    return e?.rig?.idle ?? e?.first ?? (made.stand(id) ?? saved.stand(id) ?? figureOf(id))?.opens() ?? "idle";
   };
-  /** A stand for a character the project made or saved: it has the base motions before its own rows, and after them those
-   *  the project gave it (../motions/given.ts). */
-  const standOf = (c: VrmCharacter) => {
+  /** A stand for a character the project made or saved, or for the grey figure: it has the base motions before its own rows, and
+   *  after them those the project gave it (../motions/given.ts). */
+  const standOf = (c: VrmCharacter, model?: () => Promise<VRM>) => {
     const s = vrmStand(scene, key, c, {
       list: () => motionsOf(c.id).map((r) => ({ ...r, name: (!r.entry && nameOf(r.id)) || r.name })),
       tried: () => triedOn(c.id),
@@ -73,11 +77,19 @@ export function stageCast(o: {
       arms: () => armsOf(c.id),
       bytes: motionBytes,
       heard: () => own() === s && o.heard(),
+      model,
     });
     vrmStands.push(s);
     floors.add(s.holder);
     return s;
   };
+  /** The grey figure, an item of every project: in the list once it was put on the stage, and made then. */
+  const figure: Item = { id: FIGURE_ITEM, group: t("Stage"), name: t("Grey figure"), sub: t("To try motions on"), box: [0, 1.6, 1.2] };
+  let figureStand: ReturnType<typeof standOf> | undefined;
+  const figureOf = (id: string) =>
+    id === FIGURE_ITEM
+      ? (figureStand ??= standOf({ id, name: figure.name, source: () => "", rows: [], motion: (file) => file, size: { tall: 1.6, wide: 1.2 } }, async () => (await figureChunk()).greyFigure()))
+      : undefined;
   onGiven(() => vrmStands.forEach((s) => s.follow()));
   // The shelf may call a file by another name.
   effect(() => void (files() && o.heard()));
@@ -155,7 +167,7 @@ export function stageCast(o: {
     toast,
   });
   const localOn = (it = item) => it.id.startsWith("local:") || saved.glb(it.id);
-  const own = (it = item) => avatarOn(it) ? avatar : (playable.get(it.id)?.stand ?? made.stand(it.id) ?? saved.stand(it.id) ?? null);
+  const own = (it = item) => avatarOn(it) ? avatar : (playable.get(it.id)?.stand ?? made.stand(it.id) ?? saved.stand(it.id) ?? figureOf(it.id) ?? null);
   /** Why the item on stage is not there and what to do about it: its file did not come. Empty while it is, or is on its way. */
   function missing() {
     const who = own();
@@ -194,8 +206,19 @@ export function stageCast(o: {
     /** `it` is the item on stage from now on; show() puts its stand there. */
     put(it: Item) {
       item = it;
+      if (it !== figure || ITEMS.includes(it)) return;
+      // After the empty stage, where the project has one.
+      ITEMS.splice(ITEMS[0].id === STAGE_ITEM ? 1 : ITEMS.length, 0, it);
+      o.rows.add(it);
     },
-    find: (id: unknown) => ITEMS.find((i) => i.id === id),
+    /** One of the list, or the grey figure. */
+    find: (id: unknown) => ITEMS.find((i) => i.id === id) ?? (id === FIGURE_ITEM ? figure : undefined),
+    figure,
+    /** The same in the book, once it is in the list. */
+    figureEntry: (): CharacterEntry[] =>
+      ITEMS.includes(figure)
+        ? [{ id: figure.id, item: figure.id, name: figure.name, kind: "character", origin: "studio", files: [], notes: t("Made by the Studio: motions are tried on it, and agents may see it. Every project has it.") }]
+        : [],
     isBoss,
     weaponOf,
     avatarOn,
@@ -205,9 +228,10 @@ export function stageCast(o: {
     missing,
     /** Show the stand of `it` and put every other away (null: all of them). */
     show(it: Item | null) {
+      const who = it && own(it);
       stand.show((it && weaponOf(it)) ?? null);
       avatar.show(!!it && avatarOn(it));
-      for (const s of vrmStands) s.show(!!it && own(it) === s);
+      for (const s of vrmStands) s.show(who === s);
       local.show(it && localOn(it) ? it.id : null);
     },
     /** Every spot at this height. */

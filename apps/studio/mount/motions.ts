@@ -5,11 +5,12 @@
 import { t, tn } from "../lang";
 import { askCredit, type Credit } from "../motions/asking";
 import { chooser } from "../motions/chooser";
-import { ARMS_MOST, armsOf, BASES, canMove, give, motionsOf, move, ofFile, onGiven, setArms, standIn, standsIn, takeOff, type Row } from "../motions/given";
+import { ARMS_MOST, armsOf, BASES, canMove, give, motionsOf, move, ofFile, onGiven, POSES, setArms, standIn, standsIn, takeOff, type Row } from "../motions/given";
 import { motionPassing } from "../motions/give";
 import { heldOf, isHeld, letGo } from "../motions/held";
 import { opened, openFiles, picker, wasKept } from "../motions/opening";
 import { files, readShelf, shelve } from "../motions/shelf";
+import { savedSides, type Eye } from "../motions/sides";
 import { trial, type Before, type From } from "../motions/trying";
 import type { ShellHost } from "../project/host";
 import { onlyLook } from "../project/shared";
@@ -25,7 +26,7 @@ import { menuAt } from "../ui/menu";
 import { offer } from "../ui/palette";
 import { computed, effect, signal } from "../ui/store";
 import { measure } from "../ui/table";
-import type { WorkspaceId } from "../workspaces";
+import { FIGURE_ITEM, STAGE_ITEM, type WorkspaceId } from "../workspaces";
 import type { Cast } from "./cast";
 import type { Item, Shell, Timeline } from "./parts";
 
@@ -45,6 +46,10 @@ export function motionBench(o: {
   /** It comes on the stage. */
   pick(it: Item | undefined): Promise<void>;
   hush(on: boolean): void;
+  cam: Eye;
+  stage: { book: { kit: { lines(on: boolean): void } } };
+  /** A copy of the next frame drawn, without the panels over it. */
+  picture(): Promise<HTMLCanvasElement>;
 }) {
   const { sh, host, cast } = o;
   const group = t("Animation");
@@ -54,11 +59,21 @@ export function motionBench(o: {
     return s && "takes" in s && s.takes ? s : null;
   };
   /** All there is. Every character has the base motions, so what it may not have comes first. */
-  const all = () => [...opened(), ...(files() ?? []).map((m) => ofFile(m.id, m.name)), ...BASES];
+  const all = () => [...opened(), ...(files() ?? []).map((m) => ofFile(m.id, m.name)), ...POSES, ...BASES];
   const has = (id: string) => motionsOf(cast.item.id).some((r) => r.id === id);
   const why = () =>
     onlyLook() ?? (!taker() ? t("only for a character of the Character workshop and for a saved VRM") : !taker()!.ready ? t("the character is not on the stage yet") : undefined);
   const off = { enabled: () => !why(), why };
+  /** Nobody is there: the grey figure stands in. */
+  const empty = () => cast.item.id === STAGE_ITEM;
+  const whyAdd = () => (empty() ? onlyLook() : why()),
+    offAdd = { enabled: () => !whyAdd(), why: whyAdd };
+  async function somebody() {
+    if (!empty()) return true;
+    await o.pick(cast.find(FIGURE_ITEM)).catch(() => {});
+    await cast.standing(cast.item);
+    return cast.item.id === FIGURE_ITEM && !!taker()?.ready;
+  }
 
   // ---- Trying one ---------------------------------------------------------------------------------------------------
   /** The one whose file is on its way, here or to the shelf. */
@@ -146,10 +161,11 @@ export function motionBench(o: {
   const choose = (file?: string) => (choosing = chooser({ who: cast.item.name, rows: file ? opened : all, file, has, pick: (to) => void fire("clip.add", to) }));
   /** One clip is tried at once, of several one is chosen first. */
   async function fromFiles(list: readonly File[]) {
+    if (sh.ws.peek() !== "animation") o.setWorkspace("animation");
+    if (!(await somebody())) return false;
     const { id: item } = cast.item,
       name = list.length > 1 ? tn("{n} file", "{n} files", list.length) : list[0].name;
     choosing?.close();
-    if (sh.ws.peek() !== "animation") o.setWorkspace("animation");
     opening.set(name);
     const refused = await openFiles(list).finally(() => opening.set(""));
     for (const { file, why } of refused) toast(t("{file} was not opened: {why}", { file, why }), { error: true });
@@ -245,6 +261,10 @@ export function motionBench(o: {
     feet.replaceChildren(...(here > SLIDES ? [icon("alert")] : []), t("A foot slides {here}, in the original {there}", { here: mm(here), there: mm(there) }));
   });
 
+  const notSeen = () => {
+    const who = cast.own();
+    return empty() || (who && !who.ready) ? t("the character is not on the stage yet") : undefined;
+  };
   const pass = motionPassing({ host, cast, playback: o.playback, tl: o.tl, hush: o.hush, now, tryOn: tryThere });
 
   // ---- The card and the list ----------------------------------------------------------------------------------------
@@ -315,12 +335,13 @@ export function motionBench(o: {
       id: "clip.add",
       title: t("Add a motion", "clip"),
       group,
-      also: t("motion library, base motions, VRMA"),
-      ...off,
+      also: t("motion library, poses, base motions, VRMA"),
+      ...offAdd,
       async run(id) {
         if (sh.ws.peek() !== "animation") o.setWorkspace("animation");
+        if (!(await somebody())) return false;
         if (typeof id !== "string") return void choose();
-        if (!files.peek() && !isHeld(id) && !BASES.some((r) => r.id === id)) await readShelf();
+        if (!files.peek() && !isHeld(id) && !all().some((r) => r.id === id)) await readShelf();
         const row = all().find((r) => r.id === id);
         if (!row) return false;
         if (!has(id)) return tryOn(row);
@@ -333,7 +354,7 @@ export function motionBench(o: {
       title: t("Try a motion from a file on this computer"),
       group,
       also: t("import, VRMA, FBX, GLB"),
-      ...off,
+      ...offAdd,
       run: (list) => (Array.isArray(list) ? fromFiles(list as File[]) : box.click()),
     },
     {
@@ -346,6 +367,15 @@ export function motionBench(o: {
     },
     { id: "clip.back", title: t("Give the motion being tried back"), group, enabled: () => (tried() || !!coming.peek()) && !keeping.peek(), why: notTried, run: back },
     ...pass.commands,
+    {
+      id: "clip.sides",
+      title: t("Save a picture from three sides"),
+      group,
+      also: t("reference sheet, model sheet, front, side"),
+      enabled: () => !notSeen(),
+      why: notSeen,
+      run: () => savedSides({ eye: o.cam, tl: o.tl()!, floor: o.stage.book.kit, picture: o.picture }, [cast.item.name, ((c) => c && pass.nameOf(c))(pass.clipOf())]),
+    },
     { id: "clip.tryPrev", title: t("Try the previous motion"), group, enabled: () => canStep(-1), why: notTried, run: () => step(-1) },
     { id: "clip.tryNext", title: t("Try the next motion"), group, enabled: () => canStep(1), why: notTried, run: () => step(1) },
     {
@@ -425,7 +455,7 @@ export function motionBench(o: {
           : []),
         { id: "give", label: t("Give to another character…"), why: pass.notGiven(c), onSelect: () => void fire("clip.give", { clip: c.name }) },
         { id: "saveFile", label: t("Save as a file"), why: pass.stays(c), onSelect: by("clip.saveFile") },
-        ...(r?.shelf === "project" ? (["separator", { id: "takeOut", label: t("Take out"), why: look, destructive: true, onSelect: by("clip.takeOut") }] as const) : []),
+        ...(r && r.shelf !== "base" ? (["separator", { id: "takeOut", label: t("Take out"), why: look, destructive: true, onSelect: by("clip.takeOut") }] as const) : []),
       ],
       r ? nameOf(r) : pass.nameOf(c),
       b,
@@ -447,7 +477,7 @@ export function motionBench(o: {
     card,
     menu,
     /** One that the project gave the character, which can be taken out. */
-    given: (id: string) => onBar(id)?.shelf === "project",
+    given: (id: string) => (onBar(id)?.shelf ?? "base") !== "base",
     /** The place a link or a saved view names while something is tried: the one before. */
     before: () => (trial.peek()?.item === cast.item.id ? trial.peek()!.before : null),
     /** Another workspace opens. */

@@ -1,6 +1,6 @@
 // What stands in a project before anything is saved there, by id. Two kinds of files, both served by the local API (GET
 // /studio-api/v1/projects/<id>/contents, apps/api/contents.ts):
-//   apps/api/library.json                  the effects of the Studio's library, the same in every project
+//   apps/api/library.json                  the effects of the Studio's library and its grey figure, the same in every project
 //   projects/<id>/catalog/contents.json    of an installed package: its items with their clips and moves, sounds, arenas, rooms
 // Characters, clips and effects are code and model files, so only an open page knows them all: this opens one, hidden and
 // silent, on an empty store, and keeps what it lists.
@@ -19,9 +19,26 @@ if (!dir || !fs.existsSync(dir + '/index.html')) {
   process.exit(2)
 }
 
-/** In the page: the effects of the library, in the page's language. */
+/** In the page: the clips of the item on the stage. */
+const CLIPS = `studio.timeline.list().map(({ name, label, group, dur, fps = 30, hits, phases }) => ({
+  name, label, group, fps,
+  frames: Math.round(dur * fps),
+  seconds: +dur.toFixed(3),
+  hits: hits?.map((s) => Math.round(s * fps)),
+  phases: phases?.map(([s, label]) => ({ frame: Math.round(s * fps), label })),
+}))`
+/** In the page: the effects of the library and the grey figure, in the page's language. */
 async function readLibrary() {
   const studio = window.__studio
+  await studio.choose('figure')
+  // Its motions are solved for it once it stands.
+  for (let was = -1, end = Date.now() + 20000; was < 1 || was !== studio.timeline.list().length; await new Promise((r) => setTimeout(r, 400))) {
+    if (Date.now() > end) throw Error('the page never showed the motions of the grey figure')
+    was = studio.timeline.list().length
+  }
+  const { name, kind, notes } = studio.characters.list().find((c) => c.item === 'figure'),
+    { low, high } = studio.view().box
+  const figure = { id: 'figure', name, kind, about: notes, tall: +(high - low).toFixed(1), clips: clipsNow(studio), moves: [] }
   const effects = await studio.vfx.catalog()
   await studio.ui.show('ws:library')
   const end = Date.now() + 20000
@@ -30,7 +47,7 @@ async function readLibrary() {
     await new Promise((r) => setTimeout(r, 50))
   }
   const placeable = new Set(studio.vfx.library().sceneOk())
-  return { effects: effects.map((e) => ({ id: e.id, name: e.label, group: e.group, from: e.from, seconds: e.seconds, placeable: placeable.has(e.id), follows: e.follows, colors: e.colors, fixed: e.fixed })) }
+  return { items: [figure], effects: effects.map((e) => ({ id: e.id, name: e.label, group: e.group, from: e.from, seconds: e.seconds, placeable: placeable.has(e.id), follows: e.follows, colors: e.colors, fixed: e.fixed })) }
 }
 
 /** In the page: everything the Studio lists for this package, in the page's language. */
@@ -57,13 +74,7 @@ async function readPackage() {
       private: hidden,
       files: files.get(id),
       tall: hidden ? undefined : tall(),
-      clips: studio.timeline.list().map(({ name, label, group, dur, fps = 30, hits, phases }) => ({
-        name, label, group, fps,
-        frames: Math.round(dur * fps),
-        seconds: +dur.toFixed(3),
-        hits: hits?.map((s) => Math.round(s * fps)),
-        phases: phases?.map(([s, label]) => ({ frame: Math.round(s * fps), label })),
-      })),
+      clips: clipsNow(studio),
       moves: studio.vfx.sources().filter((s) => s.origin === 'game').map((s) => ({ id: s.id.split(':').pop(), name: s.name, fps: s.fps, frames: s.frames })),
     })
   }
@@ -113,6 +124,7 @@ const base = server.resolvedUrls.local[0]
 async function check(file, project, read) {
   const list = async (studioLang) => {
     const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, studioLang })
+    await page.addInitScript(`window.clipsNow = (studio) => ${CLIPS}`)
     await page.goto(`${base}?project=${project}`)
     await page.waitForFunction(() => window.__studio && document.querySelector('canvas[data-ready]'), null, { timeout: 90000 })
     await page.evaluate(() => window.__studio.ready)

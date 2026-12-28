@@ -1,6 +1,5 @@
 // The grey figure: the body on every card of the library, the one that stands in on an empty stage, and the one agents work on.
-import type { Rig } from "./body";
-import { ARM, bends, make, over, SHIRT, TROUSERS, type Build } from "./build";
+import { ARM, bends, make, over, SHIRT, TROUSERS, type Build, type Made } from "./build";
 
 /** A woman of 1.60 m with slender limbs, in a close top, short trousers and flat shoes, without a face. */
 export const FIGURE: Build = {
@@ -19,4 +18,4 @@ export const FIGURE: Build = {
     [0.115, 0, 0.045, 0.043], [0.14, 0.001, 0.041, 0.041], [0.16, 0.003, 0.035, 0.034], [0.176, 0.005, 0.028, 0.022], [0.185, 0.009, 0.018, 0.008],
   ],
 };
-export const figure = (): Rig => make(FIGURE);
+export const figure = (): Made => make(FIGURE);

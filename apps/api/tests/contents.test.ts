@@ -69,7 +69,7 @@ test('history: every save with the name it gave, newest first, 50 at a time; a n
   }
 })
 
-test('a project made in the Studio has the library of effects, and nothing else until something is saved in it', localOnly, async () => {
+test('a project made in the Studio has the library of effects and the grey figure, and nothing else until something is saved in it', localOnly, async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-new-'))
   const was = process.env.AAA_HOME
   process.env.AAA_HOME = join(tmp.path, 'home')
@@ -78,8 +78,9 @@ test('a project made in the Studio has the library of effects, and nothing else 
     const s = await LocalStore.open()
     try {
       await init(s, id)
-      const { effects, ...rest } = await contents(s, id) as any
-      assert.deepEqual(rest, { project: id, items: [], arenas: [], rooms: [], sounds: [], models: [], characters: [] })
+      const { effects, items, ...rest } = await contents(s, id) as any
+      assert.deepEqual(items.map((i: any) => [i.id, i.kind, i.private, i.clips.length > 10]), [['figure', 'character', undefined, true]])
+      assert.deepEqual(rest, { project: id, arenas: [], rooms: [], sounds: [], models: [], characters: [] })
       assert.deepEqual(effects, shippedContents(demoId).effects)
       assert.deepEqual(await history(s, id), { project: id, revisions: [], next: null })
     } finally {

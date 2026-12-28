@@ -318,11 +318,13 @@ export function packageContents(id: string) {
   const file = join(root, id, 'catalog', 'contents.json')
   return packages.some((p) => p.id === id) && existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined
 }
-/** What stands in a project before anything is saved there: what its package contains, and the library of effects, which is
- *  the same in all of them (library.json, which tools/studio/contents.mjs writes too). */
+/** What stands in a project before anything is saved there: what its package contains, and what the Studio brings to all of them, the
+ *  library of effects and the grey figure (library.json, which tools/studio/contents.mjs writes too). */
 export function shippedContents(id: string) {
   const contents = packageContents(id)
-  return contents || LOCAL.test(id) ? { ...contents, ...JSON.parse(readFileSync(new URL('library.json', import.meta.url), 'utf8')) } : undefined
+  if (!contents && !LOCAL.test(id)) return
+  const library = JSON.parse(readFileSync(new URL('library.json', import.meta.url), 'utf8'))
+  return { ...contents, ...library, items: [...(contents?.items ?? []), ...library.items] }
 }
 /** Where a file of a package's catalogue is on the disk. One the package serves, "public/assets/…", is in its own folder
  *  `public`. Any other is a path of the repository. `root`: the packages' folder. */

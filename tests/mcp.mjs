@@ -74,7 +74,8 @@ const until = async (what, is) => {
   for (const end = Date.now() + 8000; !(await is()); await new Promise((ok) => setTimeout(ok, 100))) assert.ok(Date.now() < end, what)
 }
 const read = (file) => JSON.parse(readFileSync(join(repo, file), 'utf8'))
-const shipped = Object.assign({}, ...['projects/harbour/catalog/contents.json', 'apps/api/library.json'].map(read))
+const library = read('apps/api/library.json'), harbour = read('projects/harbour/catalog/contents.json')
+const shipped = { ...harbour, ...library, items: [...harbour.items, ...library.items] }
 const P = 'harbour'
 
 try {
@@ -794,13 +795,14 @@ if (/tools.studio.look\\.mjs$/.test(process.argv[1] ?? '')) {
   // T6: a project, closed until the user opens it.
   const made = await agent.get('make_project', { name: 'Forest' })
   assert.deepEqual([(await agent.get('studio_start', { project: made.project })).agents, new URL(made.open).searchParams.get('project')], ['look', made.project])
-  // The library of effects is in it already; nothing of the sample project's is.
+  // The library of effects and the grey figure are in it already; nothing of the sample project's is.
   const { contains } = await agent.get('studio_start', { project: made.project })
-  assert.deepEqual([contains.effects, contains.items, contains.sounds], [shipped.effects.length, 0, 0])
+  assert.deepEqual([contains.effects, contains.items, contains.sounds], [shipped.effects.length, 1, 0])
+  assert.deepEqual((await agent.get('list_contents', { project: made.project, list: 'items' })).entries.map((e) => e.id), ['figure'])
   assert.equal((await agent.get('find', { project: made.project, words: 'cau lua', list: 'effects' })).found[0].id, 'fireball')
   assert.match((await agent.call('edit_project_note', { project: made.project, text: 'Hi' })).refused, /only look/)
   assert.match((await agent.call('make_project', { name: 'forest' })).refused, /of this name/)
-  assert.match((await agent.call('take_picture', { project: made.project, hidden: true })).refused, /nothing yet that stands on a stage/)
+  assert.match((await agent.call('take_picture', { project: made.project, hidden: true })).refused, /Name the "item".*There: figure/)
   // Its stage in the user's window is nobody's: everything is told, and that nothing stands there.
   open1 = [{ window: 'w1', project: made.project, busy: false }]
   shown = 'stage'

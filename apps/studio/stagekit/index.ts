@@ -29,6 +29,8 @@ export interface StageKit extends Arena {
   /** Stand the floor (and the turntable) under this ground point; null: the middle of the stage. `sink` lowers the
    *  floor by that many metres (negative: raises it over a stand's own disc). */
   place(at: T.Vector3 | null, sink?: number): void;
+  /** The lines on the floor: off for a picture on a plain ground. */
+  lines(on: boolean): void;
   readonly turntable: ReturnType<typeof turntable>;
   /** For tests and the CSS check: the colours as the code has them. */
   readonly palette: { backdrop: typeof BACKDROP; floor: typeof FLOOR; turntable: typeof TURNTABLE };
@@ -91,6 +93,7 @@ export function stageKit(scene: T.Scene): StageKit {
       else root.position.set(0, 0, 0);
       ground.centre(root.position.x, root.position.z);
     },
+    lines: ground.lines,
     turntable: table,
     palette: { backdrop: BACKDROP, floor: FLOOR, turntable: TURNTABLE },
   };

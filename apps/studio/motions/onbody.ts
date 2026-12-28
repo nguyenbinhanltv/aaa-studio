@@ -19,6 +19,7 @@ import { rigOf } from "../../../packages/animation/vrm";
 import { t } from "../lang";
 import type { Clip } from "../timeline";
 import { eyesOf } from "./eyes";
+import "./poses";
 import { thingsFor } from "./things";
 import { told } from "./words";
 

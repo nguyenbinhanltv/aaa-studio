@@ -32,7 +32,7 @@ export function characterWorkspace(o: {
   sh: Pick<Shell, "tabs" | "viewport" | "ws">;
   panes: Panes;
   host: Pick<ShellHost, "scene" | "canvas" | "enemy" | "hero">;
-  cast: Pick<Cast, "items" | "item" | "isBoss" | "weaponOf" | "own" | "localOn" | "stand" | "local" | "floors" | "made" | "saved" | "playable" | "missing">;
+  cast: Pick<Cast, "items" | "item" | "isBoss" | "weaponOf" | "own" | "localOn" | "stand" | "local" | "floors" | "made" | "figureEntry" | "saved" | "playable" | "missing">;
   subject: Subject;
   /** The id of the item on stage. */
   onStage: Read<string>;
@@ -159,7 +159,7 @@ export function characterWorkspace(o: {
     model: modelNow,
     rig: () => rig.info(),
     // U2.3: the saved models are in the book too, beside the characters finished in Xưởng nhân vật.
-    project: { ...made, rev: bookRev, entries: () => [...made.entries(), ...saved.entries()] },
+    project: { ...made, rev: bookRev, entries: () => [...made.entries(), ...saved.entries(), ...cast.figureEntry()] },
     book,
     opened(m) {
       const it: Item = { id: m.entry.id, group: t("Models from this machine"), name: m.entry.name, sub: t("On this computer"), box: [0, 1.8, 1.2] };

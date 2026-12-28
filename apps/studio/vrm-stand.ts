@@ -79,6 +79,8 @@ export interface Motley {
   arms(): number | undefined;
   /** The bytes of a file; it throws words. */
   bytes(id: string): Promise<ArrayBuffer>;
+  /** The character itself, where it is made here and has no file. */
+  model?(): Promise<VRM>;
   /** The rows changed, or one of them says something new. */
   heard(): void;
 }
@@ -286,12 +288,13 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     const first = more?.opens()[0],
       stance = first && more.list().some((r) => r.id === first && !r.entry) ? animOf(first).then((anim) => [first, anim] as const) : null;
     loading = Promise.all([
-      Promise.resolve(source()).then((from) =>
-        loadVrm(from, { loader, trim: true, stage: true }).catch(async (e) => {
-          // HU19: a file that is here is told in the words of Assets.
-          throw typeof from === "string" ? e : new SaidError(await whyNotOpened(e, from));
-        }),
-      ),
+      more?.model?.() ??
+        Promise.resolve(source()).then((from) =>
+          loadVrm(from, { loader, trim: true, stage: true }).catch(async (e) => {
+            // HU19: a file that is here is told in the words of Assets.
+            throw typeof from === "string" ? e : new SaidError(await whyNotOpened(e, from));
+          }),
+        ),
       Promise.all(
         files.map((file) =>
           loadVrma(character.motion(file), loader).then(
@@ -636,7 +639,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
             say = { name, label: row.label, group: row.group ?? character.name };
           return isLost(e) ? { ...say, ...lostRow(e) } : { ...say, fps: e.fps ?? 30, dur: e.dur, ...e.marks };
         });
-      return [...of("base"), ...own, ...of("project")];
+      return [...of("base"), ...own, ...of("poses"), ...of("project")];
     },
     /** One that it tries, which the list leaves out. */
     hidden(name: string): Clip | undefined {
@@ -651,7 +654,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
       const is = filed.get(name);
       if (is && isLaid(is)) await motions!.soon(is);
     },
-    /** Its file: the address, or the bytes. */
+    /** Its file: the address, or the bytes; "" for one that has none. */
     source: () => character.source(),
     /** It has motions beside its own rows. */
     takes: !!more,

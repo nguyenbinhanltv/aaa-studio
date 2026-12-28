@@ -13,7 +13,9 @@ import type { Shell } from "./parts";
 
 export function emptyStage(o: { sh: Pick<Shell, "ws" | "over">; cast: Pick<Cast, "find" | "items">; onStage: Read<string> }) {
   if (!o.cast.find(STAGE_ITEM)) return;
-  const words = document.createTextNode("");
+  const words = document.createTextNode(""),
+    /** In Animation there is somebody to move without a model. */
+    tryOne = button({ variant: "outline", cmd: "clip.add" }, t("Try a motion on the grey figure"));
   const root = h(
     "section",
     { class: "pointer-events-none absolute inset-0 grid place-items-center overflow-auto p-6 " + BESIDE_LIST, "aria-label": t("Empty stage"), hidden: true, data: { ui: "stage-empty" } },
@@ -23,7 +25,7 @@ export function emptyStage(o: { sh: Pick<Shell, "ws" | "over">; cast: Pick<Cast,
       emptyState({
         icon: icon("folder"),
         say: words,
-        actions: onlyLook() ? [] : [button({ cmd: "project.edit" }, t("Open Assets"))],
+        actions: onlyLook() ? [] : [button({ cmd: "project.edit" }, t("Open Assets")), tryOne],
       }),
     ),
   );
@@ -38,6 +40,7 @@ export function emptyStage(o: { sh: Pick<Shell, "ws" | "over">; cast: Pick<Cast,
   };
   effect(() => {
     root.hidden = !shown();
+    tryOne.hidden = o.sh.ws() !== "animation";
     if (shown()) say();
   });
   every(shown, say);

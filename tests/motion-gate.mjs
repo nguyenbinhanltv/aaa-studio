@@ -22,6 +22,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 
 const PINS = (shelf) => `packages/animation/shelf/${shelf}.json`
+/** What each entry of all shelves is found by: a file of its own, because the Studio reads it. */
+const TAGGED = 'packages/animation/shelf/tags.json'
 const code = isMainThread
   ? (await build({ entryPoints: ['packages/animation/gate/index.ts'], bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error' })).outputFiles[0].contents
   : workerData.code
@@ -72,14 +74,15 @@ const threads = await Promise.all([...[...names, 'grey'].map((name) => on(name))
 const made = Object.fromEntries(names.map((name, i) => [name, threads[i]]))
 const rules = Object.keys(LIMITS).filter((r) => r !== 'source')
 const numbers = (verdicts) => Object.fromEntries(verdicts.filter((v) => v.rule !== 'source').map((v) => [v.rule, round(v.worst)]))
-const now = {}
+const now = {}, found = {}
 for (const { id } of ALL) {
   const { frames, places, tags } = made.figure.found[id]
-  now[id] = { frames, tags, gate: {}, places }
-  for (const [name, { found }] of [...Object.entries(made), ['the grey figure', threads[names.length]]]) {
-    for (const v of found[id].verdicts) check(v.ok, `${id} on ${name}: ${told(v)}`)
-    assert.equal(found[id].frames, frames, `${id} has another length on ${name}`)
-    if (made[name]) now[id].gate[name] = numbers(found[id].verdicts)
+  now[id] = { frames, gate: {}, places }
+  found[id] = tags
+  for (const [name, { found: all }] of [...Object.entries(made), ['the grey figure', threads[names.length]]]) {
+    for (const v of all[id].verdicts) check(v.ok, `${id} on ${name}: ${told(v)}`)
+    assert.equal(all[id].frames, frames, `${id} has another length on ${name}`)
+    if (made[name]) now[id].gate[name] = numbers(all[id].verdicts)
   }
   check(tags.length, `${id} has no tag, so no search by what it does finds it`)
 }
@@ -166,7 +169,7 @@ for (const [shelf, entries] of Object.entries(SHELVES)) {
   if (process.argv.includes('--write')) {
     const line = (o) => JSON.stringify(o).replaceAll(',"', ', "').replaceAll('":', '": ')
     const block = (o) => Object.entries(o).map(([k, v]) => `      ${JSON.stringify(k)}: ${line(v)}`).join(',\n')
-    writeFileSync(pins, '{\n' + ids.map((id) => `  ${JSON.stringify(id)}: {\n    "frames": ${now[id].frames},\n    "tags": ${line(now[id].tags)},\n    "gate": {\n${block(now[id].gate)}\n    },\n    "places": {\n${block(now[id].places)}\n    }\n  }`).join(',\n') + '\n}\n')
+    writeFileSync(pins, '{\n' + ids.map((id) => `  ${JSON.stringify(id)}: {\n    "frames": ${now[id].frames},\n    "gate": {\n${block(now[id].gate)}\n    },\n    "places": {\n${block(now[id].places)}\n    }\n  }`).join(',\n') + '\n}\n')
     say(`wrote ${pins}`)
     continue
   }
@@ -175,12 +178,18 @@ for (const [shelf, entries] of Object.entries(SHELVES)) {
   for (const [id, was] of Object.entries(kept)) {
     const is = now[id]
     if (!is) continue
-    if (inside({ ...was, tags: 0 }) !== inside({ ...is, tags: 0 })) { check(false, `${id} has other bodies, rules or places than ${pins}: --write`); continue }
+    if (inside(was) !== inside(is)) { check(false, `${id} has other bodies, rules or places than ${pins}: --write`); continue }
     check(is.frames === was.frames, `${id} has ${is.frames} frames, ${was.frames} are kept`)
-    check(is.tags.join() === was.tags.join(), `${id} is found by ${is.tags.join(', ')}, kept is ${was.tags.join(', ')}`)
     for (const [body, rules] of Object.entries(was.gate)) for (const [rule, x] of Object.entries(rules)) check(near(is.gate[body]?.[rule], x, 0.02), `${id} on ${body}: ${rule} is ${is.gate[body]?.[rule]}, ${x} is kept`)
     for (const [bone, at] of Object.entries(was.places)) check(at.flat().every((x, i) => near(is.places[bone].flat()[i], x, 1)), `${id}: ${bone} is not where it was: ${JSON.stringify(is.places[bone])}, kept ${JSON.stringify(at)}`)
   }
+}
+
+if (process.argv.includes('--write')) writeFileSync(TAGGED, '{\n' + ALL.map(({ id }) => `  ${JSON.stringify(id)}: ${JSON.stringify(found[id]).replaceAll(',"', ', "')}`).join(',\n') + '\n}\n')
+else {
+  const kept = JSON.parse(readFileSync(TAGGED, 'utf8'))
+  check(Object.keys(kept).join() === Object.keys(found).join(), `${TAGGED} has other entries than the shelves`)
+  for (const [id, was] of Object.entries(kept)) if (found[id]) check(found[id].join() === was.join(), `${id} is found by ${found[id].join(', ')}, kept is ${was.join(', ')}`)
 }
 
 for (const text of bad) say('FAIL', text)

@@ -64,7 +64,7 @@ export function motionPassing(o: {
           : c.open
             ? t("this clip grows as it is played")
             : undefined);
-  const notGiven = (c: Clip | undefined) => stays(c) ?? (rowOf(c!)?.entry ? t("every character has the base motions already") : undefined);
+  const notGiven = (c: Clip | undefined) => stays(c) ?? (rowOf(c!)?.shelf === "base" ? t("every character has the base motions already") : undefined);
 
   // ---- The file -----------------------------------------------------------------------------------------------------
   /** The clip and the SHA-256 of the file that holds it, where it is one file. */
@@ -73,7 +73,7 @@ export function motionPassing(o: {
       who = cast.own();
     try {
       const from = cast.avatarOn() ? cast.showcase!.url : who && "source" in who ? await who.source() : cast.saved.glb(id) ? await modelBytes(id.slice(MODEL_ITEM.length)) : null,
-        bytes = typeof from === "string" ? await fileBytes(from) : from,
+        bytes = typeof from === "string" ? from && (await fileBytes(from)) : from,
         is = bytes && (await sha256(bytes));
       if (is) return { clip: c.name, sha256: is };
     } catch (e) {
@@ -163,11 +163,12 @@ export function motionPassing(o: {
   }
 
   const give1 = button({ variant: "outline", size: "sm", cmd: "clip.give" }, t("Give to another character…")),
-    save1 = button({ variant: "outline", size: "sm", cmd: "clip.saveFile" }, t("Save as a file"));
+    save1 = button({ variant: "outline", size: "sm", cmd: "clip.saveFile" }, t("Save as a file")),
+    sides = button({ variant: "outline", size: "sm", cmd: "clip.sides", attrs: { title: t("The character as it stands now, from the front, from three quarters and from the side, in one picture") } }, t("Picture from three sides"));
   return {
     commands,
     /** Under the clip's name in the Clip tab. */
-    row: h("div", { class: "flex flex-wrap gap-2 [&>button]:w-auto" }, give1, save1),
+    row: h("div", { class: "flex flex-wrap gap-2 [&>button]:w-auto" }, give1, save1, sides),
     /** The clip on the bar is another one, or says something new. False when there is none of the item's own. */
     draw() {
       const c = clipOf();
