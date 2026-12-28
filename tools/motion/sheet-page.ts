@@ -1,4 +1,5 @@
-// The page behind tools/motion/sheet.mjs: entries of the Motion library on a body made in code, one card each.
+// The page behind tools/motion/sheet.mjs: entries of the Motion library on a body made in code, one card each: as a numbered
+// sheet to look at, or as the pictures of the Studio's page.
 import * as T from "three";
 import { bodyOf, carry, placeOf, type Body, type Rig } from "../../packages/animation/body";
 import { clipOf, FPS, motionOf } from "../../packages/animation/clip";
@@ -8,6 +9,8 @@ import { BODIES } from "../../packages/animation/gate/bodies";
 import { cardAt } from "../../packages/animation/gate/rules";
 import { BASE } from "../../packages/animation/shelf/base";
 import { POSES } from "../../packages/animation/shelf/poses";
+import type { Entry } from "../../packages/animation/text";
+import { momentsOf } from "./moments";
 
 export interface Asked {
   shelf: "base" | "poses";
@@ -25,8 +28,15 @@ export interface Asked {
 }
 /** Room above the figure for its number and name, in pixels. */
 const LABEL = 46;
+interface Stood {
+  rig: Rig;
+  body: Body;
+}
+/** Which side the light comes from, as the eye does. */
+let side = 1;
+const SHELVES = { base: BASE, poses: POSES };
 
-const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFSoftShadowMap;
 renderer.toneMapping = T.ACESFilmicToneMapping;
@@ -49,7 +59,8 @@ for (const mesh of [floor, seat, wall]) mesh.receiveShadow = true;
 for (const mesh of [seat, wall]) mesh.castShadow = true;
 scene.add(new T.HemisphereLight(0xffffff, 0x8f95a3, 1.5), sun, sun.target, floor, seat, wall);
 
-function stand(name: string): { rig: Rig; body: Body } {
+let here = new T.Group();
+function stand(name: string): Stood {
   const rig = name === "figure" ? figure() : BODIES[name as keyof typeof BODIES](),
     body = bodyOf(rig),
     holder = new T.Group(),
@@ -60,7 +71,8 @@ function stand(name: string): { rig: Rig; body: Body } {
   });
   holder.rotation.y = -Math.atan2(front.x, front.z);
   holder.add(rig.root);
-  scene.add(holder);
+  scene.remove(here);
+  scene.add((here = holder));
   return { rig, body };
 }
 /** The camera goes round the figure and shows all of it below the label, never nearer than for somebody who stands. */
@@ -89,12 +101,47 @@ function frame(points: readonly T.Vector3[], tall: number, degrees: number, w: n
   }
 }
 
+/** The figure in the entry, on its seat or against its wall: it gives the function that brings one frame of it, with the skin's places. */
+function play({ id, is }: Entry, { rig, body }: Stood) {
+  const motion = motionOf(is, body),
+    mixer = new T.AnimationMixer(rig.root);
+  mixer.clipAction(clipOf(id, motion, body)).play();
+  seat.visible = !!motion.seat;
+  if (motion.seat) {
+    const { top, z, wide } = motion.seat;
+    seat.scale.set(wide * 2, top, z[1] - z[0]);
+    seat.position.set(0, top / 2, (z[0] + z[1]) / 2);
+  }
+  wall.visible = motion.wall !== undefined;
+  if (motion.wall !== undefined) wall.position.set(0, 1.2, motion.wall - 0.05);
+  return {
+    motion,
+    at(frame: number): T.Vector3[] {
+      const carried = carry(body, motion.frames[frame]),
+        points: T.Vector3[] = [],
+        middle = motion.frames[frame].at.get("hips")!;
+      let spot = 0;
+      mixer.setTime(frame / FPS);
+      rig.follow?.();
+      body.skin(() => true, (s) => void (spot++ % 5 || points.push(placeOf(s, carried, s.at.clone()))));
+      sun.position.set(1.6 * side, 4.5, middle.z + 3.2);
+      sun.target.position.set(0, middle.y, middle.z);
+      return points;
+    },
+    end() {
+      mixer.stopAllAction();
+      mixer.uncacheRoot(rig.root);
+    },
+  };
+}
+
 function draw({ shelf, ids, from, to, on, views, w, h, cols, lang }: Asked) {
-  const all = { base: BASE, poses: POSES }[shelf].map((entry, i) => ({ entry, number: i + 1 })),
+  const all = SHELVES[shelf].map((entry, i) => ({ entry, number: i + 1 })),
     chosen = ids.length ? ids.map((id) => all.find(({ entry }) => entry.id === id) ?? fail(id)) : all.slice(from - 1, to),
     sheet = document.createElement("canvas"),
     pen = sheet.getContext("2d")!,
-    { rig, body } = stand(on),
+    who = stand(on),
+    { body } = who,
     tall = body.at.get("head")!.y + 0.22 * body.k;
   sheet.width = w * views.length * Math.min(cols, chosen.length);
   sheet.height = h * Math.ceil(chosen.length / cols);
@@ -103,29 +150,10 @@ function draw({ shelf, ids, from, to, on, views, w, h, cols, lang }: Asked) {
   renderer.setPixelRatio(1);
   renderer.setSize(w, h);
   for (const [n, { entry, number }] of chosen.entries()) {
-    const motion = motionOf(entry.is, body),
-      at = cardAt(motion.frames.length - 1, motion.loop),
-      mixer = new T.AnimationMixer(rig.root),
-      carried = carry(body, motion.frames[at]),
-      points: T.Vector3[] = [];
-    mixer.clipAction(clipOf(entry.id, motion, body)).play();
-    mixer.setTime(at / FPS);
-    rig.follow?.();
-    let spot = 0;
-    body.skin(() => true, (s) => void (spot++ % 5 || points.push(placeOf(s, carried, s.at.clone()))));
-    seat.visible = !!motion.seat;
-    if (motion.seat) {
-      const { top, z, wide } = motion.seat;
-      seat.scale.set(wide * 2, top, z[1] - z[0]);
-      seat.position.set(0, top / 2, (z[0] + z[1]) / 2);
-    }
-    wall.visible = motion.wall !== undefined;
-    if (motion.wall !== undefined) wall.position.set(0, 1.2, motion.wall - 0.05);
-    const x = (n % cols) * views.length * w,
-      y = Math.floor(n / cols) * h,
-      middle = motion.frames[at].at.get("hips")!;
-    sun.position.set(1.6, 4.5, middle.z + 3.2);
-    sun.target.position.set(0, middle.y, middle.z);
+    const { motion, at, end } = play(entry, who),
+      points = at(cardAt(motion.frames.length - 1, motion.loop)),
+      x = (n % cols) * views.length * w,
+      y = Math.floor(n / cols) * h;
     for (const [v, degrees] of views.entries()) {
       frame(points, tall, degrees, w, h);
       renderer.render(scene, camera);
@@ -137,12 +165,88 @@ function draw({ shelf, ids, from, to, on, views, w, h, cols, lang }: Asked) {
     pen.fillStyle = "#5b6270";
     pen.font = "11px 'Segoe UI', sans-serif";
     pen.fillText(entry.id, x + 8, y + 36);
-    mixer.stopAllAction();
-    mixer.uncacheRoot(rig.root);
+    end();
   }
   return { picture: sheet.toDataURL("image/jpeg", 0.9), drawn: chosen.length };
+}
+
+/** Which way it goes: forwards and backwards look alike in a picture. */
+function arrow(pen: CanvasRenderingContext2D, x: number, y: number, long: number) {
+  const tip = x + long / 2,
+    back = Math.sign(long) * 9;
+  pen.strokeStyle = "#8a92a6";
+  pen.lineWidth = 3;
+  pen.lineCap = pen.lineJoin = "round";
+  pen.beginPath();
+  pen.moveTo(x - long / 2, y);
+  pen.lineTo(tip, y);
+  pen.moveTo(tip - back, y - 6);
+  pen.lineTo(tip, y);
+  pen.lineTo(tip - back, y + 6);
+  pen.stroke();
+}
+/** The Studio's cards, a shelf on one sheet without a ground: one camera at the height of the hips for all of them, so that who sits is
+ *  as small as who sits beside somebody who stands. What is held is one picture, what moves is one twice as wide with four moments. */
+function cards({ shelf, w, h, cols }: Pick<Asked, "shelf" | "w" | "h" | "cols">) {
+  const who = stand("figure"),
+    sheet = document.createElement("canvas"),
+    cells: Record<string, { at: [column: number, row: number]; wide: 1 | 2; text: string; frames?: number; speed?: number }> = {},
+    all = SHELVES[shelf].map((entry) => ({ entry, wide: ("pose" in entry.is ? 1 : 2) as 1 | 2 })).sort((a, b) => b.wide - a.wide),
+    /** What a card shows of the room, metres. */
+    HIGH = 2.2,
+    LOW = -0.2;
+  let column = 0,
+    row = 0;
+  for (const { entry, wide } of all) {
+    if (column + wide > cols) (column = 0), row++;
+    cells[entry.id] = { at: [column, row], wide, text: JSON.stringify(entry.is) };
+    column += wide;
+  }
+  sheet.width = w * cols;
+  sheet.height = h * (row + 1);
+  scene.background = null;
+  floor.material = new T.ShadowMaterial({ opacity: 0.32 }) as unknown as T.MeshStandardMaterial;
+  renderer.setClearColor(0, 0);
+  renderer.setPixelRatio(2);
+  const pen = sheet.getContext("2d")!;
+  pen.imageSmoothingQuality = "high";
+  for (const { entry, wide } of all) {
+    const {
+        at: [x, y],
+      } = cells[entry.id],
+      { motion, at, end } = play(entry, who),
+      last = motion.frames.length - 1,
+      moments = wide === 1 ? [cardAt(last, motion.loop)] : momentsOf(entry, last),
+      // Who goes is seen from the side, and goes the way one reads.
+      angle = ((motion.speed ? -62 : 30) * Math.PI) / 180,
+      far = HIGH / (2 * Math.tan((camera.fov * Math.PI) / 360)),
+      right = new T.Vector3(Math.cos(angle), 0, -Math.sin(angle));
+    side = Math.sign(angle);
+    Object.assign(cells[entry.id], { frames: last, ...(motion.speed && { speed: +motion.speed.toFixed(2) }) });
+    renderer.setSize(w * wide, h);
+    camera.aspect = (w * wide) / h;
+    camera.updateProjectionMatrix();
+    pen.save();
+    pen.beginPath();
+    pen.rect(x * w, y * h, w * wide, h);
+    pen.clip();
+    for (const [n, frame] of moments.entries()) {
+      const across = at(frame).map((p) => p.dot(right)),
+        // The middle of what is seen, and with several of them, each in its share of the card.
+        middle = (Math.min(...across) + Math.max(...across)) / 2 - ((n + 0.5) / moments.length - 0.5) * camera.aspect * HIGH * 0.92;
+      camera.position.set(Math.sin(angle), 0, Math.cos(angle)).multiplyScalar(far).addScaledVector(right, middle);
+      camera.position.y = LOW + HIGH / 2;
+      camera.lookAt(camera.position.clone().sub(new T.Vector3(Math.sin(angle), 0, Math.cos(angle))));
+      renderer.render(scene, camera);
+      pen.drawImage(renderer.domElement, x * w, y * h, w * wide, h);
+    }
+    if (motion.speed) arrow(pen, (x + wide / 2) * w, (y + 1) * h - 9, Math.sign(motion.speed) * w * 0.3);
+    pen.restore();
+    end();
+  }
+  return { picture: sheet.toDataURL("image/webp", 0.86), cols, rows: row + 1, cells };
 }
 const fail = (id: string): never => {
   throw new Error(`no entry has the id ${id}`);
 };
-Object.assign(window, { draw });
+Object.assign(window, { draw, cards });
