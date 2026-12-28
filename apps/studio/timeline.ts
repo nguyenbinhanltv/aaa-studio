@@ -123,6 +123,11 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     ]
       .filter(Boolean)
       .join("\n");
+  const referenceMark = (what: "video" | "picture" | undefined) => {
+    if (!what) return [];
+    const [label, title] = what === "picture" ? [t("has a reference picture"), t("A reference picture is kept with this clip")] : [t("has a reference video"), t("A reference video is kept with this clip")];
+    return [h("i", { class: "ml-auto grid flex-none place-items-center text-dim", role: "img", "aria-label": label, title, data: { hook: "clip-filmed" } }, icon(what === "picture" ? "image" : "video"))];
+  };
   function drawList() {
     const list: HTMLElement[] = [];
     let group = "";
@@ -132,7 +137,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
         { variant: "bare", cmd: "clip.play", args: c.name, attrs: { class: "st-clip", title: hint(c), data: { clip: c.name } } },
         // Studio v3 F2: a clip code ("Victory Sheathe") is a name, not words to translate or read as Vietnamese.
         c.label ? h("span", null, c.label) : h("span", { translate: "no", lang: "en" }, c.name.replace(/_/g, " ")),
-        ...(host.filmed?.(c.name) ? [h("i", { class: "ml-auto grid flex-none place-items-center text-dim", role: "img", "aria-label": t("has a reference video"), title: t("A reference video is kept with this clip"), data: { hook: "clip-filmed" } }, icon("video"))] : []),
+        ...referenceMark(host.reference?.(c.name)),
         ...(missing(c) ? [] : [h("em", { class: "flex-none whitespace-nowrap tabular-nums" }, c.dur.toFixed(2) + " s")]),
         ...(missing(c) ? [warning(missing(c), { hook: "clip-lost" })] : unfit(c) ? [warning(unfit(c), { hook: "clip-unfit" })] : []),
       );

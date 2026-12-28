@@ -1,7 +1,8 @@
 // The studio's measurements on the frame (plan C2): a ruler in character heights (H, crown to sole), a line to measure
 // anything in H and metres, and an effect's screen coverage and lifetime, read the way measure.py of the removed Xiao kit read
 // the reference video. With a reference video loaded (apps/studio/refvideo.ts) the same numbers are read off it, side by
-// side, with the 1:1 tolerances of that script. Plan: docs/roadmap.md, part C2.
+// side, with the 1:1 tolerances of that script; on a reference picture, which has no time, the line alone measures.
+// Plan: docs/roadmap.md, part C2.
 import { num, t } from "./lang";
 import * as T from "three";
 import { renderHooks } from "./renderhooks";
@@ -17,7 +18,10 @@ import { tokenColour } from "./ui/token-colour";
 import { windowSize } from "../../packages/core/view-size";
 
 interface RefInfo {
-  video: HTMLVideoElement;
+  /** Null for a picture. */
+  video: HTMLVideoElement | null;
+  /** Its own, in pixels. */
+  size: { width: number; height: number };
   follow: boolean;
   offset: number;
   tall: number;
@@ -43,7 +47,7 @@ interface MeasureHost {
   shown: Read<boolean>;
   /** Play the move on stage again from its stance; false when there is none. */
   again(): boolean;
-  /** The reference video, when one is loaded. */
+  /** The reference video or picture, when one is loaded. */
   ref(): RefInfo | null;
   setRefTall(px: number): void;
   /** The backdrop: coverage needs the dark one, as in the reference. */
@@ -132,7 +136,7 @@ function read(s: Sample[], area: number | null): Reading | null {
 }
 
 export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: HTMLElement, shell: HTMLElement, host: MeasureHost) {
-  // ---- Overlay on the stage, above the picture and the reference video, under the panels ----
+  // ---- Overlay on the stage, above the picture and the reference, under the panels ----
   const over = h("canvas", { data: { hook: "measure-overlay" }, class: "lab-overlay", "aria-hidden": "true" });
   const og = over.getContext("2d")!;
   shell.prepend(over);
@@ -279,14 +283,16 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     label(`1 H = ${two(m)} m`, pts[0][0] + 14, pts[0][1] + 20);
   }
   const two = (n: number) => num(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  /** What the line measures: in H and metres on the stage; over the reference video, in its pixels and its H. */
+  /** What the line measures: in H and metres on the stage; over the reference, in its pixels and its H. */
   function lineText(l: [number, number, number, number]) {
     const px = Math.hypot(l[2] - l[0], l[3] - l[1]);
     const r = host.ref();
     const mid = [(l[0] + l[2]) / 2, (l[1] + l[3]) / 2];
     if (r?.shown && inside(r.rect, mid[0], mid[1]) && inside(r.rect, l[0], l[1]) && inside(r.rect, l[2], l[3])) {
-      const vp = (px * r.video.videoWidth) / r.rect.width;
-      return { px, video: Math.round(vp), text: `${Math.round(vp)} px video` + (r.tall ? ` · ${two(vp / r.tall)} H` : t(" · set 1 H of the video to convert to H")) };
+      const vp = (px * r.size.width) / r.rect.width,
+        n = Math.round(vp);
+      if (!r.video) return { px, video: n, text: r.tall ? t("{n} px of the picture · {h} H", { n, h: two(vp / r.tall) }) : t("{n} px of the picture · set its 1 H to convert to H", { n }) };
+      return { px, video: n, text: `${n} px video` + (r.tall ? ` · ${two(vp / r.tall)} H` : t(" · set 1 H of the video to convert to H")) };
     }
     const hp = hPixels(),
       m = tallNow();
@@ -406,7 +412,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
       r.game.push({ t: n.t, ...m });
       r.light ||= !host.dark();
       const ref = host.ref();
-      if (ref?.follow && ref.video.readyState >= 2) r.video.push({ t: ref.video.currentTime - ref.offset, ...sample(ref.video, ref.video.videoWidth, ref.video.videoHeight) });
+      if (ref?.follow && ref.video && ref.video.readyState >= 2) r.video.push({ t: ref.video.currentTime - ref.offset, ...sample(ref.video, ref.size.width, ref.size.height) });
     }
     if ((over && r.game.length > 5) || elapsed > LONGEST) finish();
   }
@@ -436,7 +442,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     try {
       if (!host.again()) return null;
       const r = host.ref(),
-        videoArea = r?.tall ? (r.video.videoWidth * r.video.videoHeight) / (r.tall * r.tall) : null;
+        videoArea = r?.tall ? (r.size.width * r.size.height) / (r.tall * r.tall) : null;
       // The clip starts on the next frame: wait for it, then record.
       await new Promise(requestAnimationFrame);
       const n = host.now();
@@ -487,7 +493,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     return b;
   };
   const rulerB = toggle(t("H ruler"), t("A ruler as tall as the character (crown to heel) beside the character"), "measure-ruler", (on) => (rulerOn = on), () => rulerOn);
-  const lineB = toggle(t("Measure a line"), t("Drag on the picture to measure a line in H and metres; drag on the reference video to measure it in pixels and the video's H"), "measure-line", (on) => {
+  const lineB = toggle(t("Measure a line"), t("Drag on the stage to measure a line in H and metres; drag on the reference to measure it in its own pixels and its H"), "measure-line", (on) => {
     lineOn = on;
     over.style.pointerEvents = on ? "auto" : "none";
     over.style.cursor = on ? "crosshair" : "";
@@ -503,7 +509,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
   tools.append(darkB);
 
   const lineInfo = h("p", { class: "m-0 text-xs text-dim" });
-  const setTallTitle = t("Make the line just dragged on the video (the character's crown to heel) 1 H of the video");
+  const setTallTitle = t("Make the line just dragged on the reference (the character's crown to heel) its 1 H");
   const setTallB = button({ variant: "secondary", size: "sm", cmd: "measure.setTall", attrs: { title: setTallTitle, data: { act: "measure-set-tall" } } }, t("Set as 1 H of the video"));
   commands.add({
     id: "measure.setTall",
@@ -534,6 +540,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     const text = line ? lineText(line) : null;
     lineInfo.textContent = text ? t("Line: {text}", { text: text.text }) : lineOn ? t("Drag on the picture to measure. Every drag measures now: turn Measure a line off to turn or move the picture.") : "";
     setTallB.hidden = !text?.video;
+    setTallB.textContent = host.ref()?.video === null ? t("Set as 1 H of the picture") : t("Set as 1 H of the video");
     lineRow.hidden = !lineInfo.textContent;
   }
   function offs() {

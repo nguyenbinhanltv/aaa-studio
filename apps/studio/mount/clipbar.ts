@@ -6,7 +6,7 @@ import { studioInspect } from "../inspect";
 import { t } from "../lang";
 import type { studioMotion } from "../motion";
 import type { ShellHost } from "../project/host";
-import { references } from "../project/references";
+import { isPicture, references } from "../project/references";
 import { onlyLook } from "../project/shared";
 import type { subjects } from "../subject";
 import { timeline } from "../timeline";
@@ -77,7 +77,10 @@ export function clipBar(o: {
       whole,
       lost,
       hidden: (name: string) => measured.hidden(name),
-      filmed: (clip: string) => !!references.of({ item: cast.item.id, clip }),
+      reference(clip: string) {
+        const has = references.of({ item: cast.item.id, clip });
+        return has && (isPicture(has) ? "picture" : "video");
+      },
       play: (name: string) => measured.play(name),
       now: () => measured.now(),
       seek: (t: number) => measured.seek(t),
@@ -89,10 +92,10 @@ export function clipBar(o: {
     o.list,
     o.transport,
   );
-  // A clip got a reference video, or lost its own: the list marks it.
-  let films = references.films.peek();
+  // A clip got a reference, or lost its own: the list marks it.
+  let marks = references.marks.peek();
   effect(() => {
-    if (films !== (films = references.films())) tl.refresh();
+    if (marks !== (marks = references.marks())) tl.refresh();
   });
   const add = (cmd: string, says: string) => button({ variant: "outline", size: "sm", cmd, attrs: { class: "w-auto" } }, icon("plus"), says);
   const lanes = timelineLanes(sh.tabs.dock.pane("timeline"), {

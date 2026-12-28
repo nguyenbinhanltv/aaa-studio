@@ -1,11 +1,11 @@
-// The two presses that lay the reference video over the figure (HU16, apps/studio/refvideo.ts): the crown of whoever performs
-// in it, then the heel, on the video as it fills the stage. With the mouse or a finger, which marks where it is let go, or with
+// The two presses that lay the reference over the figure (HU16, apps/studio/refvideo.ts): the crown of whoever performs in
+// the video or the picture, then the heel, on it as it fills the stage. With the mouse or a finger, which marks where it is let go, or with
 // the arrows (Shift: ten times as far) and Enter; Esc gives up. Nothing is here before the first press on "Fit to the figure".
 import { t } from "./lang";
 import { h } from "./ui/dom";
 import { typing } from "./ui/keymap";
 
-/** A point in the video's own pixels. */
+/** A point in the file's own pixels. */
 export interface Point {
   x: number;
   y: number;
@@ -17,9 +17,9 @@ interface Size {
 type Box = Size & { left: number; top: number };
 
 export function twoMarks(shell: HTMLElement, o: {
-  /** The video's picture as it fills the stage, in window px. */
+  /** The video or the picture as it fills the stage, in window px. */
   box(): Box;
-  /** The video's own size. */
+  /** Its own size. */
   size(): Size;
   /** The first of the two is there. */
   crowned(): void;
@@ -32,7 +32,7 @@ export function twoMarks(shell: HTMLElement, o: {
   const cross = h("div", { class: "st-ref-cross", data: { hook: "ref-cross" } }),
     first = h("div", { class: "st-ref-mark", hidden: true }),
     said = h("p", { id: "st-ref-said", class: "st-ref-said", role: "status" });
-  const el = h("div", { class: "st-ref-marks", role: "application", tabIndex: 0, hidden: true, "aria-label": t("The reference video, to be marked"), "aria-describedby": said.id, data: { hook: "ref-marks" } }, cross, first, said);
+  const el = h("div", { class: "st-ref-marks", role: "application", tabIndex: 0, hidden: true, "aria-label": t("The reference, to be marked"), "aria-describedby": said.id, data: { hook: "ref-marks" } }, cross, first, said);
   // Over what is drawn on the picture, under the panels.
   shell.insertBefore(el, shell.querySelector(":scope > [data-ui]"));
 
@@ -131,7 +131,7 @@ export function twoMarks(shell: HTMLElement, o: {
       if ((has && has !== el && has !== document.body) || e.ctrlKey || e.metaKey || e.altKey) return false;
       const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
       if (way) {
-        // A pixel of the screen, whatever the video's own are.
+        // A pixel of the screen, whatever its own are.
         const by = ((e.shiftKey ? 10 : 1) * o.size().width) / o.box().width;
         to(at.x + way[0] * by, at.y + way[1] * by);
       } else if (e.key === "Enter") e.repeat || press();

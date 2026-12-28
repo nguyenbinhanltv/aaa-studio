@@ -163,7 +163,7 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `tree`, `tree-find`, `tree-item`, `tree-none`, `item-picture`, `open-notes` | The item tree (`apps/studio/tree.ts`): the tree, its search box, a row (`[data-item]`, `aria-selected`), the line when nothing matches, a row's picture and its number of open notes. |
 | `picture` | The picture for the keyboard and a screen reader (`apps/studio/ui/shell.ts`): an empty canvas over the viewport cell that takes the focus (F6), its item and its keys as its description; the commands `camera.left`, `right`, `up`, `down`, `closer` and `away` (`apps/studio/mount/staging.ts`) turn and zoom while it shows. Hidden wherever the camera's bar is. |
 | `rig-missing` | Rig: why its buttons are off (no skeleton, or a file that did not come), before them and in place of its numbers. |
-| `model-drop` | Over the picture while a file is dragged over the Studio: what can be dropped, a model or a motion, or (`data-takes="false"`) that this workspace takes no file (`apps/studio/characters/drop.ts`). |
+| `model-drop` | Over the picture while a file is dragged over the Studio: what can be dropped, a model, a motion or a reference, or (`data-takes="false"`) that this workspace takes no file (`apps/studio/characters/drop.ts`). |
 | `picker` | The one-row item picker. |
 | `clip-group` | A group's heading in the clip list. |
 | `clip-unfit` | **Not made for this body** under a base motion's name, in its row of the clip list. |
@@ -205,9 +205,9 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `film-clips`, `film-sound`, `film-mode`, `film-hidden`, `film-estimate`, `film-facts` | **Record video**: the clips to choose from; **With the clip's sound**; the material mode the film shows the model in, when it is not **Original**; how many of its parts are hidden and so not in the film; how long the film will be and about how large; the length, the size and the picture's size of the film taken. |
 | `ref-readout`, `ref-fps` | Tham khảo: the clip's frame and time; the video's frame rate. |
 | `ref-kept`, `ref-keep`, `ref-agents` | Tham khảo: the box of what is kept with the clip; its two switches, **Giữ cùng clip này** and **Cho agent xem**. |
-| `ref-video` | The reference video on the stage. |
-| `ref-lies`, `ref-marks`, `ref-cross` | Tham khảo with **Chồng**: the row **Phủ kín sân** and **Khớp vào nhân vật** (`ref.fill`, `ref.fit`; `aria-pressed` on the one in use); the layer over the video where the crown and the heel are marked, with its line in `role="status"`, and the crosshair in it. `ref.state()` has the marks as `tall` and `laid`, and `marking`. |
-| `clip-filmed` | The camera in the clip list on a clip that has a reference video. |
+| `ref-video`, `ref-picture` | The reference on the stage: the `<video>`, or the `<img>` of a picture; the other one is hidden. `ref.state().picture` says which. |
+| `ref-lies`, `ref-marks`, `ref-cross` | Tham khảo with **Chồng**: the row **Phủ kín sân** and **Khớp vào nhân vật** (`ref.fill`, `ref.fit`; `aria-pressed` on the one in use); the layer over the reference where the crown and the heel are marked, with its line in `role="status"`, and the crosshair in it. `ref.state()` has the marks as `tall` and `laid`, and `marking`. |
+| `clip-filmed` | The mark in the clip list on a clip that has a reference: a camera for a video, a picture for a picture. |
 | `qa` | Kiểm thử's part. |
 | `compare`, `compare-view`, `compare-steps` | So sánh: the whole, the picture shown, the steps. |
 | `moves-head`, `move-list`, `move-row` | Kỹ năng VFX: the tools over the moves, the move list, a move with its small buttons. |
