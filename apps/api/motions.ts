@@ -62,11 +62,13 @@ export function motionsIn(file: Uint8Array): MotionFile[] | undefined {
 export const GIVEN = 'motion.given'
 const word = z.string().min(1).max(200)
 /** A motion that a character was given, under "<item> <id of the motion>"; its clip on the stage is called as that id. It names
- *  an entry of the library, or holds a text, which only the page reads. This is what a link says of it. In the project it may
- *  name a `file` of the shelf in their place, and `from.seen`, the picture or film that a text was written after. */
+ *  an entry of the library, or a set of moves with all that belongs to it, or holds a text, which only the page reads. This is
+ *  what a link says of it. In the project it may name a `file` of the shelf in their place, and `from.seen`, the picture or film
+ *  that a text was written after. */
 const Given = z.object({
   item: word,
   motion: word.optional(),
+  set: word.optional(),
   text: z.record(z.string(), z.unknown()).optional(),
   name: word.optional(),
   from: rights.pick({ author: true, source: true, licence: true }).strip().optional(),

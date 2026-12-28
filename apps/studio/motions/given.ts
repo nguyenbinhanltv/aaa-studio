@@ -106,17 +106,24 @@ export function stock({ poses, sword, sets }: { poses: readonly Entry[]; sword: 
 }
 /** The motions of a set, its stance first. Walk and run are base motions. */
 export const movesOf = ({ stance, moves }: Moveset) => [...new Set([stance, ...Object.values(moves).map(({ motion }) => motion)])];
+/** How many moves a set has, in words; nothing for one motion. */
+export const countOf = (r: Row) => (r.moveset ? t("{n} moves", { n: movesOf(r.moveset).length }) : "");
 
-/** The motions of a character: the base motions, then the poses, the sets with their moves and the files it was given, each in the
- *  order of the list. A move that comes with a set stands there and nowhere else. */
+/** The motions of a character: the base motions, then the poses, the sets and the moves it was given, and the files, each in the
+ *  order of the list. After a set stand its moves, in the order of the set. One of them that was given by itself too stands there and
+ *  nowhere else: taken out by itself it would still be in the list. What was said of it by itself counts again once the set is gone. */
 export function motionsOf(item: string): Row[] {
   const given = saidOf(item),
     files = given.flatMap(({ file, name, order }): Row[] => (file ? [{ ...ofFile(file, name ?? file), order }] : [])),
-    of = (shelf: readonly Row[]) => given.flatMap(({ motion, set, order }) => shelf.flatMap((r) => (r.id === (motion ?? set) ? [{ ...r, order }] : []))).sort(inOrder),
-    sets = of(SETS).flatMap((r): Row[] => [r, ...movesOf(r.moveset!).flatMap((id) => SWORDPLAY.flatMap((m) => (m.id === id ? [{ ...m, set: r.id }] : [])))]),
-    alone = of(SWORDPLAY).filter((r) => !sets.some((m) => m.id === r.id));
-  return [...BASES.map((r) => ({ ...r, order: said(item, r.id)?.order ?? r.order })).sort(inOrder), ...of(POSES), ...sets, ...alone, ...files.sort(inOrder)];
+    of = (shelf: readonly Row[]) => given.flatMap(({ motion, set, order }) => shelf.flatMap((r) => (r.id === (motion ?? set) ? [{ ...r, order }] : []))),
+    sets = of(SETS),
+    come = new Set(sets.flatMap((r) => movesOf(r.moveset!))),
+    withMoves = (r: Row): Row[] => [r, ...(r.moveset ? movesOf(r.moveset).flatMap((id) => SWORDPLAY.flatMap((m) => (m.id === id ? [{ ...m, set: r.id }] : []))) : [])],
+    sword = [...sets, ...of(SWORDPLAY).filter((r) => !come.has(r.id))].sort(inOrder).flatMap(withMoves);
+  return [...BASES.map((r) => ({ ...r, order: said(item, r.id)?.order ?? r.order })).sort(inOrder), ...of(POSES).sort(inOrder), ...sword, ...files.sort(inOrder)];
 }
+/** Those of one shelf that are moved and taken out by themselves: not the moves that come with a set. */
+const movable = (item: string, shelf: Row["shelf"]) => motionsOf(item).filter((r) => r.shelf === shelf && !r.set);
 const usual = (as: Use) => BASE.find((e) => e.as === as)!.id;
 /** The motions a character uses to stand, the first that can be played there: what the user chose, then the library's. */
 export const standsIn = (item: string): readonly string[] => [
@@ -143,10 +150,10 @@ const asSaid = (item: string, { id, name, order, entry, moveset }: Row): Given =
 
 /** Give the character a motion it has not, at the end of its shelf's list. */
 export function give(item: string, row: Row, step: Step) {
-  const last = Math.max(0, ...motionsOf(item).flatMap((r) => (r.shelf === row.shelf && !r.set ? [r.order] : [])));
+  const last = Math.max(0, ...movable(item, row.shelf).map((r) => r.order));
   change([[keyOf(item, row.id), { ...asSaid(item, row), order: last + STEP }]], step);
 }
-/** Take a pose or a motion from the project off the character. What lies on its clip stays, for when it is given again. */
+/** Take a pose, a set, a move or a motion from the project off the character. What lies on its clip stays, for when it is given again. */
 export const takeOff = (item: string, id: string, step: Step) => change([[keyOf(item, id), null]], step);
 
 /** The character stands in this motion from now on, and in no other. */
@@ -160,20 +167,23 @@ export function standIn(item: string, row: Row, step: Step) {
   );
 }
 
-/** Whether the row can go one place up (-1) or down (1) in its shelf. */
+/** The row among those of its shelf that can be moved; not there for a move that comes with its set. */
+function placeOf(item: string, id: string) {
+  const row = motionsOf(item).find((r) => r.id === id),
+    list = row ? movable(item, row.shelf) : [];
+  return { list, at: list.findIndex((r) => r.id === id) };
+}
+/** Whether the row can go one place up (-1) or down (1) in its shelf. A set goes with all its moves. */
 export function canMove(item: string, id: string, by: -1 | 1) {
-  const all = motionsOf(item),
-    at = all.findIndex((r) => r.id === id);
-  return at >= 0 && all[at + by]?.shelf === all[at].shelf;
+  const { list, at } = placeOf(item, id);
+  return at >= 0 && !!list[at + by];
 }
 /** One place up or down. Only this row is written, with a number between its neighbours; where there is none left, all of the
  *  shelf are numbered anew. */
 export function move(item: string, id: string, by: -1 | 1, step: Step) {
   if (!canMove(item, id, by)) return false;
-  const all = motionsOf(item),
-    row = all.find((r) => r.id === id)!,
-    list = all.filter((r) => r.shelf === row.shelf),
-    at = list.indexOf(row),
+  const { list, at } = placeOf(item, id),
+    row = list[at],
     next = list[at + by].order,
     past = list[at + 2 * by]?.order ?? next + 2 * by * STEP,
     between = (next + past) / 2,

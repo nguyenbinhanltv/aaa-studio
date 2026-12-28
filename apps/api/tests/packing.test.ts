@@ -79,7 +79,7 @@ test('what goes is taken and put in place on the other side', () =>
 test('a motion that plays a file of the shelf stays here, with what lies on its clip', () =>
   on(async (s, p, save) => {
     const part = (data: object) => ({ version: 1, data: JSON.stringify(data) }), wave = { item: 'crane', motion: 'wave-1', order: 1 }, own = { item: 'crane', text: { v: 1 }, from: { author: 'Mai', source: '', licence: '', seen: 'my-film.mp4' }, order: 2 }
-    const plain = { 'motion.given': part({ 'crane wave-1': wave, 'crane own-0a1b2c3d': own, crane: { item: 'crane', arms: 2 } }), 'vfx.placed': part({ a: { effect: 'fire', item: 'crane', clip: 'wave-1' } }), 'sfx.placed': { version: 1, data: '' } }
+    const plain = { 'motion.given': part({ 'crane wave-1': wave, 'crane own-0a1b2c3d': own, 'crane one-handed-sword-1': { item: 'crane', set: 'one-handed-sword-1', order: 5 }, crane: { item: 'crane', arms: 2 } }), 'vfx.placed': part({ a: { effect: 'fire', item: 'crane', clip: 'wave-1' } }), 'sfx.placed': { version: 1, data: '' } }
     await save({ extensions: plain })
     const before = await pack(s, p), doc = JSON.parse(before.document.toString())
     assert.deepEqual(doc.extensions, plain, 'of the same person: also the picture a text was written after')
