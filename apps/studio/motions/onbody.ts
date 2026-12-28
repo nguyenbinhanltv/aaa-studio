@@ -4,21 +4,26 @@
 import * as T from "three";
 import { VRMHumanBoneList, type VRM } from "@pixiv/three-vrm";
 import { bodyOf, type Frame } from "../../../packages/animation/body";
+import { chaining } from "../../../packages/animation/chain";
 import { clipOf, FPS, motionOf, timesOf, type Motion } from "../../../packages/animation/clip";
 import { roomOf } from "../../../packages/animation/clothes";
 import { fileOf, openMotion, stricter, type Filed, type Notes } from "../../../packages/animation/file";
 import { aboutOf, aboutRecorded, judging, playing, type About, type Verdict } from "../../../packages/animation/gate/rules";
 import { SIDES } from "../../../packages/animation/human";
+import type { Moveset, Press } from "../../../packages/animation/moveset";
 import { recordingOf } from "../../../packages/animation/recorded";
 import { outOf, outOfWall } from "../../../packages/animation/seat";
+import chained from "../../../packages/animation/shelf/sword-set.json";
 import { putThing } from "../../../packages/animation/springs";
 import type { Entry } from "../../../packages/animation/text";
 import { slidesOf } from "../../../packages/animation/told";
 import { giving } from "../../../packages/animation/transfer";
 import { rigOf } from "../../../packages/animation/vrm";
+import { named } from "../../../packages/project-api/words";
 import { t } from "../lang";
 import type { Clip } from "../timeline";
 import { eyesOf } from "./eyes";
+import { entryOf } from "./given";
 import "./poses";
 import { thingsFor } from "./things";
 import { told } from "./words";
@@ -53,8 +58,9 @@ export interface Laid extends Pick<Filed, "recorded" | "notes"> {
 export type Things = Pick<Motion, "seat" | "wall">;
 export type Motions = ReturnType<typeof motionsOn>;
 
-type Of = Entry | Laid;
+type Of = Entry | Laid | Moveset;
 const isLaid = (of: Of): of is Laid => "recorded" in of;
+const isSet = (of: Of): of is Moveset => "moves" in of;
 /** Hips that go less, metres on a leg of the texts, only shift their weight. */
 const GOES = 0.15;
 /** Frames of a clip that the rules read in one step, and how long the steps of one go may take where the page is never idle,
@@ -75,6 +81,8 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
   body.room = arms === undefined ? measured : arms / 100;
   /** Null: it cannot be worked out on this body. */
   const solved = new Map<Of, Solved | null>(),
+    /** The motions of a set, which its chain is put together from. */
+    moves = new Map<string, Motion>(),
     /** Those being worked out between two pictures. */
     going = new Map<Of, Generator<undefined, Solved | null>>(),
     found = new Map<Of, ReturnType<typeof told>>(),
@@ -128,8 +136,13 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
     idle(work);
   }
 
+  const moveOn = (id: string) => moves.get(id) ?? (moves.set(id, motionOf(entryOf(id)!.is, body)), moves.get(id)!);
   function* solving(of: Of): Generator<undefined, Solved | null> {
     try {
+      if (isSet(of)) {
+        const { motion } = yield* chaining(of, body, moveOn, chained.presses as Press[], FEW);
+        return { clip: clipOf(of.id, motion, body), speed: 0, cycles: 1, loop: false, on: {}, goes: true, held: false };
+      }
       const motion = isLaid(of) ? yield* giving(of.recorded, body) : motionOf(of.is, body),
         { frames, speed, aside, way, loop, seat, wall } = motion,
         clip = clipOf(of.id, motion, body),
@@ -199,9 +212,24 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
 
   let away = () => {};
   /** When its feet stand and how long it is, which is known before it is worked out. */
-  const timesIn = (of: Of) => (isLaid(of) ? { frames: of.recorded.frames.length - 1, stands: of.recorded.stands } : timesOf(of.is));
+  const timesIn = (of: Entry | Laid) => (isLaid(of) ? { frames: of.recorded.frames.length - 1, stands: of.recorded.stands } : timesOf(of.is));
+  /** The row of a set: its chain, whose blows and parts are the same on every body. */
+  const rowOfSet = (of: Moveset): Omit<Clip, "name" | "label" | "group"> => {
+    const s = (frame: number) => frame / FPS,
+      dead = solved.get(of) === null,
+      parts = chained.parts.map((p) => ({ clip: p.motion, from: s(p.from), to: s(p.to), at: s(p.at) }));
+    return {
+      fps: FPS, dur: s(chained.frames), hits: chained.hits.map(s), cancel: s(chained.leaves[0]), cancels: chained.leaves.map(s),
+      phases: chained.parts.flatMap((p): [number, string][] => (p.move ? [[s(p.from), named(entryOf(p.motion)!.name)]] : [])), parts,
+      written: { dead, wrong: dead ? [t("it cannot be worked out on these bones")] : faultOf(of), unread: [] },
+    };
+  };
+  /** The first fault of its moves, with the move's name. */
+  const faultOf = ({ moves }: Moveset) =>
+    Object.values(moves).flatMap(({ motion }) => ((e, fault) => (fault ? [t("In {move}: {fault}", { move: named(e.name), fault })] : []))(entryOf(motion)!, found.get(entryOf(motion)!)?.wrong[0])).slice(0, 1);
   /** The row of one in the list, but its name there. */
   const row = (of: Of): Omit<Clip, "name" | "label" | "group"> => {
+    if (isSet(of)) return rowOfSet(of);
     const { frames, stands } = timesIn(of),
       dead = solved.get(of) === null,
       { wrong, unread } = found.get(of) ?? { wrong: [], unread: [] },
@@ -237,6 +265,7 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
     },
     /** One of them as a file. `said`: what the shelf says of it, and the stricter word counts. */
     file(of: Of, said?: Notes["rights"]) {
+      if (isSet(of)) return;
       if (!isLaid(of)) return fileOf(recordingOf(motionOf(of.is, body), body), { rights: { scope: "redistributable", ...of.from } });
       const { rights, ...notes } = of.notes;
       return fileOf(of.recorded, { ...notes, rights: said ? { scope: stricter(rights.scope, said.scope), author: said.author || rights.author, source: said.source || rights.source, licence: said.licence || rights.licence } : rights });
@@ -250,7 +279,7 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
       if (room === body.room) return null;
       const were = [...solved.values()].flatMap((s) => (s ? [s.clip] : []));
       body.room = room;
-      for (const all of [solved, going, found, slides]) all.clear();
+      for (const all of [solved, going, found, slides, moves]) all.clear();
       waiting.length = 0;
       return were;
     },

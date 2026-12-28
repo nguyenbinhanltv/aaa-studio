@@ -131,6 +131,20 @@ export function inHand(body: Body, hand: Side, notes?: Notes["sword"]): InHand {
     drawn: (frame) => !notes || notes.drawn.some(([from, to]) => frame >= from && frame <= to),
   };
 }
+/** What a file says of a sword that lies so in the hand and is drawn from the first frame to the `last` one. */
+export function noteOf(body: Body, { hand, rest }: InHand, last: number): NonNullable<Notes["sword"]> {
+  const at = new T.Vector3(),
+    turn = new T.Quaternion(),
+    bone: Human = `${hand}Hand`,
+    tpose = body.tpose.get(bone)!;
+  rest.decompose(at, turn, new T.Vector3());
+  return {
+    hand,
+    at: at.sub(body.at.get(bone)!).applyQuaternion(tpose).divideScalar(body.k).toArray(),
+    turn: turn.premultiply(tpose).toArray() as [number, number, number, number],
+    drawn: [[0, last]],
+  };
+}
 /** Hangs a sword on the hand. It goes with the bone from then on. */
 export function putInHand(sword: T.Object3D, { node, local }: InHand) {
   local.decompose(sword.position, sword.quaternion, sword.scale);

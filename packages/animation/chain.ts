@@ -32,6 +32,10 @@ export interface Chain {
 const RESTS = 24,
   HOLDS = 48;
 
+/** The same in steps of at most so many frames, for a page that draws pictures in the meantime. */
+export function* chaining(set: Moveset, body: Body, motionOf: (id: string) => Motion, presses: readonly Press[], _most: number): Generator<undefined, Chain> {
+  return chainOf(set, body, motionOf, presses);
+}
 export function chainOf(set: Moveset, body: Body, motionOf: (id: string) => Motion, presses: readonly Press[]): Chain {
   const player = new Player(set, body, motionOf, HERE),
     frames: Frame[] = [player.frame()],

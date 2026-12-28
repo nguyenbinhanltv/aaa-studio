@@ -22,7 +22,8 @@ import { thumbGrid } from "../ui/thumbgrid";
 import baseSheet from "./cards/base.webp";
 import cards from "./cards/cards.json";
 import posesSheet from "./cards/poses.webp";
-import { canMove, foundBy, motionsOf, SHELVES, standsIn, type Row } from "./given";
+import swordSheet from "./cards/sword.webp";
+import { canMove, foundBy, motionsOf, movesOf, SHELVES, standsIn, type Row } from "./given";
 import "./poses";
 import { files, readShelf } from "./shelf";
 import { trial } from "./trying";
@@ -39,7 +40,7 @@ interface Cell {
   turns?: number;
 }
 type Shelf = keyof typeof GROUPS;
-const SHEETS: Record<Shelf, string> = { poses: posesSheet, base: baseSheet },
+const SHEETS: Record<Shelf, string> = { sword: swordSheet, poses: posesSheet, base: baseSheet },
   LIBRARY = Object.keys(SHEETS) as Shelf[],
   CELL = { width: 108, height: 162 },
   CAPTION = 44;
@@ -52,7 +53,8 @@ const HEAD = "m-0 text-xs font-semibold text-dim",
 const LEFT = projectKey("motions");
 
 const isLibrary = (shelf: Row["shelf"]): shelf is Shelf => shelf in SHEETS;
-const cellOf = ({ id, shelf }: Row): Cell | undefined => (isLibrary(shelf) ? (cards[shelf].cells as Record<string, Cell>)[id] : undefined);
+/** A set has the picture of its first attack. */
+const cellOf = ({ id, shelf, moveset }: Row): Cell | undefined => (isLibrary(shelf) ? (cards[shelf].cells as Record<string, Cell>)[moveset?.moves[moveset.begins.attack!].motion ?? id] : undefined);
 /** The group an entry of the library stands in, "<shelf>:<group>". */
 const PLACE = new Map(LIBRARY.flatMap((shelf) => GROUPS[shelf].flatMap((g) => g.has.map((id) => [id, `${shelf}:${g.id}`] as const))));
 const TITLES: Record<string, string> = {
@@ -60,6 +62,7 @@ const TITLES: Record<string, string> = {
   project: SHELVES.project,
   ...Object.fromEntries(LIBRARY.flatMap((shelf) => [[shelf, SHELVES[shelf]] as const, ...GROUPS[shelf].map((g) => [`${shelf}:${g.id}`, named(g.name)] as const)])),
 };
+const countOf = (r: Row) => (r.moveset ? t("{n} moves", { n: movesOf(r.moveset).length }) : "");
 const doesOf = (id: string) => ((tags as Record<string, string[]>)[id] ?? []).map((tag) => named(TAGS[tag as Tag]));
 /** How long one plays; a pose is held for as long as one likes. */
 const lengthOf = (r: Row) => ((cell) => (cell && r.entry && !("pose" in r.entry.is) ? measure(cell.frames / FPS, 2, "s") : ""))(cellOf(r));
@@ -103,7 +106,7 @@ export function motionPage(o: {
   const everything = () => {
     const all = motions.all().filter((r) => r.shelf !== "file"),
       by = new Map(all.map((r) => [r.id, r]));
-    return [...[...PLACE.keys()].flatMap((id) => by.get(id) ?? []), ...all.filter((r) => r.shelf === "project")];
+    return [...all.filter((r) => r.moveset), ...[...PLACE.keys()].flatMap((id) => by.get(id) ?? []), ...all.filter((r) => r.shelf === "project")];
   };
 
   // ---- The cards -----------------------------------------------------------------------------------------------------
@@ -120,7 +123,7 @@ export function motionPage(o: {
     thumb.style.backgroundPosition = `${part(x, cols - cell.wide)} ${part(y, rows - 1)}`;
     return thumb;
   }
-  const metaOf = (r: Row) => (r.shelf === "project" ? t("Motion file") : [lengthOf(r), speedOf(r)].filter(Boolean).join(" · ") || doesOf(r.id).join(", "));
+  const metaOf = (r: Row) => (r.shelf === "project" ? t("Motion file") : countOf(r) || [lengthOf(r), speedOf(r)].filter(Boolean).join(" · ") || doesOf(r.id).join(", "));
   /** The mark on the card of each one that the project gave the character, and the words of it. */
   const marks = new Map<string, HTMLElement[]>(),
     isGiven = (r: Pick<Row, "id" | "shelf">) => r.shelf !== "base" && motions.has(r.id);
@@ -220,12 +223,13 @@ export function motionPage(o: {
     const dl = h("dl", { class: "vx-facts m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs" }),
       row = (name: string, says: Node | string | undefined, fact: string) => says && dl.append(h("dt", { class: "text-dim" }, name), h("dd", { class: "m-0 min-w-0 wrap-anywhere text-fg", data: { fact } }, says)),
       { author, source, licence } = r.entry?.from ?? files.peek()?.find((m) => m.id === r.id)?.rights ?? {},
-      { dur, wrong } = motions.says(r.id),
+      { dur, wrong, sword } = motions.says(r.id),
       held = r.entry && "pose" in r.entry.is;
     row(t("Length", "time"), held ? t("Held, with breath") : lengthOf(r) || (dur ? measure(dur, 2, "s") : ""), "length");
     row(t("Speed"), speedOf(r), "speed");
     row(t("It ends"), endsOf(r), "ends");
-    row(t("What it does"), doesOf(r.id).join(", "), "does");
+    row(t("What it does"), r.moveset ? t("Three attacks in a row") : doesOf(r.id).join(", "), "does");
+    row(t("In the hand"), sword ? (sword === "grey" ? t("A grey sword") : t("Its own weapon")) : "", "sword");
     row(t("On this character"), wrong && t("Not made for this body: {why}", { why: wrong }), "wrong");
     row(t("Made by"), author, "author");
     row(t("Source", "step"), source && /^https?:/.test(source) && URL.canParse(source) ? h("a", { class: "text-fg underline underline-offset-2 hover:no-underline", href: source, target: "_blank", rel: "noopener noreferrer" }, new URL(source).hostname + " ↗") : source, "source");

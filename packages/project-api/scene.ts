@@ -25,12 +25,17 @@ export interface Clip {
   cuts?: number[]
   /** Seconds into it from which the next move may start (apps/studio/ticks.ts). */
   cancel?: number
+  /** With more than one move: from when each may be left. `cancel` is the first. */
+  cancels?: number[]
   /** Each hit's hit-stop: when it lands and how long the fight freezes, in seconds. */
   stops?: [at: number, long: number][]
   /** The effect cues of the clip's events (seconds, kind), as the game fires them. */
   cues?: [at: number, kind: string][]
   /** Named beats of a long move (apps/studio/ticks.ts), drawn as labelled ticks. */
   phases?: [at: number, label: string][]
+  /** What it is put together from: from second `from` up to but not `to` it shows that clip from its second `at` on. What is laid
+   *  on a clip comes with it (apps/studio/project/starts.ts). */
+  parts?: { clip: string; from: number; to: number; at: number }[]
   /** The clip's own frame rate, 30 when left out. */
   fps?: number
   /** Where the clip says a foot is planted: foot (0 left, 1 right), from and to in seconds. */

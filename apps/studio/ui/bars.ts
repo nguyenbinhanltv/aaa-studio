@@ -17,6 +17,8 @@ export interface Bar {
   /** Why it stays where it is; empty for one that can be moved. */
   fixed: string;
 }
+/** Why one that comes with a part of the clip stays where it is. */
+export const liesOn = (clip: string) => t("It lies on {clip}: change it there", { clip });
 export interface BarHost {
   /** What they are, for the look and the tests. */
   kind: string;

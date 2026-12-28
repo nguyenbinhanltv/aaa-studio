@@ -227,12 +227,14 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
 
   /** Those of the library and of the project, in the order of the list. */
   const listed = () => more?.list() ?? [];
+  /** What the library itself has of it: a text, or a set of moves. */
+  const ofLibrary = (r: Listed) => r.entry ?? r.moveset;
   /** The one of this name, in the list or tried. */
   const find = (name: string) => listed().find((r) => r.id === name) ?? ((r) => (r?.id === name ? r : undefined))(more?.tried());
   /** What plays under a name; undefined where nothing does. */
   function playable(name: string): Entry | undefined {
     const row = find(name),
-      of = row ? (row.entry ?? filed.get(name)) : entries.get(name);
+      of = row ? (ofLibrary(row) ?? filed.get(name)) : entries.get(name);
     if (!of || isLost(of)) return;
     if ("parts" in of) return of;
     const made = motions?.ready(of);
@@ -241,7 +243,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
   /** Its row in the clip list; none while its file comes in. */
   function clipOf(r: Listed): Clip | undefined {
     const say = { name: r.id, label: r.name, group: SHELVES[r.shelf] };
-    const of = r.entry ?? filed.get(r.id);
+    const of = ofLibrary(r) ?? filed.get(r.id);
     if (!of) return;
     if (isLost(of)) return { ...say, ...lostRow(of) };
     if ("parts" in of) return { ...say, fps: of.fps, dur: of.dur };
@@ -253,7 +255,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
    *  way to the motion it opens in. */
   function follow() {
     if (!mixer || !more) return;
-    const wanted = [...listed(), more.tried()].flatMap((r) => (r && !r.entry ? [r.id] : []));
+    const wanted = [...listed(), more.tried()].flatMap((r) => (r && !ofLibrary(r) ? [r.id] : []));
     for (const id of wanted) void bring(id);
     const old = motions?.hang(more.arms());
     for (const [id, e] of filed) {
@@ -298,7 +300,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     const needed = rows.find((r) => r.name === character.first)?.files ?? [];
     // A file it opens in comes with it.
     const first = more?.opens()[0],
-      stance = first && more.list().some((r) => r.id === first && !r.entry) ? animOf(first).then((anim) => [first, anim] as const) : null;
+      stance = first && more.list().some((r) => r.id === first && !ofLibrary(r)) ? animOf(first).then((anim) => [first, anim] as const) : null;
     loading = Promise.all([
       more?.model?.() ??
         Promise.resolve(source()).then((from) =>
@@ -654,7 +656,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
             say = { name, label: row.label, group: row.group ?? character.name };
           return isLost(e) ? { ...say, ...lostRow(e) } : { ...say, fps: e.fps ?? 30, dur: e.dur, ...e.marks };
         });
-      return [...of("base"), ...own, ...of("poses"), ...of("project")];
+      return [...of("base"), ...own, ...of("poses"), ...of("sword"), ...of("project")];
     },
     /** One that it tries, which the list leaves out. */
     hidden(name: string): Clip | undefined {
@@ -682,10 +684,12 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     /** One of the library or of the project as a file, with what the shelf says of it. */
     fileOf(id: string, said?: Notes["rights"]) {
       const row = find(id),
-        of = row && (row.entry ?? filed.get(id));
+        of = row && (ofLibrary(row) ?? filed.get(id));
       return of && motions && !isLost(of) && !("parts" in of) ? motions.file(of, said) : undefined;
     },
     arms: () => motions?.arms(),
+    /** The sword in its hand while a motion with one plays: the grey one, or the character's own weapon. */
+    sword: (): "grey" | "own" | null => null,
     play,
     now(): { name: string; t?: number; dur?: number } {
       if (lentNow) return lentNow();

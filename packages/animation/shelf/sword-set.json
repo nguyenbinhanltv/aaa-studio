@@ -1,0 +1,13 @@
+{
+  "presses": ["attack", "attack", "attack"],
+  "frames": 160,
+  "hits": [42, 64, 93],
+  "parts": [
+    {"motion": "sword-ready-1", "move": null, "from": 0, "to": 24, "at": 0},
+    {"motion": "sword-slash-1", "move": "slash", "from": 24, "to": 49, "at": 0},
+    {"motion": "sword-backhand-1", "move": "backhand", "from": 49, "to": 72, "at": 0},
+    {"motion": "sword-thrust-1", "move": "thrust", "from": 72, "to": 136, "at": 0},
+    {"motion": "sword-ready-1", "move": null, "from": 136, "to": 161, "at": 0}
+  ],
+  "leaves": [49, 72, 100]
+}
