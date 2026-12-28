@@ -64,5 +64,21 @@
       "archer-1": {"at": [8,3], "wide": 1, "frames": 288, "of": "5e87fb15"},
       "sword-high-1": {"at": [9,3], "wide": 1, "frames": 288, "of": "518d79aa"}
     }
+  },
+  "sword": {
+    "cols": 10,
+    "rows": 2,
+    "cells": {
+      "sword-slash-1": {"at": [0,0], "wide": 2, "frames": 62, "of": "7e2d8989"},
+      "sword-backhand-1": {"at": [2,0], "wide": 2, "frames": 56, "of": "548a4d77"},
+      "sword-thrust-1": {"at": [4,0], "wide": 2, "frames": 64, "of": "34debfb8"},
+      "sword-heavy-1": {"at": [6,0], "wide": 2, "frames": 108, "of": "0cfa0c5e"},
+      "sword-whirl-1": {"at": [8,0], "wide": 2, "frames": 96, "of": "4b42ce16"},
+      "sword-dodge-1": {"at": [0,1], "wide": 2, "frames": 48, "of": "82816475"},
+      "sword-hurt-1": {"at": [2,1], "wide": 2, "frames": 54, "of": "b819a329"},
+      "sword-win-1": {"at": [4,1], "wide": 2, "frames": 120, "of": "5bcfac83"},
+      "sword-ready-1": {"at": [6,1], "wide": 1, "frames": 288, "of": "89ad9615"},
+      "sword-guard-1": {"at": [7,1], "wide": 1, "frames": 288, "of": "9a2711ec"}
+    }
   }
 }

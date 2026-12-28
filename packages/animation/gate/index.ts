@@ -9,16 +9,19 @@ import { SIDES, type Human } from "../human";
 import { BASE } from "../shelf/base";
 import { GROUPS } from "../shelf/groups";
 import { POSES } from "../shelf/poses";
+import { SWORDPLAY } from "../shelf/sword";
 import { layFloor } from "../springs";
 import { TAGS, tagsOf } from "../tags";
-import type { Entry, Gait, Pose, Text } from "../text";
+import type { Entry, Gait, Pose, Text, V3 } from "../text";
+import { gripping, inHand } from "../weapon";
+import { BLADE, judgeBlade, type BladeRule, type BladeVerdict } from "./blade";
 import { BODIES, coarse, ODD } from "./bodies";
 import { fileRig } from "./file";
-import { aboutOf, judge, LATER, LIMITS, play, type About, type Rule, type Verdict } from "./rules";
+import { aboutOf, judge, LIMITS, play, type About, type Rule, type Verdict } from "./rules";
 
 /** The shelves, by the name of the file that keeps their numbers. */
-export const SHELVES = { base: BASE, poses: POSES };
-export { BODIES, coarse, figure, GROUPS, ODD, fileRig, LATER, LIMITS, TAGS, tagsOf };
+export const SHELVES = { base: BASE, poses: POSES, sword: SWORDPLAY };
+export { BLADE, BODIES, coarse, figure, GROUPS, ODD, fileRig, LIMITS, TAGS, tagsOf };
 
 /** A character read and dressed, as the Studio does it when one comes on stage. */
 export function dressed(rig: Rig): Body {
@@ -31,11 +34,14 @@ export interface Tried {
   motion: Motion;
   clip: T.AnimationClip;
   verdicts: Verdict[];
+  /** Of the sword in its hand, if it holds one. */
+  blade: BladeVerdict[];
 }
 export function tried(entry: Pick<Entry, "id" | "is" | "from">, body: Body): Tried {
   const motion = motionOf(entry.is, body),
-    clip = clipOf(entry.id, motion, body);
-  return { motion, clip, verdicts: judge(play(clip, body, motion), aboutOf(entry, motion)) };
+    clip = clipOf(entry.id, motion, body),
+    played = play(clip, body, motion);
+  return { motion, clip, verdicts: judge(played, aboutOf(entry, motion)), blade: judgeBlade(played, motion) };
 }
 
 /** A motion as the first trial solved it: the foot held at its toe joint, and the arms as if beside bare legs. The five bodies
@@ -86,7 +92,7 @@ export function placesOf({ frames }: Motion) {
 }
 
 // ---- What has to fail -----------------------------------------------------------------------------------------------------
-const entry = (id: string) => [...BASE, ...POSES].find((e) => e.id === id)!;
+const entry = (id: string) => Object.values(SHELVES).flat().find((e: Entry) => e.id === id)!;
 const { gait: WALK } = entry("walk-1").is as { gait: Gait },
   { pose: STAND } = entry("stand-1").is as { pose: Pose };
 const ours = entry("walk-1").from;
@@ -154,6 +160,7 @@ export const BROKEN: Record<string, { rule: Rule; on?: keyof typeof BODIES; verd
     const places = hipsOf(clip);
     for (let c = 0; c < 3; c++) places[20 * 3 + c] = places[20 * 3 + c] * 1.06;
   }),
+  "an arm is somewhere else for one frame of a cut": clip("even", "sword-slash-1", (clip, body) => turn(clip, body, "rightUpperArm", BEND, 40, 40, 40)),
   "a braid meets no floor": {
     rule: "drape",
     on: "robe",
@@ -170,3 +177,45 @@ export const BROKEN: Record<string, { rule: Rule; on?: keyof typeof BODIES; verd
 };
 /** The same with a word that allows it, and that has to pass. */
 export const ALLOWED = text("behind", { pose: { ...STAND, L: { from: "chest", at: [0.16, -0.22, -0.24], elbow: [0.6, 0, -1], behind: true } } });
+
+/** The stance with a sword, with its blade somewhere else: where it points, to which side its edge
+ *  looks, and where the hand is if not there. */
+type Lies = readonly [point: V3, edge: V3, hand?: V3];
+function stanceWith([point, edge, at]: Lies, body: Body) {
+  const { pose } = entry("sword-ready-1").is as { pose: Pose };
+  return tried({ id: "broken-1", is: { pose: { ...pose, R: { ...pose.R, ...(at && { at }), ...gripping("right", point, edge) } }, sword: "right" }, from: ours }, body);
+}
+const pointing = (rule: BladeRule, ...lies: Lies) => ({ rule, verdicts: (body: Body) => stanceWith(lies, body).blade });
+/** A finished move whose sword lies in the hand another way: turned about its own length. */
+const twisted = (id: string, deg: number) => ({
+  rule: "leads" as const,
+  verdicts(body: Body) {
+    const { motion, clip } = tried(entry(id), body),
+      along = new T.Vector3(0, 0, -1).transformDirection(inHand(body, "right").rest).applyQuaternion(body.tpose.get("rightHand")!);
+    turn(clip, body, "rightHand", along, deg, 0, motion.frames.length - 1);
+    return judgeBlade(play(clip, body, motion), motion);
+  },
+});
+/** Over the other hand in one frame, and under it in the next. */
+const [OVER, UNDER]: Lies[] = [[[0.9, 0.5, 0.05], [0, -1, 0]], [[0.9, -0.4, 0.2], [0, -1, 0]]];
+/** What of the sword has to fail: by what is wrong, like BROKEN. */
+export const BROKEN_BLADE: Record<string, { rule: BladeRule; verdicts(body: Body): BladeVerdict[] }> = {
+  "the blade of a stance points to the side": pointing("front", [-1, 0, 0.6], [0, -1, 0]),
+  "the point of a stance is in the floor": pointing("under", [-0.3, -1, 0.2], [0, 0, 1], [-0.24, -0.3, 0.2]),
+  "the blade lies in the other arm": pointing("self", [0.9, 0.3, -0.05], [0, -1, 0]),
+  "the blade goes through the other arm between two frames": {
+    rule: "self",
+    verdicts(body) {
+      const { motion, clip } = stanceWith(OVER, body),
+        below = stanceWith(UNDER, body).clip,
+        last = motion.frames.length - 1,
+        [had, gets] = [clip, below].map((c) => turnsOf(c, body, "rightHand"));
+      had.set(gets.subarray(0, 4 * (last >> 1)));
+      return judgeBlade(play(clip, body, motion), motion);
+    },
+  },
+  "it cuts with its back": twisted("sword-slash-1", 180),
+  "it cuts with its flat": twisted("sword-backhand-1", 90),
+};
+/** Each of the two alone touches nothing: what is found of them together lies between two frames. */
+export const APART = [OVER, UNDER].map((lies) => pointing("self", ...lies));

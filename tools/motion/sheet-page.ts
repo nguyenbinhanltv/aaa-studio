@@ -9,11 +9,13 @@ import { BODIES } from "../../packages/animation/gate/bodies";
 import { cardAt } from "../../packages/animation/gate/rules";
 import { BASE } from "../../packages/animation/shelf/base";
 import { POSES } from "../../packages/animation/shelf/poses";
+import { SWORDPLAY } from "../../packages/animation/shelf/sword";
 import type { Entry } from "../../packages/animation/text";
+import { greySword, inHand, putInHand, SWORD } from "../../packages/animation/weapon";
 import { momentsOf } from "./moments";
 
 export interface Asked {
-  shelf: "base" | "poses";
+  shelf: keyof typeof SHELVES;
   /** Empty: all of the shelf, `from` to `to`, counted from 1. */
   ids: string[];
   from: number;
@@ -32,9 +34,10 @@ interface Stood {
   rig: Rig;
   body: Body;
 }
+const TIP = new T.Vector3(0, 0, -SWORD.tip);
 /** Which side the light comes from, as the eye does. */
 let side = 1;
-const SHELVES = { base: BASE, poses: POSES };
+const SHELVES = { base: BASE, poses: POSES, sword: SWORDPLAY };
 
 const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
 renderer.shadowMap.enabled = true;
@@ -46,6 +49,7 @@ const scene = new T.Scene(),
   sun = new T.DirectionalLight(0xffffff, 2.4),
   floor = new T.Mesh(new T.CircleGeometry(30, 64), new T.MeshStandardMaterial({ color: 0xdfe2e9, roughness: 1 })),
   grey = new T.MeshStandardMaterial({ color: 0xb4bac8, roughness: 0.9 }),
+  sword = greySword(new T.MeshStandardMaterial({ color: 0x5d6474, roughness: 0.6 })),
   seat = new T.Mesh(new T.BoxGeometry(1, 1, 1), grey),
   wall = new T.Mesh(new T.BoxGeometry(2.6, 2.4, 0.1), grey);
 scene.background = new T.Color(0xe9ebf0);
@@ -112,6 +116,7 @@ function play({ id, is }: Entry, { rig, body }: Stood) {
     seat.scale.set(wide * 2, top, z[1] - z[0]);
     seat.position.set(0, top / 2, (z[0] + z[1]) / 2);
   }
+  if (motion.sword) putInHand(sword, inHand(body, motion.sword));
   wall.visible = motion.wall !== undefined;
   if (motion.wall !== undefined) wall.position.set(0, 1.2, motion.wall - 0.05);
   return {
@@ -124,11 +129,16 @@ function play({ id, is }: Entry, { rig, body }: Stood) {
       mixer.setTime(frame / FPS);
       rig.follow?.();
       body.skin(() => true, (s) => void (spot++ % 5 || points.push(placeOf(s, carried, s.at.clone()))));
+      if (motion.sword) {
+        sword.updateWorldMatrix(true, false);
+        points.push(TIP.clone().applyMatrix4(sword.matrixWorld));
+      }
       sun.position.set(1.6 * side, 4.5, middle.z + 3.2);
       sun.target.position.set(0, middle.y, middle.z);
       return points;
     },
     end() {
+      sword.removeFromParent();
       mixer.stopAllAction();
       mixer.uncacheRoot(rig.root);
     },
@@ -192,9 +202,8 @@ function cards({ shelf, w, h, cols }: Pick<Asked, "shelf" | "w" | "h" | "cols">)
     sheet = document.createElement("canvas"),
     cells: Record<string, { at: [column: number, row: number]; wide: 1 | 2; text: string; frames?: number; speed?: number }> = {},
     all = SHELVES[shelf].map((entry) => ({ entry, wide: ("pose" in entry.is ? 1 : 2) as 1 | 2 })).sort((a, b) => b.wide - a.wide),
-    /** What a card shows of the room, metres. */
-    HIGH = 2.2,
-    LOW = -0.2;
+    /** What a card shows of the room, metres. A sword goes over the head and far out, and who cuts comes nearer. */
+    [HIGH, LOW] = shelf === "sword" ? [2.6, -0.27] : [2.2, -0.2];
   let column = 0,
     row = 0;
   for (const { entry, wide } of all) {

@@ -55,8 +55,6 @@ export const LIMITS = {
   source: { limit: 0, unit: "" },
 } as const;
 export type Rule = keyof typeof LIMITS;
-/** Rules that come with a later round. The gate names them, so that nobody takes them for passed. */
-export const LATER = { "the blade": "ML10" } as const;
 
 export interface Verdict {
   rule: Rule;

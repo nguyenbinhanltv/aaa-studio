@@ -12,8 +12,8 @@ import type { Played } from "./rules";
 export const BLADE = {
   /** In a stance or a guard it points further from the front than this. */
   front: { limit: 45, unit: "°" },
-  /** It is in the head, the trunk, a leg or an arm. Cloth that hangs wide of them is not asked. */
-  touch: { limit: 0, unit: "cm" },
+  /** It is in the head, the trunk, a leg or an arm of whoever holds it. Cloth that hangs wide of them is not asked. */
+  self: { limit: 0, unit: "cm" },
   /** It goes under the floor. */
   under: { limit: 0, unit: "cm" },
   /** While a cut is fast its edge looks another way than it goes, and in a thrust its point does. */
@@ -46,7 +46,7 @@ export function judgeBlade(played: Played, { sword, hits = [], loop }: Pick<Moti
     says("front", much, i);
   }
   const near = touches(body, carried, blades, sword);
-  says("touch", near && near.deep * 100, near?.at, near?.part);
+  says("self", near && near.deep * 100, near?.at, near?.part);
   const low = worst(({ guard, tip }) => level - Math.min(guard.y, tip.y), [...blades.keys()]);
   says("under", Number.isFinite(level) ? low.much * 100 : null, low.i);
   if (hits.length) {
