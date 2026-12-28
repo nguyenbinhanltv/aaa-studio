@@ -9,7 +9,7 @@
 // cards, read on the clip as it plays; the
 // arithmetic the rules read the skin by is what three.js draws, within 0.1 mm; a broken example of each rule fails that
 // rule, and what cannot be read fails too; a character is read alike when it was turned and moved, when its clothes took the
-// place of its skin, when they have few faces, and when it holds something; hands lie on the skin and the clothes they should
+// place of its skin, when they have few faces, and when it holds something; a foot may be up from the first key to the last; hands lie on the skin and the clothes they should
 // touch, and whoever sits, kneels or leans is on seat, floor or wall; each of the five bodies shows the faults its shoes and clothes were made for, when
 // a foot is held at its toe joint and the arms get no room; the numbers and the places of hands, feet, hips and head and
 // the tags are those kept beside the shelf, so a change of the solver that moves an approved motion shows; ids, names, rights and groups are as
@@ -161,6 +161,20 @@ const coarse = gate.dressed(gate.coarse())
 // Straight from ring to ring it is narrower than the fine one.
 check(coarse.room > 0.06, `the arms beside a coat of large faces hang out ${coarse.room} m, ${bodies.coat.room} m beside the fine one`)
 passes('a coat of large faces', coarse)
+
+// ---- a foot that never comes down, which no text of the shelves has
+const STAND = BASE.find((e) => e.as === 'stand').is.pose, SEATED = BASE.find((e) => e.id === 'seated-1').is.pose
+const shifts = [-0.06, -0.03, 0], held = { ankle: [0.1, 0.16, -0.32], yaw: 8, pitch: 62 }, higher = { ankle: [0.1, 0.24, -0.34], yaw: 8, pitch: 70 }
+const inAir = (sg, y, z) => ({ ankle: [sg * 0.1, y, z], pitch: 10 })
+const UP = {
+  'one foot always up': [{ t: 0, pose: { ...STAND, hips: shifts, l: held } }, { t: 1, pose: { ...STAND, hips: shifts, l: higher } }, { t: 2, pose: { ...STAND, hips: shifts, l: held } }],
+  'both feet always up, on a seat': [{ t: 0, pose: { ...SEATED, l: inAir(1, 0.25, 0.3), r: inAir(-1, 0.25, 0.3) } }, { t: 1.2, pose: { ...SEATED, l: inAir(1, 0.32, 0.32), r: inAir(-1, 0.25, 0.3) } }],
+}
+for (const [what, keys] of Object.entries(UP)) for (const [name, body] of Object.entries(bodies)) {
+  try {
+    for (const v of gate.tried({ id: 'up-1', is: { keys }, from: BASE[0].from }, body).verdicts) check(v.ok, `${what}, on ${name}: ${told(v)}`)
+  } catch (e) { check(false, `${what}, on ${name}: ${e.message}`) }
+}
 
 // ---- what the five bodies are for
 for (const [name, body] of Object.entries(bodies)) {

@@ -138,7 +138,7 @@ function legsOf(keys: readonly Key[], at: readonly number[], n: number, body: Bo
         const was = parts.filter(({ from, ways }) => from + ways.length <= i).at(-1),
           next = parts.find(({ from }) => from > i),
           left = was ? was.from + was.ways.length - 1 : 0;
-        out[i] = was && next ? back(was.ways.at(-1)!, next.ways[0], ease((i - left) / (next.from - left))) : (was?.ways.at(-1) ?? next!.ways[0]);
+        out[i] = was && next ? back(was.ways.at(-1)!, next.ways[0], ease((i - left) / (next.from - left))) : (was?.ways.at(-1) ?? next?.ways[0] ?? [0, 0, 0]);
       }
       return out;
     },
