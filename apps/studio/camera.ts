@@ -6,6 +6,7 @@
 // game has worked out its view, so cutscenes and the rest of the engine stay
 // as they are.
 import * as T from "three";
+import { hands } from "./arenas/hands";
 import { isSide, SPIN, shotOf, TOP, type Shot, type Side } from "./stagekit/shots";
 import type { CameraLens } from "../../packages/project-api";
 import { signal } from "./ui/store";
@@ -518,7 +519,9 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
       }
       const f = framing(),
         cutting = !ready,
-        rate = ready ? 9 : 1e3;
+        // Whoever plays a moveset turns the picture all the time: it goes there at once for who wants less motion.
+        still = hands.who === "set" && matchMedia("(prefers-reduced-motion: reduce)").matches,
+        rate = ready && !still ? 9 : 1e3;
       ready = true;
       cy = ease(cy, yaw, rate, dt);
       // Use the authored cut only on the full shot. The eased orbit continues behind it.
