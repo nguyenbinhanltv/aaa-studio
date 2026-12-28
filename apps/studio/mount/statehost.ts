@@ -37,7 +37,7 @@ export function stateHost(o: {
   /** Whether the page can show an item now, and loading what it needs (apps/studio/mount/loading.ts). */
   loaded(id: string): boolean;
   bring(it: Item, url?: string): Promise<void>;
-  /** The Phòng tập has the controls: the address stays as it was. */
+  /** Somebody plays, in the Phòng tập or with a moveset (apps/studio/arenas/hands.ts): the address stays as it was. */
   captured(): boolean;
   /** While a motion is only tried (apps/studio/mount/motions.ts), what was on the bar before it. */
   before(): Before | null;

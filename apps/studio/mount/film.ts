@@ -1,7 +1,7 @@
 // "Record video" (docs/planning/studio-next.md, VD1): the clip on the bar as an MP4. Here only where it is offered and why it
 // is not; its window and the recorder come with the first film (apps/studio/video/film.ts). An agent takes one without the
 // window, in a browser of its own (apps/studio/agent/act.ts).
-import { mode as control } from "../arenas/mode";
+import { hands } from "../arenas/hands";
 import { t } from "../lang";
 import type { AgentHost } from "../agent/act";
 import { canFilm, canHear } from "../video/codec";
@@ -36,7 +36,7 @@ export function filming(o: Omit<FilmHost, "tl" | "replay"> & {
   /** Why no film can be taken of what the stage shows now. */
   const why = () => {
     if (!able()) return t("This browser cannot make an H.264 film. Chrome and Edge can.");
-    if (o.sh.ws.peek() === "arena" || control.captured) return t("A fight cannot be recorded yet, only a clip: choose one in Animation.");
+    if (o.sh.ws.peek() === "arena" || hands.who) return t("A fight cannot be recorded yet, only a clip: choose one in Animation.");
     if (o.vfx.onRow()) return t("An effect's room cannot be recorded yet, only a clip: choose one in Animation.");
     if (!document.getElementById("st-picture")?.checkVisibility()) return t("Only what the stage shows can be recorded: choose a clip in Animation.");
     if (!o.tl.current) return t("Choose a clip in the Animation panel");

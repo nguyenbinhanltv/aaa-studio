@@ -12,6 +12,7 @@ import type { PracticeCapability, PracticeFighter } from "../../../packages/proj
 import type { studioCamera } from "../camera";
 import type { timeline } from "../timeline";
 import type { StudioState } from "../state";
+import { hands } from "./hands";
 import { mode } from "./mode";
 
 import { h } from "../ui/dom";
@@ -51,7 +52,7 @@ export function practice(c: PracticeCtx) {
   let saved: { state: StudioState; looped: string | null; pos: number[]; from: HTMLElement | null } | null = null;
 
   const bar = document.createElement("div");
-  bar.className = "st-practice mx-auto flex items-center gap-3";
+  bar.className = "st-hands mx-auto flex items-center gap-3";
   bar.dataset.hook = "practice-bar";
   bar.hidden = true;
   bar.setAttribute("role", "toolbar");
@@ -82,6 +83,8 @@ export function practice(c: PracticeCtx) {
     const from = document.querySelector<HTMLElement>(":focus-visible");
     const original=c.item()
     const start=await c.prepareFighter()
+    // Whoever plays a moveset gives the stage back first: what is kept below is how the page had it.
+    if (hands.who === "set") await hands.leave();
     if (mode.captured || start===null || c.item()!==original) return
     saved = { state: c.snapshot(), looped: c.looped(), pos: host.pos.toArray(), from };
     // A fighter of the project's own (a character it can fight with, on stage) or the project's stand-in; the project

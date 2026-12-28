@@ -30,7 +30,7 @@ import { studioRefVideo } from "./refvideo";
 import { avatarStage } from "./avatar/stage";
 import { skillRows, skillViewer } from "./skill-viewer";
 import { agentKey, closeToAgents, takeStage } from "./agent/state";
-import { mode as control } from "./arenas/mode";
+import { hands } from "./arenas/hands";
 import type { PracticeCtx } from "./arenas/practice";
 import { bind, commands } from "./ui/commands";
 import { studioApi } from "./api";
@@ -197,7 +197,7 @@ export function mount(session: ProjectSession) {
     insp?.tick(replay.fixed ? raw : undefined);
     // An item put away in the Phòng tập keeps its clip, its move and its place until it is back.
     motions.each();
-    if (!room.on() || control.captured) tl?.frame();
+    if (!room.on() || room.api.captured) tl?.frame();
     lanes?.frame();
     ref?.frame();
     if (tl && tl.speed !== shownSpeed) {
@@ -221,7 +221,7 @@ export function mount(session: ProjectSession) {
 
   // ---- Guide and keys -------------------------------------------------------
   const skills = import.meta.env.DEV && effects?.videos ? skillViewer((r) => (cam.giveBack(), host.rate(r)), effects.videos) : null;
-  const guide = studioGuide(() => ({ label: workspace(sh.ws.peek()).label, room: sh.ws.peek() === "arena", captured: control.captured, fight: room.fightKeys() }));
+  const guide = studioGuide(() => ({ label: workspace(sh.ws.peek()).label, room: sh.ws.peek() === "arena", who: hands.who, fight: room.fightKeys() }));
   // The guide's button, the Studio's own, in the top bar's corner beside what the project's page brings there.
   const helpButton =
     (document.getElementById("help") as HTMLButtonElement | null) ??
@@ -474,7 +474,7 @@ export function mount(session: ProjectSession) {
     palette: () => effects?.palette?.() ?? "",
     loaded,
     bring,
-    captured: () => control.captured,
+    captured: () => !!hands.who,
     before: motions.before,
     moves: {
       find: moves.find,
@@ -579,13 +579,13 @@ export function mount(session: ProjectSession) {
     instead: () => room.instead(),
     hush,
     writing: () => notes.writing,
-    playing: () => control.captured,
+    playing: () => hands.who,
   });
   session.own(commands.add(...agent.commands));
   // The way to one: a text to paste, with the place in it (apps/studio/mount/ask.ts).
   session.own(commands.add(...askAgent({ project: session.project.id, library: access.has("library"), rooms: library.rooms, cast, tl, moves, vfx, notes, read: () => read() })));
   session.own(() => void closeToAgents());
-  session.own(control.on((fights) => fights && takeStage()));
+  session.own(hands.on(() => hands.who && takeStage()));
   // Its Hit-stop and Rung stand in the move head: off for an item that fights nothing.
   rows.chips();
   Object.assign((window as unknown as { __studio: { perf: object } }).__studio.perf, { memory: perf.memory, hud: hud.state });

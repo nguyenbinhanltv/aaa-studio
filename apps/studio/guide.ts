@@ -7,6 +7,7 @@
 // UX15: it opens on the keys that do something where the user is; the search box looks through all of them, by key or by
 // what it does; key names are this computer's (⌘ on a Mac). Every row stays in the page, hidden or not, with the
 // documents' name of its key in data-key.
+import type { Hands } from "./arenas/hands";
 import { t } from "./lang";
 import { bind, commands, type CommandInfo } from "./ui/commands";
 import { isSingle, keyLabel, keyText, scopeLabel, singleKeys } from "./ui/keymap";
@@ -47,10 +48,10 @@ const OTHER: [string, [string, string, boolean?][]][] = [
 
 /** One row per command with keys; the ones a group numbers from 1 (Alt+1 … Alt+8, 1 2 3) in one row. */
 type Row = [key: string, what: string, single?: boolean, here?: boolean, where?: string];
-function rowsOf(list: CommandInfo[], captured: boolean): Row[] {
+function rowsOf(list: CommandInfo[], who: Hands): Row[] {
   const rows: Row[] = [];
-  // It would do something now: the fight leaves the Studio only a few of its keys.
-  const works = (c: CommandInfo) => c.enabled && (!captured || c.scope.includes("captured"));
+  // It would do something now: who has the keys leaves the Studio only a few.
+  const works = (c: CommandInfo) => c.enabled && (!who || c.scope.includes("captured") || c.scope.includes(who));
   const numbered = (c: CommandInfo) => c.keys.length === 1 && /^(Alt\+)?\d$/.test(c.keys[0]);
   for (let i = 0; i < list.length; i++) {
     const c = list[i];
@@ -71,9 +72,9 @@ function rowsOf(list: CommandInfo[], captured: boolean): Row[] {
   return rows;
 }
 
-/** `place`: the workspace on screen, whether it is the Phòng tập and the fight has the controls there, and the fight's own
- *  keys (none for a project without one). */
-export function studioGuide(place: () => { label: string; room: boolean; captured: boolean; fight: [key: string, what: string][] }) {
+/** `place`: the workspace on screen, whether it is the Phòng tập, who has the keys if not the page, and the fight's own keys
+ *  (none for a project without one). */
+export function studioGuide(place: () => { label: string; room: boolean; who: Hands; fight: [key: string, what: string][] }) {
   // Studio v2 L3b: a dialog of the kit (apps/studio/ui/dialog.ts): focus kept inside, Esc and a click beside it close
   // it, focus goes back to what had it. The content keeps the class `st-guide`.
   const sw = switchControl({ label: t("Turn off single-key shortcuts"), attrs: { data: { act: "single-keys" } } });
@@ -169,9 +170,9 @@ export function studioGuide(place: () => { label: string; room: boolean; capture
     const names = [...groups.keys()].sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
     const other = (g: string, rows: Row[]) => section(g, rows, "other");
     cols.replaceChildren(
-      ...names.map((g) => section(g, rowsOf(groups.get(g)!, at.captured), "keymap")),
+      ...names.map((g) => section(g, rowsOf(groups.get(g)!, at.who), "keymap")),
       ...(at.fight.length ? [other(t("In the fight"), at.fight.map(([key, what]) => [key, what, false, at.room]))] : []),
-      ...OTHER.map(([g, rows]) => other(g, rows.map(([key, what, fight]) => [key, what, false, !at.captured || !!fight]))),
+      ...OTHER.map(([g, rows]) => other(g, rows.map(([key, what, fight]) => [key, what, false, !at.who || (at.who === "room" && !!fight)]))),
     );
     find.value = asked = "";
     everything = false;
