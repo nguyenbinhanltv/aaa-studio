@@ -487,6 +487,11 @@ let longest = ''
   check(apart(one.frame(), all.player.frame()) < 1e-6, `ten minutes in one call end ${apart(one.frame(), all.player.frame())} m away`)
   const { motion, parts: lie, count: steps } = keeps('ten minutes', all, figure, onFigure)
   check(motion.frames.length === 3601 && steps > 3601 / 8 + all.began.length, `ten minutes are ${motion.frames.length} frames in ${steps} steps`)
+  // The camera turns all the time, so the keys point elsewhere every few pictures: the page is held up by a few of those at a time.
+  let read = 0, most = 0
+  const turning = all.run.inputs.map((input) => ('goes' in input ? Object.defineProperty({ at: input.at }, 'goes', { enumerable: true, get: () => (read++, input.goes) }) : input))
+  for (const winds = replaying({ ...all.run, inputs: turning }, SWORD_SET, figure, onFigure, 8); !winds.next().done; read = 0) most = Math.max(most, read)
+  check(turning.length > 5000 && most > 0 && most <= 20, `of ${turning.length} inputs of ten minutes ${most} were heard in one step`)
   // Nine minutes with some 400 moves. If all motions that were ever laid are looked at for each new one it is minutes, not seconds.
   check(wound < 20000, `nine minutes are wound on in ${(wound / 1000).toFixed(1)} s`)
   const { is: bones, count } = whole(gate.clipping('last-run', motion, figure)), at = Object.fromEntries(bones.tracks.map((track) => [track.name, track]))

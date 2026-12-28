@@ -172,21 +172,32 @@ export function* replaying({ inputs, to }: Run, set: Moveset, body: Body, motion
     recorder = new Recorder(set, body, motionOf, start),
     { player } = recorder;
   yield* warm(player);
-  for (const input of inputs) {
-    if ("goes" in input) player.go(input.goes, input.at);
-    else if ("press" in input) player.press(input.press, input.at);
-    else player.release(input.release, input.at);
+  let next = 0;
+  /** It hears what was pressed when it comes to it: whoever steers with the mouse says something in every picture, and all of an hour
+   *  before the first step would be dear to keep in order. */
+  function hears(second: number) {
+    const from = next;
+    for (; next < inputs.length && inputs[next].at <= second + 1 / FPS; next++) {
+      const input = inputs[next];
+      if ("goes" in input) player.go(input.goes, input.at);
+      else if ("press" in input) player.press(input.press, input.at);
+      else player.release(input.release, input.at);
+    }
+    return next > from;
   }
   for (let second = 0; second < start; ) {
-    const laid = player.laid.length;
-    recorder.goesTo((second = Math.min(start, second + WINDS)));
-    // Only where a motion is laid there is something to work out.
-    if (player.laid.length > laid) yield;
+    const laid = player.laid.length,
+      heard = hears((second = Math.min(start, second + WINDS)));
+    recorder.goesTo(second);
+    // Only then there is something to work out.
+    if (heard || player.laid.length > laid) yield;
   }
   for (let i = 0; i <= last; i++) {
-    const laid = player.laid.length;
-    // Nobody plays before the first second.
-    recorder.frame(Math.max(0, to - (last - i) / FPS));
+    const laid = player.laid.length,
+      // Nobody plays before the first second.
+      second = Math.max(0, to - (last - i) / FPS);
+    hears(second);
+    recorder.frame(second);
     if (player.laid.length > laid || i % most === 0) yield;
   }
   return recorder.chain();
