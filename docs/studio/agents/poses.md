@@ -2,18 +2,18 @@
 
 For a motion the library does not have. [Start](../agents.md)
 
-1. `find` it in the list `motions` first; if there, go to 4. `read_settings` with `motion` shows its text: begin from the nearest (`akimbo-1`: hands on hips).
-2. `give_motion` to the item `figure`, with a `name` and your `text`.
-3. Look: `take_picture` of the clip with `round: [0, 90, 180]`, or `frames` of one that moves; beside the user's picture with its id as `reference`. Then `check_motion`. To correct it, send the new `text` with `motion: "own-…"`: the clip stays. After three tries at one fault, stop and say so.
-4. `give_motion` to the character, one finished in the workshop or a saved VRM, with that `motion` alone. An entry with `moves` is a set of moves: name it as `set`. Its clip plays three attacks in a row, and each of its moves is a clip too.
+1. Search `motions` with `find`. If it exists, go to 4. Otherwise use `read_settings` with the closest `motion` (e.g. `akimbo-1`).
+2. `give_motion` to `figure` with a `name` and `text`.
+3. Use `take_picture` with `round: [0, 90, 180]` or `frames` and the user's `reference` id. Run `check_motion`. Send corrections as new `text` with `motion: "own-…"`. Stop and report after three tries at one fault.
+4. `give_motion` with just that `motion` to a finished workshop character or saved VRM. For an entry with `moves`, use `set`. This gives three attacks in sequence and one clip per move.
 
 **Never a sexual pose. Never poses in bulk from a gallery:** only a picture the user gave you, named in `reference`.
 
 ## The form
 
-`{"pose": {…}}` is held and breathes. `{"keys": [{"t": 0, "pose": {…}}, …]}` moves: `t` in seconds, the first 0, at most 80 keys and 30 s; frame = `t` × 60. Beside `keys`: `"loop": true`, its last pose the first again; `"goes": [x, z]`, how far on the last one stands. **A part you leave out is as in standing**, in every key.
+`{"pose":{…}}` holds and breathes. `{"keys":[{"t":0,"pose":{…}}, …]}` moves. Use seconds from 0, 60 FPS, up to 80 keys and 30 s. Add `"loop":true` with matching endpoints or `"goes":[x,z]` for travel. Missing parts default to standing in every key.
 
-Metres on a leg of 0.767 m; more on a longer one. `x` + is **its** left (right in a picture from the front), `y` + up, `z` + its front. The figure: hips 0.87 high, chest 1.06, shoulders 1.25 at x ±0.14, head 1.36, crown 1.55, arm 0.47.
+Metres on a leg of 0.767 m; more on a longer one. `x` + is **its** left (right in a front view), `y` + up, `z` + its front. Figure heights in metres, hips 0.87, chest 1.06, shoulders 1.25 (x ±0.14), head 1.36, crown 1.55. Arm length 0.47.
 
 - `hips` [x, y, z]: how far from where they stand.
 - `pelvis`, `chest`, `head` [bow forward, turn to its left, lean to its right], degrees, each on top of the one before.
@@ -27,7 +27,7 @@ Metres on a leg of 0.767 m; more on a longer one. `x` + is **its** left (right i
 
 `elbow`, `fingers`, `palm`: the way each points, [x, y, z] of the room, **never turned with the body**: `palm` [0, 0, 1] looks to the front. `curl` 0 flat, 1 fist; or `shape`: `point`, `two`, `thumb`, `spread`, `grip`. `rest`: `head`, `trunk`, `leg`, `arm`, `hand`, `floor`: the hand goes on where its palm looks until it touches. `behind: true`: behind the back; `"near"`, `from: "hips"`: z from what is worn there.
 
-A hand out of reach stops short, and no check says so. Mirrored: left and right swapped, and the sign of each x, turn, lean and `yaw`.
+Check reach by eye. To mirror, swap sides and negate x, turn, lean and `yaw`.
 
 **A sword:** `"sword": "right"` or `"left"` beside `pose` or `keys`, and in that arm `shape: "grip"`. `B` is where the blade points, `E` where its edge looks, square to `B`, both of length 1: `fingers` = 0.41 `B` + 0.91 `E`; `palm` = `B` × `E` in the right hand, `E` × `B` in the left. `"hit": true` on a key: a blow lands there.
 
@@ -35,25 +35,17 @@ A hand out of reach stops short, and no check says so. Mirrored: left and right 
 
 ## Examples
 
-A hand up:
-
-```json
-{"pose":{"head":[0,4,8],"R":{"from":"shoulder","at":[-0.4,0.4,0.3],"elbow":[-1,-1,0],"palm":[0,0,1],"curl":0.1}}}
-```
-
-Sitting:
+Seated with one hand raised
 
 ```json
 {"pose":{"hips":[0,-0.38,-0.42],"sits":true,"pelvis":[-6,0,0],"chest":[8,0,-4],"head":[0,4,8],"R":{"from":"shoulder","at":[-0.4,0.4,0.3],"elbow":[-1,-1,0],"palm":[0,0,1],"curl":0.1},"L":{"from":"leftKnee","at":[0,0.1,-0.14],"rest":"leg","elbow":[1,0,-1],"fingers":[-0.2,0,1],"palm":[0,-1,0]}}}
 ```
 
-A wave:
+A short wave
 
 ```json
 {"keys":[{"t":0,"pose":{}},
-{"t":0.4,"pose":{"head":[0,0,6],"R":{"from":"shoulder","at":[-0.3,0.4,0.3],"elbow":[-1,-1,0],"palm":[0,0,1],"curl":0.1}}},
-{"t":0.65,"pose":{"head":[0,0,6],"R":{"from":"shoulder","at":[-0.5,0.3,0.3],"elbow":[-1,-1,0],"palm":[0,0,1],"curl":0.1}}},
-{"t":0.9,"pose":{"head":[0,0,6],"R":{"from":"shoulder","at":[-0.3,0.4,0.3],"elbow":[-1,-1,0],"palm":[0,0,1],"curl":0.1}}},
-{"t":1.15,"pose":{"head":[0,0,6],"R":{"from":"shoulder","at":[-0.5,0.3,0.3],"elbow":[-1,-1,0],"palm":[0,0,1],"curl":0.1}}},
-{"t":1.8,"pose":{}}]}
+{"t":0.4,"pose":{"R":{"from":"shoulder","at":[-0.3,0.4,0.3],"elbow":[-1,-1,0]}}},
+{"t":0.65,"pose":{"R":{"from":"shoulder","at":[-0.5,0.3,0.3],"elbow":[-1,-1,0]}}},
+{"t":1.1,"pose":{}}]}
 ```
