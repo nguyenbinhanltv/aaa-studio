@@ -27,7 +27,7 @@ import { h } from "../ui/dom";
 import { pressed } from "../ui/field";
 import { history } from "../ui/history";
 import { icon } from "../ui/icons";
-import { menuAt } from "../ui/menu";
+import { motionMenu } from "../motions/row-menu";
 import { computed, effect, signal, type Read } from "../ui/store";
 import { measure } from "../ui/table";
 import { FIGURE_ITEM, STAGE_ITEM, type WorkspaceId } from "../workspaces";
@@ -508,39 +508,6 @@ export function motionBench(o: {
     arms.command,
   ];
 
-  /** A right click, or the menu key, on a row of the clip list. */
-  function menu(e: MouseEvent) {
-    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-clip]"),
-      r = b && onBar(b.dataset.clip),
-      c = b && pass.clipOf(b.dataset.clip);
-    if (!b || !c) return;
-    e.preventDefault();
-    const box = b.getBoundingClientRect(),
-      by = (cmd: string) => () => void fire(cmd, c.name),
-      look = onlyLook(),
-      fixed = look ?? (r ? comesWith(r) : undefined),
-      { item } = cast;
-    menuAt(
-      e.clientX || box.left + 8,
-      e.clientY || box.bottom,
-      [
-        ...(r
-          ? ([
-              { id: "useAs", label: t("Use as the way to stand"), checked: stands(r.id), why: look ?? noStand(r), onSelect: by("clip.useAs") },
-              { id: "up", label: t("Move up"), why: fixed, disabled: !canMove(item.id, r.id, -1), onSelect: by("clip.up") },
-              { id: "down", label: t("Move down"), why: fixed, disabled: !canMove(item.id, r.id, 1), onSelect: by("clip.down") },
-              "separator",
-            ] as const)
-          : []),
-        { id: "give", label: t("Give to another character…"), why: pass.notGiven(c), onSelect: () => void fire("clip.give", { clip: c.name }) },
-        { id: "saveFile", label: t("Save as a file"), why: pass.stays(c), onSelect: by("clip.saveFile") },
-        ...(r && r.shelf !== "base" ? (["separator", { id: "takeOut", label: t("Take out"), why: fixed, destructive: true, onSelect: by("clip.takeOut") }] as const) : []),
-      ],
-      r ? nameOf(r) : pass.nameOf(c),
-      b,
-    );
-  }
-
   // The shelf's names, once somebody looks at a character that may have a motion of it.
   effect(() => {
     if (sh.ws() !== "animation" || !o.onStage() || files.peek() || !taker()) return;
@@ -576,7 +543,7 @@ export function motionBench(o: {
     add,
     /** In the Clip tab, under the clip's name. */
     card,
-    menu,
+    menu: motionMenu({ cast, pass, onBar, comesWith, stands, noStand, nameOf }),
     /** One that the project gave the character, which can be taken out. */
     given: (id: string) => (onBar(id)?.shelf ?? "base") !== "base",
     /** The place a link or a saved view names while something is tried: the one before. */
