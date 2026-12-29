@@ -211,13 +211,21 @@ try {
   assert(Math.abs(p.leftUpperArm - 60) < 1.5, 'Nâng hạ tay 60° turns the arm ' + p.leftUpperArm)
   assert.equal(await v(() => document.querySelector('#studio [data-joint="arm"]').value), '60')
   assert(await run('avatar.rigInspect'))
-  await page.waitForFunction(async () => (await window.__studio.commands.run('avatar.rigInspect', 'state'))?.vertices > 0)
-  const skin = await run('avatar.rigInspect', 'state')
+  const skinReport = () => v(async () => {
+    const end = performance.now() + 10000
+    do {
+      const state = await window.__studio.commands.run('avatar.rigInspect', 'state')
+      if (state) return state
+      await new Promise(resolve => requestAnimationFrame(resolve))
+    } while (performance.now() < end)
+    throw Error('Skin review did not complete')
+  })
+  const skin = await skinReport()
   assert(skin.meshes > 0 && !skin.limited, JSON.stringify(skin))
   await page.screenshot({ path: path.join(outDir, 'author-rig.png') })
   await run('avatar.rigReset')
   await frames()
-  await page.waitForFunction(async () => (await window.__studio.commands.run('avatar.rigInspect', 'state'))?.vertices > 0)
+  assert.equal((await skinReport()).vertices, skin.vertices)
   assert.equal(await run('avatar.rigInspect'), false)
   assert.equal(await run('avatar.rigInspect', 'state'), null)
   assert((await probe()).leftUpperArm < 0.5, 'Về tư thế đầu')
