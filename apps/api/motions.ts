@@ -95,19 +95,28 @@ const Fit = z.object({ item: word, arms: z.number() })
 /** The parts whose entries lie on an item, and as a rule on a clip of it. */
 export const ON_CLIPS = ['vfx.placed', 'sfx.placed', 'motion.meant']
 type OnClip = { item?: unknown; clip?: unknown } | null | undefined
+// Reserved ids remain private after an edit is removed, and even if its part cannot be parsed.
+export const editedClip = (s: unknown) => typeof s === 'string' && /(?:^|[\s"/:?=])edit-[0-9a-f]{8,32}(?![0-9a-f])/i.test(s)
 const playsFile = (row: unknown) => (row as { file?: unknown } | null)?.file !== undefined
 /** Tells of an effect, a sound, a mark or a view whether it lies on a clip that plays a file of the shelf. Such a clip is called
  *  as the file is, so it is known also after the motion was taken off the character, which leaves the effects where they were. */
 export function onFiles(parts: Parts) {
   const files = new Set(Object.entries(entriesOf(parts[GIVEN]) ?? {}).flatMap(([key, row]) => (playsFile(row) ? [key] : [])))
-  return (it: OnClip) => typeof it?.clip === 'string' && (MOTION_ID.test(it.clip) || files.has(`${it.item} ${it.clip}`))
+  return (it: OnClip) => typeof it?.clip === 'string' && (editedClip(it.clip) || MOTION_ID.test(it.clip) || files.has(`${it.item} ${it.clip}`))
 }
 /** The parts of a document for a place where the files of the shelf do not come along: without the motions that play one, and
  *  without what lies on their clips. The project itself keeps them. A part that cannot be read stays as it is. */
 export function withoutFiles(parts: Parts): Parts {
   const lies = onFiles(parts), out = { ...parts }
+  delete out['motion.layers']
   for (const id of [GIVEN, ...ON_CLIPS]) {
-    const all = Object.entries(entriesOf(parts[id]) ?? {}), kept = all.filter(([, it]) => !(id === GIVEN ? playsFile(it) : lies(it as OnClip)))
+    const entries = entriesOf(parts[id])
+    if (!entries) {
+      if (editedClip(parts[id]?.data) || editedClip(JSON.stringify(parts[id]?.data))) delete out[id]
+      continue
+    }
+    const all = Object.entries(entries), kept = all.filter(([key, it]) =>
+      !editedClip(key) && !editedClip(JSON.stringify(it)) && !(id === GIVEN ? playsFile(it) : lies(it as OnClip)))
     if (kept.length < all.length) out[id] = asPart(parts[id], kept)
   }
   return out

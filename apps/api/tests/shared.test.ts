@@ -105,9 +105,9 @@ test('a link shows the motions of what it shows, and nothing that plays a file o
       [kept]: { item: kept, arms: 1 },
     }
     // On a clip of the library, on two files, and on a file that the character has no more.
-    const on = (more: object) => Object.fromEntries(['wave-1', 'm_0123456789', 'dance', 'm_ffffffffff', undefined].map((clip, i) => ['p' + i, { item: shown, clip, ...(clip && clip !== 'wave-1' && { by: 'Hidden' }), ...more }]))
+    const on = (more: object) => Object.fromEntries(['wave-1', 'm_0123456789', 'dance', 'm_ffffffffff', undefined, 'edit-0123abcd'].map((clip, i) => ['p' + i, { item: shown, clip, ...(clip && clip !== 'wave-1' && { by: 'Hidden' }), ...more }]))
     const part = (data: unknown, version = 1) => ({ version, data: typeof data === 'string' ? data : JSON.stringify(data) }), laid = ['vfx.placed', 'sfx.placed', 'motion.meant']
-    const all = { ...state.extensions, 'motion.given': part(given), 'vfx.placed': part(on({ effect: 'fire' })), 'sfx.placed': part(on({ sound: 'slot:clang' })), 'motion.meant': part(on({ what: 'wrist' })), 'prism.presets': part('{"a":1}'), 'some.tool': { version: 1, data: { said: 'Hidden' } } }
+    const all = { ...state.extensions, 'motion.layers': part({ draft: { name: 'Hidden', path: 'Hidden' } }, 3), 'motion.given': part(given), 'vfx.placed': part(on({ effect: 'fire' })), 'sfx.placed': part(on({ sound: 'slot:clang' })), 'motion.meant': part(on({ what: 'wrist' })), 'prism.presets': part('{"a":1}'), 'some.tool': { version: 1, data: { said: 'Hidden' } } }
     const view = (clip: string) => JSON.stringify({ v: 2, ws: 'animation', item: shown, clip })
     await save({ extensions: all, view: view('wave-1') })
 
@@ -124,7 +124,7 @@ test('a link shows the motions of what it shows, and nothing that plays a file o
     for (const home of [own, sharedHome(own, { project: p, everyModel: true, by: 'Bình' })]) assert.deepEqual((await doc(home)).state.extensions['motion.given'], all['motion.given'])
 
     // A view on the clip of a file is none, also after the motion was taken off.
-    for (const clip of ['m_0123456789', 'dance', 'm_ffffffffff']) {
+    for (const clip of ['m_0123456789', 'dance', 'm_ffffffffff', 'edit-0123abcd']) {
       await save({ view: view(clip) })
       assert.equal((await doc(look)).state.view, '', clip)
     }

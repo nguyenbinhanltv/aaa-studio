@@ -8,7 +8,7 @@ import { ensure, Fault, type Tx } from './db.ts'
 import { documentsOf } from './editor.ts'
 import type { Home, Row } from './home.ts'
 import { finished, modelHash } from './models.ts'
-import { asPart, GIVEN, givenOn, ON_CLIPS, onFiles, withoutFiles } from './motions.ts'
+import { asPart, editedClip, GIVEN, givenOn, ON_CLIPS, onFiles, withoutFiles } from './motions.ts'
 import { historyOf, type Notes } from './notes.ts'
 import { characterRights, rightsOf } from './rights.ts'
 
@@ -56,7 +56,7 @@ function viewOn(view: string, items: Set<string>, leftOut: ReturnType<typeof onF
   let out = false
   try {
     JSON.parse(view, (_, v) => {
-      if (typeof v === 'string' ? /^(model|avatar):/.test(v) && !items.has(v) : v && typeof v === 'object' && leftOut(v)) out = true
+      if (typeof v === 'string' ? editedClip(v) || (/^(model|avatar):/.test(v) && !items.has(v)) : v && typeof v === 'object' && leftOut(v)) out = true
       return v
     })
   } catch {
