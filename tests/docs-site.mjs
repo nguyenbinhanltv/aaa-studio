@@ -366,7 +366,9 @@ if (does('page')) {
     assert.equal(await none.evaluate(() => document.activeElement.getAttribute('href')), '#_top')
     await none.locator('copy-page button').click()
     await none.waitForFunction(() => document.querySelector('copy-page button').innerText.includes('Copied'))
-    assert.equal(await none.evaluate(() => navigator.clipboard.readText()), (await ask(port, '/docs/start/quickstart.md')).text)
+    // The Windows clipboard returns CRLF for the page's LF line breaks.
+    const copied = await none.evaluate(() => navigator.clipboard.readText())
+    assert.equal(copied.replaceAll('\r\n', '\n'), (await ask(port, '/docs/start/quickstart.md')).text)
     await shut(none)
 
     // Without scripts everything can still be read and followed.
