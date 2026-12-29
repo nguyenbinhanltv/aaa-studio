@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { sampleVRM } from '../packages/avatar/sample-vrm.mjs'
+import { parity } from './lib/motion-parity.mjs'
 import { animation, digest, ends, of } from './lib/animation.mjs'
 
 const lib = await animation('model-animation','glb','body','source','human')
@@ -61,10 +62,13 @@ for (const [i, f] of wave.frames.entries()) {
 }
 assert.ok(max <= 0.1, max)
 console.log('[model-animation] 10 stable bakes, append and replace, original BIN, skin and morphs intact, max error (mm)', max)
+const report = await parity(lib, source, wave, options)
+console.log('[model-animation] independent GLTFLoader', JSON.stringify(report))
 if (process.argv[2]) {
   const dir = process.argv[2]
   assert.match(dir, /^work[\\/][a-z0-9-]+$/)
   mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'parity.json'), JSON.stringify(report, null, 2))
   writeFileSync(join(dir, 'wave.glb'), first.bytes)
   writeFileSync(join(dir, 'wave.json'), JSON.stringify(wave.frames.map((frame) => Object.fromEntries(ends.map((b) => [b, frame.at.get(b).toArray()])))))
 }
