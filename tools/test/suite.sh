@@ -174,6 +174,7 @@ run node tests/avatar-workflow.mjs # Xưởng nhân vật A0: the kit's workflow
 run node tests/avatar-proportion.mjs # Xưởng nhân vật A5: step 4 Tỉ lệ's saved measurements and positions against the kit's own code
 run node tests/avatar-measure.mjs
 run node tests/avatar-skin.mjs
+run node tests/avatar-corrective.mjs # three controlled bends on a synthetic sleeve
 run node tests/api-calls.mjs # some 500 calls to the store's server and the Studio's answer as before, and as the table of addresses says (apps/api/routes); then every example of the API's pages
 run npm --prefix apps test # the store's rules, its backups, saves at the same moment, the API's lists, what agents change and undo, its stream of saves, its refusals, the user's notes, the table of routes
 run node tests/server-store.mjs # the same rules on PostgreSQL and SeaweedFS, two accounts, two servers at once; needs Docker

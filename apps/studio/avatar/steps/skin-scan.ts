@@ -4,7 +4,7 @@ import * as T from "three";
 
 export type Concern = "empty" | "sum" | "joint" | "bind" | "across" | "area" | "volume";
 type Finding = { part: string; joint: string; reason: Concern; total: number; visible: number; first: number };
-export type SkinReport = { vertices: number; meshes: number; issues: Finding[]; limited: boolean };
+export type SkinReport = { vertices: number; meshes: number; issues: Finding[]; limited: boolean; viewProjection?: number[] };
 const RES = 320;
 const budget = 600_000;
 const finite = (m?: T.Matrix4) => !!m && m.elements.every(Number.isFinite) && Math.abs(m.determinant()) > 1e-10;
@@ -37,6 +37,7 @@ export function scanSkin(root: T.Object3D, camera: T.Camera, names = new Map<T.O
   const hits: { world: Float32Array; flags: Map<number, Finding[]> }[] = [];
   const a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), v = new T.Vector3();
   const projection = new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  notes.viewProjection = projection.toArray();
   const project = (p: T.Vector3) => {
     p.applyMatrix4(projection);
     p.x = (p.x + 1) * RES / 2;

@@ -38,6 +38,7 @@ export function reviewRig(vrm: VRM, bytes: ArrayBuffer, stage: T.Object3D, s: La
   let drivers: ReturnType<typeof correctiveDrivers>;
   let delay = 0;
   let scanned = false;
+  const projection = new T.Matrix4(), view = new T.Matrix4();
   function refresh() { clear(); delay = 0.15; scanned = false; }
   function reset() {
     drivers?.reset();
@@ -84,7 +85,17 @@ export function reviewRig(vrm: VRM, bytes: ArrayBuffer, stage: T.Object3D, s: La
         return;
       }
       if (moving) { if (scanned) refresh(); return; }
-      if (!camera || scanned || (delay -= dt) > 0) return;
+      if (!camera) return;
+      // The depth buffer and visible counts belong to a specific view. Wait for orbit, zoom and
+      // projection changes to settle before building another one, even if the pose is unchanged.
+      camera.updateWorldMatrix(true, false);
+      projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      if (projection.elements.some((value, i) => Math.abs(value - view.elements[i]) > 1e-5)) {
+        view.copy(projection);
+        if (scanned) refresh();
+        delay = 0.15;
+      }
+      if (scanned || (delay -= dt) > 0) return;
       scanned = true;
       try {
         const { report, visible, other } = scanSkin(vrm.scene, camera, names);
