@@ -95,9 +95,12 @@ vec2 aside(int b) { return vec2(uAside - uBoxes[frame(b)].x - .5 / uBox.x + sin(
 /** Distance to the edge of the paper, positive on it. kind 0: the sheet with its hole; 1: the figure that was cut out. */
 float dist(vec2 p, int b, int k, int kind) {
   float g = gone(moment(b, k)); p.y -= g * 4.8 * (1. - uOpen);
-  if (kind == 1) return -own(p - aside(b), frame(b));
-  vec2 a = uHalf - abs(p - uMid); float e = min(a.x, a.y); if (e < -.3) { gHit = 99.; return e; }
-  vec2 h = hole(p, b, k) - g * 3.6 * uOpen; return min(e, min(h.x, h.y));
+  // One result for the three paths keeps the HLSL compiler from reporting an uninitialised return.
+  vec2 a = uHalf - abs(p - uMid); float e = min(a.x, a.y);
+  if (kind == 1) e = -own(p - aside(b), frame(b));
+  else if (e < -.3) gHit = 99.;
+  else { vec2 h = hole(p, b, k) - g * 3.6 * uOpen; e = min(e, min(h.x, h.y)); }
+  return e;
 }
 /** The way from the cut into the paper; d is the distance at p. */
 vec2 grad(vec2 p, float d, int b, int k, int kind) { vec2 g = vec2(dist(p + vec2(.005, 0.), b, k, kind), dist(p + vec2(0., .005), b, k, kind)) - d; return g / max(length(g), 1e-5); }
@@ -153,7 +156,8 @@ vec3 paper(vec2 p, vec2 q, int b, int k, int kind, float front, float edge, floa
     c = (uSunK * nl * l.x * vec3(1., .994, .985) + uSkyK * l.y * vec3(1., 1.01, 1.025)) * tone * mix(1. - .58 * uCreaseK, 1., l.z);
     c = s * mix(uDark > .5 && s.r < .1 ? c : soft(c), vec3(uSunK * nl * l.x + uSkyK * l.y), first);
     if (red) { if (uDark > .5) c = max(c, uRed * mix(.55, 1.05, l.x) * mix(.5, 1., l.z)); c = mix(c, uRed * mix(.5, 1.06, l.z * (.4 + .6 * l.y)), max(uOpen, uFlat)); }
-    if (kind == 0) c *= 1. - .07 * uRow; // the sheets stand in a little shade, the figures in the light
+    // Keep the pale sheets close to the page as they lift away. A deeper shadow flashes when the row opens.
+    if (kind == 0) c *= 1. - (uDark > .5 ? .07 : .02) * uRow;
     if (kind == 0 && k == 0 && uRow > 0.) {
       vec2 u = (p - vec2(uMid.x + uHalf.x - .56, uMid.y + uHalf.y - .56 + gone(m) * 4.8 * (1. - uOpen))) / .42;
       if (u.x > 0. && u.y > 0. && u.x < 1. && u.y < 1.) {
