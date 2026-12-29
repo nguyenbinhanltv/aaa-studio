@@ -14,6 +14,24 @@ await animationPage(async ({ page, browser, outDir, startup }) => {
     const start = performance.now()
     await pick(page, id, frame, still)
     await frames(page, 5)
+    const ms = performance.now() - start
+    // Five frames locate the pose but a camera eased by elapsed seconds will still be moving
+    // by different amounts on different machines. Compare only after it settles.
+    await page.evaluate(async () => {
+      const camera = () => {
+        const { eye, target } = window.__studio.view()
+        return [...eye, ...target]
+      }
+      let last = camera(), count = 0
+      const end = performance.now() + 30000
+      while (count < 4) {
+        await new Promise(requestAnimationFrame)
+        const next = camera()
+        count = next.every((v, i) => Math.abs(v - last[i]) < 1e-11) ? count + 1 : 0
+        if (performance.now() > end) throw Error('The reference camera did not settle')
+        last = next
+      }
+    })
     const posed = await page.evaluate(() => {
       const s = window.__studio, stand = s.characters.saved.stand(s.state().item)
       const bones = ['hips', 'head', 'leftFoot', 'rightFoot', 'leftHand', 'rightHand']
@@ -26,9 +44,12 @@ await animationPage(async ({ page, browser, outDir, startup }) => {
     assert.equal(posed.name, id)
     assert.equal(posed.dirty, false)
     assert.ok(posed.at.flat().every(Number.isFinite))
-    const ms = performance.now() - start
-    const bytes = await page.screenshot({ path: name + '-' + id + (still ? '-still' : '') + '.png' })
-    report.poses.push({ ...posed, frame, still, ms, image: digest(bytes) })
+    const prefix = name + '-' + id + (still ? '-still' : '')
+    const bytes = await page.screenshot({ path: prefix + '.png' })
+    const clip = await page.locator('canvas[data-ready]').first().boundingBox()
+    assert.ok(clip?.width > 100 && clip.height > 100)
+    const stage = await page.screenshot({ path: prefix + '-stage.png', clip })
+    report.poses.push({ ...posed, frame, still, ms, image: digest(bytes), clip, stage: digest(stage) })
   }
   report.seek = await page.evaluate(async () => {
     const times = [], { tl } = window.__studio
