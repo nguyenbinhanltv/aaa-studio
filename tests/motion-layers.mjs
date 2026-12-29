@@ -83,3 +83,27 @@ assert.ok(validEdit(later))
 assert.equal(later.layers.at(-1).rate, 0.5)
 assert.ok(Math.abs(later.layers.at(-1).start - seq.layers.at(-1).start * 2) < 1 / 60)
 console.log('[motion-layers] joined walk → wave, max root step', Math.max(...stride).toFixed(4), 'm')
+
+// The take owning each limb supplies its contacts. A zero-weight root cannot turn a walk into an in-place, non-loop clip.
+const walking = fixture(lib, 'walk-1')
+const silent = { ...extra, muted: false, weight: 0, end: spanOf(walking.edit) }
+const noChange = compileEdit(walking.body, walking.source, { ...walking.edit, layers: [silent] })
+assert.equal(noChange.loop, walking.source.loop)
+assert.equal(noChange.evaluate().next().value.motion, walking.source)
+assert.deepEqual(noChange.distanceAt(0.3), lib.travel(walking.source, 0.3))
+const atFrame = (spans, i) => spans.some(([s, e]) => i >= s && i <= e)
+const hand = { ...silent, id: 'hand', weight: 1, mask: ['rightHand'], root: 'stay' }
+const planted = { ...walking.source, free: { left: [], right: [] }, rests: { left: [], right: [{ span: [3, 12], on: 'leg' }] }, down: [[3, 12]] }
+const arm = evaluateEdited(walking.body, walking.source, { ...walking.edit, layers: [hand] }, () => planted).motion
+assert.deepEqual(arm.rests.right, planted.rests.right)
+assert.equal(atFrame(arm.free.right, 6), false)
+assert.equal(atFrame(arm.free.left, 6), true)
+assert.deepEqual(arm.down, walking.source.down)
+const group = { ...hand, root: 'align', mask: [] }
+const changed = evaluateEdited(walking.body, walking.source, { ...walking.edit, layers: [group] }, () => planted).motion
+assert.deepEqual(changed.down, planted.down)
+assert.deepEqual(changed.rests.right, planted.rests.right)
+const heldOne = evaluateEdited(walking.body, walking.source, { ...walking.edit, grips: [{ time: 0, hand: 'right' }] }).motion
+assert.equal(atFrame(heldOne.free.left, 4), true)
+assert.equal(atFrame(heldOne.free.right, 4), false)
+console.log('[motion-layers] the take of each limb owns its contacts, hidden layers do not drive travel')

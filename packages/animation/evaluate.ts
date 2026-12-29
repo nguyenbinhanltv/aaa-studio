@@ -74,7 +74,7 @@ export const activeLayers = (e: MotionEdit) => e.layers.filter((l) => !l.muted &
 export function compileEdit(body: Body, source: Motion, edit: MotionEdit, resolve?: (origin: Origin) => Motion | undefined) {
   if (!validEdit(edit) || tickAt(edit.duration) !== source.frames.length - 1) throw Error("Invalid edit or changed duration");
   if (edit.rig !== rigOfEdit(body)) throw Error("Different rig");
-  const end = lastTick(edit), layers = activeLayers(edit), retimed = !!edit.clock.length;
+  const end = lastTick(edit), layers = activeLayers(edit).filter((l) => l.weight > 0), retimed = !!edit.clock.length;
   const roots = layers.filter(carriesRoot);
   for (let i = 0; i < roots.length; i++) {
     const next = roots[i];
@@ -123,7 +123,7 @@ export function compileEdit(body: Body, source: Motion, edit: MotionEdit, resolv
       return placedFrame(f, { yaw, x: x + moved.x, z: z + moved.z });
     };
     if (take && carriesRoot(layer)) joined.push({ layer, take, get, local });
-    return { layer, get, keys: group(layer.keys, (k) => k.bone), face: group(layer.face, (k) => k.expression) };
+    return { layer, take, local, get, keys: group(layer.keys, (k) => k.bone), face: group(layer.face, (k) => k.expression) };
   });
   const grips = edit.grips.map((g) => ({ at: g.time, prop: propOf(body, g), support: supportOf(g, spanOf(edit)) }));
   const gripAt = (time: number) => {
@@ -197,6 +197,22 @@ export function compileEdit(body: Body, source: Motion, edit: MotionEdit, resolv
     }
   };
 
+  /** The take driving the root or a particular hand or foot. Follow that take's own time. */
+  function sampleAt(i: number, tip?: Pin["bone"]) {
+    const t = i / FPS;
+    if (tip) {
+      for (let j = sources.length - 1; j >= 0; j--) {
+        const { layer, local, take } = sources[j];
+        if (!take || layer.mask.length && !layer.mask.includes(tip) || layer.weight * weightAt(layer, t) < 0.5) continue;
+        return { id: layer.from!.clip, motion: take, frame: momentOf(take, local(t) * FPS) };
+      }
+    } else {
+      const o = owner(i);
+      if (o) return { id: o.layer.from!.clip, motion: o.take, frame: momentOf(o.take, o.local(t) * FPS) };
+    }
+    return { id: edit.source.clip, motion: source, frame: sourceAt(edit.clock, t) * FPS };
+  }
+
   /** One clock for incoming cues and explicit hit markers. Hand-only overlays never own the clock. */
   function occurrences(id: string, second: number, limit = end + 1) {
     const at = new Set<number>();
@@ -227,7 +243,7 @@ export function compileEdit(body: Body, source: Motion, edit: MotionEdit, resolv
       frames.push(i === end && loop ? frames[0] : pose(i, residuals));
       if (i % 24 === 23) yield;
     }
-    const indices = frames.map((_, i) => tickAt(sourceAt(edit.clock, i / FPS)));
+    const mixing = sources.some((s) => s.take);
     const intervals = (test: (i: number) => boolean) => {
       const out: Span[] = [];
       let first = -1;
@@ -241,15 +257,34 @@ export function compileEdit(body: Body, source: Motion, edit: MotionEdit, resolv
       }
       return out;
     };
-    const n = source.frames.length - 1;
-    const covers = (spans: Span[], i: number) => covered(spans, indices[i], n);
-    const planted = (side: Side, i: number) => {
-      const other = owner(i);
-      return other ? covered(other.take.stands[side], Math.round(momentOf(other.take, other.local(i / FPS) * FPS)), other.take.frames.length - 1) : covers(source.stands[side], i);
-    };
-    const remap = (spans: Span[]) => retimed ? intervals((i) => covers(spans, i)) : spans;
+    const follows = ({ motion, frame }: ReturnType<typeof sampleAt>, spans: Span[]) => covered(spans, Math.round(frame), motion.frames.length - 1);
+    const remap = (key: "down" | "sits" | "leans") => !retimed && !joined.length ? source[key] : intervals((i) => {
+      const from = sampleAt(i);
+      return follows(from, from.motion[key]);
+    });
     const pinAt = (bone: Pin["bone"], i: number) => pins.find((p) => p.bone === bone && weightAt(p, i / FPS) > 0);
-    const hands = (side: Side, i: number) => !!pinAt(`${side}Hand`, i) || !!gripAt(i / FPS)?.prop;
+    const available = (side: Side, i: number) => {
+      const held = gripAt(i / FPS);
+      return !pinAt(`${side}Hand`, i) && held?.prop?.hand !== side && held?.support?.bone !== `${side}Hand`;
+    };
+    // A replaced hand no longer rests on the original knee. A single grip leaves the opposite hand free.
+    const free = (side: Side) => intervals((i) => {
+      const from = sampleAt(i, `${side}Hand`);
+      return available(side, i) && follows(from, from.motion.free[side]);
+    });
+    const rests = (side: Side) => {
+      const out: Motion["rests"][Side] = [];
+      for (let i = 0; i <= end; i++) {
+        if (!available(side, i)) continue;
+        const from = sampleAt(i, `${side}Hand`);
+        const on = from.motion.rests[side].find(({ span }) => follows(from, [span]))?.on;
+        if (!on) continue;
+        const last = out.at(-1);
+        if (last && last.on === on && last.span[1] === i - 1) last.span = [last.span[0], i];
+        else out.push({ on, span: [i, i] });
+      }
+      return out;
+    };
     const bySide = <V>(make: (side: Side) => V) => ({ left: make("left"), right: make("right") });
     const markers = new Set<number>();
     const takes = new Map([[edit.source.clip, source], ...joined.map((o) => [o.layer.from!.clip, o.take] as const)]);
@@ -270,18 +305,18 @@ export function compileEdit(body: Body, source: Motion, edit: MotionEdit, resolv
       ...source, frames, loop, speed, aside: aside || undefined, way, hits,
       stands: bySide((side) => {
         const bone = `${side}Foot` as const;
-        if (!joined.length && !pins.some((p) => p.bone === bone)) return remap(source.stands[side]);
+        if (!mixing && !retimed && !pins.some((p) => p.bone === bone)) return source.stands[side];
         return intervals((i) => {
           const pin = pinAt(bone, i);
-          return pin ? pin.space === "world" && Math.abs(pin.target[1]) < 0.02 * body.k && weightAt(pin, i / FPS) === 1 : planted(side, i);
+          if (pin) return pin.space === "world" && Math.abs(pin.target[1]) < 0.02 * body.k && weightAt(pin, i / FPS) === 1;
+          const from = sampleAt(i, bone);
+          return follows(from, from.motion.stands[side]);
         });
       }),
-      free: bySide((side) => intervals((i) => !hands(side, i) && covers(source.free[side], i))),
-      rests: bySide((side) => source.rests[side].flatMap(({ span, on }) =>
-        intervals((i) => !hands(side, i) && covers([span], i)).map((s) => ({ span: s, on })))),
-      down: remap(source.down), sits: remap(source.sits), leans: remap(source.leans),
+      free: bySide(free), rests: bySide(rests),
+      down: remap("down"), sits: remap("sits"), leans: remap("leans"),
     };
     return { motion, residuals };
   }
-  return { pose, evaluate, end, occurrences, distanceAt, gripAt, expressions, valueAt, loop };
+  return { pose, evaluate, end, sampleAt, occurrences, distanceAt, gripAt, expressions, valueAt, loop };
 }
