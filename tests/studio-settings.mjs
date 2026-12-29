@@ -70,7 +70,7 @@ async function shader() {
   const p = await open('?ws=character&item=keeper')
   await p.vrm()
   await p.v(() => window.__studio.ui.show('tab:shader'))
-  const box = p.page.locator('#studio [data-hook="shader-find"]'), only = p.page.locator('#studio [data-pane="shader"] [data-cmd="shader.heldOnly"]'), choice = p.page.locator('#studio [data-pane="shader"] select')
+  const box = p.page.locator('#studio [data-hook="shader-find"]'), only = p.page.locator('#studio [data-pane="shader"] [data-cmd="shader.heldOnly"]'), choice = p.page.locator('#studio [data-hook="shader-material"]')
   await box.waitFor()
   await p.page.waitForFunction(() => document.querySelectorAll('#studio [data-pane="shader"] [data-row]').length > 3)
   const keys = await choice.locator('option').evaluateAll((all) => all.map((o) => o.value))
@@ -174,7 +174,7 @@ async function link() {
   const href = await copied()
   assert.equal(param(href), row)
   // Another thing of the panel, or the picture: about no setting.
-  await p.page.locator('#studio [data-pane="shader"] select').focus()
+  await p.page.locator('#studio [data-hook="shader-material"]').focus()
   assert.equal(param(await copied()), null, 'the focus went on')
   await p.v(async (r) => { await window.__studio.ui.show('row:' + r) }, row)
   await p.page.locator('canvas[data-ready]').click()

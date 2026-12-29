@@ -579,7 +579,7 @@ try {
     // the tab opens on what shows, and one picked by hand stays. (Which one it opens on when an effect's life can be
     // scrubbed is in the tests of Studio Demo.)
     const opened = await fresh.evaluate(async () => {
-      const s = window.__studio, pick = document.querySelector('#studio [data-pane="shader"] select'), rest = (ms) => new Promise((r) => setTimeout(r, ms))
+      const s = window.__studio, pick = document.querySelector('#studio [data-hook="shader-material"]'), rest = (ms) => new Promise((r) => setTimeout(r, ms))
       const line = () => pick.closest('[data-pane]').querySelector('[aria-live]').textContent, listed = () => [...pick.querySelectorAll('optgroup')].map((g) => [...g.children].map((o) => o.value).sort())
       s.tl.pick('HBR_WAVE'); await rest(400)
       const running = [line(), listed().flat().length], was = pick.firstElementChild
@@ -599,7 +599,7 @@ try {
     // Applied or deleted with the keyboard, a preset leaves the focus in the list: on itself, on the next one's button,
     // and after the last one on what follows the list.
     await fresh.evaluate(() => {
-      const s = window.__studio.shader, key = document.querySelector('#studio [data-pane="shader"] select').value
+      const s = window.__studio.shader, key = document.querySelector('#studio [data-hook="shader-material"]').value
       s.hold(key, s.uniforms(key).find((u) => u.kind === 'number').name, 0.3); s.save('x'); s.save('y')
     })
     const place = []

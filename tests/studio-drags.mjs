@@ -164,7 +164,7 @@ try {
   })
   const pick = (to = key) =>
     v((key) => {
-      const s = document.querySelector('#studio [data-pane="shader"] select')
+      const s = document.querySelector('#studio [data-hook="shader-material"]')
       s.value = key
       s.dispatchEvent(new Event('change', { bubbles: true }))
       document.querySelector('#studio [data-pane="shader"] [data-fold="uniforms"]').open = true
@@ -493,7 +493,7 @@ try {
     await v(async (key) => {
       await window.__studio.ui.show('tab:shader')
       window.__studio.shader.scan()
-      const s = document.querySelector('#studio [data-pane="shader"] select')
+      const s = document.querySelector('#studio [data-hook="shader-material"]')
       s.value = key
       s.dispatchEvent(new Event('change', { bubbles: true }))
       document.querySelector('#studio [data-pane="shader"] [data-fold="uniforms"]').open = true
