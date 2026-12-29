@@ -182,6 +182,8 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
   let gripPose: typeof standPose;
   let playing = "";
   let clock = 0;
+  // A close-up samples a whole frame without seeking the clock that triggers sounds and effects.
+  let picture: { entry: Entry; from: number; at: number } | undefined;
   let inPlace = true;
   let secondary: ReturnType<Motions["springClock"]>;
   let guards: ReturnType<Motions["bodyGuards"]>;
@@ -199,9 +201,9 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     secondary = motions.springClock(manager, (time, delta) => poseAt(delta, time));
     if (!secondary) releaseSprings();
   }
-  function timeOf(e: Entry) {
+  function timeOf(e: Entry, at = clock) {
     const span = e.dur * (!inPlace && (e.speed || e.aside) ? e.cycles : 1);
-    return e.loop && span > 0 ? clock % span : Math.min(clock, e.dur);
+    return e.loop && span > 0 ? at % span : Math.min(at, e.dur);
   }
   function clearBody(value: boolean) {
     if (value === clearance) return;
@@ -588,12 +590,13 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
 
   /** Pose the playing entry at the clock and place the body. */
   function pose(dt: number) {
+    const at = picture && picture.entry === current && picture.from === clock && !posing ? picture.at : clock;
     if (secondary && current && !posing) {
-      const time = timeOf(current);
+      const time = timeOf(current, at);
       secondary.at(Math.min(time, 600));
       return;
     }
-    poseAt(dt, clock);
+    poseAt(dt, at);
   }
   function poseAt(dt: number, clock: number) {
     const e = current;
@@ -1014,6 +1017,31 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
       // A one-shot clip that has run out reads as ended, so the timeline's loop starts it again.
       if (!e.loop && clock >= e.dur) return { name: "" };
       return { name: playing, t: e.loop ? clock % e.dur : clock, dur: e.dur };
+    },
+    /** During a camera loan, sample a nearby frame in the same lap. Keep the user's fractional clock and springs. */
+    pictureAt(name: string, t: number) {
+      const e = current;
+      if (!e || playing !== name || driver || lentNow || posing || (!e.loop && clock >= e.dur)) return;
+      const restore = keep(),
+        sample = { entry: e, from: clock, at: (e.loop ? clock - (clock % e.dur) : 0) + t };
+      const back = () => {
+        if (picture !== sample) return;
+        picture = undefined;
+        if (current !== e || sample.from !== clock || driver || lentNow || posing) return;
+        try {
+          pose(0);
+        } finally {
+          restore();
+        }
+      };
+      picture = sample;
+      try {
+        pose(0);
+        return back;
+      } catch (error) {
+        back();
+        throw error;
+      }
     },
     seek(t: number) {
       const e = current;

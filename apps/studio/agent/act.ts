@@ -76,7 +76,7 @@ export interface AgentHost {
      *  a view the user asks for ends it, as another moment does. Nobody is told where it stands meanwhile, unless it is `here`,
      *  for a picture of the place the user sees too: with `stays` it is left there. */
     keep(): () => void;
-    lend(here: boolean): (stays?: boolean) => void;
+    lend(here: boolean, close?: boolean): (stays?: boolean) => void;
     readonly lent: boolean;
     /** It does not turn round the item by itself any more. */
     rest(): void;
@@ -461,7 +461,7 @@ function same(o: AgentHost, was?: string) {
  *  what `was` there, which the answer names. `does` waits for nothing but its shots: the user has their part between two frames.
  *  `here`: of the place the user sees too, where the camera stays; else, and after a refusal, it stands where it was, or where
  *  the user meanwhile put it. `flat`: without perspective or with it, for these frames only. */
-async function lent<R>(o: AgentHost, was: string, stop: AbortSignal | undefined, here: boolean, flat: boolean | undefined, does: (shot: () => Promise<HTMLCanvasElement>) => Promise<R>): Promise<R> {
+async function lent<R>(o: AgentHost, was: string, stop: AbortSignal | undefined, here: boolean, flat: boolean | undefined, does: (shot: () => Promise<HTMLCanvasElement>) => Promise<R>, close = false): Promise<R> {
   const mine = () => {
     stop?.throwIfAborted();
     same(o, was);
@@ -471,7 +471,7 @@ async function lent<R>(o: AgentHost, was: string, stop: AbortSignal | undefined,
   await o.settled();
   stop?.throwIfAborted();
   same(o, was);
-  const give = o.camera.lend(here),
+  const give = o.camera.lend(here, close),
     back = () => give();
   // As soon as it is stopped: its next step may never come.
   stop?.addEventListener("abort", back);
@@ -701,7 +701,7 @@ async function picture(o: AgentHost, a: Call["args"], was: string, sure: boolean
     const now = named(o, sure);
     // Where it was taken from; a room has a camera of its own.
     return { all, now: { ...now, ...(!room && { spot: o.camera.spot, ...flatly(o) }), ...(spot && { view: joined(now.view.split(",")[0], "from the spot that was given", o.camera.flat && FLAT, secondWords(o)) }) } };
-  });
+  }, !spot && isPart(camera));
   const scale = Math.min(1, WIDEST / all.width);
   const out = document.createElement("canvas");
   out.width = Math.max(1, Math.round(all.width * scale));

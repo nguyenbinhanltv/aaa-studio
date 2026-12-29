@@ -540,17 +540,33 @@ try {
       await fresh()
       await agent(p, 'open', { item: 'keeper', workspace: 'animation', camera: 'full' })
       const off = []
-      for (const wait of [80, 210, 340]) {
+      for (const wait of [80, 210, 340, 445, 485]) {
         await run(p, 'clip.play', 'HBR_H1')
         await p.waitForFunction(() => window.__studio.snapshot().run)
         await p.waitForTimeout(wait)
-        const { answer } = await take(p, { camera: 'right_hand' })
+        // Drawing the exact pose must not seek the clock used for the clip's cues.
+        const watch = await p.evaluateHandle(() => {
+          const times = [], tick = () => {
+            times.push(window.__studio.now().t)
+            request = requestAnimationFrame(tick)
+          }
+          let request = requestAnimationFrame(tick)
+          return () => (cancelAnimationFrame(request), times)
+        })
+        let answer, times
+        try {
+          answer = (await take(p, { camera: 'right_hand' })).answer
+        } finally {
+          times = await watch.evaluate((stop) => stop())
+          await watch.dispose()
+        }
+        assert.ok(times.length && times.every((t, i) => !i || t >= times[i - 1]), 'the clock went backwards during a close-up')
         assert.deepEqual([answer.clip.playing, ...(await snap(p, 'run'))], [true, true], 'the clip does not play on')
         const want = (await take(p, { item: 'keeper', clip: 'HBR_H1', frame: answer.clip.frame, camera: 'right_hand' })).answer.spot
         off.push(hypot(...[3, 4, 5].map((i) => answer.spot[i] - want[i])))
       }
-      assert.ok(max(...off) < 0.06, 'a hand of a clip that plays: the camera looks ' + off.map((x) => (x * 100).toFixed(0) + ' cm') + ' beside it')
-      say('theirs: a hand of a clip that plays, at most ' + (max(...off) * 100).toFixed(1) + ' cm beside it')
+      assert.ok(max(...off) < 0.002, 'a hand of a clip that plays: the camera looks ' + off.map((x) => (x * 1000).toFixed(1) + ' mm') + ' beside it')
+      say('theirs: a hand of a clip that plays, at most ' + (max(...off) * 1000).toFixed(1) + ' mm beside it')
     })
     // Paused by the user in the middle: it stays paused.
     await part('Pause meanwhile', async () => {

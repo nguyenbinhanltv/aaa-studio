@@ -7,6 +7,7 @@ import { PARTS, partView, type Part } from "../closeup";
 import { t } from "../lang";
 import type { studioMotion } from "../motion";
 import type { studioPerf } from "../perf";
+import { timeOf } from "../posed";
 import { toast } from "../toast";
 import { RELOAD, gone, part, why } from "../ui/chunks";
 import { busy } from "../ui/tasks";
@@ -25,11 +26,11 @@ export function agentWindow(o: {
   project: string;
   sh: Pick<Shell, "lead" | "stage" | "ws">;
   /** The clips on its list; what plays, to stand still for a picture. */
-  tl: Pick<Timeline, "list" | "at" | "hold" | "stopped" | "reset">;
+  tl: Pick<Timeline, "list" | "at" | "hold" | "stopped" | "reset" | "current">;
   cast: Pick<Cast, "item" | "find" | "own">;
   cam: Pick<Camera, "seen" | "part" | "keep" | "lend" | "lent" | "closeTo" | "around" | "stand" | "degrees" | "spot" | "spin" | "flatten" | "bent">;
   /** The arms and the feet of the item, by the names of its bones; and it stands as it does without a clip. */
-  figure: Parameters<typeof partView>[1] & { settle(): void };
+  figure: Parameters<typeof partView>[1] & { settle(): void; borrowed(): boolean };
   versions: Pick<Versions, "shown">;
   look: AgentHost["look"];
   hidden: AgentHost["hidden"];
@@ -64,17 +65,34 @@ export function agentWindow(o: {
       const back = cam.keep();
       return () => (back(), o.sync());
     },
-    lend(here) {
+    lend(here, close) {
+      let resume: (() => void) | undefined;
       const back = cam.lend(() => {
-        o.tl.hold(false);
-        if (here) o.sync();
+        try {
+          resume?.();
+        } finally {
+          o.tl.hold(false);
+          if (here) o.sync();
+        }
       }, here);
       // A room has a clock of its own, and stopped the clip's.
-      const at = o.state.snapshot().room ? () => "" : () => JSON.stringify([o.tl.at(), o.tl.stopped]);
+      const s = o.state.snapshot(),
+        at = s.room ? () => "" : () => JSON.stringify([o.tl.at(), o.tl.stopped]);
       o.tl.hold(true);
-      const held = at();
-      holds = () => at() === held;
-      return back;
+      try {
+        // A close-up names a whole frame. Aim and draw at that frame, even mid-swing.
+        if (close && s.run && !s.room && s.t !== undefined && !o.figure.borrowed()) {
+          const clip = o.tl.current, who = o.cast.own();
+          if (clip && clip.name === s.clip && who && "pictureAt" in who)
+            resume = who.pictureAt(clip.name, timeOf(clip, Math.round(s.t * (clip.fps ?? s.fps ?? 30))));
+        }
+        const held = at();
+        holds = () => at() === held;
+        return back;
+      } catch (e) {
+        back();
+        throw e;
+      }
     },
     get lent() {
       return cam.lent && holds();
