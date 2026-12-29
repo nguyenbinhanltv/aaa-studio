@@ -1,0 +1,130 @@
+import * as T from "three";
+import { carry, placeOf, type Body, type Frame } from "./body";
+import type { Motion } from "./clip";
+import { inRange, type End, type GripKey, type Pin, type Point, type Range, type Spin } from "./edit";
+import { HUMANS, type Human, type Side } from "./human";
+import { armOf, bringTo, legOf } from "./limb";
+import { Standing } from "./solve";
+import { inHand, type InHand } from "./weapon";
+
+export const sideOf = (bone: End): Side => bone.startsWith("left") ? "left" : "right";
+export const limbOf = (bone: End) => (bone.endsWith("Hand") ? armOf : legOf)(sideOf(bone));
+export const vector = (at: Point) => new T.Vector3(...at);
+export const spin = (q: Spin) => new T.Quaternion(...q).normalize();
+export const xyz = (v: T.Vector3): Point => [v.x, v.y, v.z];
+export const xyzw = (q: T.Quaternion): Spin => [q.x, q.y, q.z, q.w];
+
+/** Travel outside the mixer only. Motion.way already belongs to the hips. */
+export const travel = (motion: Pick<Motion, "aside" | "speed">, t: number) => new T.Vector3((motion.aside ?? 0) * t, 0, motion.speed * t);
+
+export function weightAt(range: Range, t: number) {
+  if (!inRange(range, t)) return 0;
+  const { start, end, fade } = range;
+  return fade ? T.MathUtils.smoothstep(Math.min(t - start, end - t), 0, Math.min(fade, (end - start) / 2)) : 1;
+}
+
+/** Choose a point of the actual skinned sole. Keep this same point as the ankle turns, even when the toe lifts. */
+export function contactOf(body: Body, frame: Frame, bone: End): Point {
+  const spots = body.soles[sideOf(bone)];
+  if (!bone.endsWith("Foot") || !spots.length) return [0, 0, 0];
+  const carried = carry(body, frame);
+  const points = spots.map((spot) => placeOf(spot, carried, new T.Vector3()));
+  const low = Math.min(...points.map((p) => p.y));
+  const touching = points.filter((p) => p.y < low + 0.0015);
+  const middle = touching.reduce((total, p) => total.add(p), new T.Vector3()).divideScalar(touching.length);
+  return xyz(middle.sub(frame.at.get(bone)!).applyQuaternion(frame.turn.get(bone)!.clone().invert()));
+}
+
+export function localOf(body: Body, frame: Frame, bone: Human) {
+  const parent = body.up.get(bone);
+  const q = frame.turn.get(bone)!.clone();
+  return parent ? q.premultiply(frame.turn.get(parent)!.clone().invert()) : q;
+}
+
+/** Pins live in world, hips or prop space. Compute the parent's transform once for position, rotation and pole. */
+function spaceOf(body: Body, frame: Frame, space: Pin["space"], distance: T.Vector3, prop?: InHand) {
+  if (space === "hips") return { p: frame.at.get("hips")!, q: frame.turn.get("hips")!, k: 1 };
+  if (space === "prop") {
+    if (!prop) throw Error("The prop is not held");
+    const hand: Human = `${prop.hand}Hand`;
+    const carried = carry(body, frame).get(hand)!.clone().multiply(prop.rest);
+    const p = new T.Vector3(), q = new T.Quaternion(), scale = new T.Vector3();
+    carried.decompose(p, q, scale);
+    return { p, q, k: scale.x };
+  }
+  return { p: distance.clone().negate(), q: new T.Quaternion(), k: 1 };
+}
+
+export const propOf = (body: Body, g: GripKey) => g.hand === "away" ? undefined : inHand(body, g.hand, g.turn && {
+  hand: g.hand, turn: g.turn, at: [0, 0, 0], drawn: [[0, 36000]],
+});
+
+/** The hand carrying the prop is solved first. The other hand can therefore follow the prop without a cycle. */
+export function supportOf(g: GripKey, end: number): Pin | undefined {
+  if (!g.support || g.hand === "away") return;
+  return { id: "support", bone: g.hand === "left" ? "rightHand" : "leftHand", space: "prop", tip: [0, 0, 0],
+    target: g.support, start: g.time, end, fade: 0 };
+}
+
+export function targetOf(body: Body, frame: Frame, pin: Pin, distance: T.Vector3, prop?: InHand) {
+  const { p, q, k } = spaceOf(body, frame, pin.space, distance, prop);
+  const point = (v: Point) => vector(v).multiplyScalar(k).applyQuaternion(q).add(p);
+  return { target: point(pin.target), pole: pin.pole && point(pin.pole), turn: pin.turn && spin(pin.turn).premultiply(q) };
+}
+
+export function anchorOf(frame: Frame, { bone, tip }: Pick<Pin, "bone" | "tip">) {
+  return vector(tip).applyQuaternion(frame.turn.get(bone)!).add(frame.at.get(bone)!);
+}
+
+export function pinAt(body: Body, frame: Frame, distance: T.Vector3, bone: End, range: Range, id: string, space: Pin["space"] = "world", prop?: InHand): Pin {
+  const tip = contactOf(body, frame, bone);
+  const { p, q, k } = spaceOf(body, frame, space, distance, prop);
+  const back = q.clone().invert();
+  const target = xyz(anchorOf(frame, { bone, tip }).sub(p).applyQuaternion(back).divideScalar(k));
+  const turn = xyzw(frame.turn.get(bone)!.clone().premultiply(back));
+  return { id, bone, target, tip, turn, space, ...range };
+}
+
+export interface Residual {
+  id: string;
+  bone: End;
+  frame: number;
+  mm: number;
+  degrees: number | null;
+  reach: "near" | "far" | "within";
+  weight: number;
+  actual: Point;
+  goal: Point;
+}
+
+/** Replace only this limb. All relatives below a locked wrist/ankle follow its rotation, retaining their own local keys. */
+export function solvePin(on: Standing, pin: Pin, distance: T.Vector3, frame: number, weight: number, prop?: InHand): Residual {
+  const { body } = on, { bone } = pin;
+  const { target, turn, pole } = targetOf(body, on, pin, distance, prop);
+  const limb = limbOf(bone), [upper, lower] = limb.bones;
+  const was = on.turn.get(bone)!;
+  const aim = turn ? was.clone().slerp(turn, weight) : was;
+  const goal = anchorOf(on, pin).lerp(target, weight).sub(vector(pin.tip).applyQuaternion(aim));
+  const d = on.place(upper).distanceTo(goal), a = on.length(lower), b = on.length(bone);
+  const reach = d < Math.abs(a - b) - 1e-7 ? "near" : d > a + b + 1e-7 ? "far" : "within";
+  const mid = on.place(lower).clone();
+  bringTo(on, limb, goal, 1, { pole: pole && mid.lerp(pole, weight) });
+  on.turn.set(bone, aim);
+  // Read back the joint positions from rotations and the rig's actual offsets. The requested goal is not a measurement.
+  on.at.delete(lower);
+  on.at.delete(bone);
+  on.place(lower);
+  on.place(bone);
+  const follow = aim.clone().multiply(was.clone().invert());
+  const moved = new Set<Human>([bone]);
+  for (const child of HUMANS) {
+    const parent = body.up.get(child);
+    if (!parent || !moved.has(parent)) continue;
+    moved.add(child);
+    on.at.delete(child);
+    on.set(child, on.turn.get(child)!.clone().premultiply(follow));
+  }
+  const point = anchorOf(on, pin);
+  return { id: pin.id, bone, frame, mm: point.distanceTo(target) * 1000, degrees: turn ? aim.angleTo(turn) * T.MathUtils.RAD2DEG : null,
+    reach, weight, actual: xyz(point.add(distance)), goal: xyz(target.add(distance)) };
+}
