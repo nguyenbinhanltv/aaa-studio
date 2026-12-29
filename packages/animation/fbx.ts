@@ -81,17 +81,22 @@ function clipsOf(file: Entry, model: T.Object3D, spend: Spend): T.AnimationClip[
       const minimum = Math.max(...axes.map((c) => c?.minimum ?? 0));
       return { node, axes, minimum, as: LANES[to.as], rest: restOf(lane, node, LANES[to.as].rest) };
     });
-  return Array.from(called("AnimationStack"), ([id, stack]) => {
+  // Count every reference to a layer first. Thousands of clips can share all its lanes,
+  // even if no curve in that layer has a key.
+  const plan = Array.from(called("AnimationStack"), ([id, stack]) => {
     // What lies in further layers is added to the first by the program that made it; no game file has them.
     const layer = under.get(id)?.find(({ child }) => layers.has(child))?.child,
       parts = under.get(layer ?? "") ?? [];
     spend(parts.length);
+    return { stack, parts };
+  });
+  return plan.map(({ stack, parts }) => {
     // A single long curve can drive thousands of lanes. Charge each lane for its longest axis
     // before allocating a single track. The union and the wide turns pay only the difference.
     for (const { child } of parts) spend((moving(child)?.minimum ?? 0) * MADE);
     const tracks = parts.flatMap(({ child }) => {
       const is = moving(child);
-      return (is && trackOf(is.node, is.as, is.axes, is.rest, spend, is.minimum)) ?? [];
+      return is?.minimum ? trackOf(is.node, is.as, is.axes, is.rest, spend, is.minimum) : [];
     });
     // Blender puts the name of the skeleton before the clip's own.
     return new T.AnimationClip(nameOf(stack).split("|").pop(), -1, tracks);
@@ -168,9 +173,8 @@ const numbersOf = (list: readonly Entry[]) =>
 /** Between two keys further apart than this, a wide turn goes the way its angles say, and not the short way round. */
 const APART = 0.06;
 const WIDE = 30;
-function trackOf(node: T.Object3D, { property }: (typeof LANES)[string], axes: Axes<Curve | undefined>, rest: number[], spend: Spend, prepaid: number): T.KeyframeTrack | undefined {
+function trackOf(node: T.Object3D, { property }: (typeof LANES)[string], axes: Axes<Curve | undefined>, rest: number[], spend: Spend, prepaid: number): T.KeyframeTrack {
   let times = [...new Set(axes.flatMap((curve) => curve?.times ?? []))].sort((a, b) => a - b);
-  if (!times.length) return undefined;
   spend((times.length - prepaid) * MADE);
   const reads = axes.map((curve, c) => (curve?.times.length ? reader(curve) : () => rest[c])),
     at = (time: number) => reads.map((read) => read(time));
