@@ -28,8 +28,7 @@ assert.deepEqual([...loader.matchAll(/^\s*(WEIGHTS_\d+|JOINTS_\d+): /gm)].map((m
 // The Studio sets the meshopt decoder and no other: with one for Draco or KTX2 those files could be read.
 const studio = fs.globSync('apps/studio/**/*.ts').map((f) => fs.readFileSync(f, 'utf8')).join('\n')
 assert.deepEqual([/setMeshoptDecoder\(/.test(studio), /setDRACOLoader\(|setKTX2Loader\(/.test(studio)], [true, false], 'the decoders of the Studio changed')
-const vrmFile = at.resolve('@pixiv/three-vrm').replace(/three-vrm[^/]*$/, 'three-vrm.module.js')
-const vrm = fs.readFileSync(vrmFile, 'utf8')
+const vrm = fs.readFileSync(new URL(import.meta.resolve('@pixiv/three-vrm')), 'utf8')
 assert.deepEqual([...new Set([...vrm.matchAll(/"(VRMC_[A-Za-z_]+|VRM)"/g)].map((m) => m[1]))].sort(), [...VRM_READ].sort(), 'three-vrm reads other extensions')
 const places = [...loader.matchAll(/assignTexture\( materialParams, '\w+', (\w+)\.(\w+)/g)], toon = [...vrm.matchAll(/assignTexture\("\w+", extension\.(\w+)/g)].map((m) => m[1])
 assert.deepEqual([...new Set(places.filter((m) => m[1] !== 'extension').map((m) => m[2]))].sort(), ['baseColorTexture', 'emissiveTexture', 'metallicRoughnessTexture', 'normalTexture', 'occlusionTexture'], 'three.js reads other textures of a material')

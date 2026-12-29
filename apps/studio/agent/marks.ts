@@ -81,7 +81,7 @@ const LOOK: Record<string, string> = {
   "avatar.face": "the name of an expression", "avatar.faceStrength": "a number from 0 to 1", "avatar.faceSay": "", "avatar.faceBlink": ON, "avatar.gaze": "the id of a direction", "avatar.gazeRange": NUMBER,
   "avatar.motion": "the id of a motion", "avatar.motionPlay": "",
   // An open effect room
-  "room.rose.peak": ROOM, "room.rose.reset": ROOM, "room.stage": ROOM, "room.scene": ROOM, "room.variant": ROOM, "room.contact": ROOM, "room.home": ROOM, "room.brush": ROOM, "room.tile": ROOM, "room.sheet": ROOM,
+  "room.rose.peak": ROOM, "room.rose.reset": ROOM, "room.stage": ROOM, "room.scene": ROOM, "room.variant": ROOM, "room.contact": ROOM, "room.hero": ROOM, "room.home": ROOM, "room.brush": ROOM, "room.tile": ROOM, "room.sheet": ROOM,
   "room.motion": ROOM, "room.moment": ROOM, "room.key": ROOM, "room.quality": ROOM, "room.onion": ROOM, "room.gray": ROOM, "room.mask": ROOM, "room.review": ROOM, "room.bench": ROOM, "room.find": ROOM, "room.sockets": ROOM,
   "room.again": ROOM, "room.center": ROOM, "room.view": ROOM, "room.anim": ROOM, "room.backdrop": ROOM, "room.filter": ROOM, "room.sample": ROOM, "room.cast.reset": ROOM, "room.cast.beat": ROOM,
   // A dossier of an effect
