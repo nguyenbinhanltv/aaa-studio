@@ -3,6 +3,7 @@
 import { ENDS, lastTick, validEdit, type MotionEdit, type Point } from "../../../packages/animation/edit";
 import { fitPose } from "../../../packages/animation/fit";
 import { isJson } from "../../../packages/animation/glb";
+import { HUMANS } from "../../../packages/animation/human";
 import { revisionOf } from "../../../packages/animation/identity";
 import { readSkeletons } from "../../../packages/animation/landmarks";
 import { agentWorks, openToAgents } from "../agent/state";
@@ -122,9 +123,22 @@ function compute(host: EditHost, who: Stand, data: Record<string, unknown>, sign
         requireThat(Array.isArray(c.views) && c.views.length >= 1 && c.views.length <= 2);
         const views = c.views.map((v) => {
           requireThat(isJson(v) && Array.isArray(v.people) && v.people.length === 1);
-          shape(v, "canvas_width canvas_height normalized people");
-          requireThat(isJson(v.people[0]));
-          shape(v.people[0], "pose_keypoints_2d hand_left_keypoints_2d hand_right_keypoints_2d studio_camera");
+          shape(v, "version canvas_width canvas_height normalized people");
+          requireThat(v.version === undefined || v.version === 1.3);
+          requireThat(v.normalized === undefined || typeof v.normalized === "boolean");
+          const person = v.people[0];
+          requireThat(isJson(person));
+          shape(person, "pose_keypoints_2d hand_left_keypoints_2d hand_right_keypoints_2d studio_camera studio_depths");
+          // Accept exactly the calibrated landmarks our own OpenPose writer includes. No image or path.
+          if (person.studio_camera !== undefined) {
+            requireThat(isJson(person.studio_camera));
+            shape(person.studio_camera, "yaw scale cx cy");
+          }
+          if (person.studio_depths !== undefined) {
+            requireThat(isJson(person.studio_depths));
+            shape(person.studio_depths, HUMANS.join(" "));
+            requireThat(Object.values(person.studio_depths).every((z) => typeof z === "number" && Math.abs(z) <= 10), "range");
+          }
           return readSkeletons(v, p.body.at.get("head")!.y + 0.16 * p.body.k)[0];
         });
         const fitted = fitPose(p.body, p.frame(i), views);

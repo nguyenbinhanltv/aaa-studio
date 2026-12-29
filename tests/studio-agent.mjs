@@ -875,6 +875,25 @@ try {
     assert.equal(await run(p, 'history.undo'), true)
     assert.equal(await kept(), 0)
     await place()
+    // One calibrated OpenPose record from the same format that Fit pose saves. Do not allow an image or file path.
+    const person = { pose_keypoints_2d: [[250, 72], [250, 129], [204, 140], [184, 211], [172, 284],
+      [296, 140], [345, 212], [387, 144], [226, 302], [225, 418], [219, 541],
+      [274, 302], [275, 418], [281, 541], null, null, null, null].flatMap(q => q ? [...q, 1] : [0, 0, 0]),
+      hand_left_keypoints_2d: [], hand_right_keypoints_2d: [], studio_camera: { cx: 250, cy: 558, yaw: 0, scale: 300 },
+      studio_depths: { leftHand: 0.16 } }
+    const view = { version: 1.3, canvas_width: 500, canvas_height: 600, normalized: false, people: [person] }
+    const fit = { op: 'fit', frame: 9, views: [view] }
+    const layer = { op: 'layer', frame: 10, to: 48, clip: 'walk-1', mask: 'lower', weight: 0.5 }
+    assert.equal((await offer({ request: 'badfit', changes: [{ ...fit, views: [{ ...view, image: 'photo.png' }] }] })).code, 'invalid')
+    assert.equal((await offer({ request: 'badlayer', changes: [{ ...layer, clip: 'unknown' }] })).code, 'permission')
+    const mix = await offer({ request: 'fitted', changes: [fit, layer] })
+    assert.equal(mix.code, 'pending_review', JSON.stringify(mix))
+    assert.match(mix.diff, /walk-1/)
+    assert.match(await clipNow(), /^edit-/)
+    await p.locator('[data-hook="edit-motion"] [data-edit="reject"]').click()
+    await until('discarded fit left a trial', async () => (await clipNow()) === clip)
+    assert.equal(await kept(), 0)
+    assert.equal((await windowRun('motion.review')).revision, review.revision)
     // Delay the final permission read after the trial has reached the timeline. An interrupted call must
     // remove the proposed copy and must not put it back when the slow result becomes available.
     for (const mode of ['disconnect', 'timeout']) {

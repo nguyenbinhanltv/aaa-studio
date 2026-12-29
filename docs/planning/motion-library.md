@@ -426,7 +426,34 @@ The later local authoring work extends the original library plan. See [Edit a co
 - **Evaluation.** Source frame rate is metadata. The Studio samples the result at 60 Hz. Ranges use seconds and exclude the end. Keys have one owner per joint, layer and tick. A monotone clock may hold time. An incoming aligned take owns root motion after the blend crosses halfway. World pins include accumulated travel. The solver works in metres and unit quaternions, evaluates drivers before followers and checks actual post-solve coordinates. Blade checks use the drawn socket within each interval. The joined motion reports contacts, per-occurrence hits and changes at the seam.
 - **Lifetime.** A prepared solution can replace the current trial only while the item, source, session and timeline are current. Unkept working poses and reference photos stay in the window. Keeping groups an edit with approved cues. Project Undo checks the previous values before writing. A future or malformed part stays opaque. The source file, older projects and the 60 Hz gameplay rules stay independent of the copy.
 - **Files.** JSON retains editable constraints. VRMA bakes the humanoid channels. Only a single compatible socket can be described in a sword note. A local animated GLB preserves the matching model and appends a take or replaces one selected index. Optional baked spring curves require one fully mapped VRM 1.0 take. The Neko reader accepts pins in the active clip of a version 1 `.nekoanim` file or its project JSON. Spine 4.1 exchange covers events. The interchange readers do not run other applications.
-- **Agents.** Read a permitted source with `motion.review` through `window_run`. `motion.propose` uses its revision, a unique request id and up to eight operations in 16 KiB. It permits 3,600 intervals at 60 Hz, one job at a time and 128 successful request ids per window session. Only a human can accept and keep. A disconnected or expired request discards its unconfirmed preview. Use the [MCP reference](../reference/mcp-tools.md) for the command format.
+- **Agents.** Read a permitted source with `motion.review` through `window_run`. `motion.propose` uses its revision, a unique request id and up to eight operations in 16 KiB. It permits 3,600 intervals at 60 Hz, one job at a time and 128 successful request ids per window session. Only a human can accept and keep. A disconnected or expired request discards its unconfirmed preview. See [window_run](../reference/mcp-tools.md#window_run) for the transport.
+
+### Review through the open window
+
+In a local Animation window open to agents, select one library or written motion on the figure or an allowed model. Call `window_run` with `{"command":"motion.review"}`. Read `project`, `item`, `clip` and `revision` from the answer. With edit permission, use those four values in the next call. For example, a foot on the floor from frame 7 through 17 could look like this.
+
+```json
+{
+  "command": "motion.propose",
+  "args": {
+    "project": "harbour", "item": "figure", "clip": "stand-1",
+    "revision": "<from motion.review>", "request": "plant_1",
+    "changes": [{ "op": "pin", "frame": 7, "to": 18, "bone": "leftFoot", "floor": true }]
+  }
+}
+```
+
+Give a request 1–64 letters from the English alphabet, digits, underscores or hyphens. Changes run in order on the copy. Frames count from zero at 60 Hz. Each range starts at `frame` and ends just before `to` on the current clock.
+
+| Operation | Fields beside the range |
+|---|---|
+| `pin` | `bone` is leftFoot, rightFoot, leftHand or rightHand. Omit the target to hold the current contact, give `target` as world XYZ in metres or give a foot `floor: true`. |
+| `offset` | `metres` is a hips delta in XYZ, at most 0.5 per axis in either direction. Optional `fade` in frames can occupy up to half the range at each end. |
+| `layer` | A permitted `clip`, a `mask` of all, upper, lower, arms or hands, and `weight` from 0 to 1. |
+| `retime` | `rate` from 0.25 to 4. Check the new duration before a later change. |
+| `fit` | Only `frame` and `views`. One or two OpenPose documents, each for one person with canvas dimensions, body and optional hand points. The Studio's camera and depth hints are allowed. Never send a picture or a path. |
+
+`pending_review` means the trial is visible. Compare an allowed picture before and after it. `maxError` picks the worst fully held sample relative to the 2 mm and 0.5° limits. A missing reading is null. `remaining` lists up to five findings. Leave Accept, Discard and Keep to the person. An identical request id and body are acknowledged once. A reused id with a different body is refused. After `stale`, read the source again. A timeout or lost permission discards the trial before acceptance.
 
 ## Left out
 
