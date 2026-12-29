@@ -91,7 +91,7 @@ export function drawLanes(root: HTMLElement, pose: Pose, gesture: Gestures) {
   const region = h("div", { class: "absolute inset-0 z-2 touch-none cursor-crosshair", data: { hook: "edit-box" },
     title: t("Drag across keys to select a range. Shift includes all bones.") }, band);
   region.addEventListener("pointerdown", (e) => {
-    if (e.button || dragging()) return;
+    if (e.button || dragging() || !gesture.valid()) return;
     e.stopPropagation();
     const from = fromX(e.clientX);
     let to = from;
@@ -114,7 +114,7 @@ export function drawLanes(root: HTMLElement, pose: Pose, gesture: Gestures) {
       attrs: { class: "absolute top-1/2 z-3 size-3! min-w-0! p-0! -translate-x-1/2 -translate-y-1/2 rotate-45 touch-none cursor-grab rounded-xs bg-fill",
         data: { keyFrame: i }, style: { left: percent(i) } } });
     key.addEventListener("pointerdown", (e) => {
-      if (e.button || dragging()) return;
+      if (e.button || dragging() || !gesture.valid()) return;
       e.stopPropagation();
       const previous = pose.selection;
       if (!previous || i < previous.from || i > previous.to) pose.selection = { from: i, to: i, all: false };

@@ -61,7 +61,7 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
   let delivery: ReturnType<typeof exchange> | undefined;
   let cues: ReturnType<typeof cueReview>;
   let guide: ReturnType<typeof reference> | undefined;
-  let moving: { at: number; selected: Pose["selection"]; pin: string; layer: number; sample?: MotionEdit; op?: string } | undefined;
+  let moving: { at: number; run: boolean; selected: Pose["selection"]; pin: string; layer: number; sample?: MotionEdit; op?: string } | undefined;
   const live = () => !stopped && !onlyLook() && canEditHere() && host.active() && host.item() === item && host.stand() === stand && !!stand.ready;
   const valid = () => live() && !hands.who && !busy && trial.peek()?.row.edit === pose.edit && tl.clip === pose.edit.id;
   const at = () => Math.min(lastTick(pose.edit), Math.max(0, tickAt(tl.at().t ?? 0)));
@@ -129,7 +129,7 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
     try {
       const made = await stand.prepareEdit(row, () => {
         if (!live() || hands.who || trial.peek() !== was || name !== tl.clip || (offer && !viaAgent()) || (opening && (was || name !== before.clip))) return false;
-        trial.set({ item, row, among: [row], before, history: localHistory });
+        trial.set({ item, row, among: [row], before, history: localHistory, cancelDrag: () => !!moving && giveUp() });
         if (!tl.pick(next.id)) {
           trial.set(was);
           return false;
@@ -203,8 +203,9 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
     now: at, valid: () => valid() && !candidate && !offer,
     begin() {
       if (!gesture.valid()) return;
+      const run = !tl.stopped;
       tl.stop(true);
-      moving = { at: at(), selected: pose.selection, pin: pose.pin, layer: pose.layer };
+      moving = { at: at(), run, selected: pose.selection, pin: pose.pin, layer: pose.layer };
     },
     sample(a) {
       if (!moving || !gesture.valid() || moving.at !== at()) return false;
@@ -236,6 +237,7 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
         pose.pin = m.pin;
         stand.poseEdit(pose.loose?.value);
         overlay?.draw(at(), true);
+        if (m.run && valid() && m.at === at() && tl.stopped) tl.stop(false);
       }
     },
   };
@@ -360,6 +362,11 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
       if (a.op === "reject") { discard(); return true; }
       if (a.op === "accept") {
         if (reading || !await verify() || !valid() || !offer) return false;
+        // Accept puts all the proposed operations on the draft stack together. Keep still belongs to project history.
+        const source = blank(pose.base, item, pose.edit.name);
+        source.id = pose.edit.id;
+        past.push({ edit: source, at: Math.min(lastTick(source), tickAt(before.t ?? 0)), layer: 0 });
+        future.length = 0;
         offer.stop.removeEventListener("abort", discard);
         offer = undefined;
         draw();

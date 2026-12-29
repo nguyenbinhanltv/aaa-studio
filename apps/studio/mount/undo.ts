@@ -43,6 +43,8 @@ export const elsewhere = (n: { skipped: number; places: string[] }) => tn("{n} s
  *  other places it left; with nothing here, where the steps are. A step that asks a server has its message once it is
  *  saved, and none when it was refused: the change says so itself. */
 function step(way: "undo" | "redo") {
+  // A pose drag publishes asynchronously. Undo should discard its sample before it can reach the mixer.
+  if (way === "undo" && trial.peek()?.cancelDrag?.()) return true;
   // Before the message is worded: a drag may make its step only now.
   history.letGo();
   const local = trial.peek()?.history;

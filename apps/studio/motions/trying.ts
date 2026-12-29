@@ -18,6 +18,7 @@ export interface From extends Omit<Before, "fps"> {
 export interface Trial {
   /** A private Undo stack lives only as long as the draft. */
   history?: (way: "undo" | "redo", apply: boolean) => boolean;
+  cancelDrag?: () => boolean;
   item: string;
   row: Row;
   /** Those that Previous and Next go through, this one among them. */
