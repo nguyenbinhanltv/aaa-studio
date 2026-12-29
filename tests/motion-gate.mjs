@@ -22,15 +22,18 @@ import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 
 const PINS = (shelf) => `packages/animation/shelf/${shelf}.json`
 /** What each entry of all shelves is found by: a file of its own, because the Studio reads it. */
 const TAGGED = 'packages/animation/shelf/tags.json'
-const code = isMainThread
-  ? (await build({ entryPoints: ['packages/animation/gate/index.ts'], bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error' })).outputFiles[0].contents
-  : workerData.code
-const gate = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
+const bundle = async (root) => (await build({ entryPoints: [join(root, 'packages/animation/gate/index.ts')], bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error' })).outputFiles[0].contents
+const loadGate = (code) => import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
+const code = isMainThread ? await bundle('.') : workerData.code
+const gate = await loadGate(code)
+const reference = process.env.AAA_MOTION_REFERENCE
+const contacts = new Map([['kneel-down-1', ['touch', 'wrist', 'even']], ['salute-1', ['wrist']], ['floor-1', ['card']]])
 const { SHELVES, BODIES, BROKEN, BROKEN_BLADE, LIMITS, BLADE } = gate
 const BASE = SHELVES.base, ALL = Object.values(SHELVES).flat()
 const say = (...a) => console.log('[motion-gate]', ...a)
@@ -44,6 +47,7 @@ if (!isMainThread) {
   for (const entry of ALL) {
     const { motion, verdicts, blade } = gate.tried(entry, body)
     found[entry.id] = { frames: motion.frames.length - 1, verdicts: [...verdicts, ...blade], ...(name === 'figure' && { places: gate.placesOf(motion), tags: gate.tagsOf(motion, body) }) }
+    if (reference && name === 'robe' && contacts.has(entry.id)) found[entry.id].contact = motion.frames
   }
   parentPort.postMessage({ k: body.k, room: body.room, found })
   process.exit(0)
@@ -247,6 +251,29 @@ for (const [name, body] of Object.entries(bodies)) {
   if (name === 'robe' || name === 'coat') check(clothes.worst > 2, `arms without room do not show on ${name}: ${told(clothes)}`)
 }
 
+// On Apple Silicon, a palm that turns to exactly the 40 degree limit in layOn can take the other branch.
+// Compare those contacts to a second, read-only checkout on the same CPU. The shelf pins still apply to
+// every other reading and to the entire x64 run. Do not learn a new baseline from the code under test.
+const compared = new Set()
+if (reference) {
+  assert(!process.argv.includes('--write'), 'a reference run cannot rewrite the shelves')
+  const before = await loadGate(await bundle(reference))
+  const body = before.dressed(before.BODIES.robe())
+  for (const [id] of contacts) {
+    const shelf = Object.keys(SHELVES).find((s) => SHELVES[s].some((e) => e.id === id))
+    const original = before.SHELVES[shelf].find((e) => e.id === id)
+    assert.deepEqual(ALL.find((e) => e.id === id), original, `${id}: the text changed, review the contact`)
+    const pin = (root) => JSON.parse(readFileSync(join(root, PINS(shelf)), 'utf8'))[id]
+    assert.deepEqual(pin('.'), pin(reference), `${id}: the approved numbers changed`)
+    const { motion, verdicts, blade } = before.tried(original, body)
+    const current = made.robe.found[id]
+    assert.deepEqual(current.contact, structuredClone(motion.frames), `${id}: the pose changed on this processor`)
+    assert.deepEqual(current.verdicts, structuredClone([...verdicts, ...blade]), `${id}: the measurements changed on this processor`)
+    compared.add(id)
+    say(`${id} on robe: all ${current.contact.length} frames and unrounded verdicts match the reference`)
+  }
+}
+
 // ---- the numbers beside the shelves
 // Another processor rounds the last digit another way.
 const near = (a, b, by) => (typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) <= by : a === b)
@@ -268,7 +295,13 @@ for (const [shelf, entries] of Object.entries(SHELVES)) {
     if (!is) continue
     if (inside(was) !== inside(is)) { check(false, `${id} has other bodies, rules or places than ${pins}: --write`); continue }
     check(is.frames === was.frames, `${id} has ${is.frames} frames, ${was.frames} are kept`)
-    for (const [body, rules] of Object.entries(was.gate)) for (const [rule, x] of Object.entries(rules)) check(near(is.gate[body]?.[rule], x, 0.02), `${id} on ${body}: ${rule} is ${is.gate[body]?.[rule]}, ${x} is kept`)
+    for (const [body, rules] of Object.entries(was.gate)) for (const [rule, x] of Object.entries(rules)) {
+      const value = is.gate[body]?.[rule]
+      if (near(value, x, 0.02)) continue
+      const difference = `${id} on ${body}: ${rule} is ${value}, ${x} is kept`
+      if (body === 'robe' && compared.has(id) && contacts.get(id).includes(rule)) say('same as reference, differs from x64:', difference)
+      else check(false, difference)
+    }
     for (const [bone, at] of Object.entries(was.places)) check(at.flat().every((x, i) => near(is.places[bone].flat()[i], x, 1)), `${id}: ${bone} is not where it was: ${JSON.stringify(is.places[bone])}, kept ${JSON.stringify(at)}`)
   }
 }

@@ -89,9 +89,18 @@ jobs:
         with:
           node-version: 24.24.0
       - run: sw_vers && uname -m
+      # Read-only solver from before the editor. Never generate reference poses with the PR code.
+      - uses: actions/checkout@v7
+        with:
+          ref: 6e4a4bf75008b474d2993216f3d33e954f09d04d
+          path: work/animation-reference
+          sparse-checkout: packages
+          persist-credentials: false
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm --prefix apps ci --ignore-scripts --no-audit --no-fund
       - name: Verify motion, interchange and local editing
+        env:
+          AAA_MOTION_REFERENCE: work/animation-reference
         run: |
           bash tools/test/suite.sh mac-animation build \
             --only tests/motion- --only tests/avatar-skin.mjs --only tests/avatar-corrective.mjs \
