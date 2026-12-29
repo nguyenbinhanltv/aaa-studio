@@ -44,6 +44,23 @@ await animationPage(async ({ page: initial, open, outDir }) => {
       const app = window.__studio
       return app.characters.saved.stand(app.state().item).editResult()?.residuals.length === 12
     })
+    await frames(page, 5)
+    const layouts = await page.evaluate(async () => {
+      const root = document.querySelector('[data-hook="edit-handles"]')
+      const tl = window.__studio.tl, get = root.getBoundingClientRect
+      let reads = 0
+      root.getBoundingClientRect = function () { reads++; return get.call(this) }
+      try {
+        tl.stop(false)
+        for (let i = 0; i < 30; i++) await new Promise(requestAnimationFrame)
+      } finally {
+        delete root.getBoundingClientRect
+        tl.seek(2 / 60)
+      }
+      return reads
+    })
+    assert.ok(layouts <= 3, 'a stable stage should not measure the overlay on every tick: ' + layouts)
+    await frames(page, 3)
     const before = await active()
     await keys('F6')
     assert.notEqual(await active(), before)
@@ -73,8 +90,11 @@ await animationPage(async ({ page: initial, open, outDir }) => {
       if (bad.length) problems.push([studioLang, tool, bad])
     }
     if (!en) {
+      const canvas = page.locator('[data-hook="edit-handles"] canvas')
+      const width = await canvas.evaluate(c => c.width)
       await page.setViewportSize({ width: 2880, height: 1024 })
-      await frames(page)
+      await frames(page, 6)
+      assert.ok(await canvas.evaluate((c, width) => c.width > width && Math.abs(c.getBoundingClientRect().width * devicePixelRatio - c.width) <= 1, width))
       assert.ok(await panel.evaluate(root => root.scrollWidth <= root.clientWidth + 2))
     }
     await fire('clip.back')

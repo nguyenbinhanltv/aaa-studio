@@ -2,7 +2,7 @@
 import * as T from "three";
 import type { Frame } from "../../../packages/animation/body";
 import { ENDS, tickAt, type End, type Pin } from "../../../packages/animation/edit";
-import { anchorOf, limbOf, localOf, targetOf, xyz } from "../../../packages/animation/pins";
+import { anchorOf, intoPinSpace, limbOf, localOf, targetOf, xyz } from "../../../packages/animation/pins";
 import { hands } from "../arenas/hands";
 import { markStudio } from "../characters/model";
 import { t } from "../lang";
@@ -30,6 +30,12 @@ export function handles(host: EditHost, pose: Pose, gesture: Gestures) {
   const root = h("div", { class: "pointer-events-none absolute inset-0 overflow-hidden", data: { hook: "edit-handles" } }, ink);
   host.over(root);
   const context = ink.getContext("2d")!;
+  // Both elements follow the shell's viewport. Reading their boxes after the timeline writes its
+  // frame label forces a page layout on each tick. Only a resize or a return to the stage needs it.
+  let bounds: { box: DOMRect; viewport: DOMRect } | undefined;
+  const resize = new ResizeObserver(() => { bounds = undefined; });
+  resize.observe(root);
+  resize.observe(host.canvas);
   const view = new T.PerspectiveCamera(30, 1, 0.01, 1e6);
   let width = 1, height = 1, shift = new T.Vector2(), drawing = false, last = "", inkTag = "";
   let scratch: { pose: Frame; pin?: Pin } | undefined;
@@ -51,6 +57,7 @@ export function handles(host: EditHost, pose: Pose, gesture: Gestures) {
     const pole = which === "pole";
     const distance = pose.program.distanceAt(time);
     const prop = pose.program.gripAt(time)?.prop;
+    const local = pin && intoPinSpace(pose.body, f, pin.space, distance, prop);
     const targets = pin && targetOf(pose.body, f, pin, distance, prop);
     const from = pin && targets ? pole ? targets.pole ?? f.at.get(limbOf(pin.bone).bones[1])! : targets.target : f.at.get(bone)!;
     const p = projected(from), back = axes.matrixWorld.clone().invert();
@@ -79,11 +86,8 @@ export function handles(host: EditHost, pose: Pose, gesture: Gestures) {
         }
         target.applyMatrix4(back);
         let action: Action;
-        if (pin) {
-          const origin = (point: T.Vector3) => targetOf(pose.body, f, { ...pin, target: xyz(point) }, distance, prop).target;
-          const zero = origin(new T.Vector3());
-          const basis = new T.Matrix4().makeBasis(...[new T.Vector3(1, 0, 0), new T.Vector3(0, 1, 0), new T.Vector3(0, 0, 1)].map((v) => origin(v).sub(zero)) as [T.Vector3, T.Vector3, T.Vector3]);
-          pin[pole ? "pole" : "target"] = xyz(target.sub(zero).applyMatrix4(basis.invert()));
+        if (pin && local) {
+          pin[pole ? "pole" : "target"] = local.point(target);
           action = { op: "pinValue", pin: structuredClone(pin) };
         } else action = bone === "hips" && !event.altKey
           ? { op: "translate", point: xyz(target) }
@@ -128,10 +132,18 @@ export function handles(host: EditHost, pose: Pose, gesture: Gestures) {
   function draw(i: number, force = false) {
     const { eye, target, times } = host.eye.seen;
     const off = !!hands.who || host.eye.lent || times > 1 || !gesture.valid();
-    if (root.hidden !== off) root.hidden = off;
+    if (root.hidden !== off) {
+      root.hidden = off;
+      bounds = undefined;
+    }
     if (off) return;
-    const box = root.getBoundingClientRect(), viewport = host.canvas.getBoundingClientRect();
-    if (!box.width || !viewport.width) return;
+    if (!bounds) {
+      const box = root.getBoundingClientRect(), viewport = host.canvas.getBoundingClientRect();
+      if (!box.width || !viewport.width || !box.height || !viewport.height) return;
+      bounds = { box, viewport };
+      last = "";
+    }
+    const { box, viewport } = bounds;
     axes.updateWorldMatrix(true, false);
     const tag = [i, pose.bone, pose.tool, pose.ghost, pose.trail, pose.pole, ...eye.toArray(), ...target.toArray(), ...axes.matrixWorld.elements,
       box.width, box.height, viewport.width, viewport.height, devicePixelRatio, tokenColour("--st-accent")].join("|");
@@ -220,6 +232,7 @@ export function handles(host: EditHost, pose: Pose, gesture: Gestures) {
     },
     get drawing() { return drawing; },
     drop() {
+      resize.disconnect();
       root.remove();
       axes.removeFromParent();
       ink.width = ink.height = 0;

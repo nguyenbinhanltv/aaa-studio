@@ -41,21 +41,26 @@ export function reference(host: EditHost, p: Pose, refresh: () => void, at: () =
     painted = at();
     const s = now(), { photo } = views[current];
     const scale = Math.min(1, 2048 / Math.max(s.width, s.height));
-    canvas.width = Math.round(s.width * scale);
-    canvas.height = Math.round(s.height * scale);
-    canvas.style.width = zoom * 29 + "%";
-    canvas.style.maxWidth = Math.min(95, zoom * 52) + "%";
-    canvas.style.objectFit = "contain";
-    canvas.style.aspectRatio = s.width + "/" + s.height;
-    canvas.dataset.view = String(current);
+    const width = Math.round(s.width * scale), height = Math.round(s.height * scale);
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    if (force) {
+      canvas.style.width = zoom * 29 + "%";
+      canvas.style.maxWidth = Math.min(95, zoom * 52) + "%";
+      canvas.style.objectFit = "contain";
+      canvas.style.aspectRatio = s.width + "/" + s.height;
+      canvas.dataset.view = String(current);
+    }
     ctx.setTransform(canvas.width / s.width, 0, 0, canvas.height / s.height, 0, 0);
+    ctx.clearRect(0, 0, s.width, s.height);
     if (photo) {
       ctx.globalAlpha = 0.72;
       ctx.drawImage(photo, 0, 0, s.width, s.height);
       ctx.globalAlpha = 1;
     }
     diagram(ctx, s, true);
-    compare(ctx, s, p.frame(painted), selected);
+    const pose = p.loose?.frame === painted ? p.loose.value : p.stand.editResult()?.motion.frames[painted];
+    compare(ctx, s, pose ?? p.frame(painted), selected);
   }
 
   canvas.addEventListener("pointerdown", (e) => {
