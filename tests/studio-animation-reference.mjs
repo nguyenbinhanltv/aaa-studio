@@ -97,6 +97,14 @@ await animationPage(async ({ page, outDir, localEditor }) => {
     const take = modelTakes(model).at(-1)
     assert.ok(take)
     assert.ok(readGlb(model).json.extensions.VRMC_vrm.humanoid.humanBones.hips)
+    assert.ok(readGlb(model).json.extensions.VRMC_springBone)
+    await ok('exchangeGuards')
+    await ok('exchangeBake', { value: 'bake' })
+    const baked = readGlb(readFileSync(await download('exchangeGLB'))).json
+    assert.equal(baked.animations.at(-1).extras.studio.spring, 'baked')
+    assert(!baked.extensions.VRMC_springBone)
+    assert.equal(baked.animations.at(-1).extras.studio.springSetup.springs.length, 1)
+    await ok('exchangeGuards')
     const events = JSON.parse(readFileSync(await download('exchangeEvents'), 'utf8'))
     assert.ok(Array.isArray(events.animations[take].events))
     const data = async (op, doc) => {

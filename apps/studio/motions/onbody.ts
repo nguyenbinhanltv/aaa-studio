@@ -1,6 +1,8 @@
 // The motions of the Motion library, and those that came from a file or from another character, on one character of the stage
 // (docs/architecture/overview.md#base-motions): what their rows in the clip list say, each worked out for this body when it is
 // first played, and what the library's rules say of it there. The stand (../vrm-stand.ts) plays them and says which ones they are.
+import { springClock } from "../../../packages/animation/secondary";
+import { bodyGuards } from "../../../packages/animation/body-guards";
 import * as T from "three";
 import { VRMHumanBoneList, type VRM } from "@pixiv/three-vrm";
 import { amiss } from "../../../packages/animation/amiss";
@@ -410,6 +412,8 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
   return {
     row,
     changes,
+    springClock,
+    bodyGuards: () => bodyGuards(vrm),
     body,
     /** The row of a last run; none before it is made. */
     ran: (of: Ran) => ran.get(of),

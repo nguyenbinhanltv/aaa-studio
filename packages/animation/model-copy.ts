@@ -146,6 +146,39 @@ function morphs(json: Json, o: CopyOptions, samples: number) {
   return { groups, skipped };
 }
 
+/** A VRM spring setup applies to every take. Disable it only in the separate, single-take copy.
+ * Keep the source settings in its metadata for tools that restore the simulation. */
+function bakedSetup(json: Json, o: CopyOptions, n: number) {
+  if (!o.secondary?.size) return;
+  const extensions = object(json.extensions), original = object(extensions.VRMC_springBone);
+  const takes = list(json.animations);
+  expect(takes.length === 0 || (takes.length === 1 && o.replace === 0), "other takes still need the springs");
+  const nodes = list(json.nodes);
+  const expected = new Set<number>();
+  for (const item of list(original.springs)) {
+    for (const joint of list(item.joints).slice(0, -1)) {
+      const i = whole(joint.node, nodes.length);
+      expect(!nodes[i].matrix && !expected.has(i), "ambiguous spring");
+      expected.add(i);
+    }
+  }
+  expect(expected.size === o.secondary.size, "incomplete spring bake");
+  for (const [i, values] of o.secondary) {
+    expect(expected.has(i) && values.length === n * 4, "secondary length");
+    for (let j = 0; j < values.length; j += 4) {
+      expect(Math.abs(Math.hypot(values[j], values[j + 1], values[j + 2], values[j + 3]) - 1) < 1e-4, "spring rotation");
+    }
+  }
+  delete extensions.VRMC_springBone;
+  for (const key of ["extensionsUsed", "extensionsRequired"]) {
+    if (!Array.isArray(json[key])) continue;
+    const left = json[key].filter((entry) => entry !== "VRMC_springBone");
+    if (left.length) json[key] = left;
+    else delete json[key];
+  }
+  return original;
+}
+
 export function animatedCopy(file: Uint8Array, motion: Motion, o: CopyOptions, expected?: Body) {
   const glb = model(file), { json } = glb, { nodes, body } = indices(glb);
   const n = motion.frames.length;
@@ -155,6 +188,7 @@ export function animatedCopy(file: Uint8Array, motion: Motion, o: CopyOptions, e
     expect(motion.frames[0].turn.has(b), "unmapped bone");
   }
   if (expected) expect(body.at.size === expected.at.size, "different bone set");
+  const springSetup = bakedSetup(json, o, n);
   const tracks = append(glb), animations = list(json.animations);
   const channels: Json[] = [], samplers: Json[] = [], occupied = new Set<string>();
   if (o.replace !== undefined) whole(o.replace, animations.length);
@@ -185,7 +219,7 @@ export function animatedCopy(file: Uint8Array, motion: Motion, o: CopyOptions, e
     channel(i, "rotation", values);
   }
   const extras = { studio: { version: 1, fps: FPS, scope: o.scope, loop: motion.loop, inPlace: o.inPlace,
-    spring: o.secondary?.size ? "baked" : "runtime", hits: motion.hits?.map((v) => v / FPS) ?? [] } };
+    spring: springSetup ? "baked" : "runtime", springSetup, hits: motion.hits?.map((v) => v / FPS) ?? [] } };
   const index = o.replace ?? animations.length;
   animations[index] = { name: o.name, samplers, channels, extras };
   json.animations = animations;

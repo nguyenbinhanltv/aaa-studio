@@ -14,6 +14,9 @@ import { VRMAnimationLoaderPlugin, VRMLookAtQuaternionProxy, createVRMAnimationC
 import { inspectPreviewGLTF } from "../../../packages/avatar/preview-gltf.mjs";
 import { fileColours, isStudio, LOOK } from "./model";
 
+/** Original glTF node number of each simulated joint. Names in VRMs can collide or be sanitized by the loader. */
+export const springNode = new WeakMap<T.Object3D, number>();
+
 /** A glTF loader that reads VRM files (packed ones too: the levels of pipelines/avatar/lod.mjs) and VRMA motions. */
 export function vrmLoader() {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -38,6 +41,10 @@ export async function loadVrm(source: string | ArrayBuffer, o: VrmOptions = {}):
   const gltf = typeof source === "string" ? await loader.loadAsync(source) : await loader.parseAsync(source, "");
   const vrm = gltf.userData.vrm as VRM | undefined;
   if (!vrm) throw new SaidError(t("The file is not a VRM."));
+  for (const joint of vrm.springBoneManager?.joints ?? []) {
+    const index = gltf.parser.associations.get(joint.bone)?.nodes;
+    if (index !== undefined) springNode.set(joint.bone, index);
+  }
   VRMUtils.rotateVRM0(vrm);
   if (o.trim) VRMUtils.removeUnnecessaryVertices(vrm.scene);
   if (o.stage)

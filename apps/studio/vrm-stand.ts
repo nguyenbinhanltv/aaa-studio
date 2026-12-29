@@ -11,7 +11,7 @@ import type { Way } from "../../packages/animation/text";
 import type { InHand } from "../../packages/animation/weapon";
 import { errorWords } from "./avatar/api";
 import { madeAt } from "./characters/mixer";
-import { freeVrm, loadVrm, loadVrma, readVrma, studioLook, vrmLoader, vrmaClip, type VRMAnimation } from "./characters/vrm";
+import { freeVrm, springNode, loadVrm, loadVrma, readVrma, studioLook, vrmLoader, vrmaClip, type VRMAnimation } from "./characters/vrm";
 import { hold, letGo, putBack, takeOff, type TakenOff } from "./characters/attach";
 import { addLevels, type LevelFile, type Levels } from "./characters/lods";
 import { whyNotOpened } from "./project/unread";
@@ -182,6 +182,34 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
   let playing = "";
   let clock = 0;
   let inPlace = true;
+  let secondary: ReturnType<Motions["springClock"]>;
+  let guards: ReturnType<Motions["bodyGuards"]>;
+  let clearance = false;
+  function releaseSprings() {
+    guards?.remove();
+    guards = secondary = undefined;
+  }
+  function startSprings() {
+    const manager = vrm?.springBoneManager;
+    if (!manager || !current?.edited || program || !motions || current.dur > 600 ||
+        new URLSearchParams(globalThis.location?.search).get("motionSprings") === "0") return;
+    if (clearance) guards = motions.bodyGuards();
+    secondary = motions.springClock(manager, (time, delta) => poseAt(delta, time));
+    if (!secondary) releaseSprings();
+  }
+  function timeOf(e: Entry) {
+    const span = e.dur * (!inPlace && (e.speed || e.aside) ? e.cycles : 1);
+    return e.loop && span > 0 ? clock % span : Math.min(clock, e.dur);
+  }
+  function clearBody(value: boolean) {
+    if (value === clearance) return;
+    clearance = value;
+    releaseSprings();
+    if (current?.edited && !driver && !lentNow) {
+      startSprings();
+      pose(0);
+    }
+  }
   let loading: Promise<boolean> | null = null;
   let error = "";
   /** Where the file comes from now (swap() changes it); a load started for another one is dropped. */
@@ -480,6 +508,8 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
   /** Give back the VRM on the spot and forget its clips (the next load starts over). */
   function unload() {
     driver?.ended();
+    releaseSprings();
+    clearance = false;
     token++;
     lods?.drop();
     lods = null;
@@ -519,12 +549,20 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
 
   /** Which round of a walk it is in, and how its hair and cloth hang: what this gives back puts that there again. */
   function keep() {
+    const fixed = secondary, restore = fixed?.hold();
     const on = playing,
       was = clock,
       hung = springs().map((j) => ({ j, turn: j.bone.quaternion.clone(), tail: j._currentTail?.clone(), before: j._prevTail?.clone() }));
     return () => {
       if (playing !== on) return;
-      if (on && clock !== was) (clock = was), pose(0);
+      if (fixed && fixed === secondary && restore && current) {
+        clock = was;
+        restore();
+        poseAt(0, timeOf(current));
+        return;
+      }
+      if (on && (clock !== was || secondary)) (clock = was), pose(0);
+      if (secondary) return;
       for (const { j, turn, tail, before } of hung) {
         j.bone.quaternion.copy(turn);
         if (tail) j._currentTail?.copy(tail);
@@ -548,6 +586,14 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
 
   /** Pose the playing entry at the clock and place the body. */
   function pose(dt: number) {
+    if (secondary && current && !posing) {
+      const time = timeOf(current);
+      secondary.at(Math.min(time, 600));
+      return;
+    }
+    poseAt(dt, clock);
+  }
+  function poseAt(dt: number, clock: number) {
     const e = current;
     if (!e || !mixer || !vrm) return;
     if (program && player) {
@@ -608,7 +654,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     at.z = holder.position.z + body.position.z + ahead;
     motions?.sword.at(seg.part.action.time);
     // A jump of more than a stride (a travelled loop going back, a new clip) carries the springs with it.
-    if (Math.hypot(at.x - x, at.z - z) > 0.5) carrySprings(at.x - x, at.z - z);
+    if ((!secondary || dt > 0) && Math.hypot(at.x - x, at.z - z) > 0.5) carrySprings(at.x - x, at.z - z);
     vrm.update(dt);
   }
 
@@ -619,6 +665,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     if (!mixer || !vrm || !motions || lentNow || driver) throw Error(character.name + " cannot be driven now");
     const back = keep(),
       stood = playing ? undefined : vrm.humanoid.getNormalizedPose();
+    releaseSprings();
     mixer.stopAllAction();
     vrm.expressionManager?.resetValues();
     body.position.set(0, body.position.y, 0);
@@ -688,6 +735,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
   }
   /** At its place on the stand, with the face and the hair at rest. */
   function still() {
+    releaseSprings();
     motions?.furnish({}, holder);
     motions?.sword.hold();
     vrm!.expressionManager?.resetValues();
@@ -706,6 +754,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     // Solved here and now the first time, so that it stands in its first frame when this is done.
     const e = playable(name);
     if (!e) return false;
+    releaseSprings();
     mixer.stopAllAction();
     if (program && vrm && !playing) {
       standPose = vrm.humanoid.getNormalizedPose();
@@ -733,6 +782,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     // In its first frame it stands where its seat has to be.
     motions?.furnish(e.on ?? {}, holder);
     if (!program) vrm?.springBoneManager?.reset();
+    startSprings();
     return true;
   }
 
@@ -916,6 +966,22 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
       return base && motions?.changes.input(base);
     },
     editResult: () => current?.edited,
+    clearBody,
+    secondary() {
+      if (!secondary || driver || lentNow) return;
+      return {
+        joints: secondary.bones.length, available: secondary.bones.every((b) => springNode.has(b)),
+        guarded: !!guards, capsules: guards?.count ?? 0, contacts: guards?.contacts() ?? [],
+      };
+    },
+    async bakeSprings(count: number, valid: () => boolean) {
+      const fixed = secondary, entry = current;
+      if (!fixed || !entry?.edited || fixed.bones.some((b) => !springNode.has(b))) return;
+      const same = () => fixed === secondary && entry === current && !posing && !lentNow && !driver && valid();
+      const values = await fixed.sample(count, keep, same);
+      if (!values || !same()) return;
+      return new Map(fixed.bones.map((b, i) => [springNode.get(b)!, values[i]]));
+    },
     arms: () => motions?.arms(),
     /** The sword in its hand while a motion with one plays: the grey one, or the character's own weapon. */
     sword: () => motions?.sword.now() ?? null,

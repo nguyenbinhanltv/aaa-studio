@@ -13,7 +13,7 @@ import type { Pose } from "./pose";
 
 export function exchange(p: Pose, valid: () => boolean, still: () => boolean) {
   let takes: string[] | undefined, file: Uint8Array | undefined, choiceId = -1, scale = 1;
-  let report = "", loading = false;
+  let report = "", loading = false, bake = false;
   let events: ReturnType<typeof spineEvents> = [];
   const fail = () => new SaidError(t("This file or rig is incompatible. Use the original rig or a baked motion."));
   function fields() {
@@ -26,6 +26,20 @@ export function exchange(p: Pose, valid: () => boolean, still: () => boolean) {
         if (takes.length) out.push(choice(t("Destination"), String(choiceId), [["-1", t("Add clip")],
           ...takes.map((title, i): [string, string] => [String(i), t("Replace {clip}", { clip: (i + 1) + " · " + title })])],
           (value) => ({ op: "exchangeTake", value })));
+        const springs = p.stand.secondary();
+        if (springs) {
+          const supports = springs.available && (takes.length === 0 || takes.length === 1 && choiceId === 0);
+          out.push(note(t("{n} spring joints · 60 Hz · {k} added capsules", { n: springs.joints, k: springs.capsules })),
+            cmd(t("Try body clearance"), "exchangeGuards", {}, springs.guarded, loading));
+          if (supports) {
+            out.push(choice(t("Spring export"), bake ? "bake" : "live", [
+              ["live", t("Runtime · original settings")],
+              ["bake", t("Bake · single VRM 1.0 take")],
+            ], (value) => ({ op: "exchangeBake", value })));
+          } else out.push(note(t("Keep simulation for files with other takes or unmapped joints.")));
+          if (springs.guarded) out.push(note(t("Check added capsules at this frame. Only baking includes these changes.")),
+            ...springs.contacts.slice(0, 5).map((c) => note(c.name + " · " + c.chain + " · " + c.mm + " mm")));
+        }
         out.push(cmd(t("Save animated GLB"), "exchangeGLB", {}, undefined, loading));
       }
     }
@@ -58,12 +72,23 @@ export function exchange(p: Pose, valid: () => boolean, still: () => boolean) {
         takes = modelTakes(data);
         file = data;
         report = t("{n} existing clips", { n: takes.length });
-      } else if (op === "exchangeTake" && takes && (value === "-1" || takes[Number(value)])) choiceId = Number(value);
+      } else if (op === "exchangeTake" && takes && (value === "-1" || takes[Number(value)])) {
+        choiceId = Number(value);
+        bake = false;
+      } else if (op === "exchangeGuards" && p.stand.secondary()) {
+        p.stand.clearBody(!p.stand.secondary()!.guarded);
+      } else if (op === "exchangeBake" && takes && p.stand.secondary()?.available &&
+          (takes.length === 0 || takes.length === 1 && choiceId === 0)) {
+        bake = value === "bake";
+      }
       else if (op === "exchangeGLB" && file) {
         const motion = p.stand.editResult()?.motion;
         if (!motion || p.loose) throw fail();
         check();
-        const out = animatedCopy(file, motion, { name: edit.name, scope: "private", inPlace: still(),
+        const secondary = bake ? await p.stand.bakeSprings(motion.frames.length, same) : undefined;
+        if (bake && !secondary) throw fail();
+        check();
+        const out = animatedCopy(file, motion, { secondary, name: edit.name, scope: "private", inPlace: still(),
           expressions: [...p.program.expressions], weight: (name, time) => p.program.valueAt(name, time, 0),
           ...(choiceId >= 0 && { replace: choiceId }) }, p.body);
         check();

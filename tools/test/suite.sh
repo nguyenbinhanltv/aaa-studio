@@ -213,6 +213,7 @@ run node tests/motion-layers.mjs
 run node tests/motion-cues.mjs
 run node tests/motion-fit.mjs
 run node tests/motion-model-copy.mjs
+run node tests/motion-secondary.mjs
 run node tests/motion-interchange.mjs
 run node tests/motion-edit-roundtrip.mjs
 run node tests/motion-gate.mjs # ML1a: every motion of the library on five bodies made in code, a broken example of each rule, and the numbers kept beside the shelf

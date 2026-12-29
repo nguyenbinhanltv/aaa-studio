@@ -1525,6 +1525,13 @@
     "{n} LOD groups, {m} levels at most. Read from the model's T.LOD.": "{n} nhóm LOD, nhiều nhất {m} mức. Đọc từ T.LOD của model."
   },
   "motions": {
+    "{n} spring joints · 60 Hz · {k} added capsules": "{n} khớp lò xo · 60 Hz · thêm {k} capsule",
+    "Try body clearance": "Thử tránh xuyên cơ thể",
+    "Spring export": "Xuất lò xo",
+    "Runtime · original settings": "Runtime · thông số gốc",
+    "Bake · single VRM 1.0 take": "Bake · một clip VRM 1.0",
+    "Keep simulation for files with other takes or unmapped joints.": "Giữ mô phỏng cho tệp có clip khác hoặc khớp chưa ánh xạ.",
+    "Check added capsules at this frame. Only baking includes these changes.": "Kiểm tra capsule mới ở frame này. Chỉ bake mới bao gồm các thay đổi này.",
     "No weights": "Thiếu trọng số",
     "Invalid weights": "Trọng số không hợp lệ",
     "Unknown joint": "Không rõ khớp",

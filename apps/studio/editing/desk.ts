@@ -435,6 +435,7 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
       scanning++;
       if (moving) giveUp();
       stand.cancelEdit();
+      stand.clearBody(false);
       if (pose && stand === host.stand()) stand.poseEdit();
       guide?.drop();
       overlay?.drop();
