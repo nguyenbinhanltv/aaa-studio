@@ -5,7 +5,7 @@
 import type { AudioCapability } from "../../../packages/project-api/audio";
 import { named } from "../../../packages/project-api/words";
 import { t, tn } from "../lang";
-import { editTools } from "../editing/open";
+import { editTools, type EditHost } from "../editing/open";
 import { armsField } from "../motions/armsfield";
 import { askCredit, type Credit } from "../motions/asking";
 import { chooser } from "../motions/chooser";
@@ -42,6 +42,7 @@ const SLIDES = 20;
 export function motionBench(o: {
   audio?: AudioCapability;
   effects: boolean;
+  noteTimes: EditHost["noteTimes"];
   sh: Pick<Shell, "ws" | "over" | "stage">;
   host: Pick<ShellHost, "rate" | "enemy" | "hero" | "canvas">;
   cast: Cast;
@@ -182,7 +183,7 @@ export function motionBench(o: {
     return false;
   }
   const editor = editTools({
-    audio: o.audio, effects: o.effects,
+    audio: o.audio, effects: o.effects, noteTimes: o.noteTimes,
     item: () => cast.item.id, stand: taker, tl: o.tl, active: () => sh.ws.peek() === "animation",
     now, over: (e) => sh.over(e), eye: o.cam, canvas: host.canvas, finished: (back) => end(!!back),
   });

@@ -25,6 +25,8 @@ const load = part(() => import("./desk"));
 export interface EditHost {
   audio?: AudioCapability;
   effects: boolean;
+  /** A timing check needs only an instant and its clip. No note text, pictures or account data. */
+  noteTimes(item: string): { clip: string; time: number }[];
   item(): string;
   stand(): ReturnType<typeof vrmStand> | null;
   tl(): Timeline | null;

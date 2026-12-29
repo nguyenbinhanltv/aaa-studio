@@ -2,6 +2,7 @@ import './lib/harbour.mjs'
 import { animationPage, command, frames, pick } from './lib/animation-page.mjs'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
+import { readFileSync, writeFileSync } from 'node:fs'
 
 await animationPage(async ({ page, item, outDir }) => {
   const key = 'harbour:vesper_studio_sound_placements_v1'
@@ -11,7 +12,15 @@ await animationPage(async ({ page, item, outDir }) => {
   const snapshot = { source: original }
   const shot = (what) => page.screenshot({ path: join(outDir, 'author-' + what + '.png') })
   try {
-    await page.evaluate(([k, data]) => localStorage.setItem(k, JSON.stringify(data)), [key, snapshot])
+    const filename = join(process.env.STUDIO_NOTES_DIR, 'notes.json')
+    const at = '2026-12-22T08:00:00.000Z', text = 'Only the time goes to the review'
+    const note = { id: 'n20261222-080000-abc', created: at, updated: at, status: 'new', text, item, itemName: 'Sample',
+      clip: original.clip, frame: 10, fps: 30, history: [{ at, status: 'new' }] }
+    writeFileSync(filename, JSON.stringify([note]))
+    await page.evaluate(async ([k, data]) => {
+      localStorage.setItem(k, JSON.stringify(data))
+      await window.__studio.notes.reload()
+    }, [key, snapshot])
     await pick(page, original.clip, 1)
     await frames(page)
     assert.equal(await command(page, 'clip.edit'), true)
@@ -19,6 +28,15 @@ await animationPage(async ({ page, item, outDir }) => {
     await edit('speed')
     await edit('tool', { value: 'cues' })
     await edit('cueScan')
+    const panel = page.locator('[data-hook="edit-motion"]')
+    assert.equal(await panel.locator('[data-edit="cueTimes"]').count(), 1)
+    await edit('cueTimes')
+    const report = await panel.innerText()
+    assert.ok(report.includes('0.333 s → 0.667 s'), report.slice(0, 620))
+    assert.equal(report.includes(text), false, 'only the time is compared')
+    assert.deepEqual(JSON.parse(readFileSync(filename, 'utf8')), [note])
+    await shot('timing')
+    await edit('cueTimes')
     const toggle = () => page.locator('[data-hook="edit-motion"] [data-edit="cuePick"]')
     assert.equal(await toggle().count(), 1, 'one old placement')
     await edit('cueAsset', { id: 'step', value: 'slot:rope' })

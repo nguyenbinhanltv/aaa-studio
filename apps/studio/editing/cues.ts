@@ -1,11 +1,10 @@
 // Review cue candidates in a silent draft. Keep copies onto the new clip only.
 import { type MotionEdit, tickAt } from "../../../packages/animation/edit";
 import { FPS } from "../../../packages/animation/text";
-import { sourceAt } from "../../../packages/animation/timing";
+import { references } from "../project/references";
 import type { Sound } from "../../../packages/project-api/audio";
 import { SaidError, t } from "../lang";
 import { beginsAt, startOf } from "../project/laid";
-import { beginsOn } from "../project/starts";
 import { placedSounds } from "../sfx/placed";
 import { placed } from "../vfx/placed";
 import type { Action } from "./actions";
@@ -14,6 +13,7 @@ import { choice, cmd, heading, note, row } from "./fields";
 import type { Cue } from "./keep";
 import type { EditHost } from "./open";
 import type { Pose } from "./pose";
+import { timingChanges } from "./timing-changes";
 
 type Offer = { cue?: Cue; frame: number; text: string };
 const labels = { trail: t("Ink or blade trail"), burst: t("Impact burst"),
@@ -28,6 +28,7 @@ const assetOf = (cue: Cue) => "sound" in cue ? cue.sound : cue.effect;
 const identity = (cue: Cue) => JSON.stringify(["sound" in cue ? "s" : "v", assetOf(cue), cue.frame, "sound" in cue ? cue.variant ?? 0 : cue.anchor]);
 
 export function cueReview(p: Pose, host: EditHost, previous: MotionEdit | undefined, valid: () => boolean) {
+  const timing = timingChanges(p, host, previous);
   let revision: MotionEdit | undefined, sounds: Sound[] = [], allowed = new Map<string, string>();
   const assets = new Map<BeatKind, string>(), picked = new Set<number>();
   let report: Suggestion[] = [], offers: Offer[] = [], absolute = false, busy = false, page = 0;
@@ -40,6 +41,7 @@ export function cueReview(p: Pose, host: EditHost, previous: MotionEdit | undefi
   const placedHere = () => [...placed.all().values(), ...placedSounds.all().values()].filter((c) => c.item === p.edit.item && c.clip);
   let checked = "";
   function refresh() {
+    timing.refresh();
     const { edit, program } = p, known = new Set<string>();
     const plays = host.tl()?.current;
     picked.clear();
@@ -62,9 +64,7 @@ export function cueReview(p: Pose, host: EditHost, previous: MotionEdit | undefi
       if (!copy && !origins.has(clip) && !plays?.parts?.some((part) => part.clip === clip)) continue;
       const rate = copy ? FPS : p.inputs.get(clip)?.fps ?? FPS;
       const t0 = startOf(cue, rate) / rate, original = tickAt(t0);
-      const starts = plays?.parts?.length ? beginsOn(plays, clip, original, FPS).map((b) => b.frame) : [];
-      const phase = copy ? program.occurrences(previous!.source.clip, sourceAt(previous!.clock, t0), 32) : program.occurrences(clip, t0, 32);
-      const at = (absolute ? [original] : starts.length ? starts : phase).filter((i) => i >= 0 && i < program.end);
+      const at = (absolute ? [original] : timing.destinations(clip, t0)).filter((i) => i >= 0 && i < program.end);
       const text = assetOf(cue) + " · " + t0.toFixed(3) + " s → ";
       if (!at.length) add({ frame: -1, text: text + t("Outside this cut") });
       for (const frame of at) add({ text: text + seconds(frame), frame, cue: { ...cue, ...place(frame) } });
@@ -89,6 +89,7 @@ export function cueReview(p: Pose, host: EditHost, previous: MotionEdit | undefi
       const [audio, library] = await Promise.all([
         host.audio?.sounds().then((s) => s.catalogue()).catch(() => []),
         host.effects ? import("virtual:vfx-vendor").catch(() => undefined) : undefined,
+        references.load(),
       ]);
       if (!valid() || edit !== p.edit || p.tool !== "cues") return false;
       sounds = (audio ?? []).filter((s) => !s.sample && !s.cue && s.id.length <= 200);
@@ -108,6 +109,7 @@ export function cueReview(p: Pose, host: EditHost, previous: MotionEdit | undefi
   async function act({ op, id, value }: Action) {
     if (op === "cueScan") return scan();
     if (busy || revision !== p.edit || !valid()) return false;
+    if (op === "cueTimes") return timing.change(value);
     const i = Number(value);
     if (op === "cueAsset" && typeof value === "string" && id && Object.hasOwn(labels, id)) {
       const kind = id as BeatKind;
@@ -139,7 +141,7 @@ export function cueReview(p: Pose, host: EditHost, previous: MotionEdit | undefi
         (value) => ({ op: "cueAsset", id: kind, value })));
       else out.push(note(labels[kind] + " · " + t("No compatible asset in this library.")));
     }
-    out.push(cmd(t("Copy cues at absolute times"), "cueAnchor", {}, absolute),
+    out.push(...timing.fields(), cmd(t("Copy cues at absolute times"), "cueAnchor", {}, absolute),
       note(t("Otherwise cues follow the cut. Locked originals stay on the source.")),
       heading(count()), row(cmd(t("Select all"), "cueAll", { value: true }), cmd(t("Clear selection"), "cueAll", { value: false })));
     if (!offers.length) out.push(note(t("No contacts, swings or existing cues here.")));

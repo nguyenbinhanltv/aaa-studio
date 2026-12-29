@@ -1525,6 +1525,18 @@
     "{n} LOD groups, {m} levels at most. Read from the model's T.LOD.": "{n} nhóm LOD, nhiều nhất {m} mức. Đọc từ T.LOD của model."
   },
   "motions": {
+    "Note time": "Thời điểm ghi chú",
+    "Still reference": "Ảnh đối chiếu",
+    "Reference offset {at}": "Độ lệch video {at}",
+    "Swing starts": "Bắt đầu vung",
+    "Swing ends": "Kết thúc vung",
+    "Cancel window": "Thời điểm chuyển chiêu",
+    "Hit stop {at}": "Khựng khi trúng {at}",
+    "Pin starts": "Bắt đầu khóa",
+    "Pin ends · exclusive": "Hết khóa · không tính mốc cuối",
+    "Review timing · {n}": "So sánh thời điểm · {n}",
+    "Source → copy": "Nguồn → bản sao",
+    "Notes, references and game markers stay on their sources. Times here show the matching frames only.": "Ghi chú, tư liệu và mốc gameplay vẫn ở nguồn. Bảng chỉ ra các frame tương ứng.",
     "Choose a saved pose for this rig. Its original clips must still be available.": "Chọn tư thế đã lưu cho rig này. Các clip gốc vẫn phải còn trong dự án.",
     "Choose an active override layer for all bones.": "Chọn layer ghi đè đang bật cho toàn bộ xương.",
     "Reusable poses": "Tư thế dùng lại",

@@ -204,25 +204,25 @@ export function compileEdit(body: Body, source: Motion, edit: MotionEdit, resolv
       for (let j = sources.length - 1; j >= 0; j--) {
         const { layer, local, take } = sources[j];
         if (!take || layer.mask.length && !layer.mask.includes(tip) || layer.weight * weightAt(layer, t) < 0.5) continue;
-        return { id: layer.from!.clip, motion: take, frame: momentOf(take, local(t) * FPS) };
+        return { id: layer.from!.clip, layer: layer.id, motion: take, frame: momentOf(take, local(t) * FPS) };
       }
     } else {
       const o = owner(i);
-      if (o) return { id: o.layer.from!.clip, motion: o.take, frame: momentOf(o.take, o.local(t) * FPS) };
+      if (o) return { id: o.layer.from!.clip, layer: o.layer.id, motion: o.take, frame: momentOf(o.take, o.local(t) * FPS) };
     }
-    return { id: edit.source.clip, motion: source, frame: sourceAt(edit.clock, t) * FPS };
+    return { id: edit.source.clip, layer: "", motion: source, frame: sourceAt(edit.clock, t) * FPS };
   }
 
   /** One clock for incoming cues and explicit hit markers. Hand-only overlays never own the clock. */
-  function occurrences(id: string, second: number, limit = end + 1) {
+  function occurrences(id: string, second: number, limit = end + 1, onlyLayer?: string) {
     const at = new Set<number>();
-    if (id === edit.source.clip) {
+    if (id === edit.source.clip && !onlyLayer) {
       const time = outputAt(edit, second);
       if (time !== null && !owner(tickAt(time))) at.add(tickAt(time));
     }
     for (const other of joined) {
       const { layer, take } = other;
-      if (id !== layer.from?.clip) continue;
+      if (id !== layer.from?.clip || onlyLayer !== undefined && onlyLayer !== layer.id) continue;
       const stop = take.frames.length - 1;
       if (second < 0 || tickAt(second) > stop) continue;
       const from = (layer.offset ?? 0) * FPS, rate = layer.rate ?? 1;
