@@ -152,8 +152,8 @@ export function proposals(host: EditHost, show: (offer: Proposal) => Promise<unk
       requireThat(openToAgents.peek() && agentWorks.peek(), "permission");
       requireThat(isJson(value) && isJson(value.input) && value.stop instanceof AbortSignal);
       const { input, stop } = value;
-      const bytes = JSON.stringify(input);
-      requireThat(bytes.length <= 16384 && typeof input.request === "string", "too_large");
+      const bytes = new TextEncoder().encode(JSON.stringify(input));
+      requireThat(bytes.byteLength <= 16384 && typeof input.request === "string", "too_large");
       const key = revisionOf(bytes), known = seen.get(input.request);
       if (known) {
         requireThat(known === key, "reused");

@@ -269,6 +269,9 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
     draw();
     try {
       const found = await stand.judged(pose.edit.id);
+      // A long inspection can outlive the caller or its edit permission. Recheck before publishing
+      // any measurements and keep Accept disabled until the answer is current.
+      if (offer && !await verify()) return false;
       if (request !== scanning || !valid()) return false;
       judged = found;
       return true;

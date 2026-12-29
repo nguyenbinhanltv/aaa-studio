@@ -1,5 +1,5 @@
 // An agent in a window of the Studio (docs/planning/agent-access.md, AX6): the switch, the calls, the end of them.
-//   node tests/studio-agent.mjs <buildDir> [marks|switch|calls|stop|covered|film|told|tools|reference|own]     on harbour (tests/lib/harbour.mjs)
+//   node tests/studio-agent.mjs <buildDir> [marks|switch|calls|stop|covered|film|told|proposals|tools|reference|own]     on harbour (tests/lib/harbour.mjs)
 // Port 14292 (or STUDIO_AGENT_PORT, to run parts beside each other), a temporary AAA_HOME, headless Chrome with --mute-audio, every request off the machine refused.
 //   marks    each command the Studio has, in every workspace and effect room, says in apps/studio/agent/marks.ts whether an
 //            agent may look with it, change with it or not use it, and no mark is left of a command that went
@@ -24,6 +24,7 @@
 //   told     after a model the user keeps to themself another one stands on the stage: nothing an agent hears has a material, a
 //            held value, a clip or a job of the one before, and no picture has the path of its clip, in the state, its link, a scan, the choices of every command and
 //            the refusals, while the user's own link and list keep them; a refusal says whether it is about who stands there
+//   proposals   read, offer and review motion changes. Expired requests and disconnected callers leave no draft.
 //   tools    the task T2 of the plan through the MCP server: an effect placed at frame 20 of a clip, saved, seen in the
 //            user's window, and in a hidden browser when none is open
 //   reference  ML9: the user's reference picture beside the stage, by its id also from the clip of a model they keep to themself,
@@ -49,7 +50,7 @@ import { clipGlb, glb } from './lib/clip-glb.mjs'
 import { riggedGlb, turned } from './lib/rigged-glb.mjs'
 import { buildDir, launch, still } from './lib/studio-page.mjs'
 
-const outDir = buildDir('node tests/studio-agent.mjs <buildDir> [marks|switch|calls|stop|covered|film|told|tools|reference|own]', true)
+const outDir = buildDir('node tests/studio-agent.mjs <buildDir> [marks|switch|calls|stop|covered|film|told|proposals|tools|reference|own]', true)
 const parts = process.argv.slice(3)
 const wants = (part) => !parts.length || parts.includes(part)
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
@@ -835,6 +836,8 @@ try {
     assert.equal((await offer({ changes: [{ op: 'pin', frame: 0, bone: 'bad' }] })).code, 'missing_bone')
     assert.equal((await offer({ project: 'elsewhere' })).code, 'permission')
     assert.equal((await offer({ changes: [{ op: 'keep', frame: 1 }] })).code, 'invalid')
+    assert.equal((await offer({ changes: Array(9).fill(args.changes[0]) })).code, 'too_large')
+    assert.equal((await offer({ revision: '角'.repeat(5500) })).code, 'too_large', 'bound the UTF-8 payload')
     const before = (await good('take_picture', {})).picture
     const made = await offer()
     assert.equal(made.code, 'pending_review', JSON.stringify(made))
@@ -862,6 +865,38 @@ try {
     assert.equal(await run(p, 'history.undo'), true)
     assert.equal(await kept(), 0)
     await place()
+    // Delay the final permission read after the trial has reached the timeline. An interrupted call must
+    // remove the proposed copy and must not put it back when the slow result becomes available.
+    for (const mode of ['disconnect', 'timeout']) {
+      const path = '**/__studio/projects/*/editor'
+      let resume
+      const pause = async route => {
+        const req = route.request()
+        if (!resume && req.method() === 'POST' && req.postDataJSON()?.action === 'agents' && /^edit-/.test(await clipNow()))
+          await new Promise(done => { resume = done })
+        await route.fallback()
+      }
+      await p.route(path, pause)
+      const ctrl = new AbortController()
+      const answer = fetch(base + '__studio/windows/call', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Studio': '1' },
+        signal: ctrl.signal, body: JSON.stringify({ does: 'run', by: 'Codex', args: { command: 'motion.propose', args: { ...args, request: mode } } }),
+      }).then(r => r.json(), e => ({ error: e.name }))
+      try {
+        await until('expected a permission check before delivery', () => !!resume, 20000)
+        assert.match(await clipNow(), /^edit-/)
+        if (mode === 'disconnect') ctrl.abort()
+        const interrupted = await answer
+        assert.match(interrupted.error, mode === 'disconnect' ? /AbortError/ : /proposal timed out/i)
+        await until(mode + ' must restore the original', async () => (await clipNow()) === clip)
+      } finally {
+        ctrl.abort()
+        resume?.()
+        await p.unroute(path, pause)
+      }
+      assert.equal((await windowRun('motion.review')).revision, review.revision)
+      assert.equal(await kept(), 0)
+    }
     assert.equal((await offer({ request: 'offer_003', changes: [{ op: 'retime', frame: 0, to: 12, rate: 0.5 }] })).code, 'pending_review')
     await run(p, 'agent.stop')
     await until('closing access must discard the proposal', async () => (await clipNow()) === clip)
@@ -869,7 +904,7 @@ try {
     await p.close()
     await client.close()
     clients.pop()
-    say('proposals: real MCP, permission, revision, before and after pictures, review, revoke, Keep and Undo')
+    say('proposals: real MCP, permission, revision, before and after pictures, timeout, disconnect, review, revoke, Keep and Undo')
   }
 
   if (wants('tools')) {
