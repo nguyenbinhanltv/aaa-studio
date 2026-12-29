@@ -41,7 +41,7 @@ Work with the **tools of the MCP server `aaa-studio`** and begin with `studio_st
 | Item | What stands on the stage: a character (`keeper`), a machine (`crane`), a weapon (`w:boathook`), a saved model (`model:<id>`), a character from the workshop (`avatar:<id>`) |
 | Clip | One animation of an item, with its length and frame rate. A frame is `t * fps` |
 | Move | An attack that brings its own effects (`fx=raise`), counted in steps of 1/60 s |
-| Effect | One of the 220 reference effects of the VFX library (`fireball`), or a test room (`room:eclipse`) |
+| Effect | One of the 226 reference effects of the VFX library (`fireball`), or a test room (`room:eclipse`) |
 | Note | What the user wrote on a frame, with a picture: how they ask for a change |
 | Revision | The number of a project's saved state. Every save makes the next one; none is overwritten |
 

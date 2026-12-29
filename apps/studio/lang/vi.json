@@ -95,7 +95,7 @@
     "Choose each view once. Name the files after the views, or choose one picture at a time.": "Mỗi góc nhìn chỉ cần một ảnh. Đặt tên tệp theo góc nhìn hoặc chọn từng ảnh.",
     "Import these pictures?": "Nhập các ảnh này?",
     "The corresponding views and their marks will be replaced. Check these views · {views}": "Các ảnh và dấu trên ảnh tương ứng sẽ được thay. Kiểm tra các góc nhìn · {views}",
-    "Import": "Nhập",
+    "Import": "Dùng ảnh",
     "Imported {n} pictures.": "Đã nhập {n} ảnh.",
     "Approve {name}?": "Duyệt {name}?",
     "This decision applies only to the comparison on view.": "Quyết định này chỉ áp dụng cho bản đối chiếu đang xem.",
@@ -1789,6 +1789,13 @@
     "Not saved yet": "Chưa lưu"
   },
   "vfx": {
+    "Open Test rooms → Celestial Arts to switch between the six moves and compare their layers.": "Vào Phòng thử → Thiên Quang để chuyển giữa sáu chiêu và bật tắt từng lớp.",
+    "Solar Prism": "Nhật Lăng",
+    "Tiered Tide": "Triều Bậc",
+    "Bladefall": "Kiếm Phiến",
+    "Star Well": "Giếng Sao",
+    "Thunder Draw": "Lôi Chỉ",
+    "Water Arcs": "Thủy Điệp",
     "\"{c}\" is not in the skill's assets/capture.json (it has {keys}): capture.mjs cannot film this character.": "\"{c}\" không có trong assets/capture.json của skill (có {keys}): capture.mjs không quay được nhân vật này.",
     "\"{p}\" is not written t:rate": "\"{p}\" không có dạng t:rate",
     "({linked} new programs while measuring)": "({linked} program mới khi đo)",
@@ -2492,6 +2499,11 @@
     "Back to the timeline": "Về dòng thời gian"
   },
   "rooms": {
+    "Celestial Arts": "Thiên Quang",
+    "beam, vortex, swords, abyss, lightning, water arcs": "tia, lốc, kiếm, vực sâu, sét, vòng nước",
+    "Secondary effects": "Hạt và ánh sáng nền",
+    "Floor grid": "Lưới sàn",
+    "Key frame": "Khung chính",
     "0 ms Charge · 1,120 ms Seal opens · 1,880 ms Dissolve.": "0 ms Tụ lực · 1 120 ms Khai ấn · 1 880 ms Tan biến.",
     "1 figure": "1 nhân vật",
     "1,024 GPU particles · 30 steps a second": "1 024 hạt GPU · 30 bước/giây",

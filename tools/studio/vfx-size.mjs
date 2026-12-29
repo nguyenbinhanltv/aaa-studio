@@ -10,20 +10,21 @@
 // missing there.
 import http from 'node:http'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { extname, join, normalize } from 'node:path'
+import { extname, join, posix } from 'node:path'
 import { build } from 'esbuild'
+import spells from '../../packages/vfx/spells/catalog.json' with { type: 'json' }
 import { launch } from '../../tests/lib/studio-page.mjs'
 import { eteruCatalog, vendorCatalog } from '../vite-vfx-vendor.ts'
 
 const args = process.argv.slice(2), WRITE = args.includes('--write'), only = args.includes('--only') ? args[args.indexOf('--only') + 1].split(',') : null
 const FILE = 'tools/studio/vfx-size.json', PAGES = 3
 const eteru = eteruCatalog(), games = vendorCatalog()
-const all = [...games.assets.map((e) => ({ ...e, from: '00gamedevs' })), ...eteru.assets.map((e) => ({ ...e, from: 'eteru' }))]
+const all = [...games.assets.map((e) => ({ ...e, from: '00gamedevs' })), ...eteru.assets.map((e) => ({ ...e, from: 'eteru' })), ...spells.map((e) => ({ ...e, from: 'studio', seconds: e.frames / 60 }))]
 const { ok } = JSON.parse(readFileSync('tools/studio/vfx-scene-ok.json', 'utf8'))
 const wanted = all.filter((e) => ok.includes(e.id) && (!only || only.includes(e.id)))
 
 const adapters = await build({
-  stdin: { contents: "export { vendorSource } from './apps/studio/vfx/adapters/vendor.ts'; export { eteruSource } from './apps/studio/vfx/adapters/eteru.ts'", resolveDir: process.cwd(), loader: 'ts' },
+  stdin: { contents: "export { vendorSource } from './apps/studio/vfx/adapters/vendor.ts'; export { eteruSource } from './apps/studio/vfx/adapters/eteru.ts'; export { studioSource } from './apps/studio/vfx/adapters/studio.ts'", resolveDir: process.cwd(), loader: 'ts' },
   bundle: true, format: 'esm', write: false, external: ['three', 'three/addons/*'],
 })
 const js = 'text/javascript'
@@ -34,7 +35,7 @@ const files = {
   '/presets.json': ['application/json', eteru.served['presets.json'].body],
 }
 const server = http.createServer((q, r) => {
-  const path = normalize(q.url.split('?')[0])
+  const path = posix.normalize(q.url.split('?')[0].replaceAll('\\', '/'))
   const at = path.startsWith('/three/') ? join('node_modules', path) : path.startsWith('/games/') ? join('vendor/00gamedevs', path.slice(7)) : ''
   const f = files[path] ?? (extname(at) === '.js' && existsSync(at) ? [js, readFileSync(at)] : undefined)
   r.writeHead(f ? 200 : 404, { 'content-type': f?.[0] ?? 'text/plain' })
@@ -44,7 +45,7 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r))
 
 /** In the page: the sizes of one effect at its moments. */
 async function measure(entry) {
-  const T = await import('three'), { vendorSource, eteruSource } = await import('/adapters.js')
+  const T = await import('three'), { vendorSource, eteruSource, studioSource } = await import('/adapters.js')
   const PIXELS = 256, FOV = 20, GREY = 0.18
   const it = (window.kit ??= (() => {
     const gl = new T.WebGLRenderer({ canvas: document.querySelector('canvas') })
@@ -64,7 +65,9 @@ async function measure(entry) {
       group.updateMatrixWorld(true)
     },
   }
-  const src = entry.from === 'eteru'
+  const src = entry.from === 'studio'
+    ? studioSource(entry, scene, it.gl, camera, () => {}, placed)
+    : entry.from === 'eteru'
     ? eteruSource(entry, await import('/eteru.mjs'), (window.presets ??= await (await fetch('/presets.json')).json())[entry.preset], {}, scene, it.gl, camera, () => {}, placed)
     : vendorSource(entry, (await import(`/games/${entry.id}.js`)).default, scene, it.gl, camera, () => {}, placed)
   scale0 = src.root.scale.x

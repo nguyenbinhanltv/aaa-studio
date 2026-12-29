@@ -214,7 +214,13 @@
   "eteru-watercolor-tree",
   "eteru-watercolor-bush",
   "eteru-twilight-canopy-source",
-  "eteru-fireflies"
+  "eteru-fireflies",
+  "studio-nhat-lang",
+  "studio-trieu-bac",
+  "studio-kiem-phien",
+  "studio-gieng-sao",
+  "studio-loi-chi",
+  "studio-thuy-diep"
  ],
  "not": {
   "eteru-wisp-circle": "heavy: 6.6 ms of the GPU",

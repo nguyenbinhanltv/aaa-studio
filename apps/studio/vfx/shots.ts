@@ -5,6 +5,12 @@ import { t } from "../lang";
 export type Shot = [label: string, height: number, distance: number, time: number, yaw?: number, pitch?: number];
 
 const SHOTS: Record<string, Shot> = {
+  "studio-nhat-lang": [t("Solar Prism"), 2.5, 12.7, 47 / 60, 0.04, 0.2],
+  "studio-trieu-bac": [t("Tiered Tide"), 2.5, 11.55, 143 / 60, -0.08, 0.17],
+  "studio-kiem-phien": [t("Bladefall"), 2.77, 12.4, 62 / 60, 0, 0.26],
+  "studio-gieng-sao": [t("Star Well"), 2.56, 11.15, 133 / 60, 0.06, 0.14],
+  "studio-loi-chi": [t("Thunder Draw"), 1.67, 12.5, 61 / 60, 0, 0.285],
+  "studio-thuy-diep": [t("Water Arcs"), 1.03, 9.9, 45 / 60, -0.1, 0.565],
   "thousand-slashes": [t("Thousand Slashes"), 2.1, 20, 1.27],
   "energy-blade-flying-slash": [t("Azure Blade Barrage"), 2, 22, 1.1, 1.1],
   "five-thunder-lances": [t("Ultimate Thunder Lance Array"), 8, 48, 5.18],

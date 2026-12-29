@@ -213,6 +213,12 @@
   "eteru-watercolor-tree": {"size":[5.6,7.1]},
   "eteru-watercolor-bush": {"size":[4.6,2.3]},
   "eteru-twilight-canopy-source": {"size":[4.6,4.4]},
-  "eteru-fireflies": {"size":[6.8,3.5]}
+  "eteru-fireflies": {"size":[6.8,3.5]},
+  "studio-nhat-lang": {"size":[10.4,12.5]},
+  "studio-trieu-bac": {"size":[7.4,5.2]},
+  "studio-kiem-phien": {"size":[8.4,5.2],"largest":[30.5,10.8]},
+  "studio-gieng-sao": {"size":[8.3,4.4]},
+  "studio-loi-chi": {"size":[9.1,6.5]},
+  "studio-thuy-diep": {"size":[7.9,1.8]}
  }
 }

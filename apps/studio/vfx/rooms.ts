@@ -20,6 +20,7 @@ const REFERENCE: Record<string, () => Promise<() => LabHost>> = {
   trinity: part(() => import("./rooms/trinity"), (m) => m.trinityRoom),
   koi: part(() => import("./rooms/koi"), (m) => m.koiRoom),
   prism: part(() => import("./rooms/prism"), (m) => m.prismRoom),
+  "studio-spells": part(() => import("./rooms/studio-spells"), (m) => m.studioSpellsRoom),
   // The reference effects (V3): not a library room, the reference shelf.
   vendor: async () => (await libraryChunk()).vendorRoom,
   // The 66 material samples (V9): reference, like the shelf.

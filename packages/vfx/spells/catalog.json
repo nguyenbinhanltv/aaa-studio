@@ -1,0 +1,86 @@
+[
+  {
+    "id": "studio-nhat-lang",
+    "name": "Solar Prism",
+    "category": "beam",
+    "element": "fire",
+    "frames": 216,
+    "markers": [
+      { "frame": 0, "kind": "start" },
+      { "frame": 42, "kind": "release" },
+      { "frame": 98, "kind": "accent" },
+      { "frame": 135, "kind": "turn" },
+      { "frame": 215, "kind": "residue" }
+    ]
+  },
+  {
+    "id": "studio-trieu-bac",
+    "name": "Tiered Tide",
+    "category": "vortex",
+    "element": "water",
+    "frames": 210,
+    "markers": [
+      { "frame": 0, "kind": "start" },
+      { "frame": 27, "kind": "release" },
+      { "frame": 62, "kind": "accent" },
+      { "frame": 117, "kind": "turn" },
+      { "frame": 209, "kind": "residue" }
+    ]
+  },
+  {
+    "id": "studio-kiem-phien",
+    "name": "Bladefall",
+    "category": "ultimate",
+    "element": "metal",
+    "frames": 246,
+    "markers": [
+      { "frame": 0, "kind": "start" },
+      { "frame": 38, "kind": "release" },
+      { "frame": 110, "kind": "accent" },
+      { "frame": 164, "kind": "turn" },
+      { "frame": 219, "kind": "residue" }
+    ]
+  },
+  {
+    "id": "studio-gieng-sao",
+    "name": "Star Well",
+    "category": "ultimate",
+    "element": "dark",
+    "frames": 240,
+    "markers": [
+      { "frame": 0, "kind": "start" },
+      { "frame": 39, "kind": "release" },
+      { "frame": 84, "kind": "accent" },
+      { "frame": 132, "kind": "turn" },
+      { "frame": 188, "kind": "residue" }
+    ]
+  },
+  {
+    "id": "studio-loi-chi",
+    "name": "Thunder Draw",
+    "category": "melee",
+    "element": "lightning",
+    "frames": 180,
+    "markers": [
+      { "frame": 0, "kind": "start" },
+      { "frame": 22, "kind": "release" },
+      { "frame": 54, "kind": "accent" },
+      { "frame": 112, "kind": "turn" },
+      { "frame": 151, "kind": "residue" }
+    ]
+  },
+  {
+    "id": "studio-thuy-diep",
+    "name": "Water Arcs",
+    "category": "water",
+    "element": "water",
+    "frames": 162,
+    "markers": [
+      { "frame": 0, "kind": "start" },
+      { "frame": 17, "kind": "release" },
+      { "frame": 35, "kind": "accent" },
+      { "frame": 68, "kind": "turn" },
+      { "frame": 118, "kind": "residue" }
+    ]
+  }
+]

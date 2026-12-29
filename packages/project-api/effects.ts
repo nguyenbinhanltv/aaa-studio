@@ -131,6 +131,8 @@ export function layerSet(
 
 export interface RoomInfo {
   id: string
+  /** A room of the Studio itself, available with or without an installed package. */
+  shared?: boolean
   /** The library's numbering of its exercises. */
   range: string
   summary?: string

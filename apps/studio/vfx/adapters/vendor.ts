@@ -11,9 +11,7 @@ import type { Beat, Plan } from "../follow";
 import type { EffectSource } from "../source";
 import type { Tweak } from "../tweaks";
 
-export interface VendorEntry {
-  /** Whose effect it is (vendor/<from>). */
-  from: "00gamedevs" | "eteru";
+interface Entry {
   id: string;
   /** Eteru: which preset of its engine. */
   preset?: number;
@@ -34,9 +32,10 @@ export interface VendorEntry {
   name: string;
   category: string;
   seconds: number;
-  page: string;
-  sha256: string;
 }
+
+export type ReferenceEntry = Entry & { from: "00gamedevs" | "eteru"; page: string; sha256: string };
+export type VendorEntry = ReferenceEntry | (Entry & { from: "studio"; frames: number; markers: { frame: number; kind: string }[] });
 /** Where an effect placed in the Studio's scene goes: called after each pose. */
 export interface Placed {
   origin: T.Vector3;
@@ -104,7 +103,7 @@ function seen(object: () => T.Object3D | undefined, visible: boolean): Pass {
  *  the effect's objects are touched, the stand-in weapon turns about `placed.origin` (1.3 m over it where that is the
  *  ground, `placed.ground()`), and after each pose(seconds) `placed.after` moves the group there. */
 export function vendorSource(
-  entry: VendorEntry,
+  entry: ReferenceEntry,
   make: (options: object) => unknown,
   scene: T.Scene,
   gl: T.WebGLRenderer,
