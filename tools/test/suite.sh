@@ -208,6 +208,7 @@ q node tests/project-storage.mjs "$HARBOUR" # P6: browser data keyed by project,
 run node tests/motion-baseline.mjs # time sampling, the frame paths and detection of shifted or duplicated hits
 run node tests/motion-pins.mjs
 run node tests/motion-layers.mjs
+run node tests/motion-fit.mjs
 run node tests/motion-edit-roundtrip.mjs
 run node tests/motion-gate.mjs # ML1a: every motion of the library on five bodies made in code, a broken example of each rule, and the numbers kept beside the shelf
 run node tests/motion-text.mjs # ML9: the texts, numbers and signs of the page for agents who write a motion, on six bodies, and the library as data
@@ -220,6 +221,8 @@ q node tests/studio-agent.mjs "$HARBOUR" # AX6: a window the user opened to agen
 q node tests/studio-agent-camera.mjs "$HARBOUR" # HU6: an agent's pictures from four sides, from the spot of an earlier one and at a note's place; hands and feet on four kinds of skeleton; the user's camera is given back
 q node tests/studio-ask.mjs "$HARBOUR" # AX9: Ask an agent: the text for each kind of place in both languages, a private model's id alone, the window by the keys
 q node tests/studio-faults.mjs "$HARBOUR" # MC1, MC2: the motion check, on a figure whose arms go wrong where the test says: the stage as it was, since last time, meant, VRM, Mixamo and VRoid names, agents
+q node tests/studio-animation-reference.mjs "$HARBOUR" # timeline edits, pose fitting and local OpenPose exchange
+q node tests/studio-animation-edit.mjs "$HARBOUR" # local working copy, pointer cancellation, Undo, reload, export and rollback
 q node tests/studio-base-motions.mjs "$HARBOUR" # ML1b: the base motions on workshop characters and saved VRMs: planted feet read on the page, the row that does not suit a body, the same eyes in a film and a picture, effects over a new version
 q node tests/studio-figure.mjs "$HARBOUR" # ML7: the grey figure on an empty stage, the poses found by what they do, a picture from three sides
 q node tests/studio-motion-library.mjs "$HARBOUR" # ML8: the page of the motions, a pose kept in three presses or by keyboard, the character's own list, Ctrl+K

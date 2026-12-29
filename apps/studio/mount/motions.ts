@@ -4,6 +4,7 @@
 // stands in, move a row, take one out and correct how far the arms hang (../motions/given.ts writes them down).
 import { named } from "../../../packages/project-api/words";
 import { t, tn } from "../lang";
+import { editTools } from "../editing/open";
 import { armsField } from "../motions/armsfield";
 import { askCredit, type Credit } from "../motions/asking";
 import { chooser } from "../motions/chooser";
@@ -39,7 +40,7 @@ const SLIDES = 20;
 
 export function motionBench(o: {
   sh: Pick<Shell, "ws" | "over" | "stage">;
-  host: Pick<ShellHost, "rate" | "enemy" | "hero">;
+  host: Pick<ShellHost, "rate" | "enemy" | "hero" | "canvas">;
   cast: Cast;
   playback: ReturnType<typeof subjects>;
   /** Who is on the stage. */
@@ -177,6 +178,10 @@ export function motionBench(o: {
     if (cast.item.id === to) await home(from);
     return false;
   }
+  const editor = editTools({
+    item: () => cast.item.id, stand: taker, tl: o.tl, active: () => sh.ws.peek() === "animation",
+    now, over: (e) => sh.over(e), eye: o.cam, canvas: host.canvas, finished: () => end(false),
+  });
   /** A clip as it was on the bar. */
   function putBack({ clip, t, run }: Omit<Before, "fps">) {
     const tl = o.tl()!;
@@ -197,6 +202,13 @@ export function motionBench(o: {
     if (!was || !tl) return;
     trial.set(null);
     if (back && cast.item.id === was.item) putBack(was.before);
+    if (was.row.edit) {
+      editor.close();
+      const stand = cast.own(cast.find(was.item));
+      if (stand && "follow" in stand) stand.follow();
+      tl.refresh(true);
+      return;
+    }
     if (!isHeld(was.row.id)) return;
     const it = heldOf(was.row.id);
     // A clip of an opened file is there to be tried again.
@@ -360,10 +372,14 @@ export function motionBench(o: {
     playRow = h("div", { class: "flex flex-wrap gap-2 [&>button]:w-auto [&[hidden]]:hidden" }, play),
     lastSays = h("p", { class: "m-0 text-sm text-dim [&[hidden]]:hidden", data: { hook: "last-run" } }, t("It is kept until this page is closed. Save it as a file to keep it."));
   const arms = armsField({ item: () => cast.item.id, off: { group, ...off } });
-  const card = h("section", { class: "flex flex-col gap-2 pt-2", hidden: true, data: { ui: "clip-motion" } }, playRow, lastSays, row, pass.row, arms.root);
+  const ordinary = h("div", { class: "flex flex-col gap-2 [&[hidden]]:hidden" }, playRow, lastSays, row, pass.row, arms.root);
+  const card = h("section", { class: "flex flex-col gap-2 pt-2", hidden: true, data: { ui: "clip-motion" } }, editor.root, ordinary);
   const seen = computed(() => `${at()}|${listed()}|${trial()?.row.id ?? ""}|${files()?.length}`);
   effect(() => {
     void seen();
+    void sh.ws();
+    ordinary.hidden = editor.editing();
+    editor.draw();
     const who = taker(),
       is = who?.arms(),
       r = onBar(),
@@ -389,6 +405,7 @@ export function motionBench(o: {
   });
 
   const list: Command[] = [
+    ...editor.commands,
     {
       id: "clip.add",
       title: t("Add a motion", "clip"),
@@ -433,7 +450,7 @@ export function motionBench(o: {
       group,
       enabled: () => tried() && !owned() && !coming.peek() && !keeping.peek() && !opening.peek(),
       why: () => notTried() ?? (owned() ? t("it is in the character's list already") : undefined),
-      run: (said) => (said && typeof said === "object" ? keep(said as Credit) : ask()),
+      run: (said) => trial.peek()?.row.edit ? editor.keep() : (said && typeof said === "object" ? keep(said as Credit) : ask()),
     },
     { id: "clip.back", title: t("Give the motion being tried back"), group, enabled: () => (tried() || !!coming.peek()) && !keeping.peek(), why: notTried, run: back },
     ...pass.commands,
@@ -529,6 +546,7 @@ export function motionBench(o: {
 
   return {
     commands: list,
+    editLanes: editor.lanes,
     all,
     has,
     nameOf,
@@ -572,6 +590,7 @@ export function motionBench(o: {
     },
     /** Each frame: another item, or another clip on the bar, ends the trial. */
     each() {
+      editor.each();
       const clip = o.tl()?.clip ?? "",
         is = trial.peek();
       if (is && !keeping.peek() && (is.item !== cast.item.id || is.row.id !== clip)) end(false);

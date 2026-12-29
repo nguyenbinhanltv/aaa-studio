@@ -45,6 +45,7 @@ These ids are exactly the ids that `__studio.ui.show(id)` accepts. The hooks of 
 | `[data-cmd="arena.follow"]` | UX14, in **Cảnh**: **Theo giao diện**, the stage takes the theme's mode (`aria-pressed`). |
 | `[data-shot]`, `[data-speed]`, `[data-arena]`, `[data-ground]`, `[data-opponent]` | Camera angle, speed, test backdrop, **Sáng** and **Tối** (light and dark) of the shared stage, the **Phòng tập** opponent. Since U3.2 `[data-shot]` is on the `<option>`s of the one shot select, `select[data-act="shot"]` (choose with `selectOption`, read its `value`): the three shots, and since HU4 the five exact sides (`front`, `right`, `left`, `behind`, `above`; commands `camera.from.<side>`) and the places to go close to (`left_arm`, `right_arm`, since HU6 `left_hand` and `right_hand`, and `feet`, command `camera.closeTo`; `all`, command `camera.all`; since HU22 `flat`, command `camera.flat`), which are never its `value`, and `hidden` for an item that has none; since UX5 it lies on the picture, in `[data-ui="viewport"] > [data-ui="camera"]` with `[data-act="flat"]` (HU22, there while the view is without perspective, its `title` why it has perspective all the same), `[data-act="spin"]` and **Cảnh**, and `[data-speed]` is on the `<option>`s of `select[data-act="speed"]`, in the group `[data-hook="rate"]` with `[data-act="loop"]` and `[data-act="still"]`. |
 | `[data-act="frame-field"]` | U3.2: the typed frame field that takes the readout's place (Enter holds the clip on that frame). |
+| `[data-ui="edit-fields"]`, `[data-edit]`, `[data-option]` | Animation inspector, local working copy. An edit action and its string option are arguments of `edit.change`. |
 | `[data-act="lane-scrub"]` | U3.3: the range input in frames over the ruler and the lanes of **Dòng thời gian** (a press or drag seeks, arrows step). |
 | `[data-uniform="<tên>"]` | A uniform row in the Shader tab; its number field is `input[type=number]`. A setting few effects share is inside `details[data-fold="uniforms"]` (UX10). |
 | `[data-row="shader:<material>\|<uniform>"]`, `[data-row="rig:<mesh>\|<blendshape>"]` | HU21, `apps/studio/ui/reveal.ts`: one setting as a link, a note and `ui.show` name it. `data-found` for 2.6 s on the row somebody was led to. |
@@ -165,6 +166,10 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `rig-missing` | Rig: why its buttons are off (no skeleton, or a file that did not come), before them and in place of its numbers. |
 | `model-drop` | Over the picture while a file is dragged over the Studio: what can be dropped, a model, a motion or a reference, or (`data-takes="false"`) that this workspace takes no file (`apps/studio/characters/drop.ts`). |
 | `picker` | The one-row item picker. |
+| `edit-motion` | Local working copy in the Animation inspector. |
+| `edit-handles` | On-stage pose handles (`data-handle`), the four humanoid end bones, `pole` and `fk`. Absent after leaving the draft. |
+| `edit-lanes`, `edit-box` | Timeline tracks and key selection strip. `data-key-frame` is the sample. Each `data-pin` has three `data-edge` controls for its start, body and end (−1, 0 and 1). |
+| `edit-reference` | A private pose reference on the stage. `data-view` is the chosen camera, and coordinates are in original image pixels. |
 | `clip-group` | A group's heading in the clip list. |
 | `clip-unfit` | **Not made for this body** under a base motion's name, in its row of the clip list. |
 | `clip-lost` | **This motion is missing** under the name of one whose file did not come; the row is off and `data-cmd="clip.takeOut"` stands under it. |

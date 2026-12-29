@@ -10,6 +10,7 @@ import { projectCharacters } from "../characters/project";
 import type { CharacterEntry } from "../characters/registry";
 import { savedModels } from "../characters/saved";
 import { armsOf, asNow, motionsOf, onGiven, standsIn } from "../motions/given";
+import { editRow, editsOf, onEdits } from "../project/edits";
 import { lastOf, onLast } from "../motions/last";
 import { files, motionBytes, nameOf } from "../motions/shelf";
 import { triedOn } from "../motions/trying";
@@ -71,7 +72,7 @@ export function stageCast(o: {
    *  after them those the project gave it (../motions/given.ts). */
   const standOf = (c: VrmCharacter, model?: () => Promise<VRM>) => {
     const s = vrmStand(scene, key, c, {
-      list: () => [lastOf(c.id) ?? [], motionsOf(c.id)].flat().map((r) => ({ ...r, name: (!r.entry && nameOf(r.id)) || r.name })),
+      list: () => [lastOf(c.id) ?? [], motionsOf(c.id), editsOf(c.id).map(editRow)].flat().map((r) => ({ ...r, name: (!r.entry && nameOf(r.id)) || r.name })),
       tried: () => ((row) => row && asNow(c.id, row))(triedOn(c.id)),
       opens: () => standsIn(c.id),
       arms: () => armsOf(c.id),
@@ -90,7 +91,7 @@ export function stageCast(o: {
     id === FIGURE_ITEM
       ? (figureStand ??= standOf({ id, name: figure.name, source: () => "", rows: [], motion: (file) => file, size: { tall: 1.6, wide: 1.2 } }, async () => (await figureChunk()).greyFigure()))
       : undefined;
-  for (const on of [onGiven, onLast]) on(() => vrmStands.forEach((s) => s.follow()));
+  for (const on of [onGiven, onLast, onEdits]) on(() => vrmStands.forEach((s) => s.follow()));
   // The shelf may call a file by another name.
   effect(() => void (files() && o.heard()));
   // Round A8: the characters finished in Xưởng nhân vật, each on a VRM stand of its own once it has a version, and an

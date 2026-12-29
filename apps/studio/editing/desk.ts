@@ -1,0 +1,377 @@
+// A session owns only a trial and its local Undo stack. Commit creates a new immutable row.
+import { lastTick, tickAt, validEdit, type MotionEdit } from "../../../packages/animation/edit";
+import type { Human } from "../../../packages/animation/human";
+import { FPS } from "../../../packages/animation/text";
+import { hands } from "../arenas/hands";
+import { SaidError, t } from "../lang";
+import type { Judged } from "../motions/judged";
+import { trial } from "../motions/trying";
+import { canEditHere, editRow, writeEdit } from "../project/edits";
+import { onlyLook } from "../project/shared";
+import { toast } from "../toast";
+import { h, keepFocus } from "../ui/dom";
+import { dragging, giveUp } from "../ui/gesture";
+import { history } from "../ui/history";
+import { change, nextId, type Action } from "./actions";
+import { checks, measure } from "./check";
+import { cmd, note, row } from "./fields";
+import { localFile, motionFiles } from "./files";
+import { inspector } from "./inspector";
+import { drawLanes } from "./lanes";
+import type { EditHost } from "./open";
+import { blank, isEnd, Pose, type Stand, type Tool } from "./pose";
+import { reference } from "./reference";
+import { handles, type Gestures } from "./viewport";
+
+const invalid = () => new SaidError(t("Check the values, frame range and source motion. No changes were made."));
+function report(e: unknown) {
+  toast(e instanceof SaidError ? e.message : invalid().message, { error: true });
+  return false;
+}
+type Snapshot = { edit: MotionEdit; at: number; layer: number };
+export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HTMLElement) {
+  const before = host.now(), item = host.item(), tl = host.tl()!;
+  const readout = note("");
+  const fields = h("div", { class: "flex min-w-0 flex-col gap-2" });
+  const past: Snapshot[] = [], future: Snapshot[] = [];
+  let pose: Pose, overlay: ReturnType<typeof handles> | undefined;
+  let stopped = false, busy = false, reading = false, shown = -1, scanning = 0;
+  let judged: readonly Judged[] | undefined;
+  let candidate: Snapshot | undefined;
+  let guide: ReturnType<typeof reference> | undefined;
+  let moving: { at: number; selected: Pose["selection"]; pin: string; layer: number; sample?: MotionEdit; op?: string } | undefined;
+  const live = () => !stopped && !onlyLook() && canEditHere() && host.active() && host.item() === item && host.stand() === stand && !!stand.ready;
+  const valid = () => live() && !hands.who && !busy && trial.peek()?.row.edit === pose.edit && tl.clip === pose.edit.id;
+  const at = () => Math.min(lastTick(pose.edit), Math.max(0, tickAt(tl.at().t ?? 0)));
+  const snapshot = (): Snapshot => ({ edit: pose.edit, at: at(), layer: pose.layer });
+
+  function loose(value?: Pose["loose"]) {
+    pose.loose = value;
+    stand.poseEdit(value?.value);
+  }
+
+  function read(i: number) {
+    const pin = pose.selected(pose.edit, i);
+    const r = pin && stand.editResult()?.residuals.find((v) => v.frame === i && v.id === pin.id);
+    const label = t("Frame {n}", { n: i }) + " · " + (r ? measure(r) : pose.bone);
+    if (readout.textContent !== label) readout.textContent = label;
+  }
+
+  function draw() {
+    if (!live() || moving) return;
+    const i = shown = at();
+    if (pose.tool === "fit") guide ??= reference(host, pose, draw, at);
+    guide?.show(pose.tool === "fit");
+    const view = inspector(pose, i, () => pose.tool === "check" ? checks(pose, judged, reading) :
+      pose.tool === "file" ? motionFiles(pose) : guide!.fields());
+    keepFocus(() => {
+      const review = candidate ? [note(t("Preview the correction before continuing.")),
+        row(cmd(t("Accept"), "accept"), cmd(t("Discard"), "reject"))] : [];
+      fields.replaceChildren(...review, ...view);
+      drawLanes(lanes, pose, gesture);
+    });
+    read(i);
+    overlay?.draw(i, true);
+  }
+
+  // Complete the solve before switching the mixer. A canceled or superseded solve owns no UI and cannot publish.
+  async function publish(next: MotionEdit, frame: number, opening = false) {
+    if (busy || !live() || hands.who || !validEdit(next)) throw invalid();
+    const program = pose.compile(next);
+    const was = trial.peek(), name = tl.clip;
+    const row = editRow(next);
+    busy = true;
+    try {
+      const made = await stand.prepareEdit(row, () => {
+        if (!live() || hands.who || trial.peek() !== was || name !== tl.clip || (opening && (was || name !== before.clip))) return false;
+        trial.set({ item, row, among: [row], before, history: localHistory });
+        if (!tl.pick(next.id)) {
+          trial.set(was);
+          return false;
+        }
+        tl.seek(Math.min(lastTick(next), Math.max(0, frame)) / FPS);
+        return true;
+      });
+      if (!made || stopped || trial.peek()?.row.edit !== next) {
+        if (!stopped) throw invalid();
+        return false;
+      }
+      if (pose.edit.clock !== next.clock && lastTick(pose.edit) !== lastTick(next)) {
+        pose.start = 0;
+        pose.end = lastTick(next);
+        pose.selection = null;
+      }
+      pose.edit = next;
+      pose.program = program;
+      pose.layer = Math.max(0, Math.min(pose.layer, next.layers.length - 1));
+      reading = false;
+      scanning++;
+      judged = undefined;
+      loose();
+      return true;
+    } finally {
+      busy = false;
+    }
+  }
+
+  function localHistory(way: "undo" | "redo", apply: boolean) {
+    const from = way === "undo" ? past : future;
+    const to = way === "undo" ? future : past;
+    if (!valid() || !from.length || moving) return false;
+    if (apply) {
+      const old = snapshot(), step = from.at(-1)!;
+      void publish(step.edit, step.at).then((ok) => {
+        if (!ok) return;
+        from.pop();
+        to.push(old);
+        pose.layer = step.layer;
+        pose.selection = null;
+        candidate = undefined;
+        draw();
+      }).catch(report);
+    }
+    return true;
+  }
+
+  async function apply(next: MotionEdit, old: Snapshot, op: string, i: number) {
+    if (op === "rotate" || op === "translate") {
+      if (!pose.auto) {
+        loose({ frame: i, value: pose.compile(next).pose(i) });
+        draw();
+        return true;
+      }
+    }
+    if (JSON.stringify(old.edit) === JSON.stringify(next)) {
+      draw();
+      return true;
+    }
+    if (!await publish(next, i)) return false;
+    past.push(old);
+    while (past.length > 40) past.shift();
+    future.length = 0;
+    if (op === "correct") candidate = old;
+    draw();
+    return true;
+  }
+
+  const gesture: Gestures = {
+    now: at, valid: () => valid() && !candidate,
+    begin() {
+      if (!gesture.valid()) return;
+      tl.stop(true);
+      moving = { at: at(), selected: pose.selection, pin: pose.pin, layer: pose.layer };
+    },
+    sample(a) {
+      if (!moving || !gesture.valid() || moving.at !== at()) return false;
+      const i = moving.at;
+      pose.selection = moving.selected;
+      try {
+        const next = change(pose, pose.edit, i, a);
+        const frame = pose.compile(next).pose(i);
+        stand.poseEdit(frame);
+        overlay?.preview(frame, a.pin);
+        moving.sample = next;
+        moving.op = a.op;
+        return true;
+      } catch {
+        moving.sample = undefined;
+        return false;
+      }
+    },
+    finish(accept) {
+      const m = moving;
+      moving = undefined;
+      if (!m || stopped) return;
+      overlay?.preview();
+      if (accept && gesture.valid() && m.at === at() && m.sample) {
+        void apply(m.sample, { edit: pose.edit, at: m.at, layer: m.layer }, m.op!, m.at).catch((e) => {
+          if (!stopped) { loose(); draw(); report(e); }
+        });
+      } else {
+        pose.pin = m.pin;
+        stand.poseEdit(pose.loose?.value);
+        overlay?.draw(at(), true);
+      }
+    },
+  };
+
+  async function begin(selected?: MotionEdit) {
+    const input = stand.editInput(selected?.source.clip ?? before.clip!);
+    if (!input || !live()) throw invalid();
+    const name = t("{name} copy", { name: selected?.name ?? tl.current?.label ?? before.clip! }).slice(0, 120);
+    const next = selected ? { ...structuredClone(selected), id: nextId(), name } : blank(input, item, name);
+    pose = new Pose(next, input, stand);
+    if (!await publish(next, tickAt(before.t ?? 0), true)) return false;
+    overlay = handles(host, pose, gesture);
+    panel.replaceChildren(readout, fields);
+    draw();
+    return true;
+  }
+
+  async function inspect() {
+    if (!valid() || reading) return false;
+    const request = ++scanning;
+    reading = true;
+    pose.tool = "check";
+    draw();
+    try {
+      const found = await stand.judged(pose.edit.id);
+      if (request !== scanning || !valid()) return false;
+      judged = found;
+      return true;
+    } catch (e) {
+      return report(e);
+    } finally {
+      if (!stopped && request === scanning) { reading = false; draw(); }
+    }
+  }
+
+  function seek(i: number, bone?: Human) {
+    if (!Number.isInteger(i) || i < 0 || i > lastTick(pose.edit)) throw invalid();
+    if (bone && pose.body.at.has(bone)) pose.bone = bone;
+    if (pose.loose) loose();
+    tl.seek(i / FPS);
+  }
+
+  function choose(a: Action, i: number) {
+    const { op, id, value, range, bone } = a;
+    const v = Number(value);
+    switch (op) {
+      case "tool":
+        if (!["pin", "pose", "mix", "check", "file", "fit"].includes(String(value))) throw invalid();
+        pose.tool = value as Tool;
+        if (pose.tool === "pin" && !isEnd(pose.bone)) pose.bone = "leftFoot";
+        break;
+      case "handle": case "bone": {
+        const b = bone ?? value as Human;
+        if (value === "fk" || value === "pole") break;
+        if (!pose.body.at.has(b)) throw invalid();
+        if (pose.loose && b !== pose.bone) loose();
+        pose.bone = b;
+        pose.pin = "";
+        break;
+      }
+      case "goPin": {
+        const pin = pose.edit.pins.find((p) => p.id === id);
+        if (!pin) throw invalid();
+        pose.tool = "pin";
+        pose.pin = pin.id;
+        seek(tickAt(pin.start), pin.bone);
+        break;
+      }
+      case "toggle":
+        if (value !== "world" && value !== "ghost" && value !== "pole" && value !== "trail" && value !== "auto") throw invalid();
+        pose[value] = !pose[value];
+        break;
+      case "option":
+        if (id === "finger" || id === "mask" || id === "face" || id === "take") pose[id] = String(value);
+        else if (id === "rate" && v >= 0.01 && v <= 16) pose.rate = v;
+        else if ((id === "length" || id === "blend" || id === "start" || id === "end") && Number.isInteger(v) && v >= (id === "length" ? 1 : 0) && v <= 36000) pose[id] = v;
+        else throw invalid();
+        break;
+      case "select":
+        if (!range || !range.every(Number.isInteger) || range[0] < 0 || range[1] > lastTick(pose.edit) || range[0] > range[1]) throw invalid();
+        pose.selection = { from: range[0], to: range[1], all: !!value };
+        break;
+      case "clear": pose.selection = null; break;
+      case "copy": {
+        const l = pose.edit.layers[pose.layer];
+        if (!l) throw invalid();
+        pose.copied = structuredClone(pose.keys(l, i));
+        if (!pose.copied.length) throw new SaidError(t("Select one or more keys."));
+        break;
+      }
+      case "layerSelect":
+        if (!pose.edit.layers[v]) throw invalid();
+        pose.layer = v;
+        pose.selection = null;
+        break;
+      case "seek": seek(a.frame!, bone); break;
+      default: return false;
+    }
+    return true;
+  }
+
+  async function act(args: unknown) {
+    if (!valid() || moving || !args || typeof args !== "object") return false;
+    const a = args as Action;
+    if (candidate) {
+      if (a.op === "reject") return localHistory("undo", true);
+      if (a.op !== "accept") return false;
+      candidate = undefined;
+      draw();
+      return true;
+    }
+    const old = snapshot(), previous = { pin: pose.pin, layer: pose.layer, selection: pose.selection, bone: pose.bone, tool: pose.tool };
+    try {
+      if (choose(a, old.at)) { draw(); return true; }
+      tl.stop(true);
+      if (a.op.startsWith("fit") && a.op !== "fitKeys" && guide && pose.tool === "fit") {
+        if (a.op === "fitCancel") loose();
+        else {
+          const fitted = await guide.act(a);
+          if (!valid() || old.edit !== pose.edit || pose.tool !== "fit") return false;
+          if (fitted && at() === fitted.frame) loose(fitted);
+        }
+        draw();
+        return true;
+      }
+      if (["saveEdit", "openEdit", "bind"].includes(a.op)) {
+        const edit = await localFile(pose, a.op, a.id);
+        if (!valid() || pose.edit !== old.edit) return false;
+        return edit ? await apply(edit, old, a.op, old.at) : true;
+      }
+      if (a.op === "correct" && a.frame !== undefined) seek(a.frame, a.bone);
+      const i = at();
+      const next = change(pose, pose.edit, a.op === "knot" ? a.frame! : i, a);
+      return await apply(next, old, a.op, i);
+    } catch (e) {
+      Object.assign(pose, previous);
+      if (live()) { draw(); report(e); }
+      return false;
+    }
+  }
+
+  function keep() {
+    if (!valid() || moving || candidate) return false;
+    if (pose.loose) return report(new SaidError(t("Key the changed pose before keeping the clip.")));
+    try {
+      const { edit } = pose, i = at();
+      if (!stand.editCurrent(edit)) throw invalid();
+      const undo = () => writeEdit(edit.id, null, edit);
+      const redo = () => writeEdit(edit.id, edit, null);
+      redo();
+      history.push({ label: t("Keep {name}", { name: edit.name }), undo, redo });
+      host.finished();
+      if (host.item() === item && tl.pick(edit.id)) tl.seek(i / FPS);
+      return true;
+    } catch (e) { return report(e); }
+  }
+
+  return {
+    begin, act, inspect, live, keep,
+    each() {
+      if (!overlay || !valid()) return;
+      const i = at();
+      if (pose.loose && (pose.loose.frame !== i || !tl.stopped)) loose();
+      if (i !== shown && !moving) {
+        if (tl.stopped && !dragging()) draw();
+        else read(i);
+      }
+      overlay.draw(i);
+      guide?.each();
+    },
+    dispose() {
+      stopped = true;
+      scanning++;
+      if (moving) giveUp();
+      stand.cancelEdit();
+      if (pose && stand === host.stand()) stand.poseEdit();
+      guide?.drop();
+      overlay?.drop();
+      panel.replaceChildren();
+      lanes.hidden = true;
+      lanes.replaceChildren();
+    },
+  };
+}

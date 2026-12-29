@@ -1,0 +1,110 @@
+import './lib/harbour.mjs'
+import { animationPage, command, frames, pick } from './lib/animation-page.mjs'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+await animationPage(async ({ page, outDir, localEditor }) => {
+  await page.setViewportSize({ width: 1640, height: 980 })
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.evaluate(async () => {
+    const s = window.__studio
+    await s.ui.show('panel:dock')
+    await s.ui.show('dock:timeline')
+  })
+  const run = (op, more = {}) => command(page, 'edit.change', { op, ...more })
+  const ok = async (op, more) => assert.equal(await run(op, more), true, op)
+  const ui = (tool) => ok('tool', { value: tool })
+  const shot = async (name) => {
+    await frames(page, 4)
+    await page.screenshot({ path: join(outDir, 'author-' + name + '.png') })
+  }
+  const download = async (op) => {
+    const [d] = await Promise.all([page.waitForEvent('download'), ok(op)])
+    return d.path()
+  }
+  const load = async (value, path) => {
+    const ask = page.waitForEvent('filechooser')
+    const action = run('fitLoad', { value })
+    await (await ask).setFiles(path)
+    assert.equal(await action, true, value)
+  }
+
+  try {
+    await pick(page, 'wave-1', 42)
+    await frames(page)
+    assert.equal(await command(page, 'clip.edit'), true)
+    await ok('option', { id: 'length', value: 26 })
+    await ok('pin')
+    await ok('toggle', { value: 'pole' })
+    await ok('toggle', { value: 'trail' })
+    await page.waitForSelector('[data-hook="edit-lanes"] [data-pin]')
+    await shot('pins')
+    const edge = page.locator('[data-hook="edit-lanes"] [data-edge="1"]').first()
+    const box = await edge.boundingBox()
+    const n = () => page.evaluate(() => {
+      const s = window.__studio
+      return s.characters.saved.stand(s.state().item).editResult().residuals.length
+    })
+    const start = await n()
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + 46, box.y + 4, { steps: 5 })
+    await page.mouse.up()
+    await page.waitForFunction((m) => {
+      const s = window.__studio
+      return s.characters.saved.stand(s.state().item).editResult().residuals.length > m
+    }, start)
+    await ok('seek', { frame: 49 })
+    await ok('splitPin')
+    await frames(page)
+    assert.equal(await page.locator('[data-hook="edit-lanes"] [data-pin]').count(), 2)
+    await ui('pose')
+    await ok('bone', { bone: 'rightHand' })
+    await ok('key')
+    await ok('seek', { frame: 76 })
+    await ok('key')
+    await ok('seek', { frame: 61 })
+    await shot('pose')
+    await ui('fit')
+    await ok('fitFrom')
+    const ref = page.locator('[data-hook="edit-reference"]')
+    await ref.waitFor()
+    const json = await download('fitJSON')
+    const open = JSON.parse(readFileSync(json, 'utf8'))
+    assert.equal(open.people[0].pose_keypoints_2d.length, 75)
+    assert.ok(open.people[0].pose_keypoints_2d.some(Boolean))
+    const png = await download('fitPNG')
+    await load('json', { name: 'joints.json', mimeType: 'application/json', buffer: readFileSync(json) })
+    await ok('fitView', { value: 1 })
+    await ok('fitFrom')
+    await ok('fitBoth')
+    await ok('fitView', { value: 0 })
+    await ok('fitSolve', { value: 1 })
+    await shot('fit')
+    await ok('pose')
+    await load('png', { name: 'skeleton.png', mimeType: 'image/png', buffer: readFileSync(png) })
+    await ok('fitPerson', { value: 0 })
+    await ui('mix')
+    await ok('option', { id: 'take', value: 'walk-1' })
+    await ok('join')
+    await shot('mix')
+    for (const width of [1024, 1366, 2350]) {
+      await page.setViewportSize({ width, height: width < 1400 ? 768 : 1050 })
+      await frames(page)
+      const overflow = await page.evaluate(() => {
+        const root = document.querySelector('[data-hook="edit-motion"]')
+        return [root.scrollWidth - root.clientWidth, document.body.scrollWidth - innerWidth]
+      })
+      assert.ok(overflow.every((x) => x <= 2), 'overflow ' + width + ' ' + overflow)
+    }
+    await command(page, 'clip.back')
+    assert.equal(await ref.count(), 0)
+    assert.ok(!JSON.stringify((await localEditor()).state).includes('pose_keypoints'))
+    console.log('[studio-animation-reference] resize, split, keys, fit, JSON and PNG exchange, no saved photo')
+  } catch (e) {
+    await shot('reference-failure')
+    throw e
+  }
+})
+process.exit(0)

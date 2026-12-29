@@ -55,6 +55,7 @@ export function swordsOn(body: Body) {
     own,
     /** The sword of the motion that plays now; none: the one before goes. */
     hold(next?: InHand) {
+      if (held === next) return;
       held = next;
       if (held) putInHand((grey ??= made()), held);
       else grey?.removeFromParent();

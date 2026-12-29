@@ -44,6 +44,8 @@ export interface Ran {
 }
 /** One motion in the list of a character. Its clip on the stage is called as its id. */
 export interface Row {
+  /** A sparse revision is resolved locally and is never a file on the motion shelf. */
+  edit?: import("../../../packages/animation/edit").MotionEdit;
   id: string;
   shelf: "last" | "base" | "poses" | "sword" | "project" | "file";
   /** What it says of its name; for a file the shelf may know a newer one (./shelf.ts). */

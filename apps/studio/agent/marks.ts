@@ -109,6 +109,7 @@ const EDIT: Record<string, string> = {
 /** The reason, and the commands it holds for; `practice.*` is every other one with such a name, as a project brings one for
  *  each of its fighters. */
 const NEVER: [why: string, commands: string][] = [
+  ["The user controls the local draft, import and deletion.", "clip.edit clip.dropEdit edit.change edit.inspect"],
   ["The Studio stays silent while an agent uses it.", "audio.mute audio.mixMute sfx.play sfx.stop sfx.perform sfx.toggle sfx.auto room.cast.sfx"],
   ["It is a setting of the user's own.", "lang.next lang.set theme.next theme.set keys.single rail.labels scene.reduceFlash arena.follow tree.view"],
   [

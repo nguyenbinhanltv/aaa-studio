@@ -57,6 +57,7 @@ export function readSkeletons(data: unknown, metres: number, size?: Size) {
     const s = blankSkeleton(w, h, metres, 0, body.length / 3);
     const normalized = d.normalized === true || (d.normalized === undefined && body.every((x) => x >= 0 && x <= 1));
     function points(a: unknown, n: number) {
+      const { width: w, height: h } = s;
       need(Array.isArray(a) && a.length === n * 3 && a.every(Number.isFinite));
       const out: Mark[] = [];
       for (let i = 0; i < a.length; i += 3) {
