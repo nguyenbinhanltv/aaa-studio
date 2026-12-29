@@ -53,6 +53,12 @@ The user works in Vietnamese. This page records what is true now: standing decis
 - **What no check sees in a written motion:** a hand that stops short of its place, and an arm that is not where the picture has it. The rule of `poses.md` for an arm from a picture does not hold for a straight arm, or for a hand low at the hips in wide clothes. The agent has to look.
 - **The look of the sword set** has the user's yes (2026-12-29, on its film): the ten moves stay as they are. A second set is a round of its own and is not approved yet.
 
+## Local animation authoring
+
+- In Animation, a single compatible motion opens as a trial copy. Pins, poses, layers, timing, calibrated landmarks, cues and export share the existing inspector, timeline and Try/Keep flow. [The guide](../studio/guide.md#edit-a-copy) covers the controls. [The motion contract](../planning/motion-library.md#editable-copies) covers the data and limits.
+- The private project extensions are `motion.layers` and `shader.actors`. Shared views and deliveries omit them. The agent can review a supported source or offer bounded changes. A person accepts the preview and keeps it. Gameplay moves, live chains and the last run are protected.
+- The workshop compares measured reference views and highlights skin findings. Corrective shapes require a matching map and an existing unused morph. Guide parts remain opt-in studies. Per-material profiles use MToon. Secondary motion on a copy uses fixed steps and bounded checkpoints. See [testing and rollback](../development/testing.md#animation-authoring).
+
 ## Open debt
 
 - Waiting for the user to listen to the audio again.

@@ -1,12 +1,12 @@
 ---
 title: Animation
-description: Play a clip frame by frame, see whether the feet slide, and compare the motion with a video of the original.
+description: Edit a motion copy, pin hands and feet, mix clips, fit a pose to a picture and compare with a video.
 ---
 
 import { Steps } from '@astrojs/starlight/components'
 import Shot from '../../../components/Shot.astro'
 
-**Animation** (Alt+3) is for judging a clip: is the timing right, do the feet hold the ground, does it match the reference? It measures and compares. It does not edit: you change the motion in Blender and bring the file in again.
+In **Animation** (Alt+3), step through a clip, check for sliding feet and compare with a reference. The local Studio also lets you edit a copy of a motion.
 
 <Shot of="animation" alt="The workspace Animation: the list of clips, HIYUKI in the middle of a move, and the Clip inspector." />
 
@@ -30,6 +30,42 @@ Choose the character in **Character**, then a clip in the list below. The search
 Beside the play button are the speed (1x, 0.5x, 0.25x), **Loop** and **In place**. **In place** holds the character on the spot, to look at the feet. Switch it off to see how far the clip travels.
 
 Frame numbers follow the clip's own rate: frame 30 of a 60 fps clip is at half a second. Click the frame readout to type a number.
+
+## Edit a copy on this computer
+
+Use the local Studio on `localhost` or `127.0.0.1`. Choose a saved VRM or a workshop character and a single motion with mapped bones. In the clip inspector choose **Edit a copy**. Try **Stand** first. The original stays in the list. A chain, a move owned by a set and the last run stay read-only.
+
+<Steps>
+
+1. Stop where the foot should grip the floor. In **Pins**, choose a foot, set the length and press **Pin here**. The first unlocked frame falls outside the pin. Drag the handle in the picture. Hold Shift for depth or type the target in metres. Use **Pole** to choose where the knee bends.
+2. Turn on **Original** or **Trail** and scrub across both ends. **Check** reports the actual miss in millimetres at full strength. Click a frame to see the worst pose. Use **Check this copy** to run the motion checks. A correction is a preview until you accept it.
+3. Choose **Keep** to give this copy to the character, then save the project. **Back** cancels the trial. Undo while editing acts on the draft. After keeping, Undo acts on the project.
+
+</Steps>
+
+### Pose, timing and sound
+
+- **Pose** lets you rotate a joint, move the hips, curl fingers and set a face expression the character has. Press **Key bone** or **Key pose** before moving on, or turn on **Auto key**. Move a key in the timeline. Drag across the row to select keys, with Shift for all bones. Copy, mirror, duplicate or change the curve. Save a pose as JSON to reuse it on a compatible rig. Start a clip from this pose or from rest.
+- In **Mix** choose a source and mask, for example an upper body over a walk. **Mix here** adds a layer. **Join at end** aligns the next take. Leave one owner of root motion at a time. Check the largest step, turn and change in velocity at each join. The support reading is ankle travel during a planted step. A rolling foot can move at the ankle.
+- Trim, split the time map, change speed or hold a frame. A sword can be hidden, held with both hands or passed between them. Bring both hands within reach first. Passing creates an editable pin. A grip in prop space must follow the other hand.
+- **Cues** shows changes to the timing. **Find cues** suggests placements at contacts and strikes using effects and sounds already in the project. Scrub in silence. Select what to copy and whether to keep absolute times. Only selected cues go on the new clip when you keep it. The moveset keeps its own hits and combat timing.
+
+### Fit a pose to a picture
+
+In **Fit pose** load a local picture or the clip reference. Start with **Mark from pose** and move the points onto the joints. You can also load OpenPose JSON (COCO-18 or BODY_25, optional hands, image size in pixels) or a single colour-coded COCO skeleton PNG on black. Photos need manual marks. Select the person, set the view angle, origin and scale, then mark hidden joints. A second view or a known depth helps with foreshortening. The fit uses orthographic views. Check the side view and residual, then choose **Key pose**. Save the points separately. Reference pictures are never stored in the edit.
+
+### Take the result elsewhere
+
+In **File**, save the edit JSON before changing a rig or a source. Reopening it needs those motions and their rig. Motion edits share a limit of 500,000 characters per project. Source rights still apply.
+
+| File | What goes with it |
+|---|---|
+| VRMA | Baked humanoid motion. Keep the JSON for layers, face keys, constraints and changing grips. |
+| Animated GLB | Inspect the matching source model. Append a clip or replace a selected take in a private download. It contains the model, skin, textures and supported morph animation. Keep runtime springs for multiple takes. Baking needs a fully mapped, single VRM 1.0 take. |
+| Neko v1 | Import pins from the active clip of an extracted `project.json`. Check axes and metres per unit. Use baked motion for the tracks. |
+| Spine 4.1 | Exchange event times only. Define the same events in Spine before using the timeline. |
+
+If another window changed the same edit, save your draft as JSON and reopen the current project before trying again. Opening a local project with `?motionEdit=0` hides its edits and preserves the saved data.
 
 ## Base motions
 
@@ -248,7 +284,7 @@ The video shows the stage with its effects, without buttons, notes or skeleton. 
 
 | Kept in the project | Kept in this browser | Gone when the page closes |
 |---|---|---|
-| Notes, a video you keep with a clip, the motions given to a character with their order, its way to stand and its arms, the effects and sounds on clips, the places marked **Meant** | The offset and FPS of a video you did not keep, by file name; the newest 10 versions of each clip; the last check for faults | A video you did not keep, a recording you did not save, a motion you only tried, your last run, an attached clip, traces, measured tables |
+| Kept motion edits, notes, a video you keep with a clip, the motions given to a character with their order, its way to stand and its arms, the effects and sounds on clips, the places marked **Meant** | The offset and FPS of a video you did not keep, by file name; the newest 10 versions of each clip; the last check for faults | A video you did not keep, a recording you did not save, a motion you only tried, your last run, an attached clip, traces, measured tables |
 
 ## When something is wrong
 

@@ -1,12 +1,12 @@
 ---
 title: Hoạt ảnh
-description: Phát clip theo từng frame, xem chân có trượt không, và so chuyển động với video gốc.
+description: Sửa bản sao chuyển động, ghim tay chân, trộn clip, khớp dáng theo ảnh và so với video gốc.
 ---
 
 import { Steps } from '@astrojs/starlight/components'
 import Shot from '../../../../components/Shot.astro'
 
-**Hoạt ảnh** (Alt+3) dùng để đánh giá một clip: nhịp đã đúng chưa, chân có bám đất không, có khớp với bản tham khảo không? Không gian này đo và so sánh chứ không chỉnh sửa: muốn đổi chuyển động, bạn sửa trong Blender rồi đưa tệp vào lại.
+Trong **Hoạt ảnh** (Alt+3), bạn có thể xem từng frame, kiểm tra chân trượt và so sánh với bản tham khảo. Studio cục bộ còn cho phép sửa chuyển động trên một bản sao.
 
 <Shot of="animation" alt="Không gian Hoạt ảnh: danh sách clip, HIYUKI giữa một chiêu, và thẻ Soi clip." />
 
@@ -30,6 +30,42 @@ Chọn nhân vật ở **Nhân vật**, rồi chọn clip trong danh sách bên 
 Cạnh nút phát có tốc độ (1x, 0.5x, 0.25x), **Lặp** và **Tại chỗ**. **Tại chỗ** giữ nhân vật đứng một chỗ để bạn nhìn chân. Tắt đi thì thấy clip đi được bao xa.
 
 Số frame tính theo tốc độ riêng của clip: frame 30 của clip 60 fps nằm ở nửa giây. Bấm vào ô số frame để gõ số.
+
+## Sửa bản sao trên máy này
+
+Mở Studio cục bộ ở `localhost` hoặc `127.0.0.1`. Chọn VRM đã lưu hoặc nhân vật từ Xưởng nhân vật, rồi chọn một động tác đã ánh xạ xương. Mở Soi clip và chọn **Sửa bản sao**. Có thể thử với **Đứng yên** trước. Bản gốc vẫn nằm trong danh sách. Chuỗi chiêu, chiêu thuộc bộ và lượt vừa chơi chỉ cho xem.
+
+<Steps>
+
+1. Dừng ở frame bàn chân bắt đầu trụ. Trong **Ghim**, chọn chân, đặt độ dài rồi nhấn **Ghim tại đây**. Khoảng ghim kết thúc ngay trước frame đầu bỏ khóa. Kéo nút trên hình, giữ Shift để đổi chiều sâu hoặc nhập tọa độ theo mét. Dùng **Hướng gập** để chọn hướng đầu gối.
+2. Bật **Gốc** hoặc **Vết** rồi kéo qua hai đầu khoảng ghim. **Kiểm tra** cho biết sai số thực theo mm khi ghim đủ lực. Nhấn vào frame để xem chỗ lệch nhiều nhất. Chọn **Kiểm tra bản này** để soát chuyển động. Bạn có thể xem thử từng đề xuất sửa trước khi chấp nhận.
+3. Nhấn **Giữ** để thêm bản sao cho nhân vật, rồi lưu dự án. **Trả lại** hủy lần thử. Trong lúc sửa, hoàn tác tác động lên bản nháp. Sau khi giữ, hoàn tác tác động lên dự án.
+
+</Steps>
+
+### Đặt dáng, chỉnh nhịp và gắn âm
+
+- Trong **Dáng**, xoay khớp, dịch hông, co ngón tay và chỉnh biểu cảm mà nhân vật có. Nhấn **Key xương** hoặc **Key tư thế** trước khi chuyển frame, hoặc bật **Tự đặt key**. Kéo key trên dòng thời gian để di chuyển. Kéo ngang một đoạn để chọn nhiều key, giữ Shift để lấy tất cả xương. Bạn có thể sao chép, lật đối xứng, nhân đôi, đổi đường cong hoặc lưu dáng thành JSON để dùng lại với rig tương thích. Có thể tạo clip từ dáng này hoặc tư thế nghỉ.
+- Trong **Trộn**, chọn nguồn và nhóm xương, ví dụ phủ động tác thân trên lên bước đi. **Trộn tại đây** thêm một lớp. **Nối vào cuối** căn đoạn tiếp theo. Chỉ để một nguồn điều khiển root motion tại mỗi thời điểm. Kiểm tra bước dịch, góc xoay và thay đổi vận tốc lớn nhất tại mỗi chỗ nối. Số đo chân trụ tính độ dịch mắt cá trong một bước giữ chân. Mắt cá vẫn có thể di chuyển khi bàn chân lăn.
+- Cắt gọn clip, tách mốc thời gian, đổi tốc độ hoặc giữ một frame. Có thể ẩn kiếm, cầm hai tay hoặc chuyền tay. Đưa hai tay vào tầm với trước khi chuyền. Thao tác này tạo một ghim có thể sửa. Ghim theo đạo cụ phải nằm ở tay còn lại.
+- **Cue** cho biết những mốc nào thay đổi. **Tìm cue** gợi ý đặt hiệu ứng và âm sẵn có khi chân chạm đất hoặc khi ra đòn. Lúc xem thử, âm không phát. Chọn cue muốn sao chép và quyết định giữ giờ tuyệt đối hay đi theo nhịp mới. Khi giữ bản sao, chỉ cue đã chọn được gắn vào clip mới. Mốc đánh trúng và nhịp chiến đấu của bộ chiêu vẫn giữ nguyên.
+
+### Khớp tư thế theo ảnh
+
+Trong **Khớp dáng**, mở ảnh cục bộ hoặc ảnh đi kèm clip. Chọn **Lấy mốc từ dáng** rồi kéo các điểm lên khớp. Bạn cũng có thể mở OpenPose JSON (COCO-18 hoặc BODY_25, có thể kèm bàn tay, kích thước ảnh theo pixel) hoặc PNG một bộ xương COCO đúng màu trên nền đen. Với ảnh thường, bạn tự đặt mốc. Chọn người, góc nhìn, gốc tọa độ và tỷ lệ, rồi đánh dấu khớp bị che. Thêm góc thứ hai hoặc nhập chiều sâu nếu chi bị thu ngắn do góc nhìn. Bộ giải dùng phép chiếu trực giao. Xem góc nghiêng và sai số trước khi nhấn **Key tư thế**. Lưu bộ điểm riêng. Bản chỉnh không chứa ảnh tham khảo.
+
+### Mang kết quả sang công cụ khác
+
+Trong **Tệp**, lưu JSON bản chỉnh trước khi đổi rig hoặc nguồn. Muốn mở lại cần có các chuyển động nguồn và rig tương ứng. Tổng dung lượng bản chỉnh trong một dự án tối đa 500.000 ký tự. Quyền sử dụng của nguồn vẫn áp dụng.
+
+| Tệp | Dữ liệu đi kèm |
+|---|---|
+| VRMA | Chuyển động humanoid đã bake. Giữ JSON để sửa lớp, key mặt, ràng buộc và các lần đổi tay. |
+| GLB có chuyển động | Kiểm tra model nguồn tương thích. Thêm hoặc thay một clip trong bản tải về riêng tư. Tệp chứa model, skin, texture và key morph tương thích. Giữ spring runtime nếu có nhiều clip. Chỉ bake spring khi có đúng một clip VRM 1.0 và đủ ánh xạ khớp. |
+| Neko v1 | Nhập ghim của clip đang chọn trong `project.json` đã giải nén. Kiểm tra hệ trục và số mét mỗi đơn vị. Dùng chuyển động đã bake để mang theo các track. |
+| Spine 4.1 | Chỉ trao đổi thời điểm sự kiện. Khai báo sự kiện trùng tên trong Spine trước khi dùng dòng thời gian. |
+
+Nếu cửa sổ khác đã sửa cùng bản, lưu bản nháp thành JSON rồi mở lại dự án hiện tại. Dùng `?motionEdit=0` khi mở dự án cục bộ để ẩn các bản chỉnh và giữ dữ liệu đã lưu.
 
 ## Động tác cơ bản
 
@@ -248,7 +284,7 @@ Video có sân khấu và các hiệu ứng, không có nút, ghi chú hay khung
 
 | Lưu trong dự án | Lưu trong trình duyệt này | Mất khi đóng trang |
 |---|---|---|
-| Ghi chú, video đã giữ cùng clip, động tác đã thêm cho nhân vật cùng thứ tự, dáng đứng và khoảng tay của nó, hiệu ứng và âm đặt trên clip, những chỗ đánh dấu **Cố ý** | Độ lệch và FPS của video chưa giữ, theo tên tệp; 10 bản mới nhất của mỗi clip; lần soát lỗi gần nhất | Video chưa giữ, bản quay chưa lưu, động tác chỉ mới thử, lượt vừa chơi, clip đã gắn, dấu xương, các bảng đo |
+| Bản chỉnh đã giữ, ghi chú, video đã giữ cùng clip, động tác đã thêm cho nhân vật cùng thứ tự, dáng đứng và khoảng tay của nó, hiệu ứng và âm đặt trên clip, những chỗ đánh dấu **Cố ý** | Độ lệch và FPS của video chưa giữ, theo tên tệp; 10 bản mới nhất của mỗi clip; lần soát lỗi gần nhất | Video chưa giữ, bản quay chưa lưu, động tác chỉ mới thử, lượt vừa chơi, clip đã gắn, dấu xương, các bảng đo |
 
 ## Khi có gì không ổn
 

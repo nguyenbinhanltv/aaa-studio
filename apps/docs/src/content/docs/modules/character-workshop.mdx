@@ -34,6 +34,16 @@ After that the character stands in **Finished**. There you export it, or ask for
 
 From **Meshes** on, press **Approved picture** (Shift+S) to put the picture you approved in step 2 beside the model. It shows the side you look at and changes as you turn the view. Press **Over the model** to lay it on the model, and drag the slider between **The picture** and **The model** to compare them. That works while the model stands still in its first pose. It is a drawing, so where the two differ, the picture may be the one that is wrong.
 
+## Check proportions and skin
+
+Open **Landmarks and silhouette** on a reference picture. Choose a view and place the points on the picture or enter their coordinates as percentages. Compare pictures and rest meshes from the same direction. The blue area is missing in the mesh and orange is extra. Check the other views before changing proportions. **Save measurements** downloads your readings. Close the window to discard the marks.
+
+In the rig step, bend a joint and use **Inspect skin**. Orange points may be visible and blue points may be hidden from that view. Check the joint at rest and from the side before diagnosing a bad weight. **Save report** includes the pose and measurements. This check reads the loaded skin, which the loader may already have repaired.
+
+To try an existing corrective shape, use **Save map template** on the local machine and fill in a mapping for this rig. **Try correction** takes a version 1 JSON file up to 64 KiB. Use an unclaimed morph on the same version. **Stop correction** restores the previous values. This is a preview. The checks leave approvals and the built character alone.
+
+With `?partStudy=1` on the local Studio, **Preview a part** in the mesh step opens a candidate GLB made by the guide tool. Rotate it and check its wireframe before returning to the character. The preview does not attach a part.
+
 ## Reviewing with the Wizard
 
 In the local Studio, choose **New Wizard** or open a character and choose **Wizard** on the step strip. Its eight cards use the same pictures, models and 3D view as the seven steps. Open a locked card to see what it needs. Use Tab and Enter to move by keyboard, or **Fit all** to see the whole graph.

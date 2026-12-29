@@ -240,6 +240,14 @@ The skill is [`agent-built-character`](../../.agents/skills/agent-built-characte
 4. **Blender by script in free edits:** the `avatar-free-edit` rules ask for Computer Use. The agent-built route runs scripts in the background, so later edits of these characters should be allowed to do the same.
 5. **Close-ups:** hands, face finish and hair ends need another round before a cutscene. Worth it only if these characters go into one.
 
+## Parts from guides
+
+For a local study, run `node pipelines/avatar/part.mjs <guide.json> <new-folder>`. Choose an unused folder outside tracked source. A version 1 guide gives a kind (`hair`, `cloth` or `accessory`), anchor-local points in metres, width, thickness, segment count and seed. Optional capsule obstacles describe the available space. The schema and bounds are in `pipelines/avatar/guide-surface.mjs`. A change of segment count or side count changes vertex order. Repeating the same guide is deterministic.
+
+The result has three GLBs and views from eight directions per level. Read the generated **report.json** for winding, intersections, UVs, weights, silhouette, triangles, memory and elapsed time. Read **manifest.json** for guide identity, units, output hashes, candidates and pending approval. Passing these checks still requires someone to review the part on the intended body. Only explicit obstacles enter the clearance test. A rigid accessory has no spring. The initial skin and springs on flexible parts are starting points.
+
+A failed geometric check leaves a report and a nonzero exit code. Interrupting generation discards the temporary folder. Open one candidate for inspection with the local workshop's **Preview a part** switch. This tool neither attaches geometry to a character nor approves a workshop step. Compare the time needed for adjustment with a manually made part before adopting it for production.
+
 ## Checked before the merge
 
 The full gate of 2026-12-23 has 90 steps. 66 passed in this checkout as it is. The other 24 were run again with the private HIYUKI model copied in for the time of the test:

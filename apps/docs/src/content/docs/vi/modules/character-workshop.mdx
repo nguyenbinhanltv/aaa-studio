@@ -34,6 +34,16 @@ Sau đó nhân vật sang **Đã xong**. Ở đây bạn xuất tệp, hoặc nh
 
 Từ bước **Kiểm mesh** trở đi, bấm **Ảnh đã duyệt** (Shift+S) để đặt ảnh bạn đã duyệt ở bước 2 bên cạnh model. Ảnh hiện đúng phía bạn đang nhìn và đổi theo khi bạn xoay. Bấm **Chồng lên model** để đặt ảnh lên model, rồi kéo thanh trượt giữa **Ảnh** và **Model** để so. Cách này chỉ dùng được khi model đứng yên ở tư thế đầu. Đó là hình vẽ, nên chỗ nào hai bên khác nhau thì cũng có thể là ảnh sai.
 
+## Kiểm tra tỷ lệ và skin
+
+Mở **Mốc đo và đường bao** trên ảnh tham khảo. Chọn góc nhìn và đặt mốc trên ảnh hoặc nhập tọa độ theo phần trăm. So sánh ảnh và mesh ở tư thế nghỉ từ cùng một hướng. Vùng xanh là phần mesh thiếu, vùng cam là phần dư. Kiểm tra các hướng khác trước khi sửa tỷ lệ. **Lưu số đo** tải kết quả về máy. Khi đóng cửa sổ, các mốc đang đặt sẽ mất.
+
+Ở bước rig, gập một khớp rồi chọn **Kiểm tra skin**. Các điểm cam có thể nhìn thấy và điểm xanh có thể bị che ở góc đang xem. Kiểm tra cả tư thế nghỉ và góc nghiêng trước khi kết luận về weight. **Lưu báo cáo** ghi cả tư thế và số đo. Phép kiểm tra đọc skin sau khi nạp nên một số weight có thể đã được trình nạp sửa.
+
+Để thử shape hiệu chỉnh sẵn có trên máy, chọn **Lưu mẫu ánh xạ** rồi điền ánh xạ cho rig này. **Thử hiệu chỉnh** nhận tệp JSON phiên bản 1 tối đa 64 KiB. Chọn morph chưa được dùng trên đúng phiên bản. **Dừng hiệu chỉnh** trả về giá trị trước đó. Bản xem thử giữ nguyên nhân vật đã dựng và các bước đã duyệt.
+
+Khi mở Studio cục bộ với `?partStudy=1`, chọn **Xem thử bộ phận** tại bước mesh để mở GLB tạo từ đường dẫn hình học. Xoay và xem lưới trước khi trở về nhân vật. Bước này chưa gắn bộ phận vào nhân vật.
+
 ## Duyệt bằng Wizard
 
 Trong Studio trên máy, chọn **Wizard mới** hoặc mở nhân vật đang làm rồi chọn **Wizard** trên thanh các bước. Tám thẻ trên sơ đồ dùng chung ảnh, model và khung nhìn 3D với bảy bước. Mở thẻ đang khóa để xem còn thiếu gì. Bạn có thể dùng Tab và Enter để chọn thẻ, hoặc bấm **Vừa khung** để xem cả sơ đồ.

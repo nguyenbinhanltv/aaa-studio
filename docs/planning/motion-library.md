@@ -418,6 +418,16 @@ Asked when the round comes: the downloads (ML17), HIYUKI's clips online (ML19), 
 - [Model library](model-library.md) does not build M5, linking a model to a clip file for publishing. This is something else: a character's own list, which publishes nothing.
 - The gait motion study and its approved walk and jog stay HIYUKI's. The formulas here are for everybody else, and follow the same order: the shoe first, then the hips, then the leg.
 
+## Editable copies
+
+The later local authoring work extends the original library plan. See [Edit a copy](../studio/guide.md#edit-a-copy) for the controls. An edit refers to original sources. The library, a recorded motion, a project text and a kept edit keep separate identities. Editing a kept copy clones its recipe with a fresh id. A layer cannot point at another edit.
+
+- **Storage.** `packages/animation/edit.ts` validates version 1. `apps/studio/project/edits.ts` registers a private, entry-based extension, `motion.layers`, with a 500,000-character budget. Each entry binds a project item, rig identity, source id and revision, timing, layers, pins and grips. Pose and layer inputs retain their source identities. Missing or changed inputs invalidate playback. Check current rights again at export. The most restrictive input applies. Revision keys detect local changes and never authorize a read.
+- **Evaluation.** Source frame rate is metadata. The Studio samples the result at 60 Hz. Ranges use seconds and exclude the end. Keys have one owner per joint, layer and tick. A monotone clock may hold time. An incoming aligned take owns root motion after the blend crosses halfway. World pins include accumulated travel. The solver works in metres and unit quaternions, evaluates drivers before followers and checks actual post-solve coordinates. Blade checks use the drawn socket within each interval. The joined motion reports contacts, per-occurrence hits and changes at the seam.
+- **Lifetime.** A prepared solution can replace the current trial only while the item, source, session and timeline are current. Unkept working poses and reference photos stay in the window. Keeping groups an edit with approved cues. Project Undo checks the previous values before writing. A future or malformed part stays opaque. The source file, older projects and the 60 Hz gameplay rules stay independent of the copy.
+- **Files.** JSON retains editable constraints. VRMA bakes the humanoid channels. Only a single compatible socket can be described in a sword note. A local animated GLB preserves the matching model and appends a take or replaces one selected index. Optional baked spring curves require one fully mapped VRM 1.0 take. The Neko reader accepts pins in the active clip of version 1 project JSON. Spine 4.1 exchange covers events. The interchange readers do not run other applications.
+- **Agents.** Read a permitted source with `motion.review` through `window_run`. `motion.propose` uses its revision, a unique request id and up to eight operations in 16 KiB. It permits 3,600 intervals at 60 Hz, one job at a time and 128 successful request ids per window session. Only a human can accept and keep. A disconnected or expired request discards its unconfirmed preview. Use the [MCP reference](../reference/mcp-tools.md) for the command format.
+
 ## Left out
 
 - Anything sexual, from any source.
@@ -425,5 +435,5 @@ Asked when the round comes: the downloads (ML17), HIYUKI's clips online (ML19), 
 - Models that are no VRM. A GLB with a skeleton keeps playing the clips inside it, as today; it gets no base motions, because its bones have no names the Studio can rely on.
 - Poses of two people. Each needs two bodies of different size to meet, and no free source has them. Later, if wanted.
 - Motion from a film by the Studio itself. It was measured and is not good enough. What another program makes of a film is a file, and a file can be opened (ML5).
-- An editor of joints, and curves.
+- Editing the original joint curves in place. Local changes use a separate copy.
 - Faces beyond the expressions a VRM has.
