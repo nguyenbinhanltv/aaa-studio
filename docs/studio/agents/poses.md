@@ -2,18 +2,18 @@
 
 For a missing motion. [Start](../agents.md)
 
-1. Search `motions` with `find`. If found, go to 4. Else use `read_settings` with the closest `motion` (e.g. `akimbo-1`).
+1. Use `find` on `motions`. Found it? Go to 4. Else try `read_settings` with a similar `motion` (`akimbo-1`: hands on hips).
 2. `give_motion` to `figure` with a `name` and `text`.
 3. Use `take_picture` with `round: [0, 90, 180]` or `frames` and the user's `reference` id. Run `check_motion`. Send corrections as new `text` with `motion: "own-…"`. Stop and report after three tries at one fault.
-4. `give_motion` with just that `motion` to a finished workshop character or saved VRM. For an entry with `moves`, use `set`. This gives three attacks in sequence and one clip per move.
+4. `give_motion` with just that `motion` to a finished workshop character or saved VRM. For `moves`, use `set` for the chain and its individual clips.
 
 **Never a sexual pose. Never poses in bulk from a gallery:** only a picture the user gave you, named in `reference`.
 
 ## The form
 
-`{"pose":{…}}` holds and breathes. `{"keys":[{"t":0,"pose":{…}}, …]}` moves. Use seconds from 0, 60 FPS, up to 80 keys and 30 s. Add `"loop":true` with matching endpoints or `"goes":[x,z]` for travel. Missing parts default to standing in every key.
+`{"pose":{…}}` holds and breathes. `{"keys":[{"t":0,"pose":{…}}, …]}` moves. Seconds from 0 at 60 FPS, at most 80 keys and 30 s. Add `"loop": true`, its last pose the first again, or `"goes": [x, z]`, how far on the last one stands. Omitted parts stand at each key.
 
-Metres on a leg of 0.767 m; more on a longer one. `x` + is **its** left (right in a front view), `y` + up, `z` + its front. Figure heights in metres, hips 0.87, chest 1.06, shoulders 1.25 (x ±0.14), head 1.36, crown 1.55. Arm length 0.47.
+Lengths scale with a leg of 0.767 m. Positive `x` is **its** left, `y` up, `z` forward. In metres, hips 0.87 high, chest 1.06, shoulders 1.25 at x ±0.14, head 1.36, crown 1.55, arm 0.47.
 
 - `hips` [x, y, z]: how far from where they stand.
 - `pelvis`, `chest`, `head` [bow forward, turn to its left, lean to its right], degrees, each on top of the one before.
