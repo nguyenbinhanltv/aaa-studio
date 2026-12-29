@@ -91,8 +91,24 @@ await animationPage(async ({ page, ready, outDir, localEditor, item }) => {
     assert.equal(await edit('pin'), false, 'conflicting hard lock')
     assert.equal(await run('edit.inspect'), true)
     await screenshot('checks')
+    // A command can release a draft while the film window still shows it. The stage
+    // must not record the original, or try to pick the draft after it was released.
+    const can = (id) => page.evaluate((id) => window.__studio.commands.list().find((c) => c.id === id)?.enabled, id)
+    const filming = await can('video.open')
+    if (filming) {
+      await run('video.open')
+      await page.locator('[data-hook="film-estimate"]').filter({ hasText: / MB$/ }).waitFor({ timeout: 30000 })
+      assert.equal(await can('video.record'), true)
+    }
     await run('clip.back')
     await frames(page)
+    if (filming) {
+      assert.equal(await can('video.record'), false, 'the draft is gone')
+      assert.equal(await page.locator('[data-dialog="film"] [data-cmd="video.record"]').isDisabled(), true)
+      assert.equal(await run('video.record'), undefined)
+      await page.keyboard.press('Escape')
+      await page.locator('[data-dialog="film"]').waitFor({ state: 'hidden' })
+    }
     const back = await state()
     assert.deepEqual([back.id, back.frame, back.paused, back.list, back.dirty], [original, 7, true, [], false])
     assert.equal(await page.locator(handle).count(), 0)
