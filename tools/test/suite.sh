@@ -208,6 +208,7 @@ q node tests/project-storage.mjs "$HARBOUR" # P6: browser data keyed by project,
 run node tests/motion-baseline.mjs # time sampling, the frame paths and detection of shifted or duplicated hits
 run node tests/motion-pins.mjs
 run node tests/motion-layers.mjs
+run node tests/motion-cues.mjs
 run node tests/motion-fit.mjs
 run node tests/motion-model-copy.mjs
 run node tests/motion-interchange.mjs
@@ -223,6 +224,7 @@ q node tests/studio-agent.mjs "$HARBOUR" # AX6: a window the user opened to agen
 q node tests/studio-agent-camera.mjs "$HARBOUR" # HU6: an agent's pictures from four sides, from the spot of an earlier one and at a note's place; hands and feet on four kinds of skeleton; the user's camera is given back
 q node tests/studio-ask.mjs "$HARBOUR" # AX9: Ask an agent: the text for each kind of place in both languages, a private model's id alone, the window by the keys
 q node tests/studio-faults.mjs "$HARBOUR" # MC1, MC2: the motion check, on a figure whose arms go wrong where the test says: the stage as it was, since last time, meant, VRM, Mixamo and VRoid names, agents
+q node tests/studio-animation-cues.mjs "$HARBOUR" # silent cue review, atomic Keep and rollback
 q node tests/studio-animation-reference.mjs "$HARBOUR" # timeline edits, pose fitting and local OpenPose exchange
 q node tests/studio-animation-edit.mjs "$HARBOUR" # local working copy, pointer cancellation, Undo, reload, export and rollback
 q node tests/studio-base-motions.mjs "$HARBOUR" # ML1b: the base motions on workshop characters and saved VRMs: planted feet read on the page, the row that does not suit a body, the same eyes in a film and a picture, effects over a new version

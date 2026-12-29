@@ -1,11 +1,12 @@
 // Animation inspector. Load the editing tools only when a person asks for a working copy.
+import type { AudioCapability } from "../../../packages/project-api/audio";
 import { hands } from "../arenas/hands";
 import { SaidError, t } from "../lang";
 import type { Timeline } from "../mount/parts";
 import { motionsOf } from "../motions/given";
 import { trial, type Before } from "../motions/trying";
 import type { Eye } from "../motions/sides";
-import { canEditHere, editsOf, writeEdit } from "../project/edits";
+import { canEditHere, editsOf } from "../project/edits";
 import { onlyLook } from "../project/shared";
 import { toast } from "../toast";
 import { button, offWhy } from "../ui/button";
@@ -15,10 +16,13 @@ import { h } from "../ui/dom";
 import { history } from "../ui/history";
 import { signal } from "../ui/store";
 import type { vrmStand } from "../vrm-stand";
+import { keepStep } from "./keep";
 import type { desk } from "./desk";
 
 const load = part(() => import("./desk"));
 export interface EditHost {
+  audio?: AudioCapability;
+  effects: boolean;
   item(): string;
   stand(): ReturnType<typeof vrmStand> | null;
   tl(): Timeline | null;
@@ -105,7 +109,7 @@ export function editTools(host: EditHost) {
       run() {
         const old = selected();
         if (!old) return false;
-        const undo = () => writeEdit(old.id, old, null), redo = () => writeEdit(old.id, null, old);
+        const { redo: undo, undo: redo } = keepStep(old);
         redo();
         history.push({ label: t("Take out {name}", { name: old.name }), undo, redo });
         host.tl()?.refresh();

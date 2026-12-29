@@ -15,7 +15,7 @@ const limbs: Record<End, string> = {
 };
 const tools: [Tool, string][] = [
   ["pin", t("Pins")], ["pose", t("Pose")], ["mix", t("Mix")],
-  ["fit", t("Fit pose")], ["check", t("Check")], ["file", t("File")],
+  ["fit", t("Fit pose")], ["check", t("Check")], ["cues", t("Cues")], ["file", t("File")],
 ];
 const curves = [t("Auto"), t("Linear"), t("Smooth"), t("Ease in"), t("Ease out"), t("Hold"), t("Overshoot")];
 const maskOptions: [string, string][] = [
@@ -150,7 +150,7 @@ export function inspector(pose: Pose, frame: number, other: () => HTMLElement[])
   const page = pose.tool === "pin" ? pins(pose, frame) : pose.tool === "pose" ? poseFields(pose, frame) : pose.tool === "mix" ? mix(pose, frame) : other();
   return [
     name,
-    h("div", { class: "grid min-w-0 grid-cols-3 gap-1" }, tools.map(([value, label]) => cmd(label, "tool", { value }, value === pose.tool))),
+    h("div", { class: "grid min-w-0 grid-cols-[repeat(auto-fit,minmax(4.5rem,1fr))] gap-1" }, tools.map(([value, label]) => cmd(label, "tool", { value }, value === pose.tool))),
     ...page,
     row(cmd(t("Original"), "toggle", { value: "ghost" }, pose.ghost), cmd(t("Trail"), "toggle", { value: "trail" }, pose.trail)),
   ];

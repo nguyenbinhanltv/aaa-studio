@@ -2,6 +2,7 @@
 // window (../motions/chooser.ts) or on the library's page (./motionpage.ts), or comes from another character (../motions/give.ts) or from a
 // file (../motions/opening.ts), and is tried on the character; the bar over the picture keeps it or gives the clip before back. The card in the Clip tab and the menu of a row say which motion the character
 // stands in, move a row, take one out and correct how far the arms hang (../motions/given.ts writes them down).
+import type { AudioCapability } from "../../../packages/project-api/audio";
 import { named } from "../../../packages/project-api/words";
 import { t, tn } from "../lang";
 import { editTools } from "../editing/open";
@@ -39,6 +40,8 @@ export type MotionBench = ReturnType<typeof motionBench>;
 const SLIDES = 20;
 
 export function motionBench(o: {
+  audio?: AudioCapability;
+  effects: boolean;
   sh: Pick<Shell, "ws" | "over" | "stage">;
   host: Pick<ShellHost, "rate" | "enemy" | "hero" | "canvas">;
   cast: Cast;
@@ -179,6 +182,7 @@ export function motionBench(o: {
     return false;
   }
   const editor = editTools({
+    audio: o.audio, effects: o.effects,
     item: () => cast.item.id, stand: taker, tl: o.tl, active: () => sh.ws.peek() === "animation",
     now, over: (e) => sh.over(e), eye: o.cam, canvas: host.canvas, finished: () => end(false),
   });

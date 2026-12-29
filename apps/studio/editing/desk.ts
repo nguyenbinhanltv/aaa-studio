@@ -6,7 +6,7 @@ import { hands } from "../arenas/hands";
 import { SaidError, t } from "../lang";
 import type { Judged } from "../motions/judged";
 import { trial } from "../motions/trying";
-import { canEditHere, editRow, writeEdit } from "../project/edits";
+import { canEditHere, editRow } from "../project/edits";
 import { onlyLook } from "../project/shared";
 import { toast } from "../toast";
 import { h, keepFocus } from "../ui/dom";
@@ -15,6 +15,8 @@ import { history } from "../ui/history";
 import { change, nextId, type Action } from "./actions";
 import { checks, measure } from "./check";
 import { cmd, note, row } from "./fields";
+import { cueReview } from "./cues";
+import { keepStep } from "./keep";
 import { exchange } from "./exchange";
 import { localFile, motionFiles } from "./files";
 import { inspector } from "./inspector";
@@ -40,6 +42,7 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
   let judged: readonly Judged[] | undefined;
   let candidate: Snapshot | undefined;
   let delivery: ReturnType<typeof exchange> | undefined;
+  let cues: ReturnType<typeof cueReview>;
   let guide: ReturnType<typeof reference> | undefined;
   let moving: { at: number; selected: Pose["selection"]; pin: string; layer: number; sample?: MotionEdit; op?: string } | undefined;
   const live = () => !stopped && !onlyLook() && canEditHere() && host.active() && host.item() === item && host.stand() === stand && !!stand.ready;
@@ -65,11 +68,12 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
     if (pose.tool === "fit") guide ??= reference(host, pose, draw, at);
     guide?.show(pose.tool === "fit");
     const view = inspector(pose, i, () => pose.tool === "check" ? checks(pose, judged, reading) :
+      pose.tool === "cues" ? cues.fields() :
       pose.tool === "file" ? [...motionFiles(pose), ...(delivery ??= exchange(pose, valid, () => tl.still)).fields()] : guide!.fields());
     keepFocus(() => {
       const review = candidate ? [note(t("Preview the correction before continuing.")),
         row(cmd(t("Accept"), "accept"), cmd(t("Discard"), "reject"))] : [];
-      fields.replaceChildren(...review, ...view);
+      fields.replaceChildren(...review, ...(cues.label() && pose.tool !== "cues" ? [note(cues.label())] : []), ...view);
       drawLanes(lanes, pose, gesture);
     });
     read(i);
@@ -203,6 +207,7 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
     const name = t("{name} copy", { name: selected?.name ?? tl.current?.label ?? before.clip! }).slice(0, 120);
     const next = selected ? { ...structuredClone(selected), id: nextId(), name } : blank(input, item, name);
     pose = new Pose(next, input, stand);
+    cues = cueReview(pose, host, selected, valid);
     if (!await publish(next, tickAt(before.t ?? 0), true)) return false;
     overlay = handles(host, pose, gesture);
     panel.replaceChildren(readout, fields);
@@ -240,7 +245,7 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
     const v = Number(value);
     switch (op) {
       case "tool":
-        if (!["pin", "pose", "mix", "check", "file", "fit"].includes(String(value))) throw invalid();
+        if (!["pin", "pose", "mix", "check", "file", "fit", "cues"].includes(String(value))) throw invalid();
         pose.tool = value as Tool;
         if (pose.tool === "pin" && !isEnd(pose.bone)) pose.bone = "leftFoot";
         break;
@@ -318,6 +323,12 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
         draw();
         return true;
       }
+      if (a.op.startsWith("cue") && pose.tool === "cues") {
+        const ok = await cues.act(a);
+        if (!valid() || pose.edit !== old.edit) return false;
+        draw();
+        return ok;
+      }
       if (delivery && pose.tool === "file" && a.op.startsWith("exchange")) {
         const edit = await delivery.act(a);
         if (!valid() || pose.edit !== old.edit) return false;
@@ -347,8 +358,7 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
     try {
       const { edit } = pose, i = at();
       if (!stand.editCurrent(edit)) throw invalid();
-      const undo = () => writeEdit(edit.id, null, edit);
-      const redo = () => writeEdit(edit.id, edit, null);
+      const { undo, redo } = keepStep(edit, cues.chosen());
       redo();
       history.push({ label: t("Keep {name}", { name: edit.name }), undo, redo });
       host.finished();

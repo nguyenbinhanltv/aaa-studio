@@ -13,7 +13,7 @@ import type { vrmStand } from "../vrm-stand";
 
 export type Stand = ReturnType<typeof vrmStand>;
 export type Input = NonNullable<ReturnType<Stand["editInput"]>>;
-export type Tool = "pin" | "pose" | "mix" | "fit" | "check" | "file";
+export type Tool = "pin" | "pose" | "mix" | "fit" | "check" | "file" | "cues";
 export const toDegrees = (q: T.Quaternion): Point => {
   const r = new T.Euler().setFromQuaternion(q, "YXZ");
   return [r.x, r.y, r.z].map((v) => v * T.MathUtils.RAD2DEG) as Point;

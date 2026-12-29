@@ -189,6 +189,37 @@ export function compileEdit(body: Body, source: Motion, edit: MotionEdit, resolv
     return { at: on.at, turn: on.turn };
   }
 
+  const owner = (i: number) => {
+    const time = i / FPS;
+    for (let j = joined.length - 1; j >= 0; j--) {
+      const next = joined[j];
+      if (next.layer.weight * weightAt(next.layer, time) >= 0.5) return next;
+    }
+  };
+
+  /** One clock for incoming cues and explicit hit markers. Hand-only overlays never own the clock. */
+  function occurrences(id: string, second: number, limit = end + 1) {
+    const at = new Set<number>();
+    if (id === edit.source.clip) {
+      const time = outputAt(edit, second);
+      if (time !== null && !owner(tickAt(time))) at.add(tickAt(time));
+    }
+    for (const other of joined) {
+      const { layer, take } = other;
+      if (id !== layer.from?.clip) continue;
+      const stop = take.frames.length - 1;
+      if (second < 0 || tickAt(second) > stop) continue;
+      const from = (layer.offset ?? 0) * FPS, rate = layer.rate ?? 1;
+      const first = take.loop && stop > 0 ? Math.max(0, Math.ceil((from - second * FPS - 1e-8) / stop)) : 0;
+      for (let j = second * FPS + first * stop; j <= tickAt(other.local(layer.end)) && at.size < limit; j += stop) {
+        const i = tickAt(layer.start + (j - from) / FPS / rate);
+        if (i >= 0 && i <= end && owner(i) === other) at.add(i);
+        if (!take.loop || stop < 1) break;
+      }
+    }
+    return [...at].sort((a, b) => a - b);
+  }
+
   function* evaluate(): Generator<undefined, { motion: Motion; residuals: Residual[] }> {
     const frames: Frame[] = [], residuals: Residual[] = [];
     if (!hasEdits) return { motion: source, residuals };
@@ -212,13 +243,6 @@ export function compileEdit(body: Body, source: Motion, edit: MotionEdit, resolv
     };
     const n = source.frames.length - 1;
     const covers = (spans: Span[], i: number) => covered(spans, indices[i], n);
-    const owner = (i: number) => {
-      const time = i / FPS;
-      for (let j = joined.length - 1; j >= 0; j--) {
-        const next = joined[j];
-        if (next.layer.weight * weightAt(next.layer, time) >= 0.5) return next;
-      }
-    };
     const planted = (side: Side, i: number) => {
       const other = owner(i);
       return other ? covered(other.take.stands[side], Math.round(momentOf(other.take, other.local(i / FPS) * FPS)), other.take.frames.length - 1) : covers(source.stands[side], i);
@@ -228,20 +252,9 @@ export function compileEdit(body: Body, source: Motion, edit: MotionEdit, resolv
     const hands = (side: Side, i: number) => !!pinAt(`${side}Hand`, i) || !!gripAt(i / FPS)?.prop;
     const bySide = <V>(make: (side: Side) => V) => ({ left: make("left"), right: make("right") });
     const markers = new Set<number>();
-    for (const frame of source.hits ?? []) {
-      const time = outputAt(edit, frame / FPS);
-      if (time !== null && !owner(tickAt(time))) markers.add(tickAt(time));
-    }
-    for (const other of joined) {
-      const { layer, take } = other;
-      for (const key of take.hits ?? []) {
-        const stop = take.frames.length - 1;
-        for (let j = key; j <= tickAt(other.local(layer.end)); j += stop) {
-          const i = tickAt(layer.start + (j / FPS - (layer.offset ?? 0)) / (layer.rate ?? 1));
-          if (i >= 0 && i <= end && owner(i) === other) markers.add(i);
-          if (!take.loop || stop < 1) break;
-        }
-      }
+    const takes = new Map([[edit.source.clip, source], ...joined.map((o) => [o.layer.from!.clip, o.take] as const)]);
+    for (const [id, take] of takes) {
+      for (const frame of take.hits ?? []) for (const i of occurrences(id, frame / FPS)) markers.add(i);
     }
     const hits = markers.size || source.hits ? [...markers].sort((a, b) => a - b) : undefined;
     const startHips = frames[0].at.get("hips")!;
@@ -270,5 +283,5 @@ export function compileEdit(body: Body, source: Motion, edit: MotionEdit, resolv
     };
     return { motion, residuals };
   }
-  return { pose, evaluate, end, distanceAt, gripAt, expressions, valueAt, loop };
+  return { pose, evaluate, end, occurrences, distanceAt, gripAt, expressions, valueAt, loop };
 }
