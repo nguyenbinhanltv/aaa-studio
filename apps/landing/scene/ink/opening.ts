@@ -25,11 +25,10 @@ const APART: Record<'wide' | 'tall', Shot> = {
 }
 /** The great stroke, drawn on a board of 1440 by 900 (390 by 844) seen from HERO. */
 const GREAT: Record<'wide' | 'tall', readonly Row[]> = {
-  wide: [[-620, 700, 1.7, 220, 0, 0, 0.12], [-150, 868, 2.4, 176, 6, 0.03, 0.25], [330, 884, 3.6, 120, 14, 0.1, 0.5], [740, 806, 5, 94, 20, 0.2, 0.75], [1030, 626, 6.4, 82, 14, 0.32, 0.9], [1168, 414, 7.6, 66, 0, 0.42, 0.95], [1124, 236, 8.6, 50, -16, 0.56, 1], [930, 156, 9.2, 36, -16, 0.72, 1]],
+  // Even with the pointer in the upper corner, the near end must pass below the opening links.
+  wide: [[-620, 1100, 1.7, 220, 0, 0, 0.12], [-150, 1040, 2.4, 176, 6, 0.03, 0.25], [330, 884, 3.6, 120, 14, 0.1, 0.5], [740, 806, 5, 94, 20, 0.2, 0.75], [1030, 626, 6.4, 82, 14, 0.32, 0.9], [1168, 414, 7.6, 66, 0, 0.42, 0.95], [1124, 236, 8.6, 50, -16, 0.56, 1], [930, 156, 9.2, 36, -16, 0.72, 1]],
   tall: [[-210, 540, 1.5, 116, 0, 0, 0.12], [-20, 640, 2.2, 88, 6, 0.03, 0.25], [130, 676, 3.4, 62, 14, 0.1, 0.5], [252, 650, 4.8, 50, 20, 0.2, 0.75], [326, 566, 6.2, 42, 14, 0.32, 0.9], [350, 456, 7.5, 32, 0, 0.42, 0.95], [322, 352, 8.5, 25, -16, 0.56, 1], [246, 304, 9.1, 18, -16, 0.72, 1]],
 }
-/** In a very wide window more of its beginning is seen: there it comes from lower down, below the words. */
-const BROAD: readonly Row[] = [[-620, 1000, 1.7, 220, 0, 0, 0.12], [-150, 930, 2.4, 176, 6, 0.03, 0.25], ...GREAT.wide.slice(2)]
 /** Metres between two of the four jobs. */
 const GAP = { wide: 1.2, tall: 0.62 }
 
@@ -48,14 +47,13 @@ interface Built {
   side: Vector3
 }
 const built = new Map<string, Built>()
-function build(form: 'wide' | 'tall', broad: boolean): Built {
-  const key = broad ? 'broad' : form
-  let b = built.get(key)
+function build(form: 'wide' | 'tall'): Built {
+  let b = built.get(form)
   if (!b) {
     const flat = { ...HERO[form], x: 0, y: 0 },
       on = form === 'wide' ? board(flat, 1440, 900) : board(flat, 390, 844)
-    b = { hero: on.eye, great: even(lay(on, broad ? BROAD : GREAT[form])), own: wake(), side: new Vector3(-9, 1.1, 0.7) }
-    built.set(key, b)
+    b = { hero: on.eye, great: even(lay(on, GREAT[form])), own: wake(), side: new Vector3(-9, 1.1, 0.7) }
+    built.set(form, b)
   }
   return b
 }
@@ -64,8 +62,7 @@ const camera = new PerspectiveCamera()
 const quick = (x: number) => String(Math.round(x * 500))
 
 export function opening(pot: () => Ink): { top: Chapter; strike: Chapter } {
-  const formOf = (view: View) => (view.tall ? 'tall' : 'wide'),
-    broadly = (view: View) => view.width / view.height > 1.85
+  const formOf = (view: View) => (view.tall ? 'tall' : 'wide')
   const common = { warm: () => (pot(), true), dispose() {} }
   return {
     top: {
@@ -73,8 +70,7 @@ export function opening(pot: () => Ink): { top: Chapter; strike: Chapter } {
       draw(t, view) {
         const ink = pot(),
           form = formOf(view),
-          broad = broadly(view),
-          { hero, great } = build(form, broad),
+          { hero, great } = build(form),
           age = Math.max(view.time, t * 12),
           drawn = clamp(age / PAINTED),
           hit = ease(DRAWN, STRUCK, age),
@@ -83,7 +79,7 @@ export function opening(pot: () => Ink): { top: Chapter; strike: Chapter } {
           flown = 1 - Math.exp(-Math.max(0, age - STRUCK) * 1.1)
         place(camera, mixShots(HERO[form], LEAVE[form], ease(0, 1, t)), view)
         ink.begin([0, 0, 0])
-        ink.group(`great ${form} ${broad} ${quick(hit)} ${quick(flown)}`, () => sweep(ink, great, { eye: hero, to: hit, flown, n: 620, loose: hit > 0.5 ? 1 : 0 }))
+        ink.group(`great ${form} ${quick(hit)} ${quick(flown)}`, () => sweep(ink, great, { eye: hero, to: hit, flown, n: 620, loose: hit > 0.5 ? 1 : 0 }))
         ink.group(`man ${form} ${quick(f)} ${quick(drawn)} ${quick(view.time / 8)}`, () => fighter(ink, { f, eye: hero, drawn, red: hit, lift: LIFT, time: view.time, wind }))
         ink.draw(camera, view, { aperture: 0.03, focus: camera.position.distanceTo(pose(f).at.hips), fog: [8, 22, 0.8], floor: [0.5, 0.7, 0, 0.4, 1.9] })
       },
@@ -93,8 +89,7 @@ export function opening(pot: () => Ink): { top: Chapter; strike: Chapter } {
       draw(t, view) {
         const ink = pot(),
           form = formOf(view),
-          broad = broadly(view),
-          { hero, great, own, side } = build(form, broad),
+          { hero, great, own, side } = build(form),
           open = ease(0.08, 0.34, t) - ease(0.76, 0.9, t),
           near = ease(0, 0.3, t),
           eye = hero.clone().lerp(side, near),
@@ -106,7 +101,7 @@ export function opening(pot: () => Ink): { top: Chapter; strike: Chapter } {
           shot = along([[0, LEAVE[form]], [0.34, APART[form]], [0.74, { ...APART[form], az: APART[form].az + 7 }], [0.94, MEET.strike[form]]], t)
         place(camera, shot, view)
         ink.begin([0, 0, 0])
-        ink.group(`red ${form} ${broad} ${quick(near)} ${quick(gap)} ${quick(shown(2))}`, () => sweep(ink, between(great, own, near), { eye, x: x[2], pale: shown(2), loose: lerp(1, 0.35, near) }))
+        ink.group(`red ${form} ${quick(near)} ${quick(gap)} ${quick(shown(2))}`, () => sweep(ink, between(great, own, near), { eye, x: x[2], pale: shown(2), loose: lerp(1, 0.35, near) }))
         ink.group(`motion ${quick(gap)} ${quick(open)} ${quick(shown(1))}`, () => motion(ink, x[1], eye, open, shown(1)))
         ink.group(`sound ${quick(gap)} ${quick(open)} ${quick(shown(3))} ${quick(on === 3 ? view.time : 0)}`, () => sound(ink, x[3], eye, open, shown(3), on === 3 ? view.time : 0))
         ink.group(`man ${quick(near)} ${quick(gap)} ${quick(shown(0))} ${quick(view.time / 8)}`, () => fighter(ink, { f: HIT, eye, x: x[0], red: 1 - open, pale: shown(0), lift: LIFT * (1 - near), time: view.time }))
