@@ -64,6 +64,45 @@ await animationPage(async ({ page, ready, localEditor, item, open }) => {
   assert.deepEqual((await shape(b)).first, frozen.first)
   assert(await change(b, 'tool', { value: 'pin' }))
   assert(await change(b, 'pin'))
+  await change(b, 'tool', { value: 'file' })
+  const saveDraft = async () => {
+    const [d] = await Promise.all([b.waitForEvent('download'), change(b, 'saveEdit')])
+    return JSON.parse(readFileSync(await d.path()))
+  }
+  const active = await saveDraft()
+  assert.ok(active.pins[0].tip.some(n => Math.abs(n) > 0.001))
+  const foreign = structuredClone(active)
+  foreign.rig = '0000000000000000'
+  foreign.source.hash = '1111111111111111'
+  foreign.name = 'Other size'
+  foreign.scope = 'redistributable'
+  foreign.pins[0].tip = [0, -0.35, 0.14]
+  const tryFile = async (op, content) => {
+    const chooser = b.waitForEvent('filechooser')
+    const request = change(b, op)
+    await (await chooser).setFiles({ name: 'other.motion.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(content)) })
+    return request
+  }
+  assert.equal(await tryFile('openEdit', foreign), false, 'ordinary Open must not change the binding')
+  assert.deepEqual(await saveDraft(), active)
+  assert(await tryFile('rebindEdit', foreign))
+  assert.equal(await command(b, 'clip.keep'), false)
+  assert.equal(await change(b, 'pin'), false)
+  assert(await change(b, 'seek', { frame: 6 }))
+  assert(await change(b, 'reject'))
+  await b.waitForFunction(() => !document.querySelector('[data-hook="edit-motion"] [data-edit="reject"]'))
+  assert.deepEqual(await saveDraft(), active, 'rejection returns the entire draft')
+  assert.equal(await command(b, 'history.redo'), undefined, 'discarded suggestions do not enter history')
+  assert(await tryFile('rebindEdit', foreign))
+  assert(await change(b, 'accept'))
+  const bound = await saveDraft()
+  assert.equal(bound.name, 'Other size')
+  assert.deepEqual(bound.source, active.source)
+  assert.deepEqual([bound.rig,bound.item,bound.id,bound.scope], [active.rig,item,second,'private'])
+  assert.deepEqual(bound.pins, active.pins, 'the receiving sole must replace the foreign offset')
+  assert(await command(b, 'history.undo'))
+  await b.waitForFunction(() => window.__studio.commands.list().some(c => c.id === 'history.redo' && c.enabled))
+  assert.deepEqual(await saveDraft(), active)
   assert.deepEqual(await edits(a), {})
   await a.context().setOffline(true)
   try {

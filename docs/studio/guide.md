@@ -351,7 +351,7 @@ Open this workspace on the local machine, select a saved humanoid and try **Edit
 
 For a VRM with springs, choose **File**, **Inspect source model**, then **Try body clearance**. **Scan clearance** checks added capsules and the existing floor, seat and wall tests at 60 Hz. Choose a result to seek there. **Save report** downloads the deepest contact per affected frame over 0.5 mm. Pixel positions use a single camera at the start of the scan. A point in frame can be hidden by clothing. This is a review aid. Only **Bake** includes the added constraints in motion, on a supported single-take VRM 1.0 export. Keeping the edit leaves the model's runtime settings intact.
 
-A chain, an open file on trial, a move owned by a set and the last run are read-only. A different skeleton or motion source can prevent a saved edit from playing. Use the correct version or explicitly preview rebinding and check all contacts. Existing project versions and unknown extension data survive a rollback. The editor stays off on hosted and shared pages.
+A chain, an open file on trial, a move owned by a set and the last run are read-only. A different skeleton or motion source can prevent a saved edit from playing. **Open edit JSON** requires the same rig and source. To try a different one, edit a copy on the new source, choose **File → Preview other JSON on this rig**, check the contacts and accept or discard. A changed binding is private. The new soles replace the old contact offsets. Joint pins stay on the joint. Missing layer sources or keyed bones still prevent the preview. Existing project versions and unknown extension data survive a rollback. The editor stays off on hosted and shared pages.
 
 ### Playback and the clip list
 

@@ -43,7 +43,7 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
   let pose: Pose, overlay: ReturnType<typeof handles> | undefined;
   let stopped = false, busy = false, reading = false, shown = -1, scanning = 0;
   let judged: readonly Judged[] | undefined;
-  let candidate: Snapshot | undefined;
+  let candidate: { previous: Snapshot; bind: boolean; tool: Tool } | undefined;
   let offer: Proposal | undefined, verifying: Promise<boolean> | undefined, recheck = 0;
   const viaAgent = () => !!offer && !offer.stop.aborted && permitted(offer.draft);
   const discard = () => { if (offer && !stopped) host.finished(true); };
@@ -97,7 +97,7 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
     const i = shown = at();
     if (pose.tool === "fit") guide ??= reference(host, pose, draw, at);
     guide?.show(pose.tool === "fit");
-    const view = offer ? [row(cmd(t("Original"), "toggle", { value: "ghost" }, pose.ghost)), ...checks(pose, judged, reading, false)] :
+    const view = offer || candidate ? [row(cmd(t("Original"), "toggle", { value: "ghost" }, pose.ghost)), ...checks(pose, judged, reading, false)] :
       inspector(pose, i, () => pose.tool === "check" ? checks(pose, judged, reading) :
       pose.tool === "cues" ? cues.fields() :
       pose.tool === "file" ? [...motionFiles(pose), ...(delivery ??= exchange(pose, valid, () => tl.still, host, draw)).fields()] : guide!.fields());
@@ -106,8 +106,9 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
     const index = keyboard ? tabbables(fields).indexOf(prior as HTMLElement) : -1;
     keepFocus(() => {
       const review = offer ? [note(t("Agent proposal · review before keeping")), note(offer.message),
-        row(cmd(t("Accept"), "accept", {}, undefined, reading), cmd(t("Discard"), "reject"))] : candidate ? [note(t("Preview the correction before continuing.")),
-        row(cmd(t("Accept"), "accept"), cmd(t("Discard"), "reject"))] : [];
+        row(cmd(t("Accept"), "accept", {}, undefined, reading), cmd(t("Discard"), "reject"))] : candidate ? [
+        note(candidate.bind ? t("Check contacts on this rig before accepting.") : t("Preview the correction before continuing.")),
+        row(cmd(t("Accept"), "accept", {}, undefined, reading), cmd(t("Discard"), "reject"))] : [];
       fields.replaceChildren(...review, ...(cues.label() && pose.tool !== "cues" ? [note(cues.label())] : []), ...view);
       drawLanes(lanes, pose, gesture);
     });
@@ -159,7 +160,32 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
     }
   }
 
+  function remember(old: Snapshot) {
+    past.push(old);
+    while (past.length > 40) past.shift();
+    future.length = 0;
+  }
+
+  async function rejectCandidate() {
+    const pending = candidate;
+    if (!pending || !valid() || moving) return false;
+    try {
+      const { edit, at, layer } = pending.previous;
+      if (!await publish(edit, at)) return false;
+      candidate = undefined;
+      pose.layer = layer;
+      pose.tool = pending.tool;
+      draw();
+      return true;
+    } catch (e) { return report(e); }
+  }
+
   function localHistory(way: "undo" | "redo", apply: boolean) {
+    if (candidate) {
+      if (way !== "undo" || !valid() || moving) return false;
+      if (apply) void rejectCandidate();
+      return true;
+    }
     const from = way === "undo" ? past : future;
     const to = way === "undo" ? future : past;
     if (!valid() || offer || !from.length || moving) return false;
@@ -191,10 +217,13 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
       return true;
     }
     if (!await publish(next, i)) return false;
-    past.push(old);
-    while (past.length > 40) past.shift();
-    future.length = 0;
-    if (op === "correct") candidate = old;
+    const bind = op === "bind" || op === "rebindEdit";
+    if (bind || op === "correct") {
+      candidate = { previous: old, bind, tool: pose.tool };
+      pose.tool = "check";
+      pose.pin = "";
+      pose.selection = null;
+    } else remember(old);
     draw();
     return true;
   }
@@ -365,8 +394,7 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
         // Accept puts all the proposed operations on the draft stack together. Keep still belongs to project history.
         const source = blank(pose.base, item, pose.edit.name);
         source.id = pose.edit.id;
-        past.push({ edit: source, at: Math.min(lastTick(source), tickAt(before.t ?? 0)), layer: 0 });
-        future.length = 0;
+        remember({ edit: source, at: Math.min(lastTick(source), tickAt(before.t ?? 0)), layer: 0 });
         offer.stop.removeEventListener("abort", discard);
         offer = undefined;
         draw();
@@ -375,11 +403,15 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
       if (a.op !== "seek" && !(a.op === "toggle" && a.value === "ghost")) return false;
     }
     if (candidate) {
-      if (a.op === "reject") return localHistory("undo", true);
-      if (a.op !== "accept") return false;
-      candidate = undefined;
-      draw();
-      return true;
+      if (a.op === "reject") return rejectCandidate();
+      if (a.op === "accept") {
+        if (reading) return false;
+        remember(candidate.previous);
+        candidate = undefined;
+        draw();
+        return true;
+      }
+      if (a.op !== "seek" && !(a.op === "toggle" && a.value === "ghost")) return false;
     }
     const old = snapshot(), previous = { pin: pose.pin, layer: pose.layer, selection: pose.selection, bone: pose.bone, tool: pose.tool };
     try {
@@ -425,7 +457,7 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
         }
         return ok;
       }
-      if (["saveEdit", "openEdit", "bind"].includes(a.op)) {
+      if (["saveEdit", "openEdit", "bind", "rebindEdit"].includes(a.op)) {
         const edit = await localFile(pose, a.op, a.id);
         if (!valid() || pose.edit !== old.edit) return false;
         return edit ? await apply(edit, old, a.op, old.at) : true;

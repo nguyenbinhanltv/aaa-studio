@@ -1525,6 +1525,10 @@
     "{n} LOD groups, {m} levels at most. Read from the model's T.LOD.": "{n} nhóm LOD, nhiều nhất {m} mức. Đọc từ T.LOD của model."
   },
   "motions": {
+    "Preview other JSON on this rig": "Thử JSON khác trên rig này",
+    "A new binding keeps the targets in metres and uses this rig’s soles. Review the contacts before accepting.": "Bản thử giữ đích theo mét và lấy đế chân của rig hiện tại. Kiểm tra điểm chạm trước khi nhận.",
+    "This rig has no measured sole for the pin.": "Rig này chưa có số đo đế chân cho ghim.",
+    "Check contacts on this rig before accepting.": "Kiểm tra điểm chạm trên rig này trước khi nhận.",
     "Before pin · frames": "Trước ghim · frame",
     "After pin · frames": "Sau ghim · frame",
     "The pin is fully on inside the range. Outside it, the stronger transition wins.": "Ghim giữ nguyên lực trong khoảng đã chọn. Bên ngoài, chuyển tiếp có lực lớn hơn được ưu tiên.",
