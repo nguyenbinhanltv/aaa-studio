@@ -1525,6 +1525,14 @@
     "{n} LOD groups, {m} levels at most. Read from the model's T.LOD.": "{n} nhóm LOD, nhiều nhất {m} mức. Đọc từ T.LOD của model."
   },
   "motions": {
+    "Local shape preview is off.": "Đã tắt xem thử chỉnh hình cục bộ.",
+    "Close part preview": "Đóng phần xem thử",
+    "Preview a part": "Xem thử bộ phận",
+    "Local part preview is off.": "Đã tắt xem thử bộ phận cục bộ.",
+    "Finish the current request first.": "Hãy hoàn thành yêu cầu hiện tại trước.",
+    "Accessory": "Phụ kiện",
+    "Choose a GLB from the part tool, up to 1 MB.": "Chọn GLB từ công cụ tạo bộ phận, tối đa 1 MB.",
+    "Part preview only. Your character has not changed.": "Chỉ xem thử bộ phận. Nhân vật chưa thay đổi.",
     "This material profile cannot be saved here.": "Không thể lưu cấu hình vật liệu ở đây.",
     "This profile changed in another window. Open it again.": "Cấu hình đã thay đổi ở cửa sổ khác. Hãy mở lại.",
     "There is no more room for material profiles.": "Đã hết chỗ lưu cấu hình vật liệu.",

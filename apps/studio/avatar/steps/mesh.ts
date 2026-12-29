@@ -17,10 +17,11 @@
 // another step shows (apps/studio/avatar/stage.ts), and they upload again when this one comes back.
 import { int, t } from "../../lang";
 import * as T from "three";
+import { localTool } from "../../project/authoring";
 import { h } from "../../ui/dom";
 import { button, offWhy, WRAP } from "../../ui/button";
 import { part as chunk } from "../../ui/chunks";
-import { commands, type Command } from "../../ui/commands";
+import { commands, fire, type Command } from "../../ui/commands";
 import { pressed } from "../../ui/field";
 import { offer } from "../../ui/palette";
 import { computed, effect, signal } from "../../ui/store";
@@ -53,6 +54,7 @@ const TALL = 1.6,
   WIDE = 1.3;
 
 const fetchBytes = async (url: string) => new Uint8Array(await fileBytes(url));
+const studies = chunk(() => import("./part-view"));
 const modelsChunk = chunk(() => import("../../../../packages/avatar/models.mjs"));
 /** One model file as the kit shows it: normalization, then the recorded source orientation. */
 async function loadModel(d: ModelFile) {
@@ -126,6 +128,17 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
   const part = signal<Part>("head");
   const spin = signal(true);
   const wire = signal(false);
+  const study = signal<(Loaded & { label: string }) | null>(null);
+  let ticket = 0;
+  function leaveStudy() {
+    ticket++;
+    const shown = study.peek();
+    if (shown) {
+      study.set(null);
+      dispose(shown.obj);
+    }
+    return true;
+  }
   /** What each part shows: loading, loaded, or why it could not be read. */
   const status = signal<Record<Part, { key: string; state: "none" | "loading" | "ready" | "error"; error?: string; stats?: Loaded["stats"] }>>({
     head: { key: "", state: "none" },
@@ -184,12 +197,12 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
   }
   function put() {
     if (!table || !onStage()) return;
-    const l = loaded.get(part.peek());
+    const l = study.peek() ?? loaded.get(part.peek());
     for (const c of [...table.children]) if (c.userData.part !== part.peek() || c.userData.key !== l?.key) table.remove(c);
     if (!l || table.children.length) return;
     const fit = new T.Group();
     fit.userData = { part: part.peek(), key: l.key };
-    fit.scale.setScalar(scaleOf(l));
+    fit.scale.setScalar(study.peek() ? fitOf(l) : scaleOf(l));
     fit.add(l.obj);
     setWire(l.obj, wire.peek());
     table.add(fit);
@@ -272,11 +285,14 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
   });
   effect(() => {
     void part();
+    void study();
     put();
   });
   effect(() => {
     const on = wire();
     for (const l of shelf.values()) setWire(l.obj, on);
+    const shown = study();
+    if (shown) setWire(shown.obj, on);
   });
   // The slow turn, only while the step shows (no DOM is written).
   let raf = 0,
@@ -306,22 +322,66 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
   effect(() => {
     const now = from.turned();
     if (!now) return;
+    leaveStudy();
     part.set(now.part);
     front();
   });
 
+  // A file is a temporary view, never the head/body candidate, an approval or a reference for a job.
+  effect(() => {
+    void E.id();
+    void files();
+    void here();
+    void w.reviewing();
+    void w.locked();
+    void busy();
+    leaveStudy();
+  });
+  const picker = h("input", { type: "file", accept: ".glb", hidden: true });
+  picker.addEventListener("change", () => {
+    const file = picker.files?.[0];
+    picker.value = "";
+    if (file) void fire("avatar.tryPart", file);
+  });
+  const leave = t("Close part preview");
+  const tryPart = t("Preview a part");
   w.reference.model("candidates", {
     kind: part,
     turn: () => angle,
     // What lies on the turntable: another mesh is another object, and is measured anew.
-    solid: () => (onStage() && table!.children.length ? { root: table!.children[0] } : null),
-    off: () => (status()[part()].state === "ready" ? undefined : t("there is no mesh yet")),
+    solid: () => (!study.peek() && onStage() && table!.children.length ? { root: table!.children[0] } : null),
+    off: () => study() ? leave : (status()[part()].state === "ready" ? undefined : t("there is no mesh yet")),
   });
 
   // ---- commands -----------------------------------------------------------------------------------------------------
   const why = () => (!here() ? t("only in the Meshes step") : !files() ? t("there is no mesh yet") : undefined);
+  const noStudy = () => why() || (!localTool("partStudy") ? t("Local part preview is off.")
+    : w.reviewing() || w.locked() || busy() ? t("Finish the current request first.") : undefined);
   const list: Command[] = [
-    { id: "avatar.meshPart", title: t("View the mesh"), group: GROUP, enabled: () => !why(), why, run: (p) => (p === "head" || p === "body" ? (part.set(p), p) : false) },
+    {
+      id: "avatar.tryPart", title: tryPart, group: GROUP, enabled: () => !noStudy(), why: noStudy,
+      async run(a) {
+        if (a === "close" || (!a && study.peek())) return leaveStudy();
+        if (a === undefined) { picker.click(); return true; }
+        if (!(a instanceof File)) return false;
+        const token = ++ticket;
+        try {
+          const next = await (await studies()).candidate(a);
+          if (token !== ticket || noStudy()) { next.geometry.dispose(); return false; }
+          leaveStudy();
+          const obj = new T.Group(), mesh = new T.Mesh(next.geometry, solid);
+          mesh.castShadow = true;
+          obj.add(mesh);
+          const label = (next.kind === "hair" ? t("Hair") : next.kind === "cloth" ? t("Cloth") : t("Accessory")) + " · LOD " + next.lod;
+          study.set({ label, obj, size: next.size, key: next.key, stats: stats(obj) });
+          return true;
+        } catch {
+          if (token === ticket) w.note(t("Choose a GLB from the part tool, up to 1 MB."));
+          return false;
+        }
+      },
+    },
+    { id: "avatar.meshPart", title: t("View the mesh"), group: GROUP, enabled: () => !why(), why, run: (p) => (p === "head" || p === "body" ? (leaveStudy(), part.set(p), p) : false) },
     { id: "avatar.meshSpin", title: t("Turn the mesh slowly, or stop it"), group: GROUP, keys: ["Shift+Space"], enabled: () => !why(), why, run: () => (spin.set(!spin.peek()), spin.peek()) },
     {
       id: "avatar.meshFront",
@@ -352,10 +412,10 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
       again = remaking();
     view.hidden = !on;
     tools.hidden = !f;
-    for (const b of partButtons) pressed(b, b.dataset.part === part());
+    for (const b of partButtons) pressed(b, !study() && b.dataset.part === part());
     pressed(spinButton, spin());
     pressed(wireButton, wire());
-    const said = !E.data()
+    const said = study() ? t("Part preview only. Your character has not changed.") : !E.data()
       ? t("Loading the step's data…")
       : !f
         ? t("No meshes yet: the agent builds the head and body in the Images step.")
@@ -390,7 +450,8 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
   const remakes = h("div", { class: "av-actions " + WRAP, role: "group", "aria-label": t("Build again") }, regen);
   const own = h("div", { class: "av-actions " + WRAP, role: "group", "aria-label": t("My mesh file") }, mine);
   const again = w.again("regenerate", { label: t("What to change in the mesh"), placeholder: t("For example: a rounder chin, a shorter fringe") });
-  const pane = h("section", { class: "av-s13-pane av-sec", data: { pane: "candidates" }, "aria-label": t("Meshes") }, title, dl, again.root, remakes, own);
+  const partPreview = button({ variant: "outline", cmd: "avatar.tryPart" }, tryPart);
+  const pane = h("section", { class: "av-s13-pane av-sec", data: { pane: "candidates" }, "aria-label": t("Meshes") }, title, dl, again.root, remakes, own, picker, partPreview);
   w.stepTools.append(pane);
   effect(() => {
     const on = here(),
@@ -398,16 +459,23 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
       s = status()[part()],
       r = w.reviewing() || w.locked();
     pane.hidden = !on || !f;
-    const name = part() === "head" ? t("Head mesh") : t("Body mesh");
+    const showing = study();
+    partPreview.hidden = !localTool("partStudy");
+    offWhy(partPreview, noStudy());
+    pressed(partPreview, !!showing);
+    const caption = showing ? leave : tryPart;
+    if (partPreview.textContent !== caption) partPreview.textContent = caption;
+    const name = showing?.label ?? (part() === "head" ? t("Head mesh") : t("Body mesh"));
     if (title.textContent !== name) title.textContent = name;
     for (const [k, dd] of nums) {
-      const v = s.stats ? int(s.stats[k]) : "—";
+      const count = showing?.stats ?? s.stats;
+      const v = count ? int(count[k]) : "—";
       if (dd.textContent !== v) dd.textContent = v;
     }
     const given = from.source() === "file";
-    remakes.hidden = given;
-    again.root.hidden = given || r;
-    own.hidden = !given || r;
+    remakes.hidden = given || !!showing;
+    again.root.hidden = given || r || !!showing;
+    own.hidden = !given || r || !!showing;
     for (const b of regen) {
       b.hidden = r;
       b.disabled = !both() || busy();
@@ -427,8 +495,8 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
     if (given?.attach ?? said.attach) part.set(p);
     return { part: p, ...said };
   };
-  w.askGate.regenerate = () => ({ hidden: true, why: !both() ? t("both the head and body meshes are needed") : undefined });
-  w.askGate.materials = () => (!both() ? { why: t("both the head and body meshes are needed") } : {});
+  w.askGate.regenerate = () => ({ hidden: true, why: study() ? leave : !both() ? t("both the head and body meshes are needed") : undefined });
+  w.askGate.materials = () => (study() ? { why: leave } : !both() ? { why: t("both the head and body meshes are needed") } : {});
 
   return { loading: () => here.peek() && status.peek()[part.peek()].state === "loading", state: () => ({ part: part.peek(), /** What lies on the turntable. */ stands: (table?.children[0]?.userData.key as string) ?? null, spin: spin.peek(), front: Math.abs(angle - w.stage.facing()) < 0.01, wire: wire.peek(), meshes: Object.fromEntries((["head", "body"] as const).map((p) => [p, { ...status.peek()[p] }])), turntable: onStage() ? table!.children.length : 0 }) };
 }

@@ -8,6 +8,7 @@
 //   avatar.rigReset    Shift+T  back to the rest pose
 //   avatar.rigShake    Shift+J  shake the figure once
 import { t } from "../../lang";
+import { localTool } from "../../project/authoring";
 import { h } from "../../ui/dom";
 import { button, offWhy, WRAP } from "../../ui/button";
 import { saveJson } from "../../ui/download";
@@ -145,7 +146,8 @@ export function rigTools(s: LateState, c: LateContext, inspect: Inspect) {
       },
     },
     {
-      id: "avatar.corrective", title: t("Try a corrective shape map"), group: GROUP, ...on,
+      id: "avatar.corrective", title: t("Try a corrective shape map"), group: GROUP,
+      ...when(s, c, ["rig"], () => localTool("correctives") ? undefined : t("Local shape preview is off.")),
       async run(a) {
         if (a === undefined) { input.click(); return true; }
         const now = await inspect();
@@ -182,7 +184,7 @@ export function rigTools(s: LateState, c: LateContext, inspect: Inspect) {
   });
   const review = section("rig-skin", t("Skin and corrective shapes"),
     h("div", { class: "avl-row " + WRAP }, toggle, again, save), more, note, rows, input,
-    h("div", { class: "avl-row " + WRAP },
+    h("div", { class: "avl-row " + WRAP, hidden: !localTool("correctives") },
       button({ cmd: "avatar.corrective", args: "template", size: "sm", variant: "outline" }, t("Save map template")), open, disable));
   const root = h("fieldset", { class: "avl-group", data: { late: "rig" } }, section("rig-show", t("Show"), std.row, spr.row), section("rig-test", t("Try the joints"), ...sliders.map((x) => x.row)), section("rig-poses", t("Try a pose"), h("div", { class: "avl-faces", role: "group", "aria-label": t("Try a pose") }, ...poses), noFist, act), review);
   return root;

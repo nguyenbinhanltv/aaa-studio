@@ -2,13 +2,13 @@
 import { validEdit, type MotionEdit } from "../../../packages/animation/edit";
 import { SaidError, t } from "../lang";
 import type { Row } from "../motions/given";
+import { localTool } from "./authoring";
 import { PART_LIMIT, registerExtension } from "./extensions";
 import { laid } from "./laid";
 import { projectKey, tellKept } from "./storage";
 
 const key = () => projectKey("motionLayers");
-const enabled = () => typeof location !== "undefined" && globalThis.document?.documentElement.dataset.hosted === undefined && globalThis.document?.documentElement.dataset.shared === undefined && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)
-  && new URLSearchParams(location.search).get("motionEdit") !== "0";
+const enabled = () => localTool("motionEdit");
 const isMap = (data: unknown): data is string => {
   if (typeof data !== "string") return false;
   if (!data) return true;

@@ -1,6 +1,7 @@
 // Personal, per-material looks. A revision of a different model cannot inherit this one's settings.
 import { revisionOf } from "../../../packages/animation/identity";
 import { SaidError, t } from "../lang";
+import { localTool } from "./authoring";
 import { PART_LIMIT, registerExtension } from "./extensions";
 import { laid, within } from "./laid";
 import { projectKey, tellKept } from "./storage";
@@ -28,9 +29,7 @@ export interface Look {
 }
 let opaque = false;
 const key = () => projectKey("actorLooks");
-const local = () => typeof location !== "undefined" && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)
-  && globalThis.document?.documentElement.dataset.hosted === undefined && globalThis.document?.documentElement.dataset.shared === undefined
-  && new URLSearchParams(location.search).get("actorLook") !== "0";
+const local = () => localTool("actorLook");
 export const canStyle = () => !opaque && local();
 export const lookId = (e: Pick<Look, "item" | "revision" | "material">) => revisionOf(JSON.stringify([e.item, e.revision, e.material]));
 const word = (v: unknown, n: number) => typeof v === "string" && v.length > 0 && v.length <= n && !/[\x00-\x1f]/.test(v);

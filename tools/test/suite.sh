@@ -250,6 +250,7 @@ run node tests/avatar-fbx.mjs # an FBX keeps its size: the unit the assemble ste
 run node tests/model-facts.mjs # HU19: what cannot be read in a model, against the installed three.js and three-vrm: red when one of them reads something else
 run node tests/avatar-engine.mjs # Charakuru A1: the engine in the repo: create, requests, the 9 kinds, remake, save, .charakit
 run node tests/avatar-export.mjs # Round A6: the exported VRM opens in the Studio (three-vrm) and the kit (its validators); .charakit back in with the same sha256
+run node tests/avatar-part.mjs # three local studies, geometry, skin, pictures, collision and cancellation
 run node tests/avatar-lod.mjs # the three levels of a finished character and their check table
 run node tests/avatar-scripted.mjs # a character built by scripts, from the recipe to the review VRM (Blender; skipped without it)
 run node tests/avatar-store.mjs # Xưởng nhân vật A2: per-project store, legacy import by copy, dev/preview/local API, SQLite index
