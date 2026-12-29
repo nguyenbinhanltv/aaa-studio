@@ -3,7 +3,7 @@ import { VRMSpringBoneJoint, VRMSpringBoneManager } from '@pixiv/three-vrm'
 import { animation } from './lib/animation.mjs'
 
 const { springClock, bodyGuards, deepest, outOf, outOfWall, T } = await animation('secondary', 'body-guards', 'springs', 'seat')
-function rig() {
+function rig(holdAt = Infinity) {
   const scene = new T.Group(), map = new Map()
   function bone(name, parent, ...xyz) {
     const child = new T.Bone()
@@ -34,12 +34,13 @@ function rig() {
   const guards = bodyGuards({ humanoid: { getRawBoneNode: name => map.get(name) }, springBoneManager: manager })
   assert.equal(guards.count, 3)
   const play = springClock(manager, (time, dt) => {
+    time = Math.min(time, holdAt)
     hips.position.x = 0.4 * Math.sin(time * 8)
     head.rotation.y = 0.8 * Math.cos(time * 4)
     scene.updateMatrixWorld(true)
     manager.update(dt)
   })
-  return { play, tip, manager, guards, point() { return tip.getWorldPosition(new T.Vector3()) } }
+  return { play, tip, manager, guards, map, point() { return tip.getWorldPosition(new T.Vector3()) } }
 }
 const { play, point, manager, guards } = rig()
 let worst = 0
@@ -89,6 +90,35 @@ near(point(), frames[36])
 await assert.rejects(play.walk(361, () => play.hold(), () => true, i => { if (i === 101) throw Error('lost') }), /lost/)
 near(point(), frames[36])
 assert.equal(await play.walk(36002, () => play.hold(), () => true, () => assert.fail()), false)
+// After the body comes to a halt, the same two joints settle. Check the tip in
+// world space for the last second, including across checkpoint boundaries.
+const held = rig(2)
+assert.equal(held.manager.joints.size, 2)
+let jitter = 0, previous
+for (let i = 0; i <= 420; i++) {
+  held.play.at(i / 60)
+  const next = held.point()
+  if (i > 360) jitter = Math.max(jitter, next.distanceTo(previous) * 1000)
+  previous = next
+}
+assert.ok(jitter < 0.1, 'motion after settling, mm per frame: ' + jitter)
+// Place each capsule start exactly on the tip between simulation steps. This
+// checks the reported region, depth and contact point independently of playback.
+for (const [name, radius] of [['leftShoulder', 54], ['leftUpperLeg', 65]]) {
+  const at = held.point(), bone = held.map.get(name), position = bone.position.clone()
+  bone.position.copy(bone.parent.worldToLocal(at.clone()))
+  bone.updateWorldMatrix(true, true)
+  const hit = held.guards.contacts().find(c => c.name === name)
+  // The 630 mm hip-to-head span scales the 620 mm reference radii. The tip adds 20 mm.
+  assert.equal(hit?.mm, Math.round((radius * 630 / 620 + 20) * 10) / 10)
+  assert.ok(hit.point.distanceTo(at) < 1e-6)
+  assert.equal(hit.chain, 'strand-mid')
+  bone.position.copy(position)
+  bone.updateWorldMatrix(true, true)
+}
+held.guards.remove()
+assert.equal(held.manager.joints.size, 2)
+console.log('[motion-secondary] settled tip, max mm per frame:', jitter)
 // Compare the unchanged drape measurement with its optional location report.
 const base = new T.Group()
 const cloth = new T.Bone()
