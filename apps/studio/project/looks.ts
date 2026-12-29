@@ -1,32 +1,12 @@
 // Personal, per-material looks. A revision of a different model cannot inherit this one's settings.
 import { revisionOf } from "../../../packages/animation/identity";
 import { SaidError, t } from "../lang";
+import { masks, roles, type Look } from "./actor-look";
 import { localTool } from "./authoring";
 import { PART_LIMIT, registerExtension } from "./extensions";
 import { laid, within } from "./laid";
 import { projectKey, tellKept } from "./storage";
 
-export const roles = ["skin", "cloth", "hair", "metal", "eye"] as const;
-export const masks = ["material", "red", "iris"] as const;
-export interface Look {
-  version: 1;
-  item: string;
-  revision: string;
-  material: string;
-  role: typeof roles[number];
-  mask: typeof masks[number];
-  shade: number;
-  gloss: number;
-  rim: number;
-  line: number;
-  profile: number;
-  back: number;
-  u: number;
-  v: number;
-  radius: number;
-  blink: number;
-  gaze: number;
-}
 let opaque = false;
 const key = () => projectKey("actorLooks");
 const local = () => localTool("actorLook");

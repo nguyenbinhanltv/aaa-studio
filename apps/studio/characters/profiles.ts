@@ -2,7 +2,8 @@
 import type * as T from "three";
 import type { VRM } from "@pixiv/three-vrm";
 import { t } from "../lang";
-import { canStyle, changeLook, lookId, looks, masks, onLooks, roles, validLook, type Look } from "../project/looks";
+import { masks, roles, type Look } from "../project/actor-look";
+import { canStyle, changeLook, lookId, looks, onLooks, validLook } from "../project/looks";
 import { onlyLook } from "../project/shared";
 import { scanMaterials, type MaterialEntry } from "../shaderkeys";
 import { button, offWhy } from "../ui/button";

@@ -2,7 +2,7 @@
 // Put our uniforms on the program's table, outside Shader Lab's list of held uniforms.
 import * as T from "three";
 import type { VRM } from "@pixiv/three-vrm";
-import { masks, roles, type Look } from "../project/looks";
+import { masks, roles, type Look } from "../project/actor-look";
 
 const shade = "gl_FragColor = vec4( col, diffuseColor.a );";
 const project = "gl_Position.z += 1E-6 * gl_Position.w;";

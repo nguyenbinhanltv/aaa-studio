@@ -2,7 +2,7 @@
 import type { VRM } from "@pixiv/three-vrm";
 import type { AnimationClip } from "three";
 import { MathUtils } from "three";
-import type { Look } from "../project/looks";
+import type { Look } from "../project/actor-look";
 
 const expression = new WeakMap<VRM, Pick<Look, "gaze" | "blink">>();
 const release = new WeakMap<VRM, () => void>();
