@@ -63,9 +63,10 @@ export function inspect(g, mesh) {
       : band[index === n ? 0 : n].tangent.clone().multiplyScalar(index === n ? -1 : 1)
     if (t.getNormal(here).dot(outward) <= 0) bad.winding++
     A.fromArray(uv, 2 * a); B.fromArray(uv, 2 * b); C.fromArray(uv, 2 * c)
+    // The grid and the two cap fans occupy disjoint rectangles. Every cap
+    // triangle starts at the centre, so check the rim before forming the edge vectors.
+    if ([A, B, C].some(v => index < n ? v.y > 0.721 : v.y < 0.759 || (index === n ? v.x > 0.4 : v.x < 0.6))) bad.uv++
     if (!(B.sub(A).cross(C.sub(A)) > 1e-10)) bad.uv++
-    // The side is a rectangular grid, the two cap fans are convex. They occupy three disjoint atlas rectangles.
-    if (index < n && A.y > 0.721 || index >= n && (A.y < 0.759 || (index === n ? A.x > 0.4 : A.x < 0.6))) bad.uv++
     if (obstacles.some(o => inside(t, o))) bad.body++
     const extent = new T.Box3().setFromPoints([t.a, t.b, t.c])
     blocks[index].box.union(extent)

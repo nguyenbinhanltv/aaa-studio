@@ -122,6 +122,12 @@ await assert.rejects(task, { name: 'AbortError' })
 assert(!(await readdir(root)).some(name => name === 'gone' || name.startsWith('.part-')))
 const g = guideOf({ ...base, points: [[-0.1,0,0],[0.1,-0.25,0],[0.1,0,0],[-0.1,-0.25,0]], obstacles: [] })
 assert(inspect(g, surface(g, 0)).faults.crossings > 0)
+// Moving a cap rim into the other UV island can keep both triangles wound correctly.
+const overlap = surface(guideOf(base), 0)
+const rim = (overlap.n + 1) * (overlap.m + 1) + 1 + overlap.m / 2
+assert(Math.abs(overlap.uv[2 * rim] - 0.35) < 1e-5)
+overlap.uv[2 * rim] = 0.85
+assert.equal(inspect(guideOf(base), overlap).faults.uv, 2, 'both faces crossing the cap atlas boundary')
 const mesh = surface(guideOf(base), 0)
 mesh.weights.fill(0, 0, 4)
 mesh.uv[0] = 2
