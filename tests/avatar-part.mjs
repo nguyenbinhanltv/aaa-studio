@@ -9,6 +9,12 @@ import { guideOf, surface } from '../pipelines/avatar/guide-surface.mjs'
 import { inspect } from '../pipelines/avatar/guide-check.mjs'
 import { makePart } from '../pipelines/avatar/part.mjs'
 import { temporary } from './lib/tmp.mjs'
+import { animation, of } from './lib/animation.mjs'
+
+const lib = await animation()
+const body = lib.dressed(lib.BODIES.figure())
+const worn = ['bow-1', 'run-1', 'turn-round-1', 'sit-down-1'].map(name => of(lib, body, name).frames)
+let anchorError = 0, poses = 0
 
 const root = temporary('part-').path
 const base = { version: 1, kind: 'hair', points: [[0, 0, 0], [0, -0.2, -0.03], [0.03, -0.45, -0.02]],
@@ -58,6 +64,35 @@ for (const kind of ['hair', 'cloth', 'accessory']) {
     assert.equal(geometry.attributes.uv.count, level.vertices)
     assert.equal(geometry.attributes._studio_mask.count, level.vertices)
     const original = new T.Vector3(), now = new T.Vector3()
+    const { skinWeight: weights, skinIndex: indices } = geometry.attributes
+    for (let v = 0; v < level.vertices; v++) {
+      let sum = 0
+      for (let k = 0; k < weights.itemSize; k++) {
+        const w = weights.getComponent(v, k)
+        if (!w) continue
+        const i = indices.getComponent(v, k)
+        assert(w > 0 && i < skeleton.bones.length)
+        sum += w
+      }
+      assert(weights.itemSize <= 4 && Math.abs(1 - sum) < 1e-5)
+    }
+    // The part has an isolated rig. An anchor can carry it across a turn or a deep
+    // bend without borrowing weights from the body's left or right leg.
+    const anchor = manifest.guide.anchor, parent = new T.Group()
+    parent.add(scene)
+    for (const clip of worn) for (const frame of clip) {
+      parent.position.copy(frame.at.get(anchor))
+      parent.quaternion.copy(frame.turn.get(anchor))
+      parent.updateMatrixWorld(true)
+      poses++
+      for (let v = 0; v < level.vertices; v++) {
+        mesh.getVertexPosition(v, now).applyMatrix4(mesh.matrixWorld)
+        original.fromBufferAttribute(geometry.attributes.position, v).applyQuaternion(parent.quaternion).add(parent.position)
+        anchorError = Math.max(anchorError, now.distanceTo(original))
+      }
+    }
+    parent.remove(scene)
+    assert(anchorError < 1e-5, 'anchor drift in metres: ' + anchorError)
     for (const [bend, turn] of [[0, 0], [0.6, 0], [-0.5, 0.25], [0.2, 1.3], [1.2, -0.4]]) {
       skeleton.bones.forEach((b, i) => b.rotation.set(bend / skeleton.bones.length, i ? 0 : turn, 0))
       scene.updateMatrixWorld(true)
@@ -75,6 +110,7 @@ for (const kind of ['hair', 'cloth', 'accessory']) {
   await assert.rejects(makePart(guide, where), /new folder/)
   console.log(kind, report.elapsedMs, 'ms', report.levels.map(l => [l.triangles, Math.min(...l.iou).toFixed(3), l.geometryBytes]))
 }
+console.log('avatar-part: bow, run, turn and sit', poses, 'anchored poses, worst mm', anchorError * 1000)
 const blocked = join(root, 'blocked')
 const bad = await makePart({ ...base, obstacles: [{ a: [0,0,0], b: [0,-0.5,0], radius: 0.08 }] }, blocked)
 assert(!bad.pass && bad.levels.every(l => l.faults.body > 0))
