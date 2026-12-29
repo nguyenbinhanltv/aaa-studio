@@ -95,6 +95,19 @@ await animationPage(async ({ page: initial, open, outDir }) => {
       await page.setViewportSize({ width: 2880, height: 1024 })
       await frames(page, 6)
       assert.ok(await canvas.evaluate((c, width) => c.width > width && Math.abs(c.getBoundingClientRect().width * devicePixelRatio - c.width) <= 1, width))
+      // On a wide stage the marks occupy only part of the viewport. The buffer
+      // must contain the skeleton, with transparent space at both cropped sides.
+      const ink = await canvas.evaluate(c => {
+        const { width, height } = c, parent = c.parentElement.getBoundingClientRect()
+        const bytes = c.getContext('2d').getImageData(0, 0, width, height).data
+        let count = 0, clipped = 0
+        for (let i = 0; i < width * height; i++) if (bytes[i * 4 + 3]) {
+          count++
+          if (i % width === 0 || i % width === width - 1) clipped++
+        }
+        return { count, clipped, fraction: width * height / (parent.width * parent.height * devicePixelRatio ** 2) }
+      })
+      assert.ok(ink.count > 100 && !ink.clipped && ink.fraction < 0.8, JSON.stringify(ink))
       assert.ok(await panel.evaluate(root => root.scrollWidth <= root.clientWidth + 2))
     }
     await fire('clip.back')

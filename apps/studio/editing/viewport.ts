@@ -26,7 +26,7 @@ export interface Gestures {
 export function handles(host: EditHost, pose: Pose, gesture: Gestures) {
   const axes = pose.stand.editAxes()!;
   markStudio(axes);
-  const ink = h("canvas", { class: "absolute inset-0 size-full", "aria-hidden": "true" });
+  const ink = h("canvas", { class: "absolute left-0 top-0", "aria-hidden": "true" });
   const root = h("div", { class: "pointer-events-none absolute inset-0 overflow-hidden", data: { hook: "edit-handles" } }, ink);
   host.over(root);
   const context = ink.getContext("2d")!;
@@ -114,20 +114,60 @@ export function handles(host: EditHost, pose: Pose, gesture: Gestures) {
     root.append(b);
     return { b, which };
   });
-  const line = (a: T.Vector3, b: T.Vector3) => {
+  // Keep the transparent layer close to the strokes. A stage-sized canvas can keep several
+  // full-resolution surfaces alive in the compositor, even when only one hand is marked.
+  const area = new T.Box2();
+  let left = 0, top = 0, density = 0;
+  const line = (path: Path2D, a: T.Vector3, b: T.Vector3) => {
     const u = at(a), v = at(b);
-    context.moveTo(u.x, u.y);
-    context.lineTo(v.x, v.y);
+    area.expandByPoint(u).expandByPoint(v);
+    path.moveTo(u.x, u.y);
+    path.lineTo(v.x, v.y);
   };
-  function skeleton(frame: Frame, alpha: number) {
-    context.beginPath();
+  function skeleton(frame: Frame) {
+    const path = new Path2D();
     for (const [bone, parent] of pose.body.up) {
       if (!parent || /Thumb|Index|Middle|Ring|Little/.test(bone)) continue;
-      line(frame.at.get(parent)!, frame.at.get(bone)!);
+      line(path, frame.at.get(parent)!, frame.at.get(bone)!);
     }
-    context.globalAlpha = alpha;
-    context.stroke();
-    context.globalAlpha = 1;
+    return path;
+  }
+  // Size in quarters of the stage. Leave room for motion and reuse the origin until the
+  // strokes would be clipped. Snap to physical pixels to preserve dashes at fractional DPR.
+  function fit(box: DOMRect, dpr: number) {
+    if (area.isEmpty()) {
+      ink.width = ink.height = 0;
+      ink.style.width = ink.style.height = "0px";
+      return false;
+    }
+    const span = (low: number, high: number, length: number, origin: number, size: number) => {
+      const limit = Math.round(length * dpr), unit = Math.max(1, Math.ceil(limit / 4));
+      const a = T.MathUtils.clamp(Math.floor((low - 16) * dpr), 0, limit);
+      const b = T.MathUtils.clamp(Math.ceil((high + 16) * dpr), 0, limit);
+      const n = Math.min(limit, Math.ceil((b - a + 48 * dpr) / unit) * unit);
+      if (size === n && origin <= a && origin + n >= b && origin + n <= limit) return [origin, n];
+      return [T.MathUtils.clamp(Math.floor((a + b - n) / 2), 0, limit - n), n];
+    };
+    const [x, w] = span(area.min.x, area.max.x, box.width, left, ink.width);
+    const [y, h] = span(area.min.y, area.max.y, box.height, top, ink.height);
+    if (ink.width !== w || density !== dpr) {
+      ink.width = w;
+      ink.style.width = `${w / dpr}px`;
+    }
+    if (ink.height !== h || density !== dpr) {
+      ink.height = h;
+      ink.style.height = `${h / dpr}px`;
+    }
+    if (left !== x || top !== y || density !== dpr) {
+      ink.style.transform = `translate(${x / dpr}px, ${y / dpr}px)`;
+      left = x;
+      top = y;
+      density = dpr;
+    }
+    context.resetTransform();
+    context.clearRect(0, 0, w, h);
+    context.setTransform(dpr, 0, 0, dpr, -x, -y);
+    return true;
   }
   function draw(i: number, force = false) {
     const { eye, target, times } = host.eye.seen;
@@ -141,7 +181,7 @@ export function handles(host: EditHost, pose: Pose, gesture: Gestures) {
       const box = root.getBoundingClientRect(), viewport = host.canvas.getBoundingClientRect();
       if (!box.width || !viewport.width || !box.height || !viewport.height) return;
       bounds = { box, viewport };
-      last = "";
+      last = inkTag = "";
     }
     const { box, viewport } = bounds;
     axes.updateWorldMatrix(true, false);
@@ -158,11 +198,6 @@ export function handles(host: EditHost, pose: Pose, gesture: Gestures) {
     view.lookAt(target);
     view.updateProjectionMatrix();
     view.updateMatrixWorld();
-    if (ink.width !== Math.round(box.width * dpr) || ink.height !== Math.round(box.height * dpr)) {
-      inkTag = "";
-      ink.width = Math.round(box.width * dpr);
-      ink.height = Math.round(box.height * dpr);
-    }
     // The animation mixer already owns every solved frame. Only a loose pose or a gesture supersedes it.
     const solved = pose.stand.editResult()?.motion, bone = pose.bone;
     const frame = scratch?.pose ?? (pose.loose?.frame === i ? pose.loose.value : solved?.frames[i] ?? pose.frame(i));
@@ -174,42 +209,51 @@ export function handles(host: EditHost, pose: Pose, gesture: Gestures) {
     const point = goal && at(goal.target), actual = pin && anchorOf(frame, pin);
     const keyOf = (v: T.Vector2) => v.x.toFixed(2) + "/" + v.y.toFixed(2);
     const mark = pose.ghost || pose.trail || goal?.pole ? "" : point && actual ?
-      keyOf(point) + "|" + keyOf(at(actual)) + "|" + tokenColour("--st-accent") : "clear";
+      keyOf(point) + "|" + keyOf(at(actual)) + "|" + dpr + "|" + tokenColour("--st-accent") : "clear";
     if (!mark || inkTag !== mark) {
       inkTag = mark;
-      context.setTransform(dpr, 0, 0, dpr, 0, 0);
-      context.clearRect(0, 0, box.width, box.height);
-      context.lineWidth = 2;
-      context.lineCap = "round";
-      context.strokeStyle = tokenColour("--foreground");
-      context.setLineDash([3, 4]);
+      area.makeEmpty();
+      const ghosts: Path2D[] = [];
       if (pose.ghost) {
-        skeleton(pose.original(i), 0.65);
+        ghosts.push(skeleton(pose.original(i)));
         if (pose.tool === "pose") {
           const keys = pose.edit.layers[pose.layer]?.keys.filter((k) => k.bone === bone).map((k) => tickAt(k.time)) ?? [];
-          for (const key of [keys.filter((k) => k < i).at(-1), keys.find((k) => k > i)]) if (key !== undefined) skeleton(solved?.frames[key] ?? pose.program.pose(key), 0.28);
+          for (const key of [keys.filter((k) => k < i).at(-1), keys.find((k) => k > i)]) if (key !== undefined) ghosts.push(skeleton(solved?.frames[key] ?? pose.program.pose(key)));
         }
       }
-      context.setLineDash([]);
-      context.strokeStyle = tokenColour("--st-accent");
+      const trail = new Path2D(), links = new Path2D();
       if (pose.trail) {
-        context.beginPath();
         for (let j = Math.max(0, i - 30); j <= Math.min(pose.program.end, i + 30); j++) {
           const v = (solved?.frames[j] ?? pose.program.pose(j)).at.get(bone)!.clone();
           if (!host.tl()?.still) v.add(pose.program.distanceAt(pose.time(j))).sub(distance);
           const p = at(v);
-          context.lineTo(p.x, p.y);
+          area.expandByPoint(p);
+          trail.lineTo(p.x, p.y);
         }
-        context.stroke();
       }
       if (pin && goal) {
-        context.beginPath();
-        line(goal.target, actual!);
-        if (goal.pole) line(frame.at.get(limbOf(pin.bone).bones[1])!, goal.pole);
-        context.stroke();
-        context.beginPath();
-        context.arc(point!.x, point!.y, 13, 0, Math.PI * 2);
-        context.stroke();
+        line(links, goal.target, actual!);
+        if (goal.pole) line(links, frame.at.get(limbOf(pin.bone).bones[1])!, goal.pole);
+      }
+      if (fit(box, dpr)) {
+        context.lineWidth = 2;
+        context.lineCap = "round";
+        context.strokeStyle = tokenColour("--foreground");
+        context.setLineDash([3, 4]);
+        for (const [index, path] of ghosts.entries()) {
+          context.globalAlpha = index ? 0.28 : 0.65;
+          context.stroke(path);
+        }
+        context.globalAlpha = 1;
+        context.setLineDash([]);
+        context.strokeStyle = tokenColour("--st-accent");
+        if (pose.trail) context.stroke(trail);
+        if (point) {
+          context.stroke(links);
+          context.beginPath();
+          context.arc(point.x, point.y, 13, 0, Math.PI * 2);
+          context.stroke();
+        }
       }
     }
     for (const { b, which } of widgets) {
