@@ -171,7 +171,8 @@ export function looseOf(root: T.Object3D, springs: VRMSpringBoneManager | undefi
 }
 /** How deep they are at worst, metres; less than nothing where all hang free. In the floor under `root` the deepest spot
  *  counts. Seat and wall (`things`) they are pressed into: there it is the middle of what hangs on one bone. */
-export function deepest(loose: readonly Loose[], root: T.Object3D, space: T.Matrix4, things: readonly ((p: T.Vector3) => Outside)[] = []) {
+export function deepest(loose: readonly Loose[], root: T.Object3D, space: T.Matrix4, things: readonly ((p: T.Vector3) => Outside)[] = [],
+  hit?: (index: number, bone: T.Object3D, depth: number, point: T.Vector3) => void) {
   const toBody = space.clone().multiply(root.matrixWorld.clone().invert()),
     p = new T.Vector3(),
     part = new T.Vector3(),
@@ -180,16 +181,22 @@ export function deepest(loose: readonly Loose[], root: T.Object3D, space: T.Matr
   for (const spot of loose) {
     p.set(0, 0, 0);
     for (const { bone, at, weight } of spot) p.addScaledVector(part.copy(at).applyMatrix4(bone.matrixWorld), weight);
-    deep = Math.max(deep, -p.applyMatrix4(toBody).y);
-    const { bone } = spot.reduce((a, b) => (b.weight > a.weight ? b : a)),
-      middle = middles.get(bone) ?? { sum: new T.Vector3(), spots: 0 };
+    const { bone } = spot.reduce((a, b) => (b.weight > a.weight ? b : a));
+    const floor = -p.applyMatrix4(toBody).y;
+    if (hit && floor > 0.0005 && floor > deep) hit(-1, bone, floor, p);
+    deep = Math.max(deep, floor);
+    const middle = middles.get(bone) ?? { sum: new T.Vector3(), spots: 0 };
     middle.sum.add(p);
     middle.spots++;
     middles.set(bone, middle);
   }
-  for (const { sum, spots } of middles.values()) {
+  for (const [bone, { sum, spots }] of middles) {
     const middle = sum.divideScalar(spots);
-    for (const outside of things) deep = Math.max(deep, -outside(middle).far);
+    for (let i = 0; i < things.length; i++) {
+      const distance = -things[i](middle).far;
+      if (hit && distance > 0.0005 && distance > deep) hit(i, bone, distance, middle);
+      deep = Math.max(deep, distance);
+    }
   }
   return deep;
 }

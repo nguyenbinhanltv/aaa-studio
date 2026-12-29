@@ -4,6 +4,13 @@ import {
   VRMSpringBoneCollider, VRMSpringBoneColliderShapeCapsule, VRMSpringBoneLimitCone, type VRM,
 } from "@pixiv/three-vrm";
 
+export interface SpringHit {
+  name: string;
+  chain: string;
+  mm: number;
+  point: T.Vector3;
+}
+
 export function bodyGuards(vrm: VRM) {
   const manager = vrm.springBoneManager;
   if (!manager || !manager.joints.size) return;
@@ -51,18 +58,19 @@ export function bodyGuards(vrm: VRM) {
   return {
     count: parts.length,
     /** Deepest residual penetration in each new capsule after the length constraint, in millimetres. */
-    contacts() {
+    contacts(): SpringHit[] {
       return parts.flatMap(({ name, bone, tail, radius }) => {
         segment.start.setFromMatrixPosition(bone.matrixWorld);
         segment.end.copy(tail).applyMatrix4(bone.matrixWorld);
-        let depth = 0, chain = "";
+        let depth = 0, joint = joints[0];
         for (const j of joints) {
           point.copy(j.initialLocalChildPosition).applyMatrix4(j.bone.matrixWorld);
           segment.closestPointToPoint(point, true, closest);
           const d = radius + j.settings.hitRadius - point.distanceTo(closest);
-          if (d > depth) { depth = d; chain = j.bone.name; }
+          if (d > depth) { depth = d; joint = j; }
         }
-        return depth > 0.0005 ? [{ name, chain, mm: Math.round(depth * 10000) / 10 }] : [];
+        return depth > 0.0005 ? [{ name, chain: joint.bone.name, mm: Math.round(depth * 10000) / 10,
+          point: joint.initialLocalChildPosition.clone().applyMatrix4(joint.bone.matrixWorld) }] : [];
       });
     },
     remove() {

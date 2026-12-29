@@ -2,7 +2,7 @@
 // (docs/architecture/overview.md#base-motions): what their rows in the clip list say, each worked out for this body when it is
 // first played, and what the library's rules say of it there. The stand (../vrm-stand.ts) plays them and says which ones they are.
 import { springClock } from "../../../packages/animation/secondary";
-import { bodyGuards } from "../../../packages/animation/body-guards";
+import { bodyGuards, type SpringHit } from "../../../packages/animation/body-guards";
 import * as T from "three";
 import { VRMHumanBoneList, type VRM } from "@pixiv/three-vrm";
 import { amiss } from "../../../packages/animation/amiss";
@@ -25,7 +25,7 @@ import { gripSwings, Player, swingsOf, warm } from "../../../packages/animation/
 import { recordingOf } from "../../../packages/animation/recorded";
 import { outOf, outOfWall } from "../../../packages/animation/seat";
 import chained from "../../../packages/animation/shelf/sword-set.json";
-import { putThing } from "../../../packages/animation/springs";
+import { deepest, putThing } from "../../../packages/animation/springs";
 import type { Entry, Text, Way } from "../../../packages/animation/text";
 import { slidesOf } from "../../../packages/animation/told";
 import { giving } from "../../../packages/animation/transfer";
@@ -432,6 +432,23 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
     changes,
     springClock,
     bodyGuards: () => bodyGuards(vrm),
+    /** Use the same samples and room tests as the drape rule. Positions are returned in world space. */
+    roomHit(): SpringHit | undefined {
+      if (!body.loose.length) return;
+      const { seat, wall } = now;
+      const things: Parameters<typeof putThing>[3][] = [];
+      if (seat) things.push((v) => outOf(seat, v));
+      if (wall !== undefined) things.push((v) => outOfWall(wall, v));
+      let hit: SpringHit | undefined;
+      deepest(body.loose, vrm.scene, body.space, things, (index, bone, depth, point) => {
+        hit = {
+          name: index < 0 ? "floor" : seat && index === 0 ? "seat" : "wall",
+          chain: bone.name, mm: Math.round(depth * 10000) / 10, point: point.clone(),
+        };
+      });
+      if (hit) hit.point.applyMatrix4(body.space.clone().invert()).applyMatrix4(vrm.scene.matrixWorld);
+      return hit;
+    },
     body,
     /** The row of a last run; none before it is made. */
     ran: (of: Ran) => ran.get(of),

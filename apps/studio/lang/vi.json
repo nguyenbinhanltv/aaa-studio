@@ -1525,6 +1525,10 @@
     "{n} LOD groups, {m} levels at most. Read from the model's T.LOD.": "{n} nhóm LOD, nhiều nhất {m} mức. Đọc từ T.LOD của model."
   },
   "motions": {
+    "Cancel scan": "Hủy quét",
+    "Scan clearance": "Quét va chạm",
+    "Use a shorter clip or fewer spring joints.": "Dùng clip ngắn hơn hoặc giảm số khớp spring.",
+    "{n} of {all} frames over 0.5 mm. Deepest point per frame. Pixels use the camera at scan start and may be hidden.": "{n}/{all} frame xuyên quá 0.5 mm. Mỗi frame lấy điểm sâu nhất. Tọa độ theo camera lúc bắt đầu quét, điểm có thể bị che.",
     "{label} · frames {a}–{b}": "{label} · frame {a}–{b}",
     "Largest change per frame": "Thay đổi lớn nhất mỗi frame",
     "Hips · {n} mm": "Hông · {n} mm",

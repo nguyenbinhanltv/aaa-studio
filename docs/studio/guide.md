@@ -349,6 +349,8 @@ Open this workspace on the local machine, select a saved humanoid and try **Edit
 | Cues | Compare timing with the original, find contacts or swings, choose available project sounds and effects and include the placements you want. Auditioning these suggestions is silent. Choose absolute time or follow the cuts. Notes, picture offsets and combat markers are for comparison. The originals stay where they were. |
 | File | Save or reopen an edit as JSON. Save humanoid motion as VRMA, or choose the matching source model and download an animated GLB. The GLB includes source geometry and textures. Keep it private. Use the JSON for changing grips and editable keys. Neko v1 imports active-clip pins from an extracted project.json. Spine 4.1 exchanges event times with matching names. |
 
+For a VRM with springs, choose **File**, **Inspect source model**, then **Try body clearance**. **Scan clearance** checks added capsules and the existing floor, seat and wall tests at 60 Hz. Choose a result to seek there. **Save report** downloads the deepest contact per affected frame over 0.5 mm. Pixel positions use a single camera at the start of the scan. A point in frame can be hidden by clothing. This is a review aid. Only **Bake** includes the added constraints in motion, on a supported single-take VRM 1.0 export. Keeping the edit leaves the model's runtime settings intact.
+
 A chain, an open file on trial, a move owned by a set and the last run are read-only. A different skeleton or motion source can prevent a saved edit from playing. Use the correct version or explicitly preview rebinding and check all contacts. Existing project versions and unknown extension data survive a rollback. The editor stays off on hosted and shared pages.
 
 ### Playback and the clip list

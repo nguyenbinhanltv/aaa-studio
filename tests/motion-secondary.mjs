@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { VRMSpringBoneJoint, VRMSpringBoneManager } from '@pixiv/three-vrm'
 import { animation } from './lib/animation.mjs'
 
-const { springClock, bodyGuards, T } = await animation('secondary', 'body-guards')
+const { springClock, bodyGuards, deepest, outOf, outOfWall, T } = await animation('secondary', 'body-guards', 'springs', 'seat')
 function rig() {
   const scene = new T.Group(), map = new Map()
   function bone(name, parent, ...xyz) {
@@ -74,7 +74,39 @@ for (let i = 0; i <= 360; i += 13) {
   play.bones.forEach((b, k) => assert(b.quaternion.angleTo(q.fromArray(tracks[k], 4 * i).normalize()) < 1e-5))
 }
 assert.equal(await play.sample(3, () => play.hold(), () => false), undefined)
-assert(guards.contacts().every(c => c.mm > 0 && Number.isFinite(c.mm)))
+let checked = 0
+play.at(0.6)
+assert.equal(await play.walk(361, () => play.hold(), () => true, i => {
+  assert.equal(checked++, i)
+  near(point(), frames[i])
+  assert(guards.contacts().every(c => c.mm > 0 && Number.isFinite(c.mm) && c.point.toArray().every(Number.isFinite)))
+}), true)
+assert.equal(checked, 361)
+near(point(), frames[36])
+let active = true
+assert.equal(await play.walk(361, () => play.hold(), () => active, () => { active = false }), false)
+near(point(), frames[36])
+await assert.rejects(play.walk(361, () => play.hold(), () => true, i => { if (i === 101) throw Error('lost') }), /lost/)
+near(point(), frames[36])
+assert.equal(await play.walk(36002, () => play.hold(), () => true, () => assert.fail()), false)
+// Compare the unchanged drape measurement with its optional location report.
+const base = new T.Group()
+const cloth = new T.Bone()
+base.add(cloth)
+base.position.set(3, 4, 5)
+base.updateMatrixWorld(true)
+const seat = { top: 0.5, z: [-0.4, 0.4], wide: 0.24, round: 0.01 }
+const things = [v => outOf(seat, v), v => outOfWall(-0.6, v)]
+for (const [y, z, index, depth] of [[-0.01, 0.7, -1, 0.01], [0.46, 0, 0, 0.04], [0.3, -0.65, 1, 0.05]]) {
+  const at = new T.Vector3(0, y, z)
+  const read = cb => deepest([[{ at, bone: cloth, weight: 1 }]], base, new T.Matrix4(), things, cb)
+  let hit
+  const value = read((i, bone, d, p) => { hit = { i, bone, d, p: p.clone() } })
+  assert.equal(value, read())
+  assert.equal(hit.i, index)
+  assert.equal(hit.bone, cloth)
+  assert(Math.abs(hit.d - depth) < 1e-6 && hit.p.distanceTo(at) < 1e-6)
+}
 guards.remove()
 assert([...manager.joints].every(j => !j.colliderGroups.length && j.limit === null))
 console.log('[motion-secondary] 24/30/60/90/120 Hz, seeks, clip reset, centre space, capsules removed, bake, worst mm', worst)

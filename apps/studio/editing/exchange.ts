@@ -7,11 +7,14 @@ import { SaidError, t } from "../lang";
 import { newId } from "../project/laid";
 import { saveFile, saveJson } from "../ui/download";
 import type { Action } from "./actions";
+import { clearance } from "./clearance";
+import type { EditHost } from "./open";
 import { choice, cmd, heading, note, number, row } from "./fields";
 import { picker } from "./files";
 import type { Pose } from "./pose";
 
-export function exchange(p: Pose, valid: () => boolean, still: () => boolean) {
+export function exchange(p: Pose, valid: () => boolean, still: () => boolean, host: EditHost, refresh: () => void) {
+  const review = clearance(p, host, still, refresh);
   let takes: string[] | undefined, file: Uint8Array | undefined, choiceId = -1, scale = 1;
   let report = "", loading = false, bake = false;
   let events: ReturnType<typeof spineEvents> = [];
@@ -38,7 +41,7 @@ export function exchange(p: Pose, valid: () => boolean, still: () => boolean) {
             ], (value) => ({ op: "exchangeBake", value })));
           } else out.push(note(t("Keep simulation for files with other takes or unmapped joints.")));
           if (springs.guarded) out.push(note(t("Check added capsules at this frame. Only baking includes these changes.")),
-            ...springs.contacts.slice(0, 5).map((c) => note(c.name + " · " + c.chain + " · " + c.mm + " mm")));
+            ...springs.contacts.slice(0, 5).map((c) => note(c.name + " · " + c.chain + " · " + c.mm + " mm")), ...review.fields());
         }
         out.push(cmd(t("Save animated GLB"), "exchangeGLB", {}, undefined, loading));
       }
@@ -56,6 +59,7 @@ export function exchange(p: Pose, valid: () => boolean, still: () => boolean) {
   }
 
   async function act({ op, value }: Action): Promise<MotionEdit | undefined> {
+    if (op === "exchangeStop") { review.clear(); return; }
     if (loading || !valid()) return;
     const edit = p.edit;
     const same = () => valid() && p.edit === edit && p.stand.editCurrent(edit);
@@ -76,7 +80,12 @@ export function exchange(p: Pose, valid: () => boolean, still: () => boolean) {
         choiceId = Number(value);
         bake = false;
       } else if (op === "exchangeGuards" && p.stand.secondary()) {
+        review.clear();
         p.stand.clearBody(!p.stand.secondary()!.guarded);
+      } else if (op === "exchangeScan") {
+        await review.run(same);
+      } else if (op === "exchangeReport") {
+        review.save();
       } else if (op === "exchangeBake" && takes && p.stand.secondary()?.available &&
           (takes.length === 0 || takes.length === 1 && choiceId === 0)) {
         bake = value === "bake";

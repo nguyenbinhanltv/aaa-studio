@@ -72,38 +72,46 @@ export function springClock(springs: VRMSpringBoneManager, pose: (time: number, 
     // Interpolate the body at the presentation time, without advancing the springs a fraction of a tick.
     if (step === was || Math.abs(step * STEP - time) > 1e-8) pose(time, 0);
   }
+  const withinBudget = (count: number) => Number.isInteger(count) && count >= 2 && count <= 36_001 && count * list.length <= 2_000_000;
+  /** Work in short batches. Between batches the actual stage can keep playing or close the editor. */
+  async function walk(count: number, keep: () => () => void, valid: () => boolean, each: (i: number) => void) {
+    if (!withinBudget(count)) return false;
+    let i = 0, next = () => put(0, saved.get(0)!);
+    while (i < count) {
+      if (!valid()) return false;
+      const restore = keep(), entry = step, start = performance.now();
+      try {
+        next();
+        do {
+          at(i / FPS);
+          each(i);
+          i++;
+        } while (i < count && performance.now() - start < 10);
+        const frame = step, data = read();
+        next = () => put(frame, data);
+      } finally {
+        step = entry;
+        restore();
+      }
+      if (i < count) await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    }
+    return valid();
+  }
   restart();
   return {
-    at, restart,
+    at, restart, walk,
     bones: list.map((j) => j.bone),
     hold() {
       const data = read(), frame = step;
       return () => put(frame, data);
     },
-    /** Work in short batches. Between batches the actual stage can keep playing or close the editor. */
     async sample(count: number, keep: () => () => void, valid: () => boolean) {
-      if (!Number.isInteger(count) || count < 2 || count > 36_001 || count * list.length > 2_000_000) return;
+      if (!withinBudget(count)) return;
       const tracks = list.map(() => new Float32Array(count * 4));
-      let i = 0, next = () => put(0, saved.get(0)!);
-      while (i < count) {
-        if (!valid()) return;
-        const restore = keep(), entry = step, start = performance.now();
-        try {
-          next();
-          do {
-            at(i / FPS);
-            for (let k = 0; k < list.length; k++) list[k].bone.quaternion.toArray(tracks[k], i * 4);
-            i++;
-          } while (i < count && performance.now() - start < 10);
-          const frame = step, data = read();
-          next = () => put(frame, data);
-        } finally {
-          step = entry;
-          restore();
-        }
-        if (i < count) await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-      }
-      return tracks;
+      const done = await walk(count, keep, valid, (i) => {
+        for (let k = 0; k < list.length; k++) list[k].bone.quaternion.toArray(tracks[k], i * 4);
+      });
+      if (done) return tracks;
     },
   };
 }

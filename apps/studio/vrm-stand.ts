@@ -979,6 +979,21 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
         guarded: !!guards, capsules: guards?.count ?? 0, contacts: guards?.contacts() ?? [],
       };
     },
+    async scanSprings(count: number, valid: () => boolean) {
+      const fixed = secondary, entry = current, guard = guards, motion = motions;
+      if (!fixed || !entry?.edited || !guard || !motion) return;
+      const same = () => fixed === secondary && entry === current && guard === guards && motion === motions &&
+        !posing && !lentNow && !driver && valid();
+      const hits: (ReturnType<typeof guard.contacts>[number] & { frame: number })[] = [];
+      const done = await fixed.walk(count, keep, same, (frame) => {
+        const touched = guard.contacts();
+        const room = motion.roomHit();
+        if (room) touched.push(room);
+        // One deepest point per frame bounds memory even for a ten-minute take.
+        if (touched.length) hits.push({ frame, ...touched.reduce((a, b) => a.mm >= b.mm ? a : b) });
+      });
+      if (done && same()) return hits;
+    },
     async bakeSprings(count: number, valid: () => boolean) {
       const fixed = secondary, entry = current;
       if (!fixed || !entry?.edited || fixed.bones.some((b) => !springNode.has(b))) return;

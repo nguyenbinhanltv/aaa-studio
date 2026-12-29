@@ -100,7 +100,7 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
     const view = offer ? [row(cmd(t("Original"), "toggle", { value: "ghost" }, pose.ghost)), ...checks(pose, judged, reading, false)] :
       inspector(pose, i, () => pose.tool === "check" ? checks(pose, judged, reading) :
       pose.tool === "cues" ? cues.fields() :
-      pose.tool === "file" ? [...motionFiles(pose), ...(delivery ??= exchange(pose, valid, () => tl.still)).fields()] : guide!.fields());
+      pose.tool === "file" ? [...motionFiles(pose), ...(delivery ??= exchange(pose, valid, () => tl.still, host, draw)).fields()] : guide!.fields());
     const prior = document.activeElement;
     const keyboard = prior && fields.contains(prior) && prior.matches(":focus-visible");
     const index = keyboard ? tabbables(fields).indexOf(prior as HTMLElement) : -1;
