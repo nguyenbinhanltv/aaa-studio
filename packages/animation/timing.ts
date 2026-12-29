@@ -88,7 +88,7 @@ export function withClock(edit: MotionEdit, clock: ClockKey[], move?: (second: n
   next.grips = keyed(edit.grips);
   if (move && next.grips[0]?.time !== 0) {
     const held = edit.grips.filter((g) => move(g.time) < 0).at(-1);
-    if (held && held.hand !== "away") next.grips.unshift({ ...held, time: 0 });
+    if (held) next.grips.unshift({ ...held, time: 0 });
   }
   return next;
 }

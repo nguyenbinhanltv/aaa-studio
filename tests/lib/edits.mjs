@@ -1,7 +1,7 @@
 import { animation, of } from './animation.mjs'
 
-export async function library() {
-  const lib = await animation('edit', 'identity', 'evaluate', 'timing', 'pins', 'solve', 'human')
+export async function library(...more) {
+  const lib = await animation('edit', 'identity', 'evaluate', 'timing', 'pins', 'solve', 'human', ...more)
   const evaluateEdited = (...args) => {
     const steps = lib.compileEdit(...args).evaluate()
     let step = steps.next()

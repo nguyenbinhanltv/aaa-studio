@@ -210,6 +210,7 @@ q node tests/project-storage.mjs "$HARBOUR" # P6: browser data keyed by project,
 run node tests/motion-baseline.mjs # time sampling, the frame paths and detection of shifted or duplicated hits
 run node tests/motion-pins.mjs
 run node tests/motion-layers.mjs
+run node tests/motion-grips.mjs
 run node tests/motion-cues.mjs
 run node tests/motion-fit.mjs
 run node tests/motion-model.mjs

@@ -1,8 +1,9 @@
 // All operations work on an unshared copy. The desk commits it only after validation and evaluation on the current rig.
 import { CURVES, inRange, lastTick, newLayer, spanOf, tickAt, type Curve, type Key, type Layer, type MotionEdit, type Pin, type Point } from "../../../packages/animation/edit";
 import { stricter } from "../../../packages/animation/file";
+import { passPin } from "../../../packages/animation/grips";
 import type { Human } from "../../../packages/animation/human";
-import { limbOf, vector, xyz, xyzw } from "../../../packages/animation/pins";
+import { limbOf, propOf, vector, xyz, xyzw, type Residual } from "../../../packages/animation/pins";
 import { FPS } from "../../../packages/animation/text";
 import { sourceAt, withClock } from "../../../packages/animation/timing";
 import { SaidError, t } from "../lang";
@@ -215,9 +216,29 @@ export function change(pose: Pose, draft: MotionEdit, i: number, a: Action): Mot
     }
     case "take": case "join": addTake(pose, edit, i, op === "join"); break;
     case "grip": {
-      edit.grips = edit.grips.filter((g) => tickAt(g.time) !== tickAt(time));
-      if (a.value !== "remove") edit.grips.push({ time, hand: a.value as "left" | "right" | "away", ...(point && { support: point }) });
-      edit.grips.sort((a, b) => a.time - b.time);
+      const old = edit.grips.find((g) => tickAt(g.time) === tickAt(time));
+      if (old?.hand === a.value && !point) break;
+      if (old?.catchPin) edit.pins = edit.pins.filter((p) => p.id !== old.catchPin);
+      edit.grips = edit.grips.filter((g) => g !== old);
+      if (a.value === "remove") break;
+      const key = { time, hand: a.value as "left" | "right" | "away", ...(point && { support: point }) };
+      const from = time > 0 && pose.stand.editResult()?.prop(old ? time - 1 / FPS : time);
+      const to = propOf(pose.body, key);
+      if (from && to && from.hand !== to.hand) {
+        if (i >= pose.program.end) throw collide();
+        const transfer = passPin(pose.body, pose.frame(i), pose.program.distanceAt(time), from, to, i, pose.program.end, "pass-" + newId());
+        edit.pins.push(transfer);
+        edit.grips.push({ ...key, catchPin: transfer.id });
+        edit.grips.sort((a, b) => a.time - b.time);
+        const results: Residual[] = [];
+        pose.compile(edit).pose(i, results);
+        const test = results.find((r) => r.id === transfer.id);
+        if (!test || test.mm > 2 || (test.degrees ?? 0) > 0.5)
+          throw new SaidError(t("Bring both hands within reach before passing the sword, or hide it first."));
+      } else {
+        edit.grips.push(key);
+        edit.grips.sort((a, b) => a.time - b.time);
+      }
       break;
     }
     case "socket": {

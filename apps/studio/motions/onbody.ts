@@ -16,11 +16,12 @@ import type { Residual } from "../../../packages/animation/pins";
 import { outputAt } from "../../../packages/animation/timing";
 import { fileOf, openMotion, stricter, type Filed, type Notes } from "../../../packages/animation/file";
 import { judgeBlade } from "../../../packages/animation/gate/blade";
+import { gripTrack, type GripTrack } from "../../../packages/animation/grips";
 import { aboutOf, aboutRecorded, judging, playing, type About } from "../../../packages/animation/gate/rules";
 import { SIDES } from "../../../packages/animation/human";
 import type { Span } from "../../../packages/animation/keys";
 import type { Moveset, Press } from "../../../packages/animation/moveset";
-import { Player, swingsOf, warm } from "../../../packages/animation/playset";
+import { gripSwings, Player, swingsOf, warm } from "../../../packages/animation/playset";
 import { recordingOf } from "../../../packages/animation/recorded";
 import { outOf, outOfWall } from "../../../packages/animation/seat";
 import chained from "../../../packages/animation/shelf/sword-set.json";
@@ -46,7 +47,7 @@ import { told, type Found } from "./words";
 export interface Solved {
   clip: T.AnimationClip;
   /** A revision reads exactly these same samples for playback, diagnostics and export. */
-  edited?: { motion: Motion; residuals: Residual[]; prop?: (t: number) => InHand | undefined };
+  edited?: { motion: Motion; residuals: Residual[]; prop: GripTrack["at"]; note?: Notes["sword"] };
   /** Metres a second it travels, - backwards. */
   speed: number;
   /** The same to its left, - to its right. */
@@ -155,7 +156,7 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
   }
 
   /** The rules read the clip as it plays on the character itself. It stands as before whenever a picture is drawn. */
-  function* judge(of: Of, clip: T.AnimationClip, about: About, motion: Motion) {
+  function* judge(of: Of, clip: T.AnimationClip, about: About, motion: Motion, track?: GripTrack) {
     if (isEdit(of) && dropped.has(of)) return;
     try {
       const played = yield* playing(clip, body, about, FEW),
@@ -165,7 +166,18 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
         verdicts.push(verdict);
         yield;
       }
-      verdicts.push(...judgeBlade(played, motion));
+      if (!track) verdicts.push(...judgeBlade(played, motion));
+      else for (const { start, last, prop } of track.held) {
+        if (isEdit(of) && dropped.has(of)) return;
+        // Check the actual socket in each drawn span. Never sweep across a hidden interval.
+        const carried = played.carried.slice(start, last + 1);
+        const hits = motion.hits?.filter((i) => i >= start && i <= last).map((i) => i - start);
+        const lost = played.lost === undefined ? undefined : Math.max(0, played.lost - start);
+        if (!carried.length && lost === undefined) continue;
+        for (const r of judgeBlade({ ...played, carried, lost }, { sword: prop.hand, hits, loop: motion.loop }, undefined, prop))
+          verdicts.push({ ...r, at: r.at === undefined ? undefined : start + r.at });
+        yield;
+      }
       found.set(of, { ...told(verdicts), judged: judgedOf(verdicts, isLaid(of) ? of.fps : FPS) });
     } catch (e) {
       console.warn("A motion could not be checked:", e);
@@ -208,21 +220,20 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
     const { motion, residuals } = yield* program.evaluate();
     const clip = yield* clipping(of.id, motion, body);
     if (dropped.has(of) || !clip.tracks.every((track) => track.values.every(Number.isFinite))) return null;
-    const { base, edit } = of;
+    const { base } = of;
     const about = isLaid(base) ? aboutRecorded(base.recorded, motion) : { ...aboutOf(base, motion), elsewhere: true as const };
+    const track = gripTrack(body, program, (id) => {
+      const input = of.inputs.get(id);
+      return input && isLaid(input) ? input.notes.sword : undefined;
+    });
     const notes = rightsNow(of, body, motion);
-    const sword = notes.sword && inHand(body, notes.sword.hand, notes.sword);
-    const prop = edit.grips.length ? (t: number) => {
-      const g = program.gripAt(t);
-      return g ? g.prop : sword;
-    } : undefined;
-    waiting.push(judge(of, clip, about, motion));
+    waiting.push(judge(of, clip, about, motion, track));
     ask();
     return {
       clip: new T.AnimationClip(of.id, clip.duration, [...clip.tracks, ...faceOfEdit(vrm, of, program)]),
-      edited: { motion, residuals, prop }, speed: motion.speed, aside: motion.aside, way: motion.way, loop: motion.loop,
+      edited: { motion, residuals, prop: track.at, note: track.note }, speed: motion.speed, aside: motion.aside, way: motion.way, loop: motion.loop,
       cycles: about.kind === "run" ? 2 : about.kind === "walk" ? 3 : 1, on: { seat: motion.seat, wall: motion.wall },
-      goes: goes(motion), held: isLaid(base) && notes.inPlace !== false, sword, swings: swingsOf(body, motion),
+      goes: goes(motion), held: isLaid(base) && notes.inPlace !== false, sword: track.first, swings: gripSwings(body, motion, track),
     };
   }
   function* solving(of: Of): Generator<undefined, Solved | null> {
@@ -342,7 +353,14 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
   /** What a row says of the sword: which one, and from when to when it cuts, once that is known on this body. A weapon of the
    *  character's own has a shape of its own, and nobody knows where its blade runs. */
   function cutsOf(of: Of, swings = solved.get(of)?.swings): Pick<Clip, "blade" | "swings"> {
-    if (isEdit(of)) return cutsOf(of.base, swings);
+    if (isEdit(of)) {
+      const note = solved.get(of)?.edited?.note;
+      const seconds = ([a, b]: Span): [number, number] => [a / FPS, b / FPS];
+      return {
+        ...(note && !swords.own(note.hand) && { blade: { node: "sword", hand: note.hand, drawn: note.drawn.map(seconds) } }),
+        ...(swings?.length && { swings: swings.map(seconds) }),
+      };
+    }
     const hand = isLaid(of) ? of.notes.sword?.hand : timesOf(isSet(of) ? entryOf(of.stance)!.is : isRan(of) ? entryOf(of.set.stance)!.is : of.is).sword,
       drawn = isLaid(of) ? of.notes.sword?.drawn : undefined,
       seconds = ([from, to]: Span): [number, number] => [from / FPS, to / FPS];
@@ -439,9 +457,11 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
      *  frames, between pictures. */
     file(of: Of, said?: Notes["rights"]): Uint8Array | undefined | Promise<Uint8Array | undefined> {
       if (isEdit(of)) {
-        const motion = solve(of)?.edited?.motion;
-        if (!motion) return;
-        const notes = rightsNow(of, body, motion);
+        const made = solve(of)?.edited;
+        if (!made) return;
+        const { motion, note } = made;
+        // A changing hand or socket needs the editable JSON. A single static note would tell a different story.
+        const notes = { ...rightsNow(of, body, motion), sword: note };
         if (said) notes.rights.scope = stricter(notes.rights.scope, said.scope);
         return fileOf(bakeOf(motion, body), notes);
       }

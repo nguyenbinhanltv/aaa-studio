@@ -1,10 +1,16 @@
-import type { Point } from "../../../packages/animation/edit";
+import type { End, Point } from "../../../packages/animation/edit";
+import { t } from "../lang";
 import { button, WRAP } from "../ui/button";
 import { fire } from "../ui/commands";
 import { h } from "../ui/dom";
 import { input, pressed } from "../ui/field";
 import { select } from "../ui/select";
 import type { Action } from "./actions";
+
+export const limbs: Record<End, string> = {
+  leftFoot: t("Left foot"), rightFoot: t("Right foot"),
+  leftHand: t("Left hand"), rightHand: t("Right hand"),
+};
 
 export const send = (action: Action) => void fire("edit.change", action);
 export const row = (...children: (HTMLElement | null | false)[]) => h("div", { class: "flex flex-wrap items-stretch gap-1.5 [&>button]:w-auto [&>button]:min-h-7 [&>button]:flex-auto " + WRAP }, children);

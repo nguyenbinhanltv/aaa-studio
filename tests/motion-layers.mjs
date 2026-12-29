@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { of } from './lib/animation.mjs'
 import { fixture, library } from './lib/edits.mjs'
 
-const lib = await library()
+const lib = await library('seams')
 const { body, source, edit } = fixture(lib, 'wave-1')
 const { T, outputAt, sourceAt, validEdit, newLayer, spanOf, compileEdit, evaluateEdited, withClock } = lib
 const identity = [0, 0, 0, 1]
@@ -73,6 +73,24 @@ const seq = { ...a.edit, clock: [{ time: 0, source: 0 }, { time: t0, source: t0 
 const sources = ({ clip }) => clip === 'walk-1' ? walk : { ...wave, hits: [14] }
 const linked = evaluateEdited(a.body, a.source, seq, sources).motion
 assert.equal(linked.loop, false)
+const joins = lib.seams(seq, linked)
+assert.deepEqual(joins.map(r => r.label), ['walk-1', 'wave-1'])
+for (const { first, last, step, turn, speed, ankle } of joins) {
+  assert.ok(first < last && last < linked.frames.length)
+  assert.ok(step.at >= first && step.at <= last)
+  assert.ok(step.value < 120 && turn.value < 75 && Number.isFinite(speed.value))
+  assert.ok(ankle === undefined || Number.isFinite(ankle.value))
+}
+const loop = lib.seams(a.edit, a.source).at(-1)
+assert.equal(loop.last, a.source.frames.length - 1)
+assert.ok(loop.ankle && loop.ankle.value < 1)
+const jumped = a.source.frames.slice()
+const hips = new Map(jumped.at(-1).at)
+hips.set('hips', hips.get('hips').clone().add(new T.Vector3(1, 0, 0)))
+jumped[jumped.length - 1] = { ...jumped.at(-1), at: hips }
+const broken = lib.seams(a.edit, { ...a.source, frames: jumped }).at(-1)
+assert.equal(broken.step.at, jumped.length - 1)
+assert.ok(broken.step.value > 900 && broken.speed.value > 50)
 assert.deepEqual(linked.hits, [Math.round(t1 * 60) + 8])
 const stride = linked.frames.slice(1).map((f, i) => f.at.get('hips').distanceTo(linked.frames[i].at.get('hips')))
 assert.ok(Math.max(...stride) < 0.12, 'discontinuity ' + Math.max(...stride))

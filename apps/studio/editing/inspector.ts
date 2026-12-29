@@ -1,4 +1,4 @@
-import { CURVES, ENDS, lastTick, tickAt, type End } from "../../../packages/animation/edit";
+import { CURVES, ENDS, lastTick, tickAt } from "../../../packages/animation/edit";
 import type { Human } from "../../../packages/animation/human";
 import { limbOf, localOf, spin, xyz } from "../../../packages/animation/pins";
 import { FPS } from "../../../packages/animation/text";
@@ -7,16 +7,12 @@ import { h } from "../ui/dom";
 import { input } from "../ui/field";
 import { postureFields } from "./posture";
 import { conflicts } from "./actions";
-import { choice, cmd, heading, note, number, pair, row, send, triple } from "./fields";
+import { choice, cmd, heading, limbs, note, number, pair, row, send, triple } from "./fields";
 import { isEnd, toDegrees, type Pose, type Tool } from "./pose";
 
-const limbs: Record<End, string> = {
-  leftFoot: t("Left foot"), rightFoot: t("Right foot"),
-  leftHand: t("Left hand"), rightHand: t("Right hand"),
-};
 const tools: [Tool, string][] = [
   ["pin", t("Pins")], ["pose", t("Pose")], ["mix", t("Mix")],
-  ["fit", t("Fit pose")], ["check", t("Check")], ["cues", t("Cues")], ["file", t("File")],
+  ["fit", t("Fit pose")], ["check", t("Check")], ["cues", t("Cues")],
 ];
 const curves = [t("Auto"), t("Linear"), t("Smooth"), t("Ease in"), t("Ease out"), t("Hold"), t("Overshoot")];
 const maskOptions: [string, string][] = [
@@ -137,7 +133,9 @@ function mix(p: Pose, i: number) {
   const g = p.edit.grips.filter((k) => k.time <= p.time(i)).at(-1);
   out.push(heading(t("Sword grip")),
     row(cmd(limbs.leftHand, "grip", { value: "left" }, g?.hand === "left"), cmd(limbs.rightHand, "grip", { value: "right" }, g?.hand === "right"),
-      cmd(t("Hide"), "grip", { value: "away" }, g?.hand === "away"), cmd(t("Remove key"), "grip", { value: "remove" })));
+      cmd(t("Hide"), "grip", { value: "away" }, g?.hand === "away"), cmd(t("Remove key"), "grip", { value: "remove" }, undefined, !g || tickAt(g.time) !== tickAt(p.time(i)))));
+  if (g?.catchPin && p.edit.pins.some((pin) => pin.id === g.catchPin))
+    out.push(row(cmd(t("Pins") + " · " + t("Frame {n}", { n: tickAt(g.time) }), "goPin", { id: g.catchPin })));
   if (g && g.hand !== "away") {
     out.push(triple(t("Socket rotation · °"), g.turn ? toDegrees(spin(g.turn)) : [0, 0, 0], (point) => ({ op: "socket", value: "turn", point }), 1),
       triple(t("Second grip XYZ · m"), g.support ?? [0, 0, -0.08], (point) => ({ op: "socket", point })),
@@ -151,8 +149,8 @@ export function inspector(pose: Pose, frame: number, other: () => HTMLElement[])
   name.addEventListener("change", () => send({ op: "name", value: name.value }));
   const page = pose.tool === "pin" ? pins(pose, frame) : pose.tool === "pose" ? poseFields(pose, frame) : pose.tool === "mix" ? mix(pose, frame) : other();
   return [
-    name,
-    h("div", { class: "grid min-w-0 grid-cols-[repeat(auto-fit,minmax(4.5rem,1fr))] gap-1" }, tools.map(([value, label]) => cmd(label, "tool", { value }, value === pose.tool))),
+    h("div", { class: "grid min-w-0 grid-cols-[1fr_auto] items-center gap-1" }, name, cmd(t("File"), "tool", { value: "file" }, pose.tool === "file")),
+    h("div", { class: "grid min-w-0 grid-cols-3 gap-1" }, tools.map(([value, label]) => cmd(label, "tool", { value }, value === pose.tool))),
     ...page,
     row(cmd(t("Original"), "toggle", { value: "ghost" }, pose.ghost), cmd(t("Trail"), "toggle", { value: "trail" }, pose.trail)),
   ];

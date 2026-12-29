@@ -1,7 +1,7 @@
 // A DOM overlay in the existing stage, outside the render target used by stills, film and the flat preview.
 import * as T from "three";
 import type { Frame } from "../../../packages/animation/body";
-import { ENDS, tickAt, type Pin } from "../../../packages/animation/edit";
+import { ENDS, tickAt, type End, type Pin } from "../../../packages/animation/edit";
 import { anchorOf, limbOf, localOf, targetOf, xyz } from "../../../packages/animation/pins";
 import { hands } from "../arenas/hands";
 import { markStudio } from "../characters/model";
@@ -10,6 +10,7 @@ import { button } from "../ui/button";
 import { h } from "../ui/dom";
 import { drag, dragging } from "../ui/gesture";
 import { tokenColour } from "../ui/token-colour";
+import { limbs } from "./fields";
 import type { Action } from "./actions";
 import type { EditHost } from "./open";
 import { isEnd, toDegrees, type Pose } from "./pose";
@@ -30,7 +31,7 @@ export function handles(host: EditHost, pose: Pose, gesture: Gestures) {
   host.over(root);
   const context = ink.getContext("2d")!;
   const view = new T.PerspectiveCamera(30, 1, 0.01, 1e6);
-  let width = 1, height = 1, shift = new T.Vector2(), drawing = false, last = "";
+  let width = 1, height = 1, shift = new T.Vector2(), drawing = false, last = "", inkTag = "";
   let scratch: { pose: Frame; pin?: Pin } | undefined;
   const projected = (v: T.Vector3) => v.clone().applyMatrix4(axes.matrixWorld).project(view);
   const at = (v: T.Vector3) => {
@@ -99,7 +100,7 @@ export function handles(host: EditHost, pose: Pose, gesture: Gestures) {
   }
 
   const widgets = [...ENDS, "fk", "pole"].map((which) => {
-    const label = which === "pole" ? t("Bend direction") : which === "fk" ? t("Rotate or move the selected joint") : which;
+    const label = which === "pole" ? t("Bend direction") : which === "fk" ? t("Rotate or move the selected joint") : limbs[which as End];
     const b = button({
       variant: "bare", cmd: "edit.change", args: { op: "handle", value: which }, label,
       attrs: { class: "pointer-events-auto absolute top-0 left-0 grid size-5 touch-none cursor-grab place-items-center rounded-full border-2 border-solid border-edge bg-panel text-xs text-fg shadow-float hover:bg-tint active:cursor-grabbing aria-pressed:border-fill aria-pressed:bg-fill aria-pressed:text-fill-text [&[hidden]]:hidden",
@@ -146,50 +147,58 @@ export function handles(host: EditHost, pose: Pose, gesture: Gestures) {
     view.updateProjectionMatrix();
     view.updateMatrixWorld();
     if (ink.width !== Math.round(box.width * dpr) || ink.height !== Math.round(box.height * dpr)) {
+      inkTag = "";
       ink.width = Math.round(box.width * dpr);
       ink.height = Math.round(box.height * dpr);
     }
-    context.setTransform(dpr, 0, 0, dpr, 0, 0);
-    context.clearRect(0, 0, box.width, box.height);
-    const frame = scratch?.pose ?? pose.frame(i), bone = pose.bone;
+    // The animation mixer already owns every solved frame. Only a loose pose or a gesture supersedes it.
+    const solved = pose.stand.editResult()?.motion, bone = pose.bone;
+    const frame = scratch?.pose ?? (pose.loose?.frame === i ? pose.loose.value : solved?.frames[i] ?? pose.frame(i));
     const pin = scratch?.pin ?? pose.selected(pose.edit, i);
     const time = pose.time(i);
     const distance = pose.program.distanceAt(time);
     const goal = pin && targetOf(pose.body, frame, pin, distance, pose.program.gripAt(time)?.prop);
-    context.lineWidth = 2;
-    context.lineCap = "round";
-    context.strokeStyle = tokenColour("--foreground");
-    context.setLineDash([3, 4]);
-    if (pose.ghost) {
-      skeleton(pose.original(i), 0.65);
-      if (pose.tool === "pose") {
-        const keys = pose.edit.layers[pose.layer]?.keys.filter((k) => k.bone === bone).map((k) => tickAt(k.time)) ?? [];
-        for (const key of [keys.filter((k) => k < i).at(-1), keys.find((k) => k > i)]) if (key !== undefined) skeleton(pose.program.pose(key), 0.28);
+    // A stationary pin should not repaint the whole transparent stage as the character moves.
+    const point = goal && at(goal.target), actual = pin && anchorOf(frame, pin);
+    const keyOf = (v: T.Vector2) => v.x.toFixed(2) + "/" + v.y.toFixed(2);
+    const mark = pose.ghost || pose.trail || goal?.pole ? "" : point && actual ?
+      keyOf(point) + "|" + keyOf(at(actual)) + "|" + tokenColour("--st-accent") : "clear";
+    if (!mark || inkTag !== mark) {
+      inkTag = mark;
+      context.setTransform(dpr, 0, 0, dpr, 0, 0);
+      context.clearRect(0, 0, box.width, box.height);
+      context.lineWidth = 2;
+      context.lineCap = "round";
+      context.strokeStyle = tokenColour("--foreground");
+      context.setLineDash([3, 4]);
+      if (pose.ghost) {
+        skeleton(pose.original(i), 0.65);
+        if (pose.tool === "pose") {
+          const keys = pose.edit.layers[pose.layer]?.keys.filter((k) => k.bone === bone).map((k) => tickAt(k.time)) ?? [];
+          for (const key of [keys.filter((k) => k < i).at(-1), keys.find((k) => k > i)]) if (key !== undefined) skeleton(solved?.frames[key] ?? pose.program.pose(key), 0.28);
+        }
       }
-    }
-    context.setLineDash([]);
-    context.strokeStyle = tokenColour("--st-accent");
-    if (pose.trail) {
-      context.beginPath();
-      const solved = pose.stand.editResult()?.motion;
-      for (let j = Math.max(0, i - 30); j <= Math.min(pose.program.end, i + 30); j++) {
-        const v = (solved?.frames[j] ?? pose.program.pose(j)).at.get(bone)!.clone();
-        if (!host.tl()?.still) v.add(pose.program.distanceAt(pose.time(j))).sub(distance);
-        const p = at(v);
-        context.lineTo(p.x, p.y);
+      context.setLineDash([]);
+      context.strokeStyle = tokenColour("--st-accent");
+      if (pose.trail) {
+        context.beginPath();
+        for (let j = Math.max(0, i - 30); j <= Math.min(pose.program.end, i + 30); j++) {
+          const v = (solved?.frames[j] ?? pose.program.pose(j)).at.get(bone)!.clone();
+          if (!host.tl()?.still) v.add(pose.program.distanceAt(pose.time(j))).sub(distance);
+          const p = at(v);
+          context.lineTo(p.x, p.y);
+        }
+        context.stroke();
       }
-      context.stroke();
-    }
-    if (pin && goal) {
-      context.beginPath();
-      const actual = anchorOf(frame, pin);
-      line(goal.target, actual);
-      if (goal.pole) line(frame.at.get(limbOf(pin.bone).bones[1])!, goal.pole);
-      context.stroke();
-      const point = at(goal.target);
-      context.beginPath();
-      context.arc(point.x, point.y, 13, 0, Math.PI * 2);
-      context.stroke();
+      if (pin && goal) {
+        context.beginPath();
+        line(goal.target, actual!);
+        if (goal.pole) line(frame.at.get(limbOf(pin.bone).bones[1])!, goal.pole);
+        context.stroke();
+        context.beginPath();
+        context.arc(point!.x, point!.y, 13, 0, Math.PI * 2);
+        context.stroke();
+      }
     }
     for (const { b, which } of widgets) {
       const show = which === "fk" ? pose.tool === "pose" : which === "pole" ? pose.pole && pose.tool === "pin" && isEnd(bone) : pose.tool === "pin";

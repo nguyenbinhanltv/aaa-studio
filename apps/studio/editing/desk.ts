@@ -14,7 +14,7 @@ import { dragging, giveUp } from "../ui/gesture";
 import { history } from "../ui/history";
 import { change, nextId, type Action } from "./actions";
 import { checks, measure } from "./check";
-import { cmd, note, row } from "./fields";
+import { cmd, limbs, note, row } from "./fields";
 import { cueReview } from "./cues";
 import { keepStep } from "./keep";
 import { exchange } from "./exchange";
@@ -72,10 +72,23 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
     stand.poseEdit(value?.value);
   }
 
+  let readAt = -1;
   function read(i: number) {
+    readAt = i;
     const pin = pose.selected(pose.edit, i);
-    const r = pin && stand.editResult()?.residuals.find((v) => v.frame === i && v.id === pin.id);
-    const label = t("Frame {n}", { n: i }) + " · " + (r ? measure(r) : pose.bone);
+    const rows = pin && stand.editResult()?.residuals;
+    // Readings are appended in frame order. A long take can have four for every frame.
+    let r;
+    if (rows) {
+      let lo = 0, hi = rows.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (rows[mid].frame < i) lo = mid + 1;
+        else hi = mid;
+      }
+      for (let k = lo; k < rows.length && rows[k].frame === i; k++) if (rows[k].id === pin.id) { r = rows[k]; break; }
+    }
+    const label = t("Frame {n}", { n: i }) + " · " + (r ? measure(r) : isEnd(pose.bone) ? limbs[pose.bone] : pose.bone);
     if (readout.textContent !== label) readout.textContent = label;
   }
 
@@ -291,6 +304,10 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
         pose.pin = "";
         break;
       }
+      case "goGrip":
+        pose.tool = "mix";
+        seek(a.frame!);
+        break;
       case "goPin": {
         const pin = pose.edit.pins.find((p) => p.id === id);
         if (!pin) throw invalid();
@@ -448,9 +465,11 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
       if (!overlay || !valid()) return;
       const i = at();
       if (pose.loose && (pose.loose.frame !== i || !tl.stopped)) loose();
-      if (i !== shown && !moving) {
-        if (tl.stopped && !dragging()) draw();
-        else read(i);
+      if (!moving) {
+        if (tl.stopped && !dragging()) {
+          if (i !== shown) draw();
+          else if (i !== readAt) read(i);
+        } else if (i !== readAt) read(i);
       }
       overlay.draw(i);
       guide?.each();

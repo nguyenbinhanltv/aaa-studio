@@ -1525,6 +1525,14 @@
     "{n} LOD groups, {m} levels at most. Read from the model's T.LOD.": "{n} nhóm LOD, nhiều nhất {m} mức. Đọc từ T.LOD của model."
   },
   "motions": {
+    "{label} · frames {a}–{b}": "{label} · frame {a}–{b}",
+    "Largest change per frame": "Thay đổi lớn nhất mỗi frame",
+    "Hips · {n} mm": "Hông · {n} mm",
+    "Turn · {n}°": "Xoay · {n}°",
+    "Velocity · {n} m/s": "Vận tốc · {n} m/s",
+    "Support · {n} mm": "Chân trụ · {n} mm",
+    "No shared support.": "Không có chân trụ chung.",
+    "Bring both hands within reach before passing the sword, or hide it first.": "Đưa hai tay lại tầm với trước khi chuyền kiếm, hoặc ẩn kiếm trước.",
     "Note time": "Thời điểm ghi chú",
     "Still reference": "Ảnh đối chiếu",
     "Reference offset {at}": "Độ lệch video {at}",

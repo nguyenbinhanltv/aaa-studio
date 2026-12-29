@@ -11,6 +11,7 @@ import { SIDES, type Side } from "./human";
 import type { Span } from "./keys";
 import type { Carries, Move, Moveset, Press } from "./moveset";
 import { FPS } from "./text";
+import type { GripTrack } from "./grips";
 import { bladeOf, inHand } from "./weapon";
 
 /** So many seconds before a move takes one a press is kept for it. An earlier one is forgotten. */
@@ -45,8 +46,21 @@ export function swingsOf(body: Body, motion: Motion): Span[] {
 }
 function swingsIn(body: Body, { frames, hits = [], sword }: Motion): Span[] {
   if (!sword || !hits.length) return [];
-  const tips = bladeOf(inHand(body, sword), frames.map((frame) => carry(body, frame))).map(({ tip }) => tip),
-    speed = tips.map((tip, i) => tip.distanceTo(tips[Math.max(0, i - 1)])),
+  return swingRanges(bladeOf(inHand(body, sword), frames.map((frame) => carry(body, frame))).map(({ tip }) => tip), hits);
+}
+
+/** Do not register a new stroke simply because the blade appeared in the other hand. */
+export function gripSwings(body: Body, { frames, hits = [] }: Motion, { held }: GripTrack): Span[] {
+  if (!hits.length) return [];
+  return held.flatMap(({ start, last, prop }) => {
+    const here = hits.filter((f) => f >= start && f <= last);
+    if (!here.length) return [];
+    const tips = bladeOf(prop, frames.slice(start, last + 1).map((frame) => carry(body, frame))).map(({ tip }) => tip);
+    return swingRanges(tips, here.map((f) => f - start)).map(([a, b]): Span => [start + a, start + b]);
+  });
+}
+function swingRanges(tips: T.Vector3[], hits: readonly number[]): Span[] {
+  const speed = tips.map((tip, i) => tip.distanceTo(tips[Math.max(0, i - 1)])),
     most = Math.max(...speed),
     fast = runs(speed, (is) => is > most / 3);
   return hits.map((hit) => {

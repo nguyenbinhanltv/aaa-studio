@@ -86,6 +86,8 @@ export interface ClockKey {
 export interface GripKey {
   time: number;
   hand: Side | "away";
+  /** Editable alignment pin made when the prop changed hands. */
+  catchPin?: string;
   /** Normalized metres in prop space. */
   support?: Point;
   turn?: Spin;
@@ -165,8 +167,9 @@ export function validEdit(value: unknown): value is MotionEdit {
       (l.fadeOut === undefined || finite(l.fadeOut, 0, 600)) &&
       (l.root === undefined || ["stay", "align", "travel"].includes(l.root)))) return false;
     if (!unique(e.layers, (l) => l.id)) return false;
-    if (!list(e.grips, 512, (g, i) => plain(g, "hand time support turn") && time(g.time) && (!i || g.time > e.grips[i - 1].time) &&
+    if (!list(e.grips, 512, (g, i) => plain(g, "hand time support turn catchPin") && time(g.time) && (!i || g.time > e.grips[i - 1].time) &&
       ["away", "left", "right"].includes(g.hand) && (g.support === undefined || (g.hand !== "away" && vector(g.support))) &&
+      (g.catchPin === undefined || (g.hand !== "away" && id(g.catchPin) && g.catchPin.startsWith("pass-"))) &&
       (g.turn === undefined || rotation(g.turn)))) return false;
     if (!list(e.pins, 512, (p) =>
       plain(p, "id bone space target tip turn pole start end fade") && id(p.id) && ENDS.includes(p.bone) && range(p) &&

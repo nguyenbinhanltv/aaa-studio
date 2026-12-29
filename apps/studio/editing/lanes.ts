@@ -5,6 +5,7 @@ import { button } from "../ui/button";
 import { fire } from "../ui/commands";
 import { h } from "../ui/dom";
 import { drag, dragging } from "../ui/gesture";
+import { limbs } from "./fields";
 import type { Pose } from "./pose";
 import type { Gestures } from "./viewport";
 
@@ -50,7 +51,7 @@ export function drawLanes(root: HTMLElement, pose: Pose, gesture: Gestures) {
       style: { left: percent(start), width: percent(stop - start) } });
     for (const edge of [-1, 0, 1]) {
       const label = edge === -1 ? t("First frame") : edge ? t("First unlocked frame") : t("Move pin");
-      bar.append(button({ variant: "bare", label: t("{label} · {bone} · {a}–{b}", { label, bone: pin.bone, a: start, b: stop - 1 }),
+      bar.append(button({ variant: "bare", label: t("{label} · {bone} · {a}–{b}", { label, bone: limbs[pin.bone], a: start, b: stop - 1 }),
         cmd: "edit.change", args: { op: "goPin", id: pin.id }, attrs: {
           title: label, class: edge ? "w-1.5 shrink-0 touch-none cursor-ew-resize bg-fill" : "min-w-0 flex-1 touch-none cursor-grab overflow-hidden text-xs whitespace-nowrap text-fg",
           data: { edge }, on: { pointerdown: (e: PointerEvent) => changeRange(e, pin, track, bar, edge) },
@@ -59,8 +60,20 @@ export function drawLanes(root: HTMLElement, pose: Pose, gesture: Gestures) {
     track.append(bar);
   };
   for (const bone of new Set(pose.edit.pins.map((p) => p.bone))) {
-    const row = lane(bone);
+    const row = lane(limbs[bone]);
     for (const p of pose.edit.pins) if (p.bone === bone) add(row, p);
+  }
+
+  if (pose.edit.grips.length) {
+    const row = lane(t("Sword grip"));
+    for (const g of pose.edit.grips) {
+      const frame = tickAt(g.time);
+      const name = g.hand === "away" ? t("Hide") : limbs[`${g.hand}Hand`];
+      const label = name + " · " + t("Frame {n}", { n: frame });
+      row.append(button({ variant: "bare", cmd: "edit.change", args: { op: "goGrip", frame }, label,
+        attrs: { title: label, class: "absolute top-1/2 z-3 size-3! min-w-0! -translate-x-1/2 -translate-y-1/2 rounded-full bg-fill p-0!",
+          style: { left: percent(frame) } } }));
+    }
   }
 
   const layer = pose.edit.layers[pose.layer], keys = lane(t("Keys"));

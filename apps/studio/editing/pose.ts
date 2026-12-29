@@ -118,8 +118,9 @@ export class Pose {
     return this.loose?.frame === i ? this.loose.value : this.program.pose(i);
   }
   selected(edit: MotionEdit, i: number, any = false) {
-    const matching = edit.pins.filter((p) => p.bone === this.bone);
-    return matching.find((p) => inRange(p, this.time(i))) ?? (any ? matching.find((p) => p.id === this.pin) : undefined);
+    const time = this.time(i);
+    return edit.pins.find((p) => p.bone === this.bone && inRange(p, time)) ??
+      (any ? edit.pins.find((p) => p.bone === this.bone && p.id === this.pin) : undefined);
   }
   layerOf(edit: MotionEdit) {
     if (!edit.layers.length) edit.layers.push(newLayer(newId(), t("Pose"), spanOf(edit)));
