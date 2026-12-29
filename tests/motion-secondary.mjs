@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { VRMSpringBoneJoint, VRMSpringBoneManager } from '@pixiv/three-vrm'
 import { animation } from './lib/animation.mjs'
 
-const { springClock, bodyGuards, deepest, outOf, outOfWall, T } = await animation('secondary', 'body-guards', 'springs', 'seat')
+const { springClock, bodyGuards, deepest, outOf, outOfWall, T, contactSight } =
+  await animation('secondary', 'body-guards', 'springs', 'seat', 'contact-sight')
 function rig(holdAt = Infinity) {
   const scene = new T.Group(), map = new Map()
   function bone(name, parent, ...xyz) {
@@ -136,6 +137,47 @@ for (const [y, z, index, depth] of [[-0.01, 0.7, -1, 0.01], [0.46, 0, 0, 0.04], 
   assert.equal(hit.i, index)
   assert.equal(hit.bone, cloth)
   assert(Math.abs(hit.d - depth) < 1e-6 && hit.p.distanceTo(at) < 1e-6)
+}
+// A contact can be in frame but behind a sleeve. Move the sleeve on its bone
+// without touching the geometry, the last draw or the cached picking volumes.
+{
+  const eye = new T.PerspectiveCamera(30, 1, 0.01, 10)
+  const sight = contactSight(eye), target = new T.Vector3(0.1, 0, -2)
+  const cloth = new T.PlaneGeometry(1, 1), fabric = new T.MeshBasicMaterial()
+  const bone = new T.Bone()
+  cloth.setAttribute('skinIndex', new T.Uint16BufferAttribute(new Uint16Array(16), 4))
+  cloth.setAttribute('skinWeight', new T.Float32BufferAttribute(Array.from({ length: 16 }, (_, i) => +(i % 4 === 0)), 4))
+  const shirt = new T.SkinnedMesh(cloth, fabric)
+  shirt.add(bone)
+  shirt.position.z = -1
+  shirt.bind(new T.Skeleton([bone]))
+  shirt.updateMatrixWorld(true)
+  assert.equal(sight(shirt, target), 'covered')
+  bone.position.x = 1.2
+  shirt.updateMatrixWorld(true)
+  assert.equal(sight(shirt, target), 'clear')
+  bone.position.x = 0
+  shirt.updateMatrixWorld(true)
+  assert.equal(sight(shirt, new T.Vector3(0, 0, -0.5)), 'clear')
+  fabric.alphaTest = 0.5
+  assert.equal(sight(shirt, target), 'uncertain')
+  fabric.alphaTest = 0
+  fabric.visible = false
+  assert.equal(sight(shirt, target), 'clear')
+  fabric.visible = true
+  shirt.layers.set(1)
+  assert.equal(sight(shirt, target), 'clear')
+  shirt.layers.set(0)
+  cloth.setDrawRange(0, 0)
+  assert.equal(sight(shirt, target), 'clear')
+  cloth.setDrawRange(0, 6)
+  const hidden = new T.MeshBasicMaterial({ visible: false })
+  shirt.material = [hidden, fabric]
+  cloth.addGroup(0, 6, 0)
+  assert.equal(sight(shirt, target), 'clear')
+  cloth.groups[0].materialIndex = 1
+  assert.equal(sight(shirt, target), 'covered')
+  assert.deepEqual(target.toArray(), [0.1, 0, -2])
 }
 guards.remove()
 assert([...manager.joints].every(j => !j.colliderGroups.length && j.limit === null))

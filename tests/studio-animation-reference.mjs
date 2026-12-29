@@ -143,6 +143,10 @@ await animationPage(async ({ page, outDir, localEditor }) => {
     assert.ok(report.width > 0 && report.height > 0 && report.count > 80)
     assert.equal(new Set(report.hits.map(h => h.frame)).size, report.hits.length)
     assert(report.hits.every(h => h.frame >= 0 && h.frame < report.count && h.mm >= 0.5))
+    for (const h of report.hits) {
+      if (h.pixel) assert.ok(['clear', 'covered', 'uncertain'].includes(h.sight))
+      else assert.equal(h.sight, undefined)
+    }
     const afterScan = await page.evaluate(() => window.__studio.tl.at().t)
     assert.equal(beforeScan, afterScan)
     await ok('exchangeBake', { value: 'bake' })

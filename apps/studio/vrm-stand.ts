@@ -982,7 +982,8 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
         guarded: !!guards, capsules: guards?.count ?? 0, contacts: guards?.contacts() ?? [],
       };
     },
-    async scanSprings(count: number, valid: () => boolean) {
+    async scanSprings(count: number, valid: () => boolean,
+      inspect?: (frame: number, actor: T.Object3D, point: T.Vector3) => void) {
       const fixed = secondary, entry = current, guard = guards, motion = motions;
       if (!fixed || !entry?.edited || !guard || !motion) return;
       const same = () => fixed === secondary && entry === current && guard === guards && motion === motions &&
@@ -993,7 +994,11 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
         const room = motion.roomHit();
         if (room) touched.push(room);
         // One deepest point per frame bounds memory even for a ten-minute take.
-        if (touched.length) hits.push({ frame, ...touched.reduce((a, b) => a.mm >= b.mm ? a : b) });
+        if (touched.length) {
+          const deepest = touched.reduce((a, b) => a.mm >= b.mm ? a : b);
+          if (inspect && vrm) inspect(frame, vrm.scene, deepest.point);
+          hits.push({ frame, ...deepest });
+        }
       });
       if (done && same()) return hits;
     },
