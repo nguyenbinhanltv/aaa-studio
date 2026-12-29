@@ -15,6 +15,7 @@
 // as far; both stay read as long as the job can be taken back.
 // The parsed meshes are kept on the CPU while the character is open; the stage frees their GPU buffers whenever
 // another step shows (apps/studio/avatar/stage.ts), and they upload again when this one comes back.
+import { workshopItem } from "../menu";
 import { int, t } from "../../lang";
 import * as T from "three";
 import { localTool } from "../../project/authoring";
@@ -31,7 +32,6 @@ import { RUNNING } from "../steps";
 import type { MeshSourceState } from "./mesh-source";
 import type { EarlyState, Workshop } from "./steps13";
 
-const GROUP = t("Character workshop");
 type Part = "head" | "body";
 const PART_NAMES: Record<Part, string> = { head: t("Head"), body: t("Body") };
 /** The model file as GET …/early lists a candidate. */
@@ -344,7 +344,7 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
     if (file) void fire("avatar.tryPart", file);
   });
   const leave = t("Close part preview");
-  const tryPart = t("Preview a part");
+  const tryPart = workshopItem("avatar.tryPart").title;
   w.reference.model("candidates", {
     kind: part,
     turn: () => angle,
@@ -359,7 +359,7 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
     : w.reviewing() || w.locked() || busy() ? t("Finish the current request first.") : undefined);
   const list: Command[] = [
     {
-      id: "avatar.tryPart", title: tryPart, group: GROUP, enabled: () => !noStudy(), why: noStudy,
+      ...workshopItem("avatar.tryPart"), enabled: () => !noStudy(), why: noStudy,
       async run(a) {
         if (a === "close" || (!a && study.peek())) return leaveStudy();
         if (a === undefined) { picker.click(); return true; }
@@ -381,17 +381,15 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
         }
       },
     },
-    { id: "avatar.meshPart", title: t("View the mesh"), group: GROUP, enabled: () => !why(), why, run: (p) => (p === "head" || p === "body" ? (leaveStudy(), part.set(p), p) : false) },
-    { id: "avatar.meshSpin", title: t("Turn the mesh slowly, or stop it"), group: GROUP, keys: ["Shift+Space"], enabled: () => !why(), why, run: () => (spin.set(!spin.peek()), spin.peek()) },
+    { ...workshopItem("avatar.meshPart"), enabled: () => !why(), why, run: (p) => (p === "head" || p === "body" ? (leaveStudy(), part.set(p), p) : false) },
+    { ...workshopItem("avatar.meshSpin"), enabled: () => !why(), why, run: () => (spin.set(!spin.peek()), spin.peek()) },
     {
-      id: "avatar.meshFront",
-      title: t("Turn the mesh to the front"),
-      group: GROUP,
+      ...workshopItem("avatar.meshFront"),
       enabled: () => !why(),
       why,
       run: front,
     },
-    { id: "avatar.meshWire", title: t("Turn the mesh's wireframe on or off"), group: GROUP, keys: ["Shift+L"], enabled: () => !why(), why, run: () => (wire.set(!wire.peek()), wire.peek()) },
+    { ...workshopItem("avatar.meshWire"), enabled: () => !why(), why, run: () => (wire.set(!wire.peek()), wire.peek()) },
   ];
   commands.add(...list);
   offer("avatar.meshPart", () => (["head", "body"] as const).map((p) => ({ args: p, label: PART_NAMES[p] })));

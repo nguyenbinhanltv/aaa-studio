@@ -7,6 +7,7 @@
 //   avatar.rigStance   {stance}  one of the eight test poses (./stances.ts), until a slider moves or the step is left
 //   avatar.rigReset    Shift+T  back to the rest pose
 //   avatar.rigShake    Shift+J  shake the figure once
+import { workshopItem } from "../menu";
 import { t } from "../../lang";
 import { localTool } from "../../project/authoring";
 import { h } from "../../ui/dom";
@@ -19,7 +20,7 @@ import { slider } from "../../ui/slider";
 import { checkbox } from "../../ui/toggle";
 import { effect } from "../../ui/store";
 import { stanceOf, STANCES } from "./stances";
-import { GROUP, JOINTS, put, putValue, restJoints, section, when, type Joint, type LateContext, type LateState } from "./state";
+import { JOINTS, put, putValue, restJoints, section, when, type Joint, type LateContext, type LateState } from "./state";
 
 type Inspect = () => ReturnType<ReturnType<typeof import("./vrm-view").vrmStepView>["inspect"]> | undefined;
 
@@ -50,12 +51,12 @@ export function rigTools(s: LateState, c: LateContext, inspect: Inspect) {
     if (now && (away || cannot(now))) s.stance.set("");
   });
   commands.add(
-    { id: "avatar.rigBones", title: t("Show or hide the standard bones"), group: GROUP, keys: ["Shift+B"], ...on, run: () => (s.bones.set(!s.bones.peek()), s.bones.peek()) },
-    { id: "avatar.rigSprings", title: t("Show or hide the swaying bones"), group: GROUP, ...on, run: () => (s.springs.set(!s.springs.peek()), s.springs.peek()) },
-    { id: "avatar.rigJoint", title: t("Try the joints"), group: GROUP, ...on, run: joint },
-    { id: "avatar.rigStance", title: t("Try a pose"), group: GROUP, ...on, run: stance },
-    { id: "avatar.rigReset", title: t("Back to the first pose"), group: GROUP, keys: ["Shift+T"], ...on, run: reset },
-    { id: "avatar.rigShake", title: t("Shake the swaying parts"), group: GROUP, keys: ["Shift+J"], ...on, run: () => (s.shake.set(s.shake.peek() + 1), true) },
+    { ...workshopItem("avatar.rigBones"), ...on, run: () => (s.bones.set(!s.bones.peek()), s.bones.peek()) },
+    { ...workshopItem("avatar.rigSprings"), ...on, run: () => (s.springs.set(!s.springs.peek()), s.springs.peek()) },
+    { ...workshopItem("avatar.rigJoint"), ...on, run: joint },
+    { ...workshopItem("avatar.rigStance"), ...on, run: stance },
+    { ...workshopItem("avatar.rigReset"), ...on, run: reset },
+    { ...workshopItem("avatar.rigShake"), ...on, run: () => (s.shake.set(s.shake.peek() + 1), true) },
   );
   offer("avatar.rigJoint", () => JOINTS.flatMap(([joint, label, lo, hi]) => [...new Set([lo, Math.round((lo + hi) / 2), hi])].map((value) => ({ label: `${label}: ${value}°`, args: { joint, value } }))));
 
@@ -129,7 +130,7 @@ export function rigTools(s: LateState, c: LateContext, inspect: Inspect) {
   });
   commands.add(
     {
-      id: "avatar.rigInspect", title: t("Inspect skin in this pose"), group: GROUP, ...on,
+      ...workshopItem("avatar.rigInspect"), ...on,
       async run(a) {
         if (a === "state") return structuredClone(s.skinReport.peek());
         if (a === "save") {
@@ -146,7 +147,7 @@ export function rigTools(s: LateState, c: LateContext, inspect: Inspect) {
       },
     },
     {
-      id: "avatar.corrective", title: t("Try a corrective shape map"), group: GROUP,
+      ...workshopItem("avatar.corrective"),
       ...when(s, c, ["rig"], () => localTool("correctives") ? undefined : t("Local shape preview is off.")),
       async run(a) {
         if (a === undefined) { input.click(); return true; }

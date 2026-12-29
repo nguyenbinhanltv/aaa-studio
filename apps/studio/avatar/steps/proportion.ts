@@ -14,6 +14,7 @@
 // is one entry of the Studio's history (Ctrl+Z) and one save (PATCH early {proportion} or {threeView}), sent when the
 // gesture ends. A step already passed, or a character the agent works on, is shown read-only.
 // The parts are built on entering the step and every geometry and texture is given back on leaving it.
+import { workshopItem } from "../menu";
 import { t } from "../../lang";
 import "./proportion.css";
 import * as T from "three";
@@ -79,7 +80,6 @@ import {
 import { drawFlat, loadPicture, shareOf, type Share } from "./flat-view";
 import { sampleGeometry, type SampleRole } from "./proportion-sample";
 
-const GROUP = t("Character workshop");
 /** What the step's frame says under its title. */
 export const PROPORTION_NOTE = t("Click the head or the body to choose the part. Drag an arrow to move along an axis, the white ball to move freely, the white ring to change the size.");
 const PART_WORDS: Record<Part, string> = { head: t("Head"), body: t("Body") };
@@ -627,13 +627,13 @@ export function proportionStep(o: {
   const why = () => (!o.shown.peek() ? t("only in the Character workshop") : !active() ? t("only in the Proportions step") : status() === "empty" ? t("the head and body are not joined yet") : status() !== "ready" ? t("the model is loading") : undefined);
   const whyEdit = () => why() ?? (o.locked() ? t("the agent is working on this character") : ro() ? t("this is a past step") : undefined);
   const list: Command[] = [
-    { id: "avatar.part", title: t("Change the part being set (head, body)"), group: GROUP, keys: ["Shift+P"], enabled: inStep, why, run: choosePart },
-    { id: "avatar.propSet", title: t("Set a proportion number"), group: GROUP, enabled: () => editable(), why: whyEdit, run: setNumber },
-    { id: "avatar.propReset", title: t("Put the part being set back to default"), group: GROUP, enabled: () => editable(), why: whyEdit, run: reset },
-    { id: "avatar.guides", title: t("Show or hide the three-view image"), group: GROUP, keys: ["Shift+H"], enabled: () => editable() && hasGuides(), why: () => whyEdit() ?? t("the character has no three-view images yet"), run: toggleGuides },
-    { id: "avatar.guideView", title: t("Choose the three-view image to match"), group: GROUP, enabled: () => inStep() && hasGuides(), why: () => why() ?? t("the character has no three-view images yet"), run: (v) => (!dragging() && (v === "front" || v === "side") ? (fitting.set(v), v) : false) },
-    { id: "avatar.guideSet", title: t("Set a three-view number"), group: GROUP, enabled: () => editable() && hasGuides(), why: () => whyEdit() ?? t("the character has no three-view images yet"), run: setGuide },
-    { id: "avatar.guideReset", title: t("Put the three-view image back to default"), group: GROUP, enabled: () => editable() && hasGuides(), why: () => whyEdit() ?? t("the character has no three-view images yet"), run: resetGuides },
+    { ...workshopItem("avatar.part"), enabled: inStep, why, run: choosePart },
+    { ...workshopItem("avatar.propSet"), enabled: () => editable(), why: whyEdit, run: setNumber },
+    { ...workshopItem("avatar.propReset"), enabled: () => editable(), why: whyEdit, run: reset },
+    { ...workshopItem("avatar.guides"), enabled: () => editable() && hasGuides(), why: () => whyEdit() ?? t("the character has no three-view images yet"), run: toggleGuides },
+    { ...workshopItem("avatar.guideView"), enabled: () => inStep() && hasGuides(), why: () => why() ?? t("the character has no three-view images yet"), run: (v) => (!dragging() && (v === "front" || v === "side") ? (fitting.set(v), v) : false) },
+    { ...workshopItem("avatar.guideSet"), enabled: () => editable() && hasGuides(), why: () => whyEdit() ?? t("the character has no three-view images yet"), run: setGuide },
+    { ...workshopItem("avatar.guideReset"), enabled: () => editable() && hasGuides(), why: () => whyEdit() ?? t("the character has no three-view images yet"), run: resetGuides },
   ];
   commands.add(...list);
   offer("avatar.part", () => (["head", "body"] as const).map((p) => ({ label: PART_WORDS[p], args: p })));

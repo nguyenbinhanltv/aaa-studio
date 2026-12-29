@@ -4,11 +4,18 @@
 // shared stage drawn by this renderer: entering the workspace puts the item away, rests the stage and frames the
 // spot; leaving it brings the item back (choose).
 import { PROJECT_ITEM } from "../characters/project";
-import { avatarWorkshop } from "../avatar/workspace";
+import type { avatarWorkshop } from "../avatar/workspace";
 import type { ReviewFrame } from "../avatar/steps/proportion";
 import type { avatarStage } from "../avatar/stage";
 import { httpAvatarApi } from "../avatar/api";
 import { mockAvatarApi } from "../avatar/mock";
+import { reserveWorkshop } from "../avatar/menu";
+import { defaultThreeView } from "../avatar/steps/proportion-data";
+import { COLORS } from "../avatar/steps/marks";
+import { restJoints } from "../avatar/steps/state";
+import { t } from "../lang";
+import { failure, part } from "../ui/chunks";
+import { button } from "../ui/button";
 import { activeProject } from "../project/storage";
 import type { ShellHost } from "../project/host";
 import type { Shot } from "../stagekit/shots";
@@ -19,6 +26,8 @@ import type { WorkspaceId } from "../workspaces";
 import type { Cast } from "./cast";
 import { onWorkspace } from "./router";
 import type { Camera, Item, Shell } from "./parts";
+
+const arrive = part(() => import("../avatar/workspace"));
 
 /** The project and its stands share this choice. Only the test page uses a simulated agent. */
 export function workshopData() {
@@ -79,11 +88,18 @@ export function workshopWorkspace(o: {
   }
   // Its part of the browser.
   const avatarSection = h("section", { class: "sh-panel av-browser", data: { pane: "workshop" } });
-  const workshop = avatarWorkshop({
+  const slots = {
+    frame: h("section", { class: "av-frame", "aria-label": t("The step's frame"), hidden: true, data: { ui: "avatar-frame" } }),
+    stepTools: h("div", { class: "av-tools-slot", data: { slot: "step-tools" } }),
+  };
+  type Workshop = ReturnType<typeof avatarWorkshop>;
+  let active: Workshop | undefined, loading: Promise<Workshop | undefined> | undefined;
+  const config: Parameters<typeof avatarWorkshop>[0] = {
+    slots,
     api: o.data.api,
     async openVersion(id, hash, destination, askToSwitch) {
       const key = PROJECT_ITEM + id;
-      const stillHere = (): boolean => shown.peek() && workshop.chosenId() === id;
+      const stillHere = (): boolean => shown.peek() && active?.chosenId() === id;
       if (!await cast.made.refresh()) return false;
       const entry = cast.made.character(key);
       const match = entry?.versions.find(v => v.hash === hash);
@@ -114,24 +130,113 @@ export function workshopWorkspace(o: {
     // A fast capture after choosing a side must see the requested angle, even during the orbit easing.
     reviewPicture: () => { o.stage.cut(); return o.picture(); },
     onStep, frameReview,
+  };
+
+  // Keep the command ids and keys from startup. The first visit attaches their implementations
+  // once. Switching away during a download neither selects a character nor steals the camera back.
+  const release = reserveWorkshop();
+  const status = h("p", { class: "p-3 text-sm text-dim", role: "status" }, t("Loading…"));
+  async function mount() {
+    avatarSection.replaceChildren(status);
+    const loaded = await arrive().catch((error) => {
+      const retry = button({ size: "sm", variant: "outline", onClick: () => void openTools() }, t("Try again"));
+      avatarSection.replaceChildren(...failure(error, retry));
+    });
+    if (!loaded) return;
+    release();
+    return active = loaded.avatarWorkshop(config);
+  }
+  function openTools() {
+    return active ? Promise.resolve(active) : (loading ??= mount().finally(() => { loading = undefined; }));
+  }
+  // Register before the Studio-wide model drop guard, even when the tool chunk arrives later.
+  // Consume browser file drops immediately. A delayed drop must never edit a different selection.
+  const holdsFile = (e: DragEvent) => shown.peek() && !e.defaultPrevented && !!e.dataTransfer?.types.includes("Files");
+  document.addEventListener("dragover", (e) => holdsFile(e) && e.preventDefault());
+  document.addEventListener("drop", (e) => {
+    if (!holdsFile(e)) return;
+    e.preventDefault();
+    const files = [...e.dataTransfer!.files];
+    // Beside an open dialog the page is off.
+    if (!files.length || !(e.target instanceof Element) || !e.target.closest("#studio")) return;
+    if (active) active.take(files, e.target);
+    else toast(t("Wait for the workshop to open, then drop the file again."));
   });
-  /** __studio.avatar: the workspace, plus the mock's agent for the tests. */
-  const avatarApi = Object.assign(workshop, {
+
+  // The public inspection hooks can be read from another workspace, including at startup.
+  // Their idle values describe an empty stage and never start a poll or fetch a character.
+  const avatarApi = {
+    get shown() { return shown.peek(); },
+    api: o.data.api,
+    wizard: {
+      gate: (kind) => active?.wizard.gate(kind),
+      prepare: async (id, kind, input) => active ? active.wizard.prepare(id, kind, input) : input,
+      covered: () => active?.wizard.covered() ?? false,
+      comparing: () => active?.wizard.comparing() ?? null,
+      pendingVersion: () => active?.wizard.pendingVersion() ?? false,
+      revision: () => active?.wizard.revision(),
+      state: () => active?.wizard.state() ?? {
+        available: false, active: false, mode: "steps", selected: "ideation", paused: false,
+        count: undefined, next: undefined, statuses: null, camera: { x: 0, y: 0, scale: 1 },
+      },
+    } satisfies Workshop["wizard"],
+    async refresh() { return (await openTools())?.refresh(); },
+    choose: (id: string) => active?.choose(id) ?? false,
+    chosenId: () => active?.chosenId() ?? null,
+    state: (): ReturnType<Workshop["state"]> => active?.state() ?? {
+      api: o.data.api.kind, loaded: false, characters: [], chosen: null, place: null, viewing: null, locked: false, request: null, log: [],
+    },
+    stage: () => o.spot.info(),
+    figure: () => o.spot.figure(),
+    slots,
+    proportion: {
+      state: () => active?.proportion.state() ?? {
+        status: "idle", readOnly: false, part: "head", fitting: "front", proportion: null, threeView: defaultThreeView(),
+        dims: null, placements: null, saving: 0, guides: [], views: { drawn: 0, shares: null }, gizmo: { on: false, hot: null, dragging: false },
+      },
+      handles: () => active?.proportion.handles() ?? null,
+      parts: () => active?.proportion.parts() ?? null,
+      settled: () => active?.proportion.settled() ?? Promise.resolve(0),
+      displaying: (id: string, at: string) => active?.proportion.displaying(id, at) ?? false,
+      measurement: () => active?.proportion.measurement() ?? { pictures: {}, solid: () => null },
+      capture: (f: () => Promise<HTMLCanvasElement>) => active ? active.proportion.capture(f) : f(),
+    },
+    early: {
+      state: () => active?.early.state() ?? {
+        id: null, loaded: false, error: null, readOnly: false, source: null, images: [], marks: [], candidates: [], meshSource: "tripo",
+        zoom: 1, open: null, tool: "pen", color: COLORS[0][0], compare: false, part: "head", stands: null, spin: true,
+        front: true, wire: false, meshes: { head: { key: "", state: "none" }, body: { key: "", state: "none" } }, turntable: 0,
+      },
+      flush: async () => active?.early.flush(),
+    },
+    late: {
+      state: () => active?.late.state() ?? {
+        vrm: null, facts: null, bones: true, springs: true, joints: restJoints(), stance: "", face: "", strength: 1,
+        blink: false, gaze: "front", gazeScale: 1, look: "", motion: "walk", playing: true, motions: [],
+      },
+      probe: () => active?.late.probe() ?? null,
+      displaying: (id: string, at: string) => active?.late.displaying(id, at) ?? false,
+    },
+    beside: () => active?.beside() ?? { on: false, key: null, side: "front", shown: false, over: false, mix: 0.5 },
+    lastJob: () => active?.lastJob() ?? { kept: null, looking: false, can: false, pictures: [], since: [] },
+    free: () => active?.free() ?? { skill: "color", text: "", attach: true },
     agent: o.data.agent,
-    show: () => o.setWorkspace("charakuru"),
+    show() { o.setWorkspace("charakuru"); },
     hide: () => sh.ws.peek() === "charakuru" && o.setWorkspace("character"),
-    /** The workshop with this character chosen (Assets); false when it is not on the list. */
     async open(id: string) {
       o.setWorkspace("charakuru");
+      const workshop = await openTools();
+      if (!workshop || !shown.peek()) return false;
       await workshop.refresh();
-      return workshop.choose(id);
+      return shown.peek() && workshop.choose(id);
     },
-  });
+  };
   let on = false,
     rate = 1;
   onWorkspace(sh.ws, "charakuru", {
     enter() {
       on = true;
+      void openTools();
       o.stage.rest();
       cast.show(null);
       // A place close to the item is none on who stands here.

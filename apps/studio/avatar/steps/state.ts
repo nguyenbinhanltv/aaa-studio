@@ -142,7 +142,6 @@ export function lateState() {
 }
 export type LateState = ReturnType<typeof lateState>;
 
-export const GROUP = t("Character workshop");
 /** Write the text only when it changed, so an idle workspace writes nothing to the page. */
 export const put = (el: HTMLElement, s: string) => {
   if (el.textContent !== s) el.textContent = s;

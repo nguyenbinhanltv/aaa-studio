@@ -5,6 +5,7 @@
 //   - file    the user's own FBX files: one for the head, one for the body, then on to Kiểm mesh without the agent.
 // The choice is saved with the character (PATCH …/early {meshSource}) and goes into the requests of steps 2 and 3. Kiểm
 // mesh (./mesh.ts) reads it for its buttons: a file is changed or turned there, the other two are built again.
+import { workshopItem } from "../menu";
 import { t } from "../../lang";
 import { h } from "../../ui/dom";
 import { button, offWhy, WRAP } from "../../ui/button";
@@ -18,7 +19,6 @@ import { changeScope } from "../scope";
 import { MESH_SOURCES, type MeshSource } from "../steps";
 import type { EarlyState, Workshop } from "./steps13";
 
-const GROUP = t("Character workshop");
 type Part = "head" | "body";
 const PARTS: readonly Part[] = ["head", "body"];
 const NAMES: Record<MeshSource, string> = { tripo: "Tripo", agent: t("The agent builds"), file: t("My FBX files") };
@@ -179,17 +179,13 @@ export function meshSource(w: Workshop, E: EarlyState) {
 
   commands.add(
     {
-      id: "avatar.meshSource",
-      title: t("Choose where the meshes come from"),
-      group: GROUP,
+      ...workshopItem("avatar.meshSource"),
       enabled: () => !why() && w.view() === "images",
       why: () => why() ?? (w.view() !== "images" ? t("only in the Images step") : undefined),
       run: (s) => (MESH_SOURCES.includes(s as MeshSource) ? choose(s as MeshSource) : false),
     },
     {
-      id: "avatar.meshFile",
-      title: t("Choose or change a mesh file"),
-      group: GROUP,
+      ...workshopItem("avatar.meshFile"),
       enabled: () => !fileWhy(),
       why: fileWhy,
       // The part, or {part, file} (a test) to send a file without the file picker.
@@ -202,18 +198,13 @@ export function meshSource(w: Workshop, E: EarlyState) {
       },
     },
     {
-      id: "avatar.meshTurn",
-      title: t("Turn a mesh file a quarter round"),
-      group: GROUP,
+      ...workshopItem("avatar.meshTurn"),
       enabled: () => !fileWhy() && both(),
       why: () => fileWhy() ?? (!both() ? t("both the head and body meshes are needed") : undefined),
       run: (part) => (part === "head" || part === "body" ? turn(part) : false),
     },
     {
-      id: "avatar.toMeshes",
-      title: t("Go on to Meshes"),
-      group: GROUP,
-      keys: ["Shift+Y"],
+      ...workshopItem("avatar.toMeshes"),
       enabled: () => !fileWhy() && both() && w.view() === "images",
       why: () => fileWhy() ?? (!both() ? t("both the head and body files are needed") : t("only in the Images step")),
       run: () => save((id) => w.api.useModels(id), (e) => t("Could not go on to Meshes: {e}", { e })),

@@ -16,6 +16,7 @@
 // a camera a quarter turn round towards +X. The side is read from the camera of each picture drawn and costs two sums;
 // the page is written only when the side changes. A picture is kept while it can come back, so a turn loads it once.
 //   __studio.avatar.beside()   what is shown, plain values
+import { workshopItem } from "../menu";
 import { t } from "../../lang";
 import * as T from "three";
 import { pictureSharp } from "../../../../packages/renderer/covered";
@@ -115,11 +116,7 @@ export function referencePicture(o: {
     return some.peek() ? undefined : t("this character has no approved pictures");
   };
   commands.add({
-    id: "avatar.compare",
-    title: t("Put the picture to compare with beside, or put it away"),
-    group: t("Character workshop"),
-    keys: ["Shift+S"],
-    also: "approved reference source",
+    ...workshopItem("avatar.compare"),
     enabled: () => !why(),
     why,
     // Put away, it stands beside again the next time.
@@ -128,18 +125,13 @@ export function referencePicture(o: {
   const whyOver = () => (own[o.view.peek()!] ? t("there is no model in this step") : (why() ?? model.peek()!.off()));
   commands.add(
     {
-      id: "avatar.over",
-      title: t("Lay the approved picture over the model, or beside it"),
-      group: t("Character workshop"),
-      also: "compare reference overlay",
+      ...workshopItem("avatar.over"),
       enabled: () => !whyOver(),
       why: whyOver,
       run: () => (wish.set(!over.peek()), on.set(true), wish.peek()),
     },
     {
-      id: "avatar.overMix",
-      title: t("From the approved picture to the model"),
-      group: t("Character workshop"),
+      ...workshopItem("avatar.overMix"),
       enabled: () => over.peek(),
       why: () => whyOver() ?? (over.peek() ? undefined : t("the picture does not lie over the model")),
       run: (v) => typeof v === "number" && v >= 0 && v <= 1 && (mix.set(v), true),
@@ -170,7 +162,7 @@ export function referencePicture(o: {
   });
   onTheme(() => sheet?.draw());
   commands.add({
-    id: "avatar.measure", title: t("Landmarks and silhouette"), group: t("Character workshop"),
+    ...workshopItem("avatar.measure"),
     enabled: () => available.peek(),
     why: () => available.peek() ? undefined : t("this character has no approved pictures"),
     run: async (args) => {

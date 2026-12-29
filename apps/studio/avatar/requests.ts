@@ -14,6 +14,7 @@
 // Commands: avatar.stop (Shift+X), avatar.recopy, avatar.closeRequest, avatar.freeSkill, avatar.freeAttach, avatar.redoAttach.
 // The kit's behaviour the screen keeps: one request at a time; Rút lại on a copied request takes it back without
 // asking; stopping a working request puts the character back as it was at begin; a failure stays until it is closed.
+import { workshopItem } from "./menu";
 import { copyText, requestWindow, TEXT_BOX } from "../agent/window";
 import { int, SaidError, t, when } from "../lang";
 import { progress } from "../ui/bits";
@@ -28,7 +29,6 @@ import { switchControl } from "../ui/toggle";
 import { errorWords, type AvatarApi, type Character, type Request } from "./api";
 import { FREE_SKILLS, kindOf, placeName, RUNNING, workList, type FreeSkill, type KindId, type Place } from "./steps";
 
-const GROUP = t("Character workshop");
 /** The widest picture of the view sent with a request. */
 const PICTURE_WIDTH = 1280;
 
@@ -383,50 +383,37 @@ export function requestFlow(c: RequestContext) {
   const atAgain = () => inWs() && (c.place() === "candidates" || c.place() === "expressions") && idle();
   commands.add(
     {
-      id: "avatar.stop",
-      title: t("Stop the agent's job, withdraw the request or close the error"),
-      group: GROUP,
-      keys: ["Shift+X"],
+      ...workshopItem("avatar.stop"),
       enabled: () => inWs() && !!c.request(),
       why: () => (!inWs() ? t("only in the Character workshop") : t("the agent has no job")),
       run: (sure) => stop(sure === true),
     },
     {
-      id: "avatar.recopy",
-      title: t("Copy the request again"),
-      group: GROUP,
+      ...workshopItem("avatar.recopy"),
       enabled: () => inWs() && c.request()?.stage === "copied",
       why: () => (!inWs() ? t("only in the Character workshop") : t("no request is waiting for the agent")),
       run: () => recopy(),
     },
     {
-      id: "avatar.closeRequest",
-      title: t("Close the overdue job"),
-      group: GROUP,
+      ...workshopItem("avatar.closeRequest"),
       enabled: () => inWs() && !!c.request()?.stale,
       why: () => (!inWs() ? t("only in the Character workshop") : t("only when the agent is overdue")),
       run: (sure) => closeStale(sure === true),
     },
     {
-      id: "avatar.freeSkill",
-      title: t("Choose the kind of change to ask for"),
-      group: GROUP,
+      ...workshopItem("avatar.freeSkill"),
       enabled: atFinished,
       why: () => (!inWs() ? t("only in the Character workshop") : t("only in the Finished step, while the agent is not working")),
       run: (a) => (FREE_SKILLS.some(([id]) => id === a) ? (skill.set(a as FreeSkill), true) : false),
     },
     {
-      id: "avatar.freeAttach",
-      title: t("Send a picture of the screen with it: on or off"),
-      group: GROUP,
+      ...workshopItem("avatar.freeAttach"),
       enabled: atFinished,
       why: () => (!inWs() ? t("only in the Character workshop") : t("only in the Finished step, while the agent is not working")),
       run: (a) => (attach.set(typeof a === "boolean" ? a : !attach.peek()), attach.peek()),
     },
     {
-      id: "avatar.redoAttach",
-      title: t("Send a picture of what I see when something is made again: on or off"),
-      group: GROUP,
+      ...workshopItem("avatar.redoAttach"),
       enabled: atAgain,
       why: () => (!inWs() ? t("only in the Character workshop") : t("only where the agent can make a mesh or the expressions again, while it is not working")),
       run: (a) => (look.set(typeof a === "boolean" ? a : !look.peek()), look.peek()),

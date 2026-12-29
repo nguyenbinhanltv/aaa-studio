@@ -9,6 +9,7 @@
 //   avatar.faceBlink     Shift+Q  the automatic blink on or off
 //   avatar.gaze          {dir}    the eyes: front, up, down, left, right
 //   avatar.gazeRange     {0.5..2.5}  how far the eyes turn; saved, undone with Ctrl+Z
+import { workshopItem } from "../menu";
 import { t } from "../../lang";
 import { h, keyed } from "../../ui/dom";
 import { keyText } from "../../ui/keymap";
@@ -24,7 +25,7 @@ import { switchControl } from "../../ui/toggle";
 import { errorWords } from "../api";
 import type { Around } from "../last-job";
 import { changeScope } from "../scope";
-import { BLINKS, faceOrder, faceWords, GAZE, GAZE_RANGE, GAZE_WORDS, GROUP, put, putValue, section, VOWELS, when, type Gaze, type LateContext, type LateState } from "./state";
+import { BLINKS, faceOrder, faceWords, GAZE, GAZE_RANGE, GAZE_WORDS, put, putValue, section, VOWELS, when, type Gaze, type LateContext, type LateState } from "./state";
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
@@ -94,9 +95,7 @@ export function expressionTools(s: LateState, c: LateContext, last: Around) {
 
   commands.add(
     {
-      id: "avatar.face",
-      title: t("See an expression"),
-      group: GROUP,
+      ...workshopItem("avatar.face"),
       ...anyFace,
       run: (a) => {
         const name = typeof a === "string" ? a : (a as { name?: string } | undefined)?.name;
@@ -106,11 +105,11 @@ export function expressionTools(s: LateState, c: LateContext, last: Around) {
         return true;
       },
     },
-    { id: "avatar.faceStrength", title: t("Strength of the expression"), group: GROUP, ...here, run: (a) => (Number.isFinite(num(a)) ? (s.strength.set(Math.max(0, Math.min(1, num(a)))), true) : false) },
-    { id: "avatar.faceSay", title: t("Say the mouth shapes in turn"), group: GROUP, keys: ["Shift+V"], ...when(s, c, ["expressions"], () => (VOWELS.some((v) => names().includes(v)) ? undefined : t("this VRM has no mouth shapes yet"))), run: () => (s.say.set(s.say.peek() + 1), true) },
-    { id: "avatar.faceBlink", title: t("Blink by itself: on or off"), group: GROUP, keys: ["Shift+Q"], ...when(s, c, ["expressions"], () => (names().includes("blink") ? undefined : t("this VRM has no closed-eyes expression yet"))), run: (a) => (s.blink.set(typeof a === "boolean" ? a : !s.blink.peek()), s.blink.peek()) },
-    { id: "avatar.gaze", title: t("Gaze"), group: GROUP, ...when(s, c, ["expressions"], () => (s.facts.peek()!.gaze ? undefined : t("this VRM does not turn its eyes with bones"))), run: (a) => (typeof a === "string" && a in GAZE ? (s.gaze.set(a as Gaze), true) : false) },
-    { id: "avatar.gazeRange", title: t("Eye turn"), group: GROUP, ...writable, run: (a) => range(num(a)) },
+    { ...workshopItem("avatar.faceStrength"), ...here, run: (a) => (Number.isFinite(num(a)) ? (s.strength.set(Math.max(0, Math.min(1, num(a)))), true) : false) },
+    { ...workshopItem("avatar.faceSay"), ...when(s, c, ["expressions"], () => (VOWELS.some((v) => names().includes(v)) ? undefined : t("this VRM has no mouth shapes yet"))), run: () => (s.say.set(s.say.peek() + 1), true) },
+    { ...workshopItem("avatar.faceBlink"), ...when(s, c, ["expressions"], () => (names().includes("blink") ? undefined : t("this VRM has no closed-eyes expression yet"))), run: (a) => (s.blink.set(typeof a === "boolean" ? a : !s.blink.peek()), s.blink.peek()) },
+    { ...workshopItem("avatar.gaze"), ...when(s, c, ["expressions"], () => (s.facts.peek()!.gaze ? undefined : t("this VRM does not turn its eyes with bones"))), run: (a) => (typeof a === "string" && a in GAZE ? (s.gaze.set(a as Gaze), true) : false) },
+    { ...workshopItem("avatar.gazeRange"), ...writable, run: (a) => range(num(a)) },
   );
   offer("avatar.face", () => ["", ...faceOrder(names())].map((n) => ({ label: faceWords(n), args: n })));
   offer("avatar.faceStrength", () => [0.25, 0.5, 1].map((v) => ({ label: pct(v), args: v })));
