@@ -11,7 +11,8 @@ import type { Way } from "../../packages/animation/text";
 import type { InHand } from "../../packages/animation/weapon";
 import { errorWords } from "./avatar/api";
 import { madeAt } from "./characters/mixer";
-import { freeVrm, springNode, loadVrm, loadVrma, readVrma, studioLook, vrmLoader, vrmaClip, type VRMAnimation } from "./characters/vrm";
+import { eyePose, releaseEyes } from "./characters/eyelids";
+import { freeVrm, modelVersion, springNode, loadVrm, loadVrma, readVrma, studioLook, vrmLoader, vrmaClip, type VRMAnimation } from "./characters/vrm";
 import { hold, letGo, putBack, takeOff, type TakenOff } from "./characters/attach";
 import { addLevels, type LevelFile, type Levels } from "./characters/lods";
 import { whyNotOpened } from "./project/unread";
@@ -186,6 +187,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
   let guards: ReturnType<Motions["bodyGuards"]>;
   let clearance = false;
   function releaseSprings() {
+    if (vrm) releaseEyes(vrm);
     guards?.remove();
     guards = secondary = undefined;
   }
@@ -627,7 +629,9 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
       prev.part.action.setEffectiveWeight(1 - w);
       prev.part.action.time = Math.min(prev.len + t, prev.part.dur - 1e-4);
     }
+    releaseEyes(vrm);
     mixer.update(0);
+    if (!prev) eyePose(vrm, seg.part.action.getClip(), seg.part.action.time);
     if (posing?.name === playing) motions?.put(posing.frame);
     if (e.edited?.prop) motions?.sword.hold(e.edited.prop(seg.part.action.time));
     const stays = e.speed || e.aside || e.stays,
@@ -797,6 +801,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
       return !!mixer;
     },
     /** The VRM on the spot, once loaded. */
+    lookVersion: () => vrm && modelVersion.get(vrm),
     get vrm() {
       return vrm;
     },

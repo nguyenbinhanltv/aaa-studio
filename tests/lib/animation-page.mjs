@@ -6,14 +6,14 @@ import { temporary } from './tmp.mjs'
 import { sampleVRM } from '../../packages/avatar/sample-vrm.mjs'
 import assert from 'node:assert/strict'
 
-export async function animationPage(test, query = '') {
+export async function animationPage(test, query = '', model = sampleVRM({ name: 'Sample' })) {
   const outDir = buildDir('node ' + process.argv[1] + ' <harbour build>', true)
   process.env.STUDIO_NOTES_DIR = temporary('animation-notes-').path
   process.env.STUDIO_QA_DIR = temporary('animation-qa-').path
   delete process.env.CHARAKURU_DATA_DIR
   const { localEditor } = await import('../../apps/api/editor.ts')
   const { state, revision } = await localEditor()
-  const upload = { label: 'Sample.vrm', base64: Buffer.from(sampleVRM({ name: 'Sample' })).toString('base64') }
+  const upload = { label: 'Sample.vrm', base64: Buffer.from(model).toString('base64') }
   const saved = await localEditor({ action: 'save', base: revision, state, upload })
   const item = 'model:' + saved.state.models.at(-1).id
   const { preview } = await import('vite')

@@ -5,6 +5,7 @@
 // three-vrm-animation. The models saved through Tài nguyên open here too (./saved.ts, U2.3). (Xưởng nhân vật's own
 // steps 5-7 play the VRM with the engine's player, packages/avatar/preview-avatar.mjs, as the kit does, and take the
 // Studio's look below.)
+import { revisionOf } from "../../../packages/animation/identity";
 import { SaidError, t } from "../lang";
 import type * as T from "three";
 import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
@@ -15,6 +16,7 @@ import { inspectPreviewGLTF } from "../../../packages/avatar/preview-gltf.mjs";
 import { fileColours, isStudio, LOOK } from "./model";
 
 /** Original glTF node number of each simulated joint. Names in VRMs can collide or be sanitized by the loader. */
+export const modelVersion = new WeakMap<VRM, string>();
 export const springNode = new WeakMap<T.Object3D, number>();
 
 /** A glTF loader that reads VRM files (packed ones too: the levels of pipelines/avatar/lod.mjs) and VRMA motions. */
@@ -41,6 +43,8 @@ export async function loadVrm(source: string | ArrayBuffer, o: VrmOptions = {}):
   const gltf = typeof source === "string" ? await loader.loadAsync(source) : await loader.parseAsync(source, "");
   const vrm = gltf.userData.vrm as VRM | undefined;
   if (!vrm) throw new SaidError(t("The file is not a VRM."));
+  // The workshop gives each exported revision its own URL. A saved VRM is identified by the original buffer.
+  modelVersion.set(vrm, revisionOf(typeof source === "string" ? source : new Uint8Array(source)));
   for (const joint of vrm.springBoneManager?.joints ?? []) {
     const index = gltf.parser.associations.get(joint.bone)?.nodes;
     if (index !== undefined) springNode.set(joint.bone, index);

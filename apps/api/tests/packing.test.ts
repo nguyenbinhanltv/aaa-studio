@@ -85,7 +85,7 @@ test('a motion that plays a file of the shelf stays here, with what lies on its 
     assert.deepEqual(doc.extensions, plain, 'of the same person: also the picture a text was written after')
     // With a file, and an effect, a sound and a mark on its clip: what goes is byte for byte what went before.
     const more = (id: 'motion.given' | 'vfx.placed', data: object) => part({ ...JSON.parse(plain[id].data), ...data }), on = { item: 'crane', clip: 'm_0123456789' }
-    const all = { ...plain, 'motion.layers': { version: 99, data: 'private hash and landmarks' }, 'motion.given': more('motion.given', { 'crane m_0123456789': { item: 'crane', file: 'm_0123456789', name: 'Dance', order: 3 } }), 'vfx.placed': more('vfx.placed', { b: { effect: 'fire', ...on }, edit: { item: 'crane', clip: 'edit-0123abcd', effect: 'fire' } }), 'sfx.placed': part({ c: { sound: 'slot:clang', ...on }, copy: { item: 'crane', clip: 'edit-0123abcd' } }) }
+    const all = { ...plain, 'shader.actors': { version: 1, data: 'local-only actor material' }, 'motion.layers': { version: 99, data: 'private hash and landmarks' }, 'motion.given': more('motion.given', { 'crane m_0123456789': { item: 'crane', file: 'm_0123456789', name: 'Dance', order: 3 } }), 'vfx.placed': more('vfx.placed', { b: { effect: 'fire', ...on }, edit: { item: 'crane', clip: 'edit-0123abcd', effect: 'fire' } }), 'sfx.placed': part({ c: { sound: 'slot:clang', ...on }, copy: { item: 'crane', clip: 'edit-0123abcd' } }) }
     const now = await save({ extensions: all })
     assert.ok((await pack(s, p)).document.equals(before.document))
     assert.ok((await documentOf(s, p, now.revision, [])).equals(before.document))

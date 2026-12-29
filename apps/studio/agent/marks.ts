@@ -134,6 +134,7 @@ const NEVER: [why: string, commands: string][] = [
   ["Which place of the motion check is meant is the user's to say.", "motion.meant"],
   ["It opens a menu on the user's picture. ui.show goes to a material's settings or a blend shape itself.", "pick.menu"],
   ["Use the tool save_preset, kind skill.", "skill.savePreset skill.removePreset"],
+  ["A profile is tried and kept by a person on this local VRM.", "shader.profile"],
   ["Use the tool save_preset, kind shader.", "shader.savePreset shader.removePreset"],
   ["Use the tool take_picture.", "qa.shot qa.sequence room.capture"],
   ["The tool take_video makes a film, in a browser of its own.", "video.open video.record video.save"],

@@ -22,6 +22,7 @@ const CONTENT = {
   library: 'vesper_studio_library_v1',
   motions: 'vesper_studio_motions_v1',
   refVideo: 'studio-ref-v1',
+  actorLooks: 'aaa_studio_actor_looks_v1',
   shaderPresets: 'studio_shader_presets_v1',
   skillPresets: 'studio_skill_presets_v1',
   prismPresets: 'vesper_prism_presets_v1',

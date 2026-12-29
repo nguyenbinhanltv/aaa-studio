@@ -33,6 +33,8 @@ const ids = (when) => ORDER[when].map(([, id]) => id)
 // ---- static ------------------------------------------------------------------------------------------------------
 // Per-object hooks (a mesh's own onBeforeRender, which three calls for that mesh alone): file → the objects allowed.
 const OBJECT_HOOKS = {
+  'apps/studio/motions/take/post.ts': ['mesh'], // fade the post when it hides the character
+  'apps/studio/characters/stylize.ts': ['mat'], // per-draw material parameters use this camera and viewport
   'apps/studio/stagekit/floor.ts': ['ground'], // the floor disc takes the look of the scene that draws it (UX14)
   'apps/studio/stagekit/look.ts': ['sweep', 'disc'], // the stage's tone, per material
 }
