@@ -53,8 +53,13 @@ async function computer(name, toml = '# mine\nmodel = "x" # small\n\n' + OTHER) 
   const files = { claude: join(dir, 'claude', '.claude.json'), codex: join(dir, 'codex', 'config.toml') }
   const PATH = dirname(process.execPath) + delimiter + process.env.PATH // the first "node" is the one under test
   const env = { ...clean, PATH, HOME: join(dir, 'home'), USERPROFILE: join(dir, 'home'), CLAUDE_CONFIG_DIR: join(dir, 'claude'), CODEX_HOME: join(dir, 'codex'), DISABLE_AUTOUPDATER: '1', AAA_HOME: join(dir, 'store'), AAA_PORT: String(port++) }
-  const run = (file, args, more = {}) =>
-    new Promise((done) => execFile(file, args, { cwd: join(dir, 'empty'), env: { ...env, ...more }, shell: windows && file !== process.execPath, timeout: 120_000 }, (e, out, err) => done({ code: e ? (e.code ?? 1) : 0, out, said: out + err })))
+  const run = (file, args, more = {}) => {
+    // npm installs .cmd on Windows. Keep "C:\Program Files\…" a single argument, like tools/studio/connect.mjs.
+    const [program, given, how] = windows && file !== process.execPath
+      ? ['cmd.exe', ['/d', '/s', '/c', `"${[file, ...args].map((a) => `"${a}"`).join(' ')}"`], { windowsVerbatimArguments: true }]
+      : [file, args, {}]
+    return new Promise((done) => execFile(program, given, { cwd: join(dir, 'empty'), env: { ...env, ...more }, windowsHide: true, timeout: 120_000, ...how }, (e, out, err) => done({ code: e ? (e.code ?? 1) : 0, out, said: out + err })))
+  }
   const it = {
     dir, env, run,
     connect: (...args) => run(process.execPath, [resolve('tools/studio/connect.mjs'), ...args]),
@@ -116,7 +121,7 @@ async function older() {
     ok(await it.run('claude', ['mcp', 'add', '--scope', 'user', 'aaa-studio', ...env('-e'), '--', node, SERVER]))
     ok(await it.run('codex', ['mcp', 'add', 'aaa-studio', ...env('--env'), '--', node, SERVER]))
   }
-  for (const node of ['node', '/opt/homebrew/Cellar/node/24.1.0/bin/node', 'C:\\Program Files\\nodejs\\node.exe']) {
+  for (const node of ['node', '/opt/homebrew/Cellar/node/24.1.0/bin/node', 'C:\\Program Files\\Previous Node\\node.exe']) {
     await write(node)
     const old = it.settings()
     ok(await it.connect('--try'), /Connected already, with another Node\.js[\s\S]*Connected already, with another Node\.js/, /Would run/)
