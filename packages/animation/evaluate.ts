@@ -31,7 +31,7 @@ function group<K, V extends { time: number }>(keys: V[], by: (k: V) => K) {
 }
 
 /** Sample local rotations before FK. Interpolating the world positions instead would change bone lengths. */
-function sample(body: Body, motion: Motion, at: number): Frame {
+export function sample(body: Body, motion: Motion, at: number): Frame {
   const f = momentOf(motion, at * FPS), i = Math.floor(f), w = f - i;
   const a = motion.frames[i], b = motion.frames[i + 1];
   if (w < 1e-7 || !b) return a;
