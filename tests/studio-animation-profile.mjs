@@ -36,6 +36,30 @@ const gpu = () => {
     return { name, driver, systemMiB: Number(used), totalMiB: Number(total) }
   } catch { return null }
 }
+// WDDM counts dedicated and shared bytes of this isolated browser's GPU process, including its
+// compositor. It is still a snapshot, not the GPU peak or the sum of per-texture allocations.
+async function gpuProcess(browser) {
+  if (platform() !== 'win32') return null
+  const connection = await browser.newBrowserCDPSession()
+  try {
+    const { processInfo } = await connection.send('SystemInfo.getProcessInfo')
+    const id = processInfo.find(p => p.type.toLowerCase() === 'gpu')?.id
+    if (!Number.isSafeInteger(id) || id < 1) return null
+    const query = "$ErrorActionPreference='Stop'; $g=Get-CimInstance -ClassName Win32_PerfFormattedData_GPUPerformanceCounters_GPUProcessMemory -Filter \"Name LIKE 'pid_" + id + "_%'\" | Where-Object Name -Like 'pid_" + id + "_*'; if($g){($g|Measure-Object DedicatedUsage -Sum).Sum;($g|Measure-Object SharedUsage -Sum).Sum}"
+    const lines = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', query],
+      { encoding: 'utf8', timeout: 25000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim().split(/\s+/)
+    if (lines.length !== 2 || !lines.every(v => /^\d+$/.test(v))) return null
+    return { dedicatedBytes: Number(lines[0]), sharedBytes: Number(lines[1]) }
+  } catch { return null }
+  finally { await connection.detach() }
+}
+async function timings(cdp) {
+  const { metrics } = await cdp.send('Performance.getMetrics')
+  return Object.fromEntries(metrics.filter(({ name }) =>
+    ['Timestamp','TaskDuration','ScriptDuration','LayoutDuration','RecalcStyleDuration','Nodes',
+      'JSHeapUsedSize','JSHeapTotalSize','LayoutCount','RecalcStyleCount'].includes(name)
+  ).map(({ name, value }) => [name, value]))
+}
 async function bake() {
   const lib = await library(), { body, source, edit } = fixture(lib, 'wave-1')
   const range = { start: 0, end: 10, fade: 0 }
@@ -271,11 +295,12 @@ async function run({ page: first, localEditor, item, open, browser, startup: fir
     const page = !i && !first.isClosed() ? first : await open()
     const startup = page === first ? firstMs : performance.now() - start
     const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Performance.enable')
     const memory = async () => {
       await cdp.send('HeapProfiler.collectGarbage')
       const heap = await cdp.send('Runtime.getHeapUsage')
       const counted = await page.evaluate(() => window.__studio.perf.memory())
-      return { heap, counted, gpu: gpu() }
+      return { heap, counted, gpu: gpu(), browserGpu: await gpuProcess(browser) }
     }
     await prepare(page, other)
     if (oneOf('switch')) {
@@ -308,10 +333,12 @@ async function run({ page: first, localEditor, item, open, browser, startup: fir
       const gpuMs = summary(await page.evaluate(timer))
       const before = await memory()
       await frames(page, 12)
+      const cpuStart = await timings(cdp)
       const { times, triangles, calls, longTasks, ...trace } = await page.evaluate(collect, +seconds)
+      const cpuEnd = await timings(cdp)
       const ms = summary(times)
       const after = await memory()
-      add({ ...trace, startup, ms, fps: 1000 / ms.mean, gpuMs, dragMs, triangles: summary(triangles), calls: summary(calls), longTasks: summary(longTasks), before, after })
+      add({ ...trace, startup, cpuStart, cpuEnd, ms, fps: 1000 / ms.mean, gpuMs, dragMs, triangles: summary(triangles), calls: summary(calls), longTasks: summary(longTasks), before, after })
       assert.equal(trace.alive, !oneOf('empty'))
       assert.equal(trace.dpr, 1)
       if (oneOf('effects')) assert.equal(trace.maxShowing, 6)
