@@ -13,7 +13,7 @@ import { toast } from "../toast";
 import { button, offWhy } from "../ui/button";
 import { part } from "../ui/chunks";
 import { type Command } from "../ui/commands";
-import { h } from "../ui/dom";
+import { h, tabbables } from "../ui/dom";
 import { history } from "../ui/history";
 import { signal } from "../ui/store";
 import type { vrmStand } from "../vrm-stand";
@@ -82,6 +82,7 @@ export function editTools(host: EditHost) {
     if (why()) return false;
     const item = host.item(), clip = host.tl()?.clip, stand = host.stand();
     if (!stand || !clip) return false;
+    const keyboard = !proposal && document.activeElement === start && start.matches(":focus-visible");
     opening = true;
     try {
       const module = await load();
@@ -94,6 +95,7 @@ export function editTools(host: EditHost) {
       }
       if (page !== session) return false;
       editing.set(true);
+      if (keyboard) tabbables(body)[0]?.focus();
       return true;
     } catch (e) {
       close();

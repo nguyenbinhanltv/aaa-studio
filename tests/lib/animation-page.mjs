@@ -27,8 +27,8 @@ export async function animationPage(test, query = '', model = sampleVRM({ name: 
       await p.evaluate(() => window.__studio.ready)
       await p.waitForFunction((id) => window.__studio.state().item === id && window.__studio.tl.list().some((c) => c.name === 'stand-1'), item, { timeout: 30000 })
     }
-    const open = async (params = query) => {
-      const p = await browser.newPage({ viewport: { width: 1366, height: 768 }, deviceScaleFactor: 1 })
+    const open = async (params = query, options = {}) => {
+      const p = await browser.newPage({ viewport: { width: 1366, height: 768 }, deviceScaleFactor: 1, ...options })
       p.on('pageerror', (e) => errors.push(e.message))
       p.setDefaultTimeout(15000)
       await p.goto(demoURL(server.resolvedUrls.local[0] + '?ws=animation&item=' + item + params))

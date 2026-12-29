@@ -231,6 +231,7 @@ q node tests/studio-animation-cues.mjs "$HARBOUR" # silent cue review, atomic Ke
 q node tests/studio-actor-look.mjs "$HARBOUR"
 q node tests/studio-animation-reference.mjs "$HARBOUR" # timeline edits, pose fitting and local OpenPose exchange
 q node tests/studio-animation-access.mjs "$HARBOUR"
+q node tests/studio-animation-keyboard.mjs "$HARBOUR" # navigation, numeric input and accessibility in both languages
 q node tests/studio-animation-edit.mjs "$HARBOUR" # local working copy, pointer cancellation, Undo, reload, export and rollback
 q node tests/studio-base-motions.mjs "$HARBOUR" # ML1b: the base motions on workshop characters and saved VRMs: planted feet read on the page, the row that does not suit a body, the same eyes in a film and a picture, effects over a new version
 q node tests/studio-figure.mjs "$HARBOUR" # ML7: the grey figure on an empty stage, the poses found by what they do, a picture from three sides

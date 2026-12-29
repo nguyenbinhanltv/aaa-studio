@@ -9,7 +9,7 @@ import { trial } from "../motions/trying";
 import { canEditHere, editRow } from "../project/edits";
 import { onlyLook } from "../project/shared";
 import { toast } from "../toast";
-import { h, keepFocus } from "../ui/dom";
+import { h, keepFocus, tabbables } from "../ui/dom";
 import { dragging, giveUp } from "../ui/gesture";
 import { history } from "../ui/history";
 import { change, nextId, type Action } from "./actions";
@@ -88,6 +88,9 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
       inspector(pose, i, () => pose.tool === "check" ? checks(pose, judged, reading) :
       pose.tool === "cues" ? cues.fields() :
       pose.tool === "file" ? [...motionFiles(pose), ...(delivery ??= exchange(pose, valid, () => tl.still)).fields()] : guide!.fields());
+    const prior = document.activeElement;
+    const keyboard = prior && fields.contains(prior) && prior.matches(":focus-visible");
+    const index = keyboard ? tabbables(fields).indexOf(prior as HTMLElement) : -1;
     keepFocus(() => {
       const review = offer ? [note(t("Agent proposal · review before keeping")), note(offer.message),
         row(cmd(t("Accept"), "accept", {}, undefined, reading), cmd(t("Discard"), "reject"))] : candidate ? [note(t("Preview the correction before continuing.")),
@@ -95,6 +98,10 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
       fields.replaceChildren(...review, ...(cues.label() && pose.tool !== "cues" ? [note(cues.label())] : []), ...view);
       drawLanes(lanes, pose, gesture);
     });
+    if (index >= 0 && !prior?.isConnected && document.activeElement === document.body) {
+      const controls = tabbables(fields);
+      controls[Math.min(index, controls.length - 1)]?.focus();
+    }
     read(i);
     overlay?.draw(i, true);
   }
@@ -349,7 +356,11 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
     }
     const old = snapshot(), previous = { pin: pose.pin, layer: pose.layer, selection: pose.selection, bone: pose.bone, tool: pose.tool };
     try {
-      if (choose(a, old.at)) { draw(); return true; }
+      if (choose(a, old.at)) {
+        // When a number commits on blur, let the browser finish moving Tab or clicking the next button.
+        if (a.op !== "option" || typeof a.value !== "number") draw();
+        return true;
+      }
       tl.stop(true);
       if (a.op.startsWith("fit") && a.op !== "fitKeys" && guide && pose.tool === "fit") {
         if (a.op === "fitCancel") loose();
