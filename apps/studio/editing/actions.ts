@@ -95,9 +95,9 @@ export function change(pose: Pose, draft: MotionEdit, i: number, a: Action): Mot
   switch (op) {
     case "name": edit.name = String(a.value).trim(); break;
     case "pin": {
-      const p = pose.addPin(edit, i);
+      const range = a.range && { start: seconds(a.range[0]), end: seconds(a.range[1]) };
+      const p = pose.addPin(edit, i, range);
       if (point) p.target = point;
-      if (a.range) [p.start, p.end] = a.range.map(seconds);
       break;
     }
     case "pinValue": {

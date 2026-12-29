@@ -34,6 +34,27 @@ await animationPage(async ({ page, ready, outDir, localEditor, item }) => {
     await pick(page, original, 7)
     await frames(page)
     assert.equal(await page.locator(clicked).isVisible(), true, 'Edit in Animation')
+    const originalState = await state()
+    // At the seam, the default length wraps. An explicit interval already has both ends.
+    for (const explicit of [true, false]) {
+      assert.equal(await run('clip.edit'), true)
+      const end = await page.evaluate(() => {
+        const app = window.__studio
+        return app.characters.saved.stand(app.state().item).editResult().motion.frames.length - 1
+      })
+      await ok('seek', { frame: end - 2 })
+      assert.equal((await state()).frame, end - 2)
+      await ok('pin', explicit ? { range: [0, end] } : {})
+      const held = await page.evaluate(() => {
+        const app = window.__studio
+        return app.characters.saved.stand(app.state().item).editResult().residuals.map(r => r.frame)
+      })
+      assert.deepEqual(held, explicit ? Array.from({ length: end }, (_, i) => i) :
+        [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, end - 2, end - 1])
+      await run('clip.back')
+      await frames(page)
+      assert.deepEqual(await state(), originalState)
+    }
     await page.click(clicked)
     await page.waitForSelector(handle)
     const start = await state()
