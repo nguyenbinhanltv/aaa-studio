@@ -66,6 +66,7 @@ const LOOK: Record<string, string> = {
   "measure.ruler": "", "measure.live": "", "measure.dark": "", "measure.run": "",
   "motion.record": "", "motion.scanAll": "", "motion.trail": "", "shader.scan": "",
   "shader.find": "words of a setting's name", "shader.heldOnly": ON, "shader.all": "", "rig.find": "words of a blend shape's name", "rig.heldOnly": ON, "rig.all": "",
+  "motion.review": "",
   "motion.faults": "", "motion.fault": "the number of a row of the last check, from 0, the worst first", "motion.showMeant": ON,
   "anim.markers.bones": ON, "anim.markers.feet": ON, "anim.markers.add": "the name of a bone", "anim.markers.remove": "the name of a bone", "anim.markers.bake": "",
   "anim.attach": "the id of a clip in the list of the Clip tab", "anim.detach": "",
@@ -88,6 +89,7 @@ const LOOK: Record<string, string> = {
 };
 
 const EDIT: Record<string, string> = {
+  "motion.propose": '{"project":"<id>","item":"figure","clip":"stand-1","revision":"<motion.review>","request":"unique-id","changes":[{"op":"pin","bone":"leftFoot","frame":2,"to":15,"floor":true}]}. Up to 8 changes, 60 Hz, to exclusive. Also offset (metres XYZ), layer (clip, mask, weight), retime (rate) or fit (views, OpenPose JSON, no to). Review only. The user accepts and keeps it.',
   "lib.place": '{"again": true} for a second one of the same effect; without it, the chosen effect',
   "sfx.place": "", "sfx.variant": "which take, from 0; the chosen sound on the clip has it from then on", "sfx.start": "the number of a frame", "sfx.loud": "a number of per cent, from 0 to 200", "sfx.unplace": "the id of a placed sound; without it, the chosen one",
   "lib.start": '{"clip": "<clip>", "frame": 20}; the clip null for every clip',

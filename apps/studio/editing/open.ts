@@ -1,5 +1,6 @@
 // Animation inspector. Load the editing tools only when a person asks for a working copy.
 import type { AudioCapability } from "../../../packages/project-api/audio";
+import { openToAgents } from "../agent/state";
 import { hands } from "../arenas/hands";
 import { SaidError, t } from "../lang";
 import type { Timeline } from "../mount/parts";
@@ -17,6 +18,7 @@ import { history } from "../ui/history";
 import { signal } from "../ui/store";
 import type { vrmStand } from "../vrm-stand";
 import { keepStep } from "./keep";
+import type { Proposal, proposals } from "./proposal";
 import type { desk } from "./desk";
 
 const load = part(() => import("./desk"));
@@ -31,7 +33,7 @@ export interface EditHost {
   over(element: HTMLElement): void;
   eye: Eye;
   canvas: HTMLCanvasElement;
-  finished(): void;
+  finished(back?: boolean): void;
 }
 export function editTools(host: EditHost) {
   const group = t("Animation");
@@ -74,7 +76,7 @@ export function editTools(host: EditHost) {
     editing.set(false);
     draw();
   }
-  async function begin() {
+  async function begin(proposal?: Proposal) {
     if (why()) return false;
     const item = host.item(), clip = host.tl()?.clip, stand = host.stand();
     if (!stand || !clip) return false;
@@ -84,7 +86,7 @@ export function editTools(host: EditHost) {
       if (stand !== host.stand() || item !== host.item() || clip !== host.tl()?.clip || !host.active() || trial.peek() || hands.who || onlyLook()) return false;
       const session = module.desk(host, stand, body, lanes);
       page = session;
-      if (!(await session.begin(selected()))) {
+      if (!(await session.begin(selected(), proposal))) {
         close();
         return false;
       }
@@ -100,9 +102,35 @@ export function editTools(host: EditHost) {
       draw();
     }
   }
+  let request: ReturnType<typeof proposals> | undefined;
+  async function show(offer: Proposal) {
+    if (!await begin(offer)) return;
+    const session = page;
+    try {
+      const result = await session?.proposed();
+      if (result && session === page) return result;
+    } catch {
+      // Failed or cancelled checks cannot leave a pending trial on the timeline.
+    }
+    if (session && session === page && trial.peek()?.row.edit === offer.draft) host.finished(true);
+  }
+  const agents = () => openToAgents.peek() && host.active() && canEditHere() && !onlyLook() && !hands.who;
+  const off = () => t("Open Animation to agents first.");
   const available = () => !!page && editing.peek() && !hands.who && host.active() && !onlyLook();
   const commands: Command[] = [
-    { id: "clip.edit", title: t("Edit a copy of this motion"), group, enabled: () => !why(), why, run: begin },
+    { id: "clip.edit", title: t("Edit a copy of this motion"), group, enabled: () => !why(), why, run: () => begin() },
+    { id: "motion.review", title: t("Read motion timing for the agent"), group, enabled: agents, why: off,
+      async run() {
+        const { reviewSource } = await import("./report");
+        const clip = host.tl()?.current, who = host.stand();
+        if (agents() && who && clip && !trial.peek()) return reviewSource(who, host.item(), clip) ?? { code: "unsupported" };
+        return { code: "busy" };
+      } },
+    { id: "motion.propose", title: t("Preview an agent’s motion proposal"), group, enabled: agents, why: off,
+      async run(args) {
+        request ??= (await import("./proposal")).proposals(host, show);
+        return agents() ? request(args) : { code: "permission" };
+      } },
     { id: "clip.dropEdit", title: t("Take this edited clip out of the list"), group,
       enabled: () => !!selected() && !trial.peek() && !onlyLook() && !hands.who && host.active(),
       why: () => t("Choose an edited clip first."),

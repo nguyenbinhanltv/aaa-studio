@@ -799,6 +799,79 @@ try {
     say(`what an agent is told is of who stands there: ${ids.length} commands with their choices`)
   }
 
+  if (wants('proposals')) {
+    const { Client } = await at('index.mjs'), { StdioClientTransport } = await at('stdio.mjs')
+    const client = new Client({ name: 'codex-mcp-client', version: '1' })
+    clients.push(client)
+    await client.connect(new StdioClientTransport({ command: 'node', args: [join(repo, 'apps/mcp/index.mjs')], cwd: tmp.path, env: { ...process.env, STUDIO: base }, stderr: 'ignore' }))
+    const call = async (name, args = {}) => {
+      const r = await client.callTool({ name, arguments: args }, { timeout: 90000 })
+      return { bad: r.isError ? r.content[0].text : undefined, data: r.isError ? undefined : JSON.parse(r.content[0].text), picture: r.content.find((c) => c.type === 'image')?.data }
+    }
+    const good = async (name, args) => {
+      const r = await call(name, args)
+      assert.equal(r.bad, undefined, `${name}: ${r.bad}`)
+      return r
+    }
+    await good('studio_start')
+    const set = async (may) => assert.equal((await post(`projects/${P}/editor`, { action: 'agents', may })).may, may)
+    await set('look')
+    const p = await page('?project=harbour&ws=animation&item=figure')
+    const item = 'figure', clip = 'stand-1'
+    await open(p)
+    const windowRun = async (command, args) => (await good('window_run', { command, args })).data.gave
+    const place = () => good('window_open', { item, clip, frame: 12, workspace: 'animation' })
+    await place()
+    const review = await windowRun('motion.review')
+    assert.deepEqual([review.project, review.item, review.clip, review.fps], [P, item, clip, 60])
+    const args = { request: 'offer_001', project: P, item, clip, revision: review.revision,
+      changes: [{ op: 'offset', frame: 5, to: 50, metres: [0, 0.1, 0], fade: 2 },
+        { op: 'pin', frame: 7, to: 18, bone: 'leftFoot', floor: true }] }
+    const offer = (newer = {}) => windowRun('motion.propose', { ...args, ...newer })
+    assert.match((await call('window_run', { command: 'motion.propose', args })).bad, /only look/)
+    await set('edit')
+    assert.equal((await offer({ revision: 'old' })).code, 'stale')
+    assert.equal((await offer({ changes: [{ op: 'pin', frame: -1 }] })).code, 'range')
+    assert.equal((await offer({ changes: [{ op: 'pin', frame: 0, bone: 'bad' }] })).code, 'missing_bone')
+    assert.equal((await offer({ project: 'elsewhere' })).code, 'permission')
+    assert.equal((await offer({ changes: [{ op: 'keep', frame: 1 }] })).code, 'invalid')
+    const before = (await good('take_picture', {})).picture
+    const made = await offer()
+    assert.equal(made.code, 'pending_review', JSON.stringify(made))
+    assert.equal(made.maxError.bone, 'leftFoot')
+    assert.equal((await offer()).code, 'already_reviewed')
+    assert.equal((await offer({ changes: [] })).code, 'reused')
+    assert.equal(await run(p, 'clip.keep'), false, 'review comes before Keep')
+    assert.match((await call('window_run', { command: 'clip.keep' })).bad, /user/i)
+    assert.match((await call('window_run', { command: 'edit.change', args: { op: 'accept' } })).bad, /user/i)
+    const after = (await good('take_picture', {})).picture
+    assert.ok(before && after && before !== after)
+    await p.screenshot({ path: join(outDir, 'author-proposal.png') })
+    const clipNow = () => p.evaluate(() => window.__studio.tl.clip)
+    const kept = () => p.evaluate(() => window.__studio.tl.list().filter((c) => c.name.startsWith('edit-')).length)
+    await set('look')
+    await until('revoked proposal did not clear', async () => (await clipNow()) === clip, 15000)
+    assert.equal(await kept(), 0)
+    await set('edit')
+    assert.equal((await offer({ request: 'offer_002' })).code, 'pending_review')
+    const accept = p.locator('[data-hook="edit-motion"] [data-edit="accept"]')
+    await accept.click()
+    await accept.waitFor({ state: 'detached' })
+    assert.equal(await run(p, 'clip.keep'), true)
+    assert.equal(await kept(), 1)
+    assert.equal(await run(p, 'history.undo'), true)
+    assert.equal(await kept(), 0)
+    await place()
+    assert.equal((await offer({ request: 'offer_003', changes: [{ op: 'retime', frame: 0, to: 12, rate: 0.5 }] })).code, 'pending_review')
+    await run(p, 'agent.stop')
+    await until('closing access must discard the proposal', async () => (await clipNow()) === clip)
+    assert.equal(await kept(), 0)
+    await p.close()
+    await client.close()
+    clients.pop()
+    say('proposals: real MCP, permission, revision, before and after pictures, review, revoke, Keep and Undo')
+  }
+
   if (wants('tools')) {
     const { Client } = await at('index.mjs'), { StdioClientTransport } = await at('stdio.mjs')
     const client = new Client({ name: 'codex-mcp-client', version: '1' })
@@ -1001,6 +1074,8 @@ try {
     assert.match(floor.says, /foot is in the floor/)
     assert.deepEqual([sunk.checked, sunk.places, sunk.ruled, sunk.unruled], [1, [], [SUNK], undefined])
     assert.match(sunk.said, /^No fault of the arms in 1 clip\. The motion written as text was also read for the feet, .*: \d+ rules? (is|are) broken, under "rules"\. Look at each: take_picture /)
+    assert.equal(sunk.editing?.clip, SUNK)
+    assert.ok(sunk.editing?.revision)
     const clear = (await good('check_motion', { item: 'figure', clips: ['Hand up'] })).data
     assert.deepEqual([clear.checked, clear.places, clear.rules, clear.ruled], [1, [], undefined, [HIGH]], JSON.stringify(clear))
     assert.match(clear.said, /was also read for the feet, .*: no rule is broken\. No check sees a hand that stops short/)

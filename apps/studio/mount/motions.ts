@@ -184,7 +184,7 @@ export function motionBench(o: {
   const editor = editTools({
     audio: o.audio, effects: o.effects,
     item: () => cast.item.id, stand: taker, tl: o.tl, active: () => sh.ws.peek() === "animation",
-    now, over: (e) => sh.over(e), eye: o.cam, canvas: host.canvas, finished: () => end(false),
+    now, over: (e) => sh.over(e), eye: o.cam, canvas: host.canvas, finished: (back) => end(!!back),
   });
   /** A clip as it was on the bar. */
   function putBack({ clip, t, run }: Omit<Before, "fps">) {

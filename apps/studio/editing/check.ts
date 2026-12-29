@@ -11,7 +11,7 @@ export const measure = (r: Residual) => r.bone + " · " + r.mm.toFixed(1) + " mm
   (r.degrees === null ? "" : " · " + r.degrees.toFixed(1) + "°") +
   (r.reach !== "within" ? " · " + t("Out of reach") : r.weight < 0.999 ? " · " + t("Fading") : "");
 
-export function checks(pose: Pose, result: readonly Judged[] | undefined, reading: boolean) {
+export function checks(pose: Pose, result: readonly Judged[] | undefined, reading: boolean, correct = true) {
   const out: HTMLElement[] = [button({ size: "sm", cmd: "edit.inspect", disabled: reading }, reading ? t("Checking…") : t("Check this copy"))];
   const readings = pose.stand.editResult()?.residuals ?? [];
   const worst = new Map<string, Residual>();
@@ -26,7 +26,7 @@ export function checks(pose: Pose, result: readonly Judged[] | undefined, readin
     const failed = r.mm > 2 || (r.degrees ?? 0) > 0.5;
     out.push(note((failed ? t("Check") : t("Pass")) + " · " + measure(r)),
       row(cmd(t("Frame {n}", { n: r.frame }), "seek", { frame: r.frame, bone: r.bone }),
-        failed && r.id !== "support" && cmd(t("Try closer"), "correct", { frame: r.frame, bone: r.bone })));
+        correct && failed && r.id !== "support" && cmd(t("Try closer"), "correct", { frame: r.frame, bone: r.bone })));
   }
   if (!result) return out;
   out.push(heading(t("Motion checks")));
@@ -41,7 +41,7 @@ export function checks(pose: Pose, result: readonly Judged[] | undefined, readin
     if (f.frame !== undefined) {
       const where = { frame: f.frame, bone };
       out.push(row(cmd(t("Frame {n}", { n: f.frame }), "seek", where),
-        !!bone && foot && cmd(t("Try a pin"), "correct", { ...where, value: f.rule })));
+        correct && !!bone && foot && cmd(t("Try a pin"), "correct", { ...where, value: f.rule })));
     }
   }
   return out;

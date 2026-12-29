@@ -817,8 +817,9 @@ Looks through a character's clips, frame by frame, for hands folded back at the 
 
 For example `{"item":"knight","clips":["slash_01"]}`.
 
-Answers: `checked`, `places`, `more`, `meant`, `pictured`, `rules`, `ruled`, `unruled`, `said`, `file`, and the picture.
+Answers: `editing`, `checked`, `places`, `more`, `meant`, `pictured`, `rules`, `ruled`, `unruled`, `said`, `file`, and the picture.
 
+- `editing`: One permitted library or written clip on a humanoid. Revision for window_run motion.propose, first contacts, pin error, suggested cue times and export formats.
 - `checked`: How many clips were looked through.
 - `places`: The worst first.
 - `places.what`: wrist: the hand is folded back along its forearm, by more than 130 degrees; inside: the hand or the forearm is more than 1 cm in the body.

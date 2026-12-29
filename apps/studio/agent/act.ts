@@ -120,6 +120,7 @@ export interface AgentHost {
   /** What the rules of the Motion library say of a motion written as text on who stands there, once they have read it: nothing
    *  where it breaks none (apps/studio/motions/judged.ts). */
   judged(clip: string): Promise<readonly Judged[]>;
+  review(clip: Clip): Promise<unknown>;
   /** What goes on that an agent must not disturb: the user's note or fight, or a long job, whoever began it. */
   engaged(): string | undefined;
 }
@@ -295,14 +296,30 @@ async function run(o: AgentHost, a: Call["args"], own: Own, stop?: AbortSignal) 
   stop?.throwIfAborted();
   let late: ReturnType<typeof setTimeout> | undefined;
   const LONG = Symbol("long");
-  const got = await own(() => Promise.race([commands.run(id, a.args), new Promise((done) => (late = setTimeout(done, PATIENCE, LONG)))]));
-  clearTimeout(late);
+  // A trial is useful only while the caller is connected. Disconnect its call signal after delivery so
+  // the human can touch the stage and still decide whether to keep the proposal.
+  const proposal = id === "motion.propose" ? new AbortController() : undefined;
+  const cancel = () => proposal?.abort();
+  if (proposal) stop?.addEventListener("abort", cancel, { once: true });
+  const args = proposal ? { input: a.args, stop: proposal.signal } : a.args;
+  let got: unknown;
+  try {
+    got = await own(() => Promise.race([commands.run(id, args), new Promise((done) => (late = setTimeout(done, PATIENCE, LONG)))]));
+    if (proposal && got === LONG) {
+      cancel();
+      throw No.plain("The proposal timed out. No copy was kept.");
+    }
+  } finally {
+    clearTimeout(late);
+    if (proposal) stop?.removeEventListener("abort", cancel);
+  }
   await frames(2);
   return {
     ran: id,
     ...(got === LONG ? { still: "It is still running; the window's state says under \"running\" how far it is." } : { gave: told(got) }),
     ...(got === false && { note: `It did nothing: look at "args". It takes: ${mark.takes ?? "nothing"}.` }),
-    ...(mark.use === "edit" && { saved: "Not saved: the user sees the change, can undo it with Ctrl+Z, and saves it themselves." }),
+    ...(mark.use === "edit" && { saved: proposal ? "Draft only. Only the user may accept and keep it." :
+      "Not saved: the user sees the change, can undo it with Ctrl+Z, and saves it themselves." }),
     window: await state(o),
   };
 }
@@ -1043,7 +1060,11 @@ async function once(o: AgentHost, { does, args }: Call, own: Own, stop?: AbortSi
         ends = within === undefined ? performance.now() + LOOKING : within * 1000,
         rules = await rulesOf(o, asText(o, args.clips as string[] | undefined), ends - (found.places.length ? PICTURED : 0), stop),
         { picture, ...seen } = await placesSeen(o, found.places, within, stop);
-      return { picture, answer: { ...found, ...rules, ...seen } };
+      const asked = args.clips as string[] | undefined;
+      const clip = asked?.length === 1 && o.clips().find((c) => c.name === asked[0]);
+      const editing = clip && performance.now() < ends ? await o.review(clip).catch(() => undefined) : undefined;
+      stop?.throwIfAborted();
+      return { picture, answer: { ...found, ...rules, ...seen, ...(editing ? { editing } : {}) } };
     }
     case "film":
       return own(() => film(o, args, stop));

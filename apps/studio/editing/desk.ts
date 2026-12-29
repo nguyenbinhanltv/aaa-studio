@@ -23,6 +23,8 @@ import { inspector } from "./inspector";
 import { drawLanes } from "./lanes";
 import type { EditHost } from "./open";
 import { blank, isEnd, Pose, type Stand, type Tool } from "./pose";
+import { authorized, permitted, type Proposal } from "./proposal";
+import { facts } from "./report";
 import { reference } from "./reference";
 import { handles, type Gestures } from "./viewport";
 
@@ -41,6 +43,20 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
   let stopped = false, busy = false, reading = false, shown = -1, scanning = 0;
   let judged: readonly Judged[] | undefined;
   let candidate: Snapshot | undefined;
+  let offer: Proposal | undefined, verifying: Promise<boolean> | undefined, recheck = 0;
+  const viaAgent = () => !!offer && !offer.stop.aborted && permitted(offer.draft);
+  const discard = () => { if (offer && !stopped) host.finished(true); };
+  function verify(): Promise<boolean> {
+    if (verifying) return verifying;
+    const current = offer;
+    if (!current || stopped || !viaAgent()) return Promise.resolve(false);
+    return verifying = authorized(current.draft).then((ok) => {
+      if (current !== offer || stopped) return false;
+      if (ok && viaAgent() && stand.editCurrent(current.draft)) return true;
+      discard();
+      return false;
+    }).finally(() => { verifying = undefined; });
+  }
   let delivery: ReturnType<typeof exchange> | undefined;
   let cues: ReturnType<typeof cueReview>;
   let guide: ReturnType<typeof reference> | undefined;
@@ -67,11 +83,13 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
     const i = shown = at();
     if (pose.tool === "fit") guide ??= reference(host, pose, draw, at);
     guide?.show(pose.tool === "fit");
-    const view = inspector(pose, i, () => pose.tool === "check" ? checks(pose, judged, reading) :
+    const view = offer ? [row(cmd(t("Original"), "toggle", { value: "ghost" }, pose.ghost)), ...checks(pose, judged, reading, false)] :
+      inspector(pose, i, () => pose.tool === "check" ? checks(pose, judged, reading) :
       pose.tool === "cues" ? cues.fields() :
       pose.tool === "file" ? [...motionFiles(pose), ...(delivery ??= exchange(pose, valid, () => tl.still)).fields()] : guide!.fields());
     keepFocus(() => {
-      const review = candidate ? [note(t("Preview the correction before continuing.")),
+      const review = offer ? [note(t("Agent proposal · review before keeping")), note(offer.message),
+        row(cmd(t("Accept"), "accept", {}, undefined, reading), cmd(t("Discard"), "reject"))] : candidate ? [note(t("Preview the correction before continuing.")),
         row(cmd(t("Accept"), "accept"), cmd(t("Discard"), "reject"))] : [];
       fields.replaceChildren(...review, ...(cues.label() && pose.tool !== "cues" ? [note(cues.label())] : []), ...view);
       drawLanes(lanes, pose, gesture);
@@ -89,7 +107,7 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
     busy = true;
     try {
       const made = await stand.prepareEdit(row, () => {
-        if (!live() || hands.who || trial.peek() !== was || name !== tl.clip || (opening && (was || name !== before.clip))) return false;
+        if (!live() || hands.who || trial.peek() !== was || name !== tl.clip || (offer && !viaAgent()) || (opening && (was || name !== before.clip))) return false;
         trial.set({ item, row, among: [row], before, history: localHistory });
         if (!tl.pick(next.id)) {
           trial.set(was);
@@ -123,7 +141,7 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
   function localHistory(way: "undo" | "redo", apply: boolean) {
     const from = way === "undo" ? past : future;
     const to = way === "undo" ? future : past;
-    if (!valid() || !from.length || moving) return false;
+    if (!valid() || offer || !from.length || moving) return false;
     if (apply) {
       const old = snapshot(), step = from.at(-1)!;
       void publish(step.edit, step.at).then((ok) => {
@@ -161,7 +179,7 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
   }
 
   const gesture: Gestures = {
-    now: at, valid: () => valid() && !candidate,
+    now: at, valid: () => valid() && !candidate && !offer,
     begin() {
       if (!gesture.valid()) return;
       tl.stop(true);
@@ -201,14 +219,21 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
     },
   };
 
-  async function begin(selected?: MotionEdit) {
+  async function begin(selected?: MotionEdit, proposal?: Proposal) {
+    offer = proposal;
+    if (offer && (!viaAgent() || offer.draft.item !== item || offer.draft.source.clip !== before.clip)) return false;
     const input = stand.editInput(selected?.source.clip ?? before.clip!);
     if (!input || !live()) throw invalid();
     const name = t("{name} copy", { name: selected?.name ?? tl.current?.label ?? before.clip! }).slice(0, 120);
-    const next = selected ? { ...structuredClone(selected), id: nextId(), name } : blank(input, item, name);
+    const next = offer?.draft ?? (selected ? { ...structuredClone(selected), id: nextId(), name } : blank(input, item, name));
     pose = new Pose(next, input, stand);
     cues = cueReview(pose, host, selected, valid);
-    if (!await publish(next, tickAt(before.t ?? 0), true)) return false;
+    if (!await publish(next, offer?.frame ?? tickAt(before.t ?? 0), true)) return false;
+    if (offer) {
+      pose.tool = "check";
+      offer.stop.addEventListener("abort", discard, { once: true });
+      recheck = performance.now() + 1500;
+    }
     overlay = handles(host, pose, gesture);
     panel.replaceChildren(readout, fields);
     draw();
@@ -302,6 +327,17 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
   async function act(args: unknown) {
     if (!valid() || moving || !args || typeof args !== "object") return false;
     const a = args as Action;
+    if (offer) {
+      if (a.op === "reject") { discard(); return true; }
+      if (a.op === "accept") {
+        if (reading || !await verify() || !valid() || !offer) return false;
+        offer.stop.removeEventListener("abort", discard);
+        offer = undefined;
+        draw();
+        return true;
+      }
+      if (a.op !== "seek" && !(a.op === "toggle" && a.value === "ghost")) return false;
+    }
     if (candidate) {
       if (a.op === "reject") return localHistory("undo", true);
       if (a.op !== "accept") return false;
@@ -353,7 +389,7 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
   }
 
   function keep() {
-    if (!valid() || moving || candidate) return false;
+    if (!valid() || moving || candidate || offer) return false;
     if (pose.loose) return report(new SaidError(t("Key the changed pose before keeping the clip.")));
     try {
       const { edit } = pose, i = at();
@@ -369,7 +405,20 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
 
   return {
     begin, act, inspect, live, keep,
+    async proposed() {
+      if (!offer || !valid() || !await inspect() || !valid() || !viaAgent()) return;
+      const solved = stand.editResult();
+      if (!solved) return;
+      const found = judged?.slice(0, 5).map(({ rule, frame, much, limit, unit }) => ({ rule, frame, much, limit, unit }));
+      return { request: offer.request, code: "pending_review", from: pose.base.motion.frames.length,
+        diff: offer.message.slice(0, 480), remaining: found, ...facts(pose.base, solved.motion, tl.current ?? {}, solved.residuals) };
+    },
     each() {
+      if (offer && !viaAgent()) return discard();
+      if (offer && performance.now() >= recheck && !verifying) {
+        recheck = performance.now() + 2000;
+        void verify();
+      }
       if (!overlay || !valid()) return;
       const i = at();
       if (pose.loose && (pose.loose.frame !== i || !tl.stopped)) loose();
@@ -382,6 +431,7 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
     },
     dispose() {
       stopped = true;
+      offer?.stop.removeEventListener("abort", discard);
       scanning++;
       if (moving) giveUp();
       stand.cancelEdit();

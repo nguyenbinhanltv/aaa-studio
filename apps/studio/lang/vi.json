@@ -1525,6 +1525,11 @@
     "{n} LOD groups, {m} levels at most. Read from the model's T.LOD.": "{n} nhóm LOD, nhiều nhất {m} mức. Đọc từ T.LOD của model."
   },
   "motions": {
+    "Proposed motion": "Chuyển động đề xuất",
+    "Agent proposal · review before keeping": "Đề xuất từ agent · xem lại trước khi giữ",
+    "Open Animation to agents first.": "Trước tiên hãy cho phép agent dùng Hoạt ảnh.",
+    "Read motion timing for the agent": "Đọc timing chuyển động cho agent",
+    "Preview an agent’s motion proposal": "Xem trước đề xuất chuyển động của agent",
     "Select all": "Chọn tất cả",
     "A cue changed in another view. Review the timeline first.": "Một cue đã thay đổi ở cửa sổ khác. Hãy kiểm tra timeline trước.",
     "Too many placements. Choose fewer effects or sounds.": "Quá nhiều cue. Hãy chọn ít hiệu ứng hoặc âm thanh hơn.",
