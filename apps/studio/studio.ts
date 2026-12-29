@@ -504,7 +504,7 @@ export function mount(session: ProjectSession) {
   });
   session.own(commands.add({ id: "link.copy", title: t("Copy a link to this exact place, to share it"), group: t("Navigation"), run: () => copyLink() }));
 
-  // The address applied and the first item on stage (apps/studio/mount/startup.ts).
+  // After startup, warm the rig behind an opening library before the covered stage rests.
   const { ready, showSaved } = startUp({
     session, sh, host, cast, cam, stage, state: stateApi, read, choose, pick,
     stageFor,
@@ -513,7 +513,7 @@ export function mount(session: ProjectSession) {
     enterFight: () => room.api.enter(),
     skill: (id) => skills?.show(id),
   });
-  void ready.then(cover.begin, cover.begin);
+  void ready.then(() => sh.mainNow.peek() === null ? undefined : rig.ready()).then(cover.begin, cover.begin);
   // For tests and tools: version 1 as before but `safe` (tests/contracts/studio-api.json), plus versions 2 and 3 (apps/studio/api.ts).
   Object.assign(window, {
     __studio: studioApi({
