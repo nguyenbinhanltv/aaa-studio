@@ -131,9 +131,14 @@ try {
     s.clip = CUT
     f.look()
     assert.deepEqual([s.seeks, f.found], [twice, 2], 'a clip read before is read again')
-    s.clip = { ...CUT, name: 'open', open: [CUT.name] }
-    f.look()
-    assert.deepEqual([s.seeks, f.found, f.plan({}, 1).length], [twice, null, 0], 'a clip that grows was read')
+    for (const open of [true, [CUT.name]]) {
+      s.clip = { ...CUT, name: 'open', open }
+      f.look()
+      assert.deepEqual([s.seeks, f.found, f.plan({}, 1).length], [twice, null, 0], 'a clip that grows was read')
+      s.clip = { ...CUT, open: false }
+      f.look()
+      assert.deepEqual([s.seeks, f.found], [twice, 2], 'a finished clip lost its swings')
+    }
     assert.equal(follower(of('fireball'), s.host, anchor), null, 'an effect with nothing to follow by')
     say('read', JSON.stringify({ moves: once, again: twice - once }))
   }

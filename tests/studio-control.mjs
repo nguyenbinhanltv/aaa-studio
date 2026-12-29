@@ -383,7 +383,11 @@ async function last() {
   const moves = await played(async () => {
     for (let i = 0; i < 2; i++) await page.mouse.click(700, 400), await plays(page, 1.6)
     await page.keyboard.press('KeyQ')
-    await plays(page, 1.6)
+    // The return to stance can fall between reading the moves and pressing Esc.
+    await page.waitForFunction(() => {
+      const moves = mine.moves()
+      return moves.at(-2) === 'sword-heavy-1' && moves.at(-1) === mine.set.stance
+    })
   })
   assert.equal(count(moves, CUT), 2, 'last: the first cut twice')
   await page.locator('[data-hook="toast"]').filter({ hasText: 'Lượt vừa chơi đã có trong danh sách' }).getByRole('button', { name: 'Phát' }).click()
