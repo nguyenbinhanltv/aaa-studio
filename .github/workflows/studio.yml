@@ -98,6 +98,17 @@ jobs:
             --only tests/avatar-part.mjs --only tests/avatar-measure.mjs \
             --only tests/studio-animation-edit.mjs --only tests/studio-animation-reference.mjs \
             --only tests/studio-animation-access.mjs
+      - name: Show the checks that failed
+        if: failure()
+        run: |
+          if test -f work/logs/mac-animation.log
+          then
+            awk '
+              /^=== / { lines = 0 }
+              lines < 35 { logline[++lines] = substr($0, 1, 320) }
+              /^--- exit [1-9]/ { for (i = 1; i <= lines; i++) print "  " logline[i] }
+            ' work/logs/mac-animation.log
+          fi
 
   # The image itself, made and thrown away: .dockerignore leaves out what nobody named there.
   image:
