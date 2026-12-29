@@ -48,7 +48,9 @@ export function scanSkin(root: T.Object3D, camera: T.Camera, names = new Map<T.O
   let stride = 0, triangles = 0;
   root.traverseVisible((object) => {
     const mesh = object as T.SkinnedMesh;
-    if (!mesh.isMesh || mesh.userData.aid) return;
+    if (!mesh.isMesh || mesh.userData.aid || !mesh.layers.test(camera.layers)) return;
+    const material = mesh.material;
+    if (Array.isArray(material) ? !material.some((m) => m?.visible) : !material.visible) return;
     for (let parent = mesh.parent; parent; parent = parent.parent) if (parent.userData.aid) return;
     const { position, skinWeight: w, skinIndex: ids } = mesh.geometry.attributes;
     const ix = mesh.geometry.index;
@@ -122,7 +124,19 @@ export function scanSkin(root: T.Object3D, camera: T.Camera, names = new Map<T.O
         ok[i] = valid ? 1 : 0;
       } else if (skin) flag(i, "bind");
     }
-    for (let i = 0; i + 2 < size; i += 3) {
+    // Only the triangles submitted for this view can obscure the skin. A hidden
+    // garment can be a material group in a mesh that also contains visible parts.
+    const { drawRange } = mesh.geometry;
+    let drawn: Uint8Array | undefined;
+    if (Array.isArray(material)) {
+      drawn = new Uint8Array(size);
+      for (const group of mesh.geometry.groups) {
+        if (material[group.materialIndex ?? 0]?.visible) drawn.fill(1, group.start, group.start + group.count);
+      }
+    }
+    const stop = Math.min(size, drawRange.start + drawRange.count);
+    for (let i = Math.max(0, drawRange.start); i + 2 < stop; i += 3) {
+      if (drawn && !drawn[i]) continue;
       const x = ix ? ix.getX(i) : i, y = ix ? ix.getX(i + 1) : i + 1, z = ix ? ix.getX(i + 2) : i + 2;
       if (!ok[x] || !ok[y] || !ok[z]) continue;
       a.fromArray(world, x * 3); b.fromArray(world, y * 3); c.fromArray(world, z * 3);
