@@ -1,6 +1,8 @@
 // Studio v2 L1: the Studio's one key listener (window, capture phase, ahead of the fight's own). A key runs the
 // first command (apps/studio/ui/commands.ts) that names it and whose scope fits where the focus is:
-//   captured  the Phòng tập has the controls (apps/studio/arenas/mode.ts): only "captured" keys, the rest go to the fight
+//   room      the fight of the Phòng tập has the keys (apps/studio/arenas/hands.ts): only "room" and "captured" keys, the
+//             rest go to the fight
+//   set       a moveset has them: only "set" and "captured" keys, the rest go to it
 //   text      typing in a text field: only "text" keys
 //   list      in a list, tree or tab row: "list" and "global" keys (arrows move between its rows)
 //   viewport  nothing focused (the stage), or a button of the transport bar, which keeps its Space: "viewport" and
@@ -21,7 +23,7 @@
 // vesper_studio_keys_v1; the guide (apps/studio/guide.ts) and the key table of docs/studio/guide.md are made from this table.
 import { t } from "../lang";
 import { commands, fire, type Command, type Scope } from "./commands";
-import { mode } from "../arenas/mode";
+import { hands } from "../arenas/hands";
 import { undoesStep } from "./field";
 
 const SYMBOL: Record<string, string> = { BracketLeft: "[", BracketRight: "]", Comma: ",", Period: ".", Slash: "/", Backslash: "\\" };
@@ -87,7 +89,8 @@ const MAC = /mac/i.test(navigator.platform);
 export const keyText = (text: string) => (MAC ? text.replaceAll("Ctrl+", "⌘").replaceAll("Alt+", "⌥").replaceAll("Shift+", "⇧") : text);
 /** Where a key works, in words, for a command's scopes (apps/studio/ui/commands.ts). */
 export function scopeLabel(s: readonly Scope[]) {
-  if (s.length === 1 && s[0] === "captured") return t("while the Training room has control");
+  if (s.length === 1 && s[0] === "room") return t("while the Training room has control");
+  if (s.length === 1 && s[0] === "set") return t("while you take control of a character");
   const parts: string[] = [];
   if (s.includes("global")) parts.push(s.includes("text") ? t("everywhere, even while typing") : t("everywhere except while typing"));
   else {
@@ -95,7 +98,7 @@ export function scopeLabel(s: readonly Scope[]) {
     if (s.includes("list")) parts.push(t("in trees, lists and tab rows"));
     if (s.includes("text")) parts.push(t("even while typing"));
   }
-  if (s.includes("captured") && s.length > 1) parts.push(t("in the Training room too"));
+  if (s.includes("captured") && s.length > 1) parts.push(t("in the Training room and while you take control too"));
   return parts.join("; ");
 }
 
@@ -110,7 +113,7 @@ const typed = new WeakSet<EventTarget>();
 const BAR = '[data-ui="transport"] button';
 /** Keys the focused control keeps, with no Ctrl, Alt or Cmd. A select keeps every letter and digit: they jump to the option
  *  that begins with them. A tree keeps arrows, Home, End and letters (to jump to a row), but the keys that work everywhere,
- *  even while the Phòng tập has the controls (M mutes), stay theirs. */
+ *  even while the page has not its keys (M mutes), stay theirs. */
 const ownKeys = (e: KeyboardEvent) =>
   e.target instanceof Element &&
   !e.ctrlKey &&
@@ -138,8 +141,9 @@ export function keymap(opts: {
   shell: HTMLElement;
 }) {
   const where = (): Scope | "control" => {
-    if (mode.captured) return "captured";
     const a = document.activeElement;
+    // Whoever plays may still write: in the search of the guide, or the note of the project.
+    if (hands.who) return typing(a) ? "text" : hands.who;
     if (!a || a === document.body || a === document.documentElement || a.tagName === "CANVAS" || a.matches(BAR)) return "viewport";
     if (typing(a)) return "text";
     if (a.closest(opts.lists)) return "list";
@@ -148,7 +152,7 @@ export function keymap(opts: {
   /** The key matches and may run: a single-character one only while those are on. */
   const hit = (spec: string, e: KeyboardEvent) => (single || !isSingle(spec)) && matches(spec, e);
   const fits = (s: Scope[], here: Scope | "control") =>
-    here === "captured" || here === "text" ? s.includes(here) : s.includes("global") || (here !== "control" && s.includes(here));
+    here === "room" || here === "set" ? s.includes(here) || s.includes("captured") : here === "text" ? s.includes(here) : s.includes("global") || (here !== "control" && s.includes(here));
   const takes = (c: Command, here: Scope | "control") =>
     fits(commands.scopes(c), here) || (here === "text" && !!c.untouched && !!document.activeElement && (!typed.has(document.activeElement) || undoesStep(document.activeElement)));
   addEventListener("focusin", (e) => e.target && typed.delete(e.target), true);
@@ -200,7 +204,7 @@ export function keymap(opts: {
         return opts.says(off);
       }
       // Nothing reaches the stage from behind a card (typing in it still works: no preventDefault).
-      if (open && here !== "captured") e.stopImmediatePropagation();
+      if (open && !hands.who) e.stopImmediatePropagation();
     },
     true,
   );

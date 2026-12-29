@@ -5,8 +5,8 @@ import * as T from "three";
 import { VRMHumanBoneList, type VRM } from "@pixiv/three-vrm";
 import { amiss } from "../../../packages/animation/amiss";
 import { bodyOf } from "../../../packages/animation/body";
-import { chaining } from "../../../packages/animation/chain";
-import { clipOf, FPS, motionOf, timesOf, type Motion } from "../../../packages/animation/clip";
+import { chaining, replaying, type Chain } from "../../../packages/animation/chain";
+import { clipOf, clipping, FPS, motionOf, posedBy, timesOf, type Motion } from "../../../packages/animation/clip";
 import { roomOf } from "../../../packages/animation/clothes";
 import { fileOf, openMotion, stricter, type Filed, type Notes } from "../../../packages/animation/file";
 import { judgeBlade } from "../../../packages/animation/gate/blade";
@@ -14,7 +14,7 @@ import { aboutOf, aboutRecorded, judging, playing, type About } from "../../../p
 import { SIDES } from "../../../packages/animation/human";
 import type { Span } from "../../../packages/animation/keys";
 import type { Moveset, Press } from "../../../packages/animation/moveset";
-import { swingsOf } from "../../../packages/animation/playset";
+import { Player, swingsOf, warm } from "../../../packages/animation/playset";
 import { recordingOf } from "../../../packages/animation/recorded";
 import { outOf, outOfWall } from "../../../packages/animation/seat";
 import chained from "../../../packages/animation/shelf/sword-set.json";
@@ -28,11 +28,12 @@ import { named } from "../../../packages/project-api/words";
 import { t } from "../lang";
 import type { Clip } from "../timeline";
 import { eyesOf } from "./eyes";
-import { entryOf, isOwn, movesOf, SETS } from "./given";
+import { entryOf, isOwn, movesOf, SETS, type Ran } from "./given";
 import { judgedOf, nobody, type Judged } from "./judged";
 import "./poses";
+import { between, GO } from "./steps";
 import { swordsOn } from "./sword";
-import { thingsFor } from "./things";
+import { thingsFor, toGround } from "./things";
 import { told, type Found } from "./words";
 
 export interface Solved {
@@ -70,15 +71,14 @@ export interface Laid extends Pick<Filed, "recorded" | "notes"> {
 export type Things = Pick<Motion, "seat" | "wall">;
 export type Motions = ReturnType<typeof motionsOn>;
 
-type Of = Entry | Laid | Moveset;
+type Of = Entry | Laid | Moveset | Ran;
 const isLaid = (of: Of): of is Laid => "recorded" in of;
 const isSet = (of: Of): of is Moveset => "moves" in of;
+const isRan = (of: Of): of is Ran => "played" in of;
 /** Hips that go less, metres on a leg of the texts, only shift their weight. */
 const GOES = 0.15;
-/** Frames of a clip that the rules read in one step, and how long the steps of one go may take where the page is never idle,
- *  ms: less than a picture of it. */
-const FEW = 8,
-  GO = 6;
+/** Frames of a clip that the rules read in one step. */
+const FEW = 8;
 /** The longest text that is worked out, seconds; the server takes half of it. */
 const LONGEST = 60;
 /** When the page has nothing to draw. Safari has no word for that. */
@@ -124,6 +124,8 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
     going = new Map<Of, Generator<undefined, Solved | null>>(),
     found = new Map<Of, ReturnType<typeof told> & { judged: readonly Judged[] }>(),
     slides = new Map<Of, number>(),
+    /** What the row of a last run says, which is known once it is made. */
+    ran = new Map<Of, Omit<Clip, "name" | "label" | "group">>(),
     waiting: Generator<unknown, void>[] = [];
   let gone = false,
     asked = false,
@@ -200,6 +202,14 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
         ask();
         return { clip: clipOf(of.id, motion, body), speed: 0, cycles: 1, loop: false, on: {}, goes: goes(motion), sword: swordIn(motion), swings };
       }
+      if (isRan(of)) {
+        // Its frames are not kept, only the clip: a minute of them takes 60 MB.
+        const chain = yield* replaying(of.played, of.set, body, moveOn, FEW),
+          clip = yield* clipping(of.id, chain.motion, body);
+        ran.set(of, rowOfRan(of, chain));
+        queueMicrotask(() => gone || heard());
+        return { clip, speed: 0, cycles: 1, loop: false, on: {}, goes: goes(chain.motion), sword: swordIn(chain.motion), swings: chain.swings };
+      }
       if (!isLaid(of) && !timesIn(of.is)) throw Error("its text cannot be read");
       const motion = isLaid(of) ? yield* giving(of.recorded, body) : written(of),
         { frames, speed, aside, way, loop, seat, wall } = motion,
@@ -231,6 +241,17 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
     }
   }
   const swordIn = ({ sword }: Motion) => sword && inHand(body, sword);
+  /** A motion of the library as a file, or one put together of such: `from` says whose it is. */
+  function asFile(motion: Motion, { id, from: { author, source, licence } }: Pick<Entry, "id" | "from">) {
+    const sword = swordIn(motion);
+    return fileOf(recordingOf(motion, body), {
+      // What somebody wrote for this project is his own, until he says otherwise.
+      rights: { scope: isOwn(id) ? "private" : "redistributable", author, source, licence },
+      // Who sits down goes back with the hips while the feet stay: "In place" leaves that alone here, and has to do so in the file.
+      ...(goes(motion) && { inPlace: false }),
+      ...(sword && { sword: noteOf(body, sword, motion.frames.length - 1) }),
+    });
+  }
   /** Where the hips of a motion that says no way of its own are furthest from where they began. */
   function goes({ frames, speed, aside, way }: Pick<Motion, "frames" | "speed" | "aside" | "way">): Way | undefined {
     if (speed || aside || way) return;
@@ -262,26 +283,29 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
     }
   }
   /** The same without holding the page up: pictures are drawn between its parts. */
-  async function soon(of: Of): Promise<void> {
-    while (!gone && !solved.has(of)) {
-      const steps = going.get(of) ?? solving(of),
-        until = performance.now() + GO;
-      going.set(of, steps);
-      do {
-        const step = steps.next();
-        if (step.done) return void done(of, step.value);
-      } while (performance.now() < until);
-      await new Promise((r) => requestAnimationFrame(r));
+  const soon = async (of: Of) => void (await between(preparing(of), () => gone));
+
+  /** The set in somebody's hands, in steps: its motions solved, and all read of them that a press needs. Where the arms are hung anew
+   *  meanwhile, from the beginning. */
+  function* handing(of: Moveset): Generator<undefined, Player> {
+    for (;;) {
+      const { room } = body;
+      for (const id of new Set([...movesOf(of), ...[of.walk, of.run].flatMap(({ legs, arms }) => [legs, arms])])) {
+        moveOn(id);
+        yield;
+      }
+      const player = new Player(of, body, moveOn);
+      yield* warm(player);
+      if (room === body.room) return player;
     }
   }
 
   let away = () => {};
   /** What a row says of the sword: which one, and from when to when it cuts, once that is known on this body. A weapon of the
    *  character's own has a shape of its own, and nobody knows where its blade runs. */
-  function cutsOf(of: Of): Pick<Clip, "blade" | "swings"> {
-    const hand = isLaid(of) ? of.notes.sword?.hand : timesOf(isSet(of) ? entryOf(of.stance)!.is : of.is).sword,
+  function cutsOf(of: Of, swings = solved.get(of)?.swings): Pick<Clip, "blade" | "swings"> {
+    const hand = isLaid(of) ? of.notes.sword?.hand : timesOf(isSet(of) ? entryOf(of.stance)!.is : isRan(of) ? entryOf(of.set.stance)!.is : of.is).sword,
       drawn = isLaid(of) ? of.notes.sword?.drawn : undefined,
-      swings = solved.get(of)?.swings,
       seconds = ([from, to]: Span): [number, number] => [from / FPS, to / FPS];
     return {
       ...(hand && !swords.own(hand) && { blade: { node: "sword", hand, ...(drawn && { drawn: drawn.map(seconds) }) } }),
@@ -302,11 +326,22 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
       written: { dead, wrong: dead ? [t("it cannot be worked out on these bones")] : faultOf(of), unread: [] },
     };
   };
+  /** The row of a last run, with what lies on its moves and where each of them began. */
+  function rowOfRan(of: Ran, { motion, parts, swings, leaves }: Chain): Omit<Clip, "name" | "label" | "group"> {
+    const s = (frame: number) => frame / FPS;
+    return {
+      ...cutsOf(of, swings),
+      fps: FPS, dur: s(motion.frames.length - 1), hits: motion.hits?.map(s), cancels: leaves.map(s),
+      phases: parts.flatMap((p): [number, string][] => (p.move && !p.again ? [[s(p.from), named(entryOf(p.motion)!.name)]] : [])),
+      parts: parts.map((p) => ({ clip: p.motion, from: s(p.from), to: s(p.to), at: s(p.at) })),
+      written: { dead: false, wrong: [], unread: [] },
+    };
+  }
   /** The first fault of its moves, with the move's name. */
   const faultOf = ({ moves }: Moveset) =>
     Object.values(moves).flatMap(({ motion }) => ((e, fault) => (fault ? [t("In {move}: {fault}", { move: named(e.name), fault })] : []))(entryOf(motion)!, found.get(entryOf(motion)!)?.wrong[0])).slice(0, 1);
   /** The row of one in the list, but its name there. How long it is and when its feet stand is known before it is worked out. */
-  const row = (of: Of): Omit<Clip, "name" | "label" | "group"> => {
+  const row = (of: Exclude<Of, Ran>): Omit<Clip, "name" | "label" | "group"> => {
     if (isSet(of)) return rowOfSet(of);
     const times = isLaid(of) ? { frames: of.recorded.frames.length - 1, stands: of.recorded.stands, hits: undefined } : timesIn(of.is);
     if (!times) return { dur: 0, written: { dead: true, wrong: [], unread: [], broken: true } };
@@ -332,6 +367,8 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
   };
   return {
     row,
+    /** The row of a last run; none before it is made. */
+    ran: (of: Ran) => ran.get(of),
     /** The motion on this body, ready to play; null when it cannot be worked out. */
     ready: solve,
     soon,
@@ -340,6 +377,9 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
       waiting.push(preparing(of));
       ask();
     },
+    handing,
+    /** Puts the body as it is in a frame of a motion that is made while it plays, without a clip. */
+    put: posedBy(body),
     /** A file whose motion can be put on this body: it says how a whole person moves. Null for any other. `clip`: what three-vrm
      *  made of it here. */
     open(id: string, bytes: ArrayBuffer, clip: T.AnimationClip, fps: number): Laid | null {
@@ -347,19 +387,13 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
       if ("refused" in file) return null;
       return { id, fps, recorded: file.recorded, notes: file.notes, face: clip.tracks.filter(({ name }) => !turned.has(T.PropertyBinding.parseTrackName(name).nodeName)) };
     },
-    /** One of them as a file. `said`: what the shelf says of it, and the stricter word counts. */
-    file(of: Of, said?: Notes["rights"]) {
+    /** One of them as a file. `said`: what the shelf says of it, and the stricter word counts. A last run is played once more for its
+     *  frames, between pictures. */
+    file(of: Of, said?: Notes["rights"]): Uint8Array | undefined | Promise<Uint8Array | undefined> {
+      if (isRan(of)) return between(replaying(of.played, of.set, body, moveOn, FEW), () => gone).then((chain) => chain?.motion && asFile(chain.motion, entryOf(of.set.stance)!));
       if (!isLaid(of)) {
         if (isSet(of) && !solve(of)) return;
-        const motion = isSet(of) ? moves.get(of.id)! : written(of),
-          sword = swordIn(motion),
-          { author, source, licence } = (isSet(of) ? entryOf(of.stance)! : of).from;
-        return fileOf(recordingOf(motion, body), {
-          rights: { scope: isOwn(of.id) ? "private" : "redistributable", author, source, licence },
-          // Who sits down goes back with the hips while the feet stay: "In place" leaves that alone here, and has to do so in the file.
-          ...(goes(motion) && { inPlace: false }),
-          ...(sword && { sword: noteOf(body, sword, motion.frames.length - 1) }),
-        });
+        return isSet(of) ? asFile(moves.get(of.id)!, entryOf(of.stance)!) : asFile(written(of), of);
       }
       const { rights, ...notes } = of.notes;
       return fileOf(of.recorded, { ...notes, rights: said ? { scope: stricter(rights.scope, said.scope), author: said.author || rights.author, source: said.source || rights.source, licence: said.licence || rights.licence } : rights });
@@ -373,18 +407,18 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
       if (room === body.room) return null;
       const were = [...solved.values()].flatMap((s) => (s ? [s.clip] : []));
       body.room = room;
-      for (const all of [solved, going, found, slides, moves]) all.clear();
+      for (const all of [solved, going, found, slides, ran, moves]) all.clear();
       waiting.length = 0;
       return were;
     },
     /** A motion that nobody plays here any more, and its clip if it had one. */
     forget(of: Of) {
       const had = solved.get(of);
-      for (const all of [solved, going, found, slides]) all.delete(of);
+      for (const all of [solved, going, found, slides, ran]) all.delete(of);
       return had?.clip;
     },
     /** What the rules say of it on this body, once they have read it: nothing where it breaks none. */
-    async judged(of: Of): Promise<readonly Judged[]> {
+    async judged(of: Exclude<Of, Ran>): Promise<readonly Judged[]> {
       if (isSet(of)) {
         await soon(of);
         if (gone || !solved.get(of)) return nobody(null);
@@ -410,6 +444,13 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
       now = on;
       cover(true);
       away = thingsFor(on, vrm.scene, body.space, ground);
+    },
+    /** A group on `ground` that lies in the axes of the character as it stands there now. */
+    axesOn(ground: T.Object3D) {
+      const axes = new T.Group();
+      axes.applyMatrix4(toGround(vrm.scene, body.space, ground));
+      ground.add(axes);
+      return axes;
     },
     /** The sword of the motion that plays. */
     sword: swords,

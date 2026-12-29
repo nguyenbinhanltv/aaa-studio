@@ -2,9 +2,13 @@ import * as T from "three";
 import type {VrmCharacter, VrmRow, RigMotion, MotionPlayer, LentRig} from "../../packages/project-api/characters"
 export type {VrmCharacter, VrmRow} from "../../packages/project-api/characters"
 import type { VRM } from "@pixiv/three-vrm";
+import type { Frame } from "../../packages/animation/body";
 import type { Notes } from "../../packages/animation/file";
+import type { Moveset } from "../../packages/animation/moveset";
+import type { Player } from "../../packages/animation/playset";
 import { layFloor } from "../../packages/animation/springs";
 import type { Way } from "../../packages/animation/text";
+import type { InHand } from "../../packages/animation/weapon";
 import { errorWords } from "./avatar/api";
 import { madeAt } from "./characters/mixer";
 import { freeVrm, loadVrm, loadVrma, readVrma, studioLook, vrmLoader, vrmaClip, type VRMAnimation } from "./characters/vrm";
@@ -94,6 +98,17 @@ export interface Motley {
   heard(): void;
 }
 
+/** What moves the body in place of its clips, while somebody has a set in his hands (./motions/take/drive.ts). */
+export interface Driver {
+  /** So many seconds have gone: the body as it stands now. */
+  step(seconds: number): Frame;
+  /** What was played so far as a clip that goes on (Clip.open), and the second of it. */
+  clip(): Clip;
+  t(): number;
+  /** The body goes away, or another clip is to play: whoever drives it leaves, and has left when this is done. */
+  ended(): void;
+}
+
 /** How far a motion has gone, `share` of its length in. */
 function gone(way: NonNullable<Solved["way"]>, share: number): Way {
   const at = share * (way.length - 1),
@@ -137,6 +152,8 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
   const filed = new Map<string, Entry | Laid | Lost>(),
     coming = new Map<string, Promise<void>>();
   let motions: Motions | null = null;
+  /** What somebody played last with this character, made into a clip. */
+  let last: Listed["ran"];
   /** The texts that were worked out here, by their ids: an agent may write one anew under the same id. */
   const texts = new Map<string, NonNullable<Listed["entry"]>>();
   /** What plays: `playing` is its name, "" at rest. */
@@ -147,6 +164,8 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
   let player: MotionPlayer | undefined;
   /** While the body is lent to a project's fighter: what it plays, read from the fighter. */
   let lentNow: (() => { name: string; t?: number; dur?: number }) | null = null;
+  /** While somebody plays it. What it played before waits: `playing`, `current` and `clock` are as they were. */
+  let driver: Driver | null = null;
   /** The props fit() hung on the model at rest (Rig.fitted), off while a take plays. */
   let fitted: TakenOff[] = [];
   let standPose: ReturnType<VRM["humanoid"]["getNormalizedPose"]> | undefined;
@@ -233,8 +252,8 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
 
   /** Those of the library and of the project, in the order of the list. */
   const listed = () => more?.list() ?? [];
-  /** What the library itself has of it: a text, or a set of moves. */
-  const ofLibrary = (r: Listed) => r.entry ?? r.moveset;
+  /** What the library itself has of it: a text, a set of moves, or what somebody played with one. */
+  const ofLibrary = (r: Listed) => r.entry ?? r.moveset ?? r.ran;
   /** The one of this name, in the list or tried. */
   const find = (name: string) => listed().find((r) => r.id === name) ?? ((r) => (r?.id === name ? r : undefined))(more?.tried());
   /** What that is worked out from: its text, or the motion of its file. */
@@ -251,10 +270,11 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     const made = motions?.ready(of);
     return made ? rowOf(name, made) : undefined;
   }
-  /** Its row in the clip list; none while its file comes in. */
+  /** Its row in the clip list; none while its file comes in, or while a last run is made into a clip. */
   function clipOf(r: Listed): Clip | undefined {
     const say = { name: r.id, label: r.name, group: SHELVES[r.shelf] };
-    const of = ofLibrary(r) ?? filed.get(r.id);
+    if (r.ran) return ((made) => made && { ...say, ...made })(motions?.ran(r.ran));
+    const of = r.entry ?? r.moveset ?? filed.get(r.id);
     if (!of) return;
     if (isLost(of)) return { ...say, ...lostRow(of) };
     if ("parts" in of) return { ...say, fps: of.fps, dur: of.dur };
@@ -270,6 +290,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     for (const id of wanted) void bring(id);
     const hung = motions?.hang(more.arms()),
       old = hung ?? [];
+    if (hung) driver?.ended();
     for (const [id, was] of texts) {
       const now = find(id)?.entry;
       if (!now || now === was) continue;
@@ -277,8 +298,12 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
       const clip = motions?.forget(was);
       if (clip) old.push(clip);
     }
-    // A chain takes longer than a picture may: it is there before somebody plays it.
-    for (const { moveset } of listed()) if (moveset) motions?.prepare(moveset);
+    // Another run is the last one now.
+    const { ran } = listed().find((r) => r.ran) ?? {};
+    if (last && last !== ran) ((clip) => clip && old.push(clip))(motions?.forget(last));
+    last = ran;
+    // Those take longer than a picture may: they are there before somebody plays them.
+    for (const of of [ran, ...listed().map((r) => r.moveset)]) if (of) motions?.prepare(of);
     for (const [id, e] of filed) {
       if (wanted.includes(id)) {
         if (hung && isLaid(e)) motions!.prepare(e);
@@ -290,7 +315,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
       const clip = motions!.forget(e);
       if (clip) mixer.uncacheClip(clip);
     }
-    if (playing && !lentNow) {
+    if (playing && !lentNow && !driver) {
       const at = clock,
         still = playable(playing);
       if (!still) {
@@ -419,6 +444,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
 
   /** Give back the VRM on the spot and forget its clips (the next load starts over). */
   function unload() {
+    driver?.ended();
     token++;
     lods?.drop();
     lods = null;
@@ -452,6 +478,22 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
   }
   /** Each joint the hair and the cloth swing on, with its tail now and a step before. */
   const springs = () => [...(vrm?.springBoneManager?.joints ?? [])] as unknown as { bone: T.Object3D; _currentTail?: T.Vector3; _prevTail?: T.Vector3 }[];
+
+  /** Which round of a walk it is in, and how its hair and cloth hang: what this gives back puts that there again. */
+  function keep() {
+    const on = playing,
+      was = clock,
+      hung = springs().map((j) => ({ j, turn: j.bone.quaternion.clone(), tail: j._currentTail?.clone(), before: j._prevTail?.clone() }));
+    return () => {
+      if (playing !== on) return;
+      if (on && clock !== was) (clock = was), pose(0);
+      for (const { j, turn, tail, before } of hung) {
+        j.bone.quaternion.copy(turn);
+        if (tail) j._currentTail?.copy(tail);
+        if (before) j._prevTail?.copy(before);
+      }
+    };
+  }
 
   /** A motion that was worked out for this body as a row that plays. */
   const rowOf = (name: string, { clip, speed, aside, way, cycles, loop, on, goes, held, sword }: Solved): Entry => ({
@@ -529,7 +571,53 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     vrm.update(dt);
   }
 
+  /** Somebody drives the body from now on: it leaves its place on the stand, and the disc under it is put away. The floor of the stage
+   *  goes with it. `ground` lies in the axes in which it is driven, and goes when `give` puts back what was there: the clip, the
+   *  moment of it, how the hair hung. */
+  function drive(by: Driver, sword: InHand | undefined): { ground: T.Group; give(): void } {
+    if (!mixer || !vrm || !motions || lentNow || driver) throw Error(character.name + " cannot be driven now");
+    const back = keep(),
+      stood = playing ? undefined : vrm.humanoid.getNormalizedPose();
+    mixer.stopAllAction();
+    vrm.expressionManager?.resetValues();
+    body.position.set(0, body.position.y, 0);
+    motions.furnish({}, holder);
+    motions.sword.hold(sword);
+    const ground = motions.axesOn(holder);
+    floor.visible = false;
+    size.wide = character.size.wide + (sword ? SWORDS : 0);
+    driver = by;
+    driven(0);
+    vrm.springBoneManager?.reset();
+    return {
+      ground,
+      give() {
+        if (driver !== by) return;
+        driver = null;
+        ground.removeFromParent();
+        floor.visible = true;
+        const to = playing && !playable(playing) ? opens() : playing;
+        if (to) play(to);
+        else {
+          if (stood) vrm!.humanoid.setNormalizedPose(stood);
+          still();
+        }
+        back();
+      },
+    };
+  }
+  /** The body so many seconds later, by whoever drives it. */
+  function driven(dt: number) {
+    motions!.put(driver!.step(dt));
+    motions!.sword.at(0);
+    const { x, z } = hipsAt(v);
+    at.x = holder.position.x + x;
+    at.z = holder.position.z + z;
+    vrm!.update(dt);
+  }
+
   function rest() {
+    driver?.ended();
     if (!vrm || !playing) return;
     if (!player || !standPose) {
       // A model without a rig that came without a clip stands as it came.
@@ -572,6 +660,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
   }
 
   function play(name: string) {
+    driver?.ended();
     if (!mixer) return false;
     // Solved here and now the first time, so that it stands in its first frame when this is done.
     const e = playable(name);
@@ -683,22 +772,36 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
             say = { name, label: row.label, group: row.group ?? character.name };
           return isLost(e) ? { ...say, ...lostRow(e) } : { ...say, fps: e.fps ?? 30, dur: e.dur, ...e.marks };
         });
-      return [...of("base"), ...own, ...of("poses"), ...of("sword"), ...of("project")];
+      return [...of("last"), ...of("base"), ...own, ...of("poses"), ...of("sword"), ...of("project")];
     },
     /** What the row of a motion would say here that is neither in the list nor tried. */
     saysOf: (r: Listed) => (mixer ? clipOf(r) : undefined),
     /** One that it tries, which the list leaves out. */
     hidden(name: string): Clip | undefined {
-      const r = more?.tried();
+      const r = more?.tried(),
+        open = driver?.clip();
+      if (open?.name === name) return open;
       return r?.id === name ? clipOf(r) : undefined;
     },
     opens,
     follow,
+    /** A set in somebody's hands, on this body, once all it needs is worked out; and the body in his hands. */
+    *handing(set: Moveset): Generator<undefined, Player> {
+      const on = motions;
+      if (!on) throw Error(character.name + " takes no motions");
+      const player = yield* on.handing(set);
+      if (motions !== on) throw Error(character.name + " is another file now");
+      return player;
+    },
+    drive,
+    /** The clip that grows while somebody plays (Clip.open). */
+    open: () => driver?.clip() ?? null,
     /** Once the motion of this name can be played, or is known not to come: its file may still be on its way. */
     settled: async (name: string) => {
       await coming.get(name);
-      const is = find(name)?.moveset ?? filed.get(name);
-      if (is && ("moves" in is || isLaid(is))) await motions?.soon(is);
+      const row = find(name),
+        is = row?.moveset ?? row?.ran ?? filed.get(name);
+      if (is && ("moves" in is || "played" in is || isLaid(is))) await motions?.soon(is);
     },
     /** Its file: the address, or the bytes; "" for one that has none. */
     source: () => character.source(),
@@ -722,7 +825,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     async judged(id: string): Promise<readonly Judged[]> {
       await this.settled(id);
       const of = basis(id);
-      return of && motions && !isLost(of) && !("parts" in of) ? motions.judged(of) : [];
+      return of && motions && !isLost(of) && !("parts" in of || "played" in of) ? motions.judged(of) : [];
     },
     arms: () => motions?.arms(),
     /** The sword in its hand while a motion with one plays: the grey one, or the character's own weapon. */
@@ -730,6 +833,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     play,
     now(): { name: string; t?: number; dur?: number } {
       if (lentNow) return lentNow();
+      if (driver) return { name: driver.clip().name, t: driver.t(), dur: driver.clip().dur };
       const e = current;
       if (!e) return { name: "" };
       // A one-shot clip that has run out reads as ended, so the timeline's loop starts it again.
@@ -738,31 +842,18 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     },
     seek(t: number) {
       const e = current;
-      if (!e) return;
+      if (!e || driver) return;
       clock = Math.max(0, Math.min(t, e.dur));
       pose(0);
     },
     /** How far a start, a stop or a hop has gone, where "In place" takes that out. */
-    taken: (): Way | undefined => (inPlace && current?.way ? [-body.position.x, -body.position.z] : undefined),
+    taken: (): Way | undefined => (inPlace && current?.way && !driver ? [-body.position.x, -body.position.z] : undefined),
     /** Which round of a walk it is in, and how its hair and cloth hang (apps/studio/subject.ts, keep). */
-    keep() {
-      const on = playing,
-        was = clock,
-        hung = springs().map((j) => ({ j, turn: j.bone.quaternion.clone(), tail: j._currentTail?.clone(), before: j._prevTail?.clone() }));
-      return () => {
-        if (playing !== on) return;
-        if (on && clock !== was) (clock = was), pose(0);
-        for (const { j, turn, tail, before } of hung) {
-          j.bone.quaternion.copy(turn);
-          if (tail) j._currentTail?.copy(tail);
-          if (before) j._prevTail?.copy(before);
-        }
-      };
-    },
+    keep,
     inPlace(on: boolean) {
       if (inPlace === on) return;
       inPlace = on;
-      if (playing) {
+      if (playing && !driver) {
         const time = clock;
         play(playing);
         if (program) {
@@ -775,8 +866,9 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
       if (!holder.visible || !mixer) return;
       // The first frame after loading can carry the whole loading stall.
       const dt = Math.min(raw * rate, 0.1);
-      clock += dt;
-      if (playing) pose(dt);
+      if (!driver) clock += dt;
+      if (driver) driven(dt);
+      else if (playing) pose(dt);
       else vrm?.update(dt);
       lods?.sync();
     },

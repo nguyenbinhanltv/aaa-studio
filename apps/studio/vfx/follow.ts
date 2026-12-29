@@ -642,7 +642,8 @@ export function follower(entry: VendorEntry, host: PlaceHost, anchor: Anchor, wi
       const r = reading,
         n = entry.preset ?? -1,
         aim = r && kind === "shots" ? target(v.fromArray(r.samples[0].root).clone()) : null,
-        own = within(),
+        // Nothing was read of a clip that grows, and each move would make another plan of nothing.
+        own = r && within(),
         spans = own ?? ALL,
         next = [reads, anchor.scale, aim?.toArray().map((x) => x.toFixed(1)), own?.join(";")].join();
       if (next === key) return false;

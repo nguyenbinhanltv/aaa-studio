@@ -31,6 +31,8 @@ export interface SubjectKind {
   /** One that plays there and that its list leaves out. */
   hidden?(name: string): Clip | undefined;
   now(): Now;
+  /** The clip that grows while the user plays it there (Clip.open); null while nobody does. */
+  open?(): Clip | null;
   play(name: string): void;
   seek(t: number): void;
   /** "Tại chỗ" on or off; every kind is told, so the setting holds when the item changes. */
@@ -158,6 +160,7 @@ export function subjects(o: { kinds: readonly SubjectKind[]; clocks: readonly ((
       }
       return current()?.now() ?? NONE;
     },
+    open: () => current()?.open?.() ?? null,
     play(name: string) {
       for (const c of clocks) if (c()?.play(name)) return;
       current()?.play(name);

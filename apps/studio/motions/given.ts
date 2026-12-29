@@ -5,6 +5,7 @@
 // apps/studio/project/parts.ts), a map: "<item> <id of the motion>" for a motion, the item alone for the arms. An entry this
 // build cannot read stays as it is and is not in the list.
 import type { Moveset } from "../../../packages/animation/moveset";
+import type { Run } from "../../../packages/animation/playset";
 import { BASE } from "../../../packages/animation/shelf/base";
 import type { Entry, Source, Text, Use } from "../../../packages/animation/text";
 import { named } from "../../../packages/project-api/words";
@@ -35,10 +36,16 @@ interface Given extends OnItem {
 interface Fit extends OnItem {
   arms: number;
 }
+/** What somebody played with a set, as a motion (./last.ts). Every run is a new one. */
+export interface Ran {
+  id: string;
+  set: Moveset;
+  played: Run;
+}
 /** One motion in the list of a character. Its clip on the stage is called as its id. */
 export interface Row {
   id: string;
-  shelf: "base" | "poses" | "sword" | "project" | "file";
+  shelf: "last" | "base" | "poses" | "sword" | "project" | "file";
   /** What it says of its name; for a file the shelf may know a newer one (./shelf.ts). */
   name: string;
   /** The place within its shelf. */
@@ -52,12 +59,14 @@ export interface Row {
   moveset?: Moveset;
   /** It is in the list because of this set. */
   set?: string;
+  /** It is the last run. */
+  ran?: Ran;
   /** How long it is, in seconds, where only the file it came in says so. */
   long?: number;
 }
 
-/** The groups of the list and of the chooser. */
-export const SHELVES: Record<Row["shelf"], string> = { file: t("From the file"), project: t("In this project"), poses: t("Poses"), sword: t("Movesets"), base: t("Base motions") };
+/** The groups of the list and of the chooser. The last run stands alone and says its name itself. */
+export const SHELVES: Record<Row["shelf"], string> = { last: "", file: t("From the file"), project: t("In this project"), poses: t("Poses"), sword: t("Movesets"), base: t("Base motions") };
 const LIBRARY = new Map<string, Entry>(BASE.map((e) => [e.id, e]));
 /** A text of the library by its id. */
 export const entryOf = (id: string) => LIBRARY.get(id);

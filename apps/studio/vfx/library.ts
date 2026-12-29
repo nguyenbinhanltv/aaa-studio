@@ -26,6 +26,7 @@ import { drawn, type SceneEffects } from "./scene";
 import type { EffectCost } from "../perf";
 import type { Cast, RoomInfo } from "../../../packages/project-api/effects";
 import { needPicture } from "../../../packages/renderer/covered";
+import { LAST, nothingStays } from "../motions/last";
 import { STAGE_ITEM } from "../workspaces";
 import { onKept, projectKey } from "../project/storage";
 import { finds, fold, written, type Written } from "../ui/find";
@@ -596,7 +597,7 @@ export function libraryPanel(ctx: LibraryCtx) {
   let start: { key: string; field: ReturnType<typeof numberField> } | null = null;
   function whenRows(p: Placement): Node[] {
     const now = ctx.scene!.now().clip,
-      names = [...new Set([p.clip, now].filter((n): n is string => !!n))];
+      names = [...new Set([p.clip, now].filter((n): n is string => !!n && n !== LAST))];
     const plays = selectField({
       label: t("Plays on"),
       hook: "placed-clip",
@@ -883,7 +884,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     put(id, null, { label: t("{label} taken out of the scene", { label: nameOfEffect(id) }) });
   }
   /** Why nothing can be placed now: an effect belongs to who stands on the stage. */
-  const nobody = () => (ctx.item() === STAGE_ITEM ? t("put a model or a character on the stage first") : undefined);
+  const nobody = () => (ctx.item() === STAGE_ITEM ? t("put a model or a character on the stage first") : nothingStays());
   /** Place the chosen effect: at the frame the timeline is held at, or with the clip while that plays. */
   async function place(again = false) {
     const c = picked,

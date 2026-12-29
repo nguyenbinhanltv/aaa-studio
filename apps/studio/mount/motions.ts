@@ -4,11 +4,13 @@
 // stands in, move a row, take one out and correct how far the arms hang (../motions/given.ts writes them down).
 import { named } from "../../../packages/project-api/words";
 import { t, tn } from "../lang";
+import { armsField } from "../motions/armsfield";
 import { askCredit, type Credit } from "../motions/asking";
 import { chooser } from "../motions/chooser";
-import { ARMS_MOST, armsOf, asNow, BASES, canMove, entryOf, give, motionsOf, move, ofFile, ownOnes, POSES, setArms, SETS, standIn, standsIn, SWORDPLAY, takeOff, type Row } from "../motions/given";
+import { asNow, BASES, canMove, entryOf, give, motionsOf, move, ofFile, ownOnes, POSES, SETS, standIn, standsIn, SWORDPLAY, takeOff, type Row } from "../motions/given";
 import { motionPassing } from "../motions/give";
 import { heldOf, isHeld, letGo } from "../motions/held";
+import { LAST, lastShows } from "../motions/last";
 import { opened, openFiles, picker, wasKept } from "../motions/opening";
 import { files, readShelf, shelve } from "../motions/shelf";
 import { savedSides, type Eye } from "../motions/sides";
@@ -20,7 +22,7 @@ import { toast } from "../toast";
 import { button, offWhy } from "../ui/button";
 import { fire, type Command } from "../ui/commands";
 import { h } from "../ui/dom";
-import { numberField, pressed } from "../ui/field";
+import { pressed } from "../ui/field";
 import { history } from "../ui/history";
 import { icon } from "../ui/icons";
 import { menuAt } from "../ui/menu";
@@ -29,6 +31,7 @@ import { measure } from "../ui/table";
 import { FIGURE_ITEM, STAGE_ITEM, type WorkspaceId } from "../workspaces";
 import type { Cast } from "./cast";
 import type { Item, Shell, Timeline } from "./parts";
+import type { Control } from "./take";
 
 export type MotionBench = ReturnType<typeof motionBench>;
 /** A planted foot may slide so far in a motion that is not of the library, mm. */
@@ -52,6 +55,8 @@ export function motionBench(o: {
   picture(): Promise<HTMLCanvasElement>;
   /** What was tried on the library's page is given back: its cards show again. */
   grid(): void;
+  /** Playing a set with keys and mouse (./take.ts). */
+  control: Pick<Control, "button" | "setOf">;
 }) {
   const { sh, host, cast } = o;
   /** Where a motion is tried. */
@@ -285,13 +290,14 @@ export function motionBench(o: {
     keepWord = h("span", {}, t("Keep")),
     keepIt = button({ size: "sm", cmd: "clip.keep", attrs: { title: t("Add it to the character's list") } }, icon("check"), keepWord),
     kept = h("span", { class: "flex items-center gap-1 px-2 text-xs text-dim [&[hidden]]:hidden", hidden: true, data: { hook: "trying-kept" } }, icon("check"), t("In the list")),
+    playIt = o.control.button(),
     backTo = button({ variant: "outline", size: "sm", cmd: "clip.back", attrs: { title: t("Give the clip before back (Esc)") } }, t("Back", "trying")),
     bar = h(
       "div",
       // The rig's bar has the same corner while something of it is on, and the camera's the other one.
       { class: "sh-rig pointer-events-auto absolute bottom-2 left-2 z-2 flex max-w-[calc(100%-300px)] flex-wrap items-center gap-1 rounded-[19px] border border-solid border-line bg-panel p-1 shadow-float [[data-ui=rig]:not([hidden])~&]:bottom-14", role: "group", "aria-label": t("Trying a motion"), hidden: true, data: { ui: "trying" } },
       h("div", { class: "flex min-w-0 flex-col px-2" }, said, feet),
-      h("div", { class: "flex gap-1" }, prev, next, backTo, keepIt, kept),
+      h("div", { class: "flex flex-wrap gap-1" }, prev, next, playIt, backTo, keepIt, kept),
       box,
     );
   sh.over(bar);
@@ -311,6 +317,7 @@ export function motionBench(o: {
     prev.disabled = !!waits || !canStep(-1);
     next.disabled = !!waits || !canStep(1);
     prev.hidden = next.hidden = !is || is.among.length < 2;
+    playIt.hidden = !is || !!waits || !o.control.setOf(is.row.id);
   });
   effect(() => {
     const [here, there] = slides().split("|").map(Number),
@@ -348,22 +355,12 @@ export function motionBench(o: {
     up = tool("clip.up", t("Move up")),
     down = tool("clip.down", t("Move down")),
     out = button({ variant: "outline", size: "sm", cmd: "clip.takeOut" }, icon("trash"), t("Take out")),
-    row = h("div", { class: "flex flex-wrap gap-2 [&>button]:w-auto" }, useAs, up, down, out);
-  let measured = 0;
-  const arms = numberField({
-    label: t("Arms off the body"),
-    title: t("How far the arms hang from the body, for every motion of this character. Measured on its clothes; correct it where a sleeve still touches."),
-    min: 0,
-    max: ARMS_MOST,
-    step: 0.5,
-    value: 0,
-    unit: "cm",
-    hook: "arms",
-    reset: { label: t("Back to the measured value"), cmd: "clip.arms", changed: () => armsOf(cast.item.id) !== undefined, to: () => measured },
-    onInput: (v) => void fire("clip.arms", v),
-    onCommit: () => history.seal(),
-  });
-  const card = h("section", { class: "flex flex-col gap-2 pt-2", hidden: true, data: { ui: "clip-motion" } }, row, pass.row, arms.root);
+    row = h("div", { class: "flex flex-wrap gap-2 [&>button]:w-auto" }, useAs, up, down, out),
+    play = o.control.button(),
+    playRow = h("div", { class: "flex flex-wrap gap-2 [&>button]:w-auto [&[hidden]]:hidden" }, play),
+    lastSays = h("p", { class: "m-0 text-sm text-dim [&[hidden]]:hidden", data: { hook: "last-run" } }, t("It is kept until this page is closed. Save it as a file to keep it."));
+  const arms = armsField({ item: () => cast.item.id, off: { group, ...off } });
+  const card = h("section", { class: "flex flex-col gap-2 pt-2", hidden: true, data: { ui: "clip-motion" } }, playRow, lastSays, row, pass.row, arms.root);
   const seen = computed(() => `${at()}|${listed()}|${trial()?.row.id ?? ""}|${files()?.length}`);
   effect(() => {
     void seen();
@@ -374,15 +371,13 @@ export function motionBench(o: {
     add.hidden = !who;
     offWhy(add, look);
     pass.row.hidden = !pass.draw();
-    card.hidden = !is && !r && pass.row.hidden;
+    const clip = o.tl()?.clip ?? undefined;
+    // While one is tried the bar over the picture has the button.
+    playRow.hidden = !who || !!trial.peek() || !o.control.setOf(clip);
+    lastSays.hidden = clip !== LAST;
+    card.hidden = !is && !r && pass.row.hidden && playRow.hidden;
     row.hidden = !r;
-    arms.root.hidden = !is;
-    if (is) {
-      measured = is.measured;
-      arms.set(is.now);
-      arms.slider.toggleAttribute("disabled", !!look);
-      arms.number.disabled = !!look;
-    }
+    arms.draw(is, !!look);
     if (!r) return;
     pressed(useAs, stands(r.id));
     const fixed = look ?? comesWith(r);
@@ -489,19 +484,7 @@ export function motionBench(o: {
         return true;
       },
     },
-    {
-      id: "clip.arms",
-      title: t("How far the arms hang from the body, in cm (without a number: as measured)"),
-      group,
-      ...off,
-      run(cm) {
-        const to = cm === undefined ? undefined : Number(cm);
-        if (to !== undefined && !(to >= 0 && to <= ARMS_MOST)) return false;
-        const item = cast.item.id;
-        if (to !== armsOf(item)) setArms(item, to, { label: t("Arms off the body"), mergeKey: `arms ${item}` });
-        return true;
-      },
-    },
+    arms.command,
   ];
 
   /** A right click, or the menu key, on a row of the clip list. */
@@ -563,6 +546,8 @@ export function motionBench(o: {
         c = pass.toSave(id) ?? (its && who?.saysOf(its));
       return { dur: c?.dur, wrong: c?.written?.wrong[0], broken: c?.written?.broken, sword: who && o.tl()?.at().name === id ? who.sword() : null };
     },
+    /** The button that gives the keys to who stands there. */
+    control: o.control.button,
     /** One comes in to be tried. */
     coming: coming as Read<Row | null>,
     /** Under the search of the clip list. */
@@ -596,6 +581,7 @@ export function motionBench(o: {
         wrong = (on ?? o.tl()?.current?.written)?.wrong[0],
         key = `${cast.item.id}|${clip}|${!!taker()?.ready}|${wrong ?? ""}`;
       slides.set(feet ? `${feet.here}|${feet.there}` : "");
+      lastShows.set(clip === LAST);
       if (key !== at.peek()) at.set(key);
     },
   };

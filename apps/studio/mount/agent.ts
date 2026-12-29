@@ -2,6 +2,7 @@
 // calls take of the Studio (apps/studio/agent/act.ts). The line and the calls are loaded with the first press.
 import type { AgentHost, Call } from "../agent/act";
 import { closeToAgents, openToAgents } from "../agent/state";
+import type { Hands } from "../arenas/hands";
 import { PARTS, partView, type Part } from "../closeup";
 import { t } from "../lang";
 import type { studioMotion } from "../motion";
@@ -50,9 +51,9 @@ export function agentWindow(o: {
   instead(): string;
   /** Nothing of the project sounds. */
   hush(on: boolean): void;
-  /** The user is writing a note; the user has the fight. */
+  /** The user is writing a note; the user plays, in the fight or with a moveset. */
   writing(): boolean;
-  playing(): boolean;
+  playing(): Hands;
 }) {
   const { cam } = o,
     see = (id: Part) => partView(id, o.figure);
@@ -143,7 +144,8 @@ export function agentWindow(o: {
     note: o.note,
     engaged() {
       if (o.writing()) return "The user is writing a note in this window. Leave it alone and ask them when they are done.";
-      if (o.playing()) return "The user is playing the fight in this window. Leave it alone and ask them when they are done.";
+      const plays = o.playing();
+      if (plays) return `The user is playing ${plays === "room" ? "the fight" : "a moveset"} in this window. Leave it alone and ask them when they are done.`;
       // The user's or an agent's: either plays clips and moves the camera, frame by frame.
       const job = busy.peek();
       return job ? `"${job.label}" is running in this window and has the stage until it is done. Only the window's state answers meanwhile: it says under "running" how far the job is. Try again then, or take a picture with "hidden" now.` : undefined;

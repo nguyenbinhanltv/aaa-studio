@@ -2,9 +2,9 @@
 // SFX library. Another window's save is joined, and a part both changed is asked about (session.ts, conflicts.ts). While
 // Assets is open the command is that panel's own save, with its edits and the files that wait for it.
 import { t } from '../lang'
-import { mode } from '../arenas/mode'
+import { hands } from '../arenas/hands'
 import { toast } from '../toast'
-import { commands, type Command } from '../ui/commands'
+import type { Command } from '../ui/commands'
 import { typing } from '../ui/keymap'
 import { askConflicts } from './conflicts'
 import { projectErrorWords } from './errors'
@@ -23,8 +23,8 @@ async function write(after?: Promise<unknown>): Promise<Saved | null> {
     id: crypto.randomUUID(),
     names: { entry: (_, key) => cues[key] },
     async ask(conflicts) {
-      // The question needs the mouse and the keys, which the fight has.
-      if (mode.captured) await commands.run('practice.leave', true)
+      // The question needs the mouse and the keys: whoever plays gives them back first.
+      await hands.leave()
       return askConflicts(conflicts)
     },
   })

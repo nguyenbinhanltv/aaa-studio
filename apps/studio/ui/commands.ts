@@ -5,9 +5,10 @@
 import { t } from "../lang";
 import { report } from "./errors";
 import { tabbables } from "./dom";
-/** Where a key works: anywhere outside text fields, with the stage focused, in a list or tree, while typing,
- *  or while the Phòng tập has the controls (apps/studio/arenas/mode.ts). */
-export type Scope = "global" | "viewport" | "list" | "text" | "captured";
+/** Where a key works: anywhere outside text fields, with the stage focused, in a list or tree, while typing, or while the
+ *  page has given its keys away (apps/studio/arenas/hands.ts): to whoever has them ("captured"), or only to the fight of
+ *  the Training room ("room") or to a moveset somebody plays ("set"). So Esc can leave either, by a command of its own. */
+export type Scope = "global" | "viewport" | "list" | "text" | "captured" | "room" | "set";
 export interface Command {
   id: string;
   title: string;
@@ -69,7 +70,8 @@ const spelling = (spec: string) => {
 /** The places a key works for these scopes, as fits() in keymap.ts reads them. */
 const reach = (s: readonly Scope[]) =>
   [
-    s.includes("captured") && "captured",
+    (s.includes("captured") || s.includes("room")) && "room",
+    (s.includes("captured") || s.includes("set")) && "set",
     s.includes("text") && "text",
     (s.includes("global") || s.includes("list")) && "list",
     (s.includes("global") || s.includes("viewport")) && "viewport",

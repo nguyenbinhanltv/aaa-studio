@@ -126,12 +126,12 @@ Every key is a command of the command table (`apps/studio/ui/commands.ts`, keys 
 | ↓ or → | Next row in the list (in trees, lists and tab rows) | Navigation |
 | ↑ or ← | Previous row in the list (in trees, lists and tab rows) | Navigation |
 | Esc | Close the open guide, note or floating layer (everywhere, even while typing) | Navigation |
-| Ctrl+S | Save the project (everywhere, even while typing; in the Training room too) | Navigation |
+| Ctrl+S | Save the project (everywhere, even while typing; in the Training room and while you take control too) | Navigation |
 | Alt+1 … Alt+8 | Workspace: Character, Character workshop, Animation, Skill VFX, SFX library, VFX library, Training room, Motion library (everywhere, even while typing) | Navigation |
 | Ctrl+\ | Hide or show every panel (everywhere, even while typing) | Navigation |
 | F6 | Go to the next region (everywhere, even while typing) | Navigation |
 | Shift+F6 | Go to the previous region (everywhere, even while typing) | Navigation |
-| M | Mute or unmute (everywhere except while typing; in the Training room too) | Sound |
+| M | Mute or unmute (everywhere except while typing; in the Training room and while you take control too) | Sound |
 | 1 … 3 | Shared stage, Ink wash stage, Old arena | Stage |
 | P | Capture the picture as a PNG (screenshot) | Testing |
 | T | Change the opponent in the fight (while the Training room has control) | Training room |
@@ -171,6 +171,7 @@ Every key is a command of the command table (`apps/studio/ui/commands.ts`, keys 
 | Shift+Q | Blink by itself: on or off | Character workshop |
 | Shift+U | Play or pause the motion | Character workshop |
 | Shift+M | Add a VRMA motion | Character workshop |
+| Esc | Leave control (while you take control of a character) | Animation |
 | J | Ask an agent | Agents |
 <!-- keys:end -->
 
@@ -450,6 +451,21 @@ Every motion the Studio has, as a card with a picture (`apps/studio/motions/page
 
 - **Find one:** the groups are on the left, each with its count: **All motions**, **In this project**, **Poses**, **Movesets** and **Base motions**, some with smaller groups. The search looks at the name and at what the motion does, in both languages: "sitting", "one hand up", "sideways", "ngồi". Where the group holds nothing of the kind, **Look in all motions** searches the whole library, and where that has none either, **Ask an agent to write it** makes a [request](#asking-an-agent) of your words. The Studio remembers the group for each project.
 - **Try it on:** press a card and the character on the stage does the motion. Nothing is written yet. **Keep** puts it in the character's list, **Back** or **Esc** gives it back and brings the cards, **Previous** and **Next** go through the group. The first card of **Movesets** is the whole set: it plays three attacks in a row, and **Keep the set** keeps all ten moves at once. After **Keep** the stage stays; **Back to the motions**, at the top left of the picture, brings the cards.
+- **Take control**, with a set or one of its moves on the stage: play the character yourself. The button stands beside **Keep**, in **Selected motion** of the set and in **Clip inspector**; it needs a mouse and a keyboard. The stage stays in its workspace, the panels fold away and a post stands where the first cut lands, which shakes when it is hit and shows through while it hides the character. The bar under the picture says the keys, counts the hits and has **Leave control**:
+
+  | Key | What it does |
+  |---|---|
+  | W A S D | Go, as the picture shows it: W goes away from you |
+  | Shift | Run while you hold it |
+  | Left button | Attack; pressed again in time, the next cut |
+  | Right button | Guard while you hold it |
+  | Q | Heavy cut |
+  | E | Skill |
+  | Space | Dodge, the way you go |
+  | Mouse, ← → ↑ ↓ | Look round; the wheel goes nearer and farther |
+
+  Of the Studio's own keys, Esc, M and Ctrl+S work meanwhile, and a field that you write in keeps its keys. Where the browser does not catch the mouse the bar says so; the arrows and a drag with the middle button turn the picture then. **Esc** gives everything back as it was: the clip and its moment, the camera, the panels. Another workspace or another item ends it too. A window that loses the focus only stops the character, and the next click catches the mouse again.
+- **Last run:** what you played, its last minute, is then the first row in the character's list, a clip like any other: play it, seek in it, go through it frame by frame. Effects and sounds that lie on a move come where that move was played. Nothing is laid on the run itself, because the next one takes its place, and it goes when the page closes; **Save as a file** keeps it. A note written on it is about the move that is seen there.
 - **Who does it:** the character chosen in the project. If nobody is chosen, or the one on the stage takes no motions, the grey figure does it and a message says so; **Back** returns to the one before.
 - **What a character has** is marked with a tick on its card.
 - **Selected motion** (Inspector) says how long the motion is, how fast it goes and which way, where it ends if that is not where it began, what it does, who made it, where it comes from and its licence; for a set also its moves, and for a motion with a sword which weapon is in the hand. **Ask an agent** there asks for one like it: sitting, standing or with the other hand, where that fits. **Use as the way to stand** needs a motion the character has. **Save as a file** needs the motion on the stage.

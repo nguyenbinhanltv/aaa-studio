@@ -120,6 +120,7 @@ const NEVER: [why: string, commands: string][] = [
   ["The user tries a motion on the character, and says whether it stays.", "motions.try clip.add clip.keep clip.back clip.tryNext clip.tryPrev clip.give"],
   ["Which videos stay with the project, and whether an agent may see them, is the user's to say.", "ref.keep ref.agents"],
   ["It ends work or clears results of the user's.", "task.cancel motion.clear perf.clear char.drop ref.close room.drop"],
+  ["Playing a character with the keys and the mouse, and what was played last, are the user's.", "control.take control.leave control.last"],
   ["The fight in the Training room is the user's to play.", "practice.* practice.enter practice.leave practice.swap practice.opponent practice.hud practice.standIn fight.reset"],
   ["Only the user opens this window to an agent, and the agent leaves it alone.", "agent.window agent.stop"],
   ["With it the user asks an agent for something; you are asked already.", "agent.ask agent.connect"],

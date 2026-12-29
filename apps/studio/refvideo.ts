@@ -17,6 +17,7 @@ import { history } from "./ui/history";
 import { icon } from "./ui/icons";
 import { slider } from "./ui/slider";
 import { switchControl } from "./ui/toggle";
+import { lastShows, nothingKept } from "./motions/last";
 import { isPicture, largest, PICTURE_SIDE, references, type Place, type Reference } from "./project/references";
 import { projectErrorWords } from "./project/errors";
 import { projectKey } from "./project/storage";
@@ -204,7 +205,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     { id: "ref.close", title: REMOVE, group, ...some, run: () => remove() },
     ...(references.can()
       ? [
-          { id: "ref.keep", title: KEEP, group, enabled: () => loaded && !keeping && !!spot(), why: () => (!loaded ? some.why() : keeping ? t("it is being kept") : t("no clip is on the time bar")), run: () => (mine ? void give({ item: mine.item, clip: mine.clip }, undefined, KEEP) : keepIt()) },
+          { id: "ref.keep", title: KEEP, group, enabled: () => loaded && !keeping && !!spot() && !nothingKept(), why: () => (!loaded ? some.why() : keeping ? t("it is being kept") : (nothingKept() ?? t("no clip is on the time bar"))), run: () => (mine ? void give({ item: mine.item, clip: mine.clip }, undefined, KEEP) : keepIt()) },
           {
             id: "ref.agents",
             title: t("Agents may see the reference video or picture"),
@@ -320,7 +321,8 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   let loose: Video | null = null,
     keeping = false;
   /** Whose figure is on the stage. */
-  let standing = host.item();
+  let standing = host.item(),
+    last = false;
   const spot = () => host.place();
   const at = (a: Place, b: Place | null) => a.item === b?.item && a.clip === b.clip;
   /** How it is matched, as it is kept: what was not measured is left out. */
@@ -639,7 +641,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     removeB.title = mine ? t("Take it off the stage and off this clip") : t("Take it off the stage. How it was matched is kept by its file name");
     keepL.set(!!mine);
     keepL.why.textContent = keeping ? t("Keeping it…") : t("It then lies with the project on this computer, comes back with this clip, and never goes online.");
-    offWhy(keepL.button as HTMLButtonElement, !mine && (keeping ? t("it is being kept") : !spot() && t("Choose a clip first")));
+    offWhy(keepL.button as HTMLButtonElement, !mine && (keeping ? t("it is being kept") : !spot() ? t("Choose a clip first") : nothingKept()));
     agentL.root.hidden = !mine;
     agentL.set(!!mine?.agents);
     agentL.why.textContent = still()
@@ -729,6 +731,10 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
         laid = saved.files[fileName]?.over?.[item];
         draw();
       }
+    }
+    if (last !== lastShows.peek()) {
+      last = !last;
+      draw();
     }
     if (here) turn();
     if (!loaded) return;

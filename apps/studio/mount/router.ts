@@ -1,6 +1,7 @@
 // Which workspace shows, taken out of apps/studio/studio.ts (U4.2). A workspace with a part to put on or take off the
 // stage hands onWorkspace() its enter and leave (apps/studio/mount/workshop.ts); its contract is apps/studio/workspaces.ts.
 import { t } from "../lang";
+import { hands } from "../arenas/hands";
 import { mode as control } from "../arenas/mode";
 import { toast } from "../toast";
 import { effect, type Read } from "../ui/store";
@@ -26,7 +27,7 @@ export function workspaceRouter(o: {
   stage: Pick<Stage, "key">;
   /** The stage's mode of each workspace (apps/studio/mount/stagemode.ts). */
   modes: { remember(): void; stageFor(id: WorkspaceId): string; setArena(key: string): boolean };
-  room: { dress(): void; hud(id: WorkspaceId): void; api: { leave(): Promise<void> } };
+  room: { dress(): void; hud(id: WorkspaceId): void };
   vfx(): Player | null;
   /** The item on stage is a character that can fight as itself. */
   ownStand(): boolean;
@@ -48,7 +49,7 @@ export function workspaceRouter(o: {
     const k = modes.stageFor(id);
     if (stage.key !== k) modes.setArena(k);
   }
-  // Its workspace opens with it; leaving goes back to the one before.
+  // The fight's workspace opens with it; leaving goes back to the one before.
   let back: WorkspaceId | null = null;
   control.on((on) => {
     if (on) {
@@ -56,18 +57,24 @@ export function workspaceRouter(o: {
       toWs("arena");
       if (o.ownStand()) o.clean();
     } else if (back) toWs(back);
-    sh.capture(on);
+  });
+  // Whoever has the keys has the page: the panels fold, and what stands beside the picture goes (styles/shell.css).
+  hands.on(() => {
+    const taken = !!hands.who;
+    sh.capture(taken);
+    document.documentElement.classList.toggle("studio-taken", taken);
   });
   function setWorkspace(id: WorkspaceId) {
     // A workspace the project cannot use (apps/studio/project/capabilities.ts) stays closed, with the reason.
     if (!access.has(id)) return void toast(access.why(id) ?? t("This workspace could not be opened"));
     // A room is the Thư viện VFX's (Studio v3 W6): it closes when another workspace opens.
     if (id !== "library" && o.vfx()?.api.room()) void o.vfx()!.api.close();
-    // Another workspace while the fight has the controls: give them back, then go there.
-    if (control.captured && id !== "arena") {
+    // Another workspace while somebody plays: the keys come back, then it opens. The fight's end opens it itself, above.
+    if (hands.who === "room" && id !== "arena") {
       back = id;
-      void room.api.leave();
-    } else toWs(id);
+      void hands.leave();
+    } else if (hands.who === "set" && id !== sh.ws.peek()) void hands.leave().finally(() => toWs(id));
+    else toWs(id);
   }
   return { toWs, setWorkspace };
 }

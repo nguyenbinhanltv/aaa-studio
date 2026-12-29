@@ -223,6 +223,8 @@ q node tests/studio-motions.mjs "$HARBOUR" # ML3: a motion tried on a character,
 q node tests/studio-sword.mjs "$HARBOUR" # ML10: the sword in the hand: the ten moves, their chain, a weapon of the character's own, files, what the row of a set says of its moves
 q node tests/studio-chain.mjs "$HARBOUR" # ML10: effects and sounds of a cut in the chain, the trail on the grey blade, rows that stay where they lie, eighteen effects at once
 q node tests/studio-give-motion.mjs "$HARBOUR" # ML9: an agent writes a motion through the real MCP server, sees and corrects it, and gives it to a workshop character, while the user looks on; each change undone
+q node tests/studio-hands.mjs # ML11: who has the keys: what the page still does while a set has them, and every way they come back
+q node tests/studio-control.mjs # ML11: the character in the user's hands: keys, mouse, the way back, the last run, the bar, the post, effects and sounds, what a picture costs
 q node tests/clip-versions.mjs "$HARBOUR" # CP3: a clip as it was, over or beside the one it is: one clock, what differs, notes, a file, a VRM
 q node tests/project-windows.mjs "$HARBOUR" # U4.5: closing with unsaved work, the notice in a second window, the question about one field changed twice
 q node tests/studio-save.mjs "$HARBOUR" # HU7: the mark for what is not saved, Ctrl+S wherever one is, and a saved model that comes out as it went in

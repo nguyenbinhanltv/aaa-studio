@@ -134,8 +134,10 @@ every caller in `apps/`, `packages/`, `projects/`, `pipelines/`, `tests/`, `tool
 One capture listener (`keymap.ts`) runs commands by their `keys` and `scope`:
 
 - `global`: anywhere but text fields, `viewport`: the stage or the transport has focus, `list`: a list or tree has
-  focus, `text`: also inside text fields (Esc, F6, Ctrl+Enter), `captured`: also while the Phòng tập holds the
-  controls (only M and Esc).
+  focus, `text`: also inside text fields (Esc, F6, Ctrl+Enter), `captured`: also while somebody else has the keys
+  (`apps/studio/arenas/hands.ts`), the fight of the Phòng tập or a moveset (M, Ctrl+S). `room` and `set`: only while
+  that one has them (Esc, by a command of each).
+- What means "the page does not have the keys" asks `hands.who`, what means the fight itself asks `mode.captured`.
 - Single-character keys (Space, R, N, M, J, ?, 1 2 3) can be turned off by the user (`keys.single`, the guide's switch,
   WCAG 2.1.4); every action must also be reachable from Ctrl+K. A command whose run takes an argument needs an
   `offer(id, choices)` in `palette.ts` terms, or it shows locked ("dùng từ nút") in the palette. A long list of names
