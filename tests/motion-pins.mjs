@@ -17,6 +17,24 @@ for (const bad of [{ end: range.start }, { target: [0, NaN, 0] }, { turn: [0, 0,
 }
 assert.equal(lib.validEdit({ ...edit, pins: [pins[0], { ...pins[0], id: 'other' }] }), false)
 assert.equal(lib.validEdit({ ...edit, unknown: {} }), false)
+// Converting a pin in a translated shot preserves its goal, angle, elbow or knee pole and contact,
+// even when an impossible goal and the solved end point are very different.
+const at = source.frames[36], motionStep = new lib.T.Vector3(0.34, 0, -1.7)
+const prop = lib.propOf(body, { time: 0, hand: 'right' })
+for (const pin of [pins[0], pins[2]]) {
+  const first = { ...pin, target: [2, -1.4, 5], pole: [0.57, 0.42, -2.8] }
+  const wanted = lib.targetOf(body, at, first, motionStep)
+  let current = first
+  for (const space of ['hips', 'prop', 'world']) {
+    current = lib.rebasePin(body, at, current, space, motionStep, prop)
+    const goal = lib.targetOf(body, at, current, motionStep, prop)
+    assert.ok(goal.target.distanceTo(wanted.target) < 1e-8)
+    assert.ok(goal.pole.distanceTo(wanted.pole) < 1e-8)
+    assert.ok(goal.turn.angleTo(wanted.turn) < 1e-6)
+    assert.deepEqual(current.tip, first.tip)
+  }
+  assert.throws(() => lib.rebasePin(body, at, first, 'prop', motionStep))
+}
 const layer = lib.newLayer('hips', 'Hips', lib.spanOf(edit))
 layer.mode = 'add'
 Object.assign(layer, range)

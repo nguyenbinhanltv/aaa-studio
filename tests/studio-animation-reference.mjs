@@ -1,4 +1,5 @@
 import './lib/harbour.mjs'
+import { zipOf } from './lib/kit-zip.mjs'
 import { animation } from './lib/animation.mjs'
 import { animationPage, command, frames, pick } from './lib/animation-page.mjs'
 import assert from 'node:assert/strict'
@@ -119,7 +120,11 @@ await animationPage(async ({ page, outDir, localEditor }) => {
     const data = async (op, doc) => {
       const ask = page.waitForEvent('filechooser')
       const action = run(op)
-      await (await ask).setFiles({ name: 'project.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(doc)) })
+      const raw = Buffer.from(JSON.stringify(doc))
+      const packed = zipOf([{ name:'project.json', data:raw, deflate:true }, { name:'model.bin', data:Buffer.from('private mesh') },
+        { name:'props/picture:ref', data:Buffer.from('private photo') }])
+      await (await ask).setFiles(op === 'exchangePins' ? { name:'test.nekoanim', mimeType:'application/zip', buffer:packed }
+        : { name: 'project.json', mimeType: 'application/json', buffer:raw })
       assert.equal(await action, true, op)
     }
     await data('exchangeRead', { skeleton: { spine: '4.1' }, ...events })
@@ -133,6 +138,14 @@ await animationPage(async ({ page, outDir, localEditor }) => {
     assert.deepEqual(external.outside, [1/90,1/90])
     await ok('goPin', { id:external.id })
     assert.equal(await page.evaluate(() => Math.round(window.__studio.tl.at().t * 60)), 4)
+    const pole = [0.22, 0.3, 0.8]
+    await ok('pole', { id:external.id, point:pole })
+    await ok('space', { id:external.id, value:'hips' })
+    await ok('space', { id:external.id, value:'world' })
+    const rebased = (await savedPins()).find(p => p.id === external.id)
+    assert.deepEqual(rebased.tip, [0,0,0], 'an imported ankle lock must stay on the ankle')
+    for (const [a,b] of [[rebased.target, external.target], [rebased.pole, pole]])
+      assert.ok(a.every((v, i) => Math.abs(v-b[i]) < 1e-8), 'switching space preserves target and pole')
     await ok('pinBefore', { id:external.id, value:3 })
     await ok('pinAfter', { id:external.id, value:4 })
     await ok('pinRange', { id:external.id, range:[4,20] })

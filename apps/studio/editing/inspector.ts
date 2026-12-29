@@ -1,6 +1,6 @@
 import { CURVES, ENDS, firstTick, lastTick, tickAt } from "../../../packages/animation/edit";
 import type { Human } from "../../../packages/animation/human";
-import { limbOf, localOf, spin, xyz } from "../../../packages/animation/pins";
+import { intoPinSpace, limbOf, localOf, spin, xyz } from "../../../packages/animation/pins";
 import { FPS } from "../../../packages/animation/text";
 import { t } from "../lang";
 import { h } from "../ui/dom";
@@ -45,8 +45,10 @@ function pins(p: Pose, i: number) {
     );
     if (turn) out.push(triple(t("Rotation XYZ · °"), toDegrees(spin(turn)), (point) => ({ op: "orientation", id, point }), 1));
     if (p.pole) {
-      const joint = p.frame(i).at.get(limbOf(bone).bones[1])!.clone().add(p.program.distanceAt(p.time(i)));
-      out.push(triple(t("Bend toward XYZ · m"), pole ?? xyz(joint), (point) => ({ op: "pole", id, point })), row(cmd(t("Automatic bend"), "pole", { id })));
+      const { frame, distance, prop } = p.pinBasis(pin, i);
+      const joint = frame.at.get(limbOf(bone).bones[1])!;
+      const towards = pole ?? intoPinSpace(p.body, frame, space, distance, prop).point(joint);
+      out.push(triple(t("Bend toward XYZ · m"), towards, (point) => ({ op: "pole", id, point })), row(cmd(t("Automatic bend"), "pole", { id })));
     }
     out.push(row(cmd(t("Match FK"), "match"), cmd(t("Remove pin"), "removePin", { id })));
   }

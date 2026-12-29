@@ -1,7 +1,7 @@
 // Local rotations are always relative to the current parent. A copied pose can therefore be put on a translated root.
 import * as T from "three";
 import { type Body, type Frame } from "../../../packages/animation/body";
-import { ENDS, inRange, lastTick, newLayer, spanOf, tickAt, type Curve, type End, type Key, type Layer, type MotionEdit, type Pin, type Point } from "../../../packages/animation/edit";
+import { ENDS, firstTick, inRange, lastTick, newLayer, spanOf, tickAt, type Curve, type End, type Key, type Layer, type MotionEdit, type Pin, type Point } from "../../../packages/animation/edit";
 import { compileEdit } from "../../../packages/animation/evaluate";
 import { HUMANS, type Human, type Side } from "../../../packages/animation/human";
 import { localOf, lockAt, pinAt, spin, vector, xyz, xyzw } from "../../../packages/animation/pins";
@@ -121,6 +121,12 @@ export class Pose {
     const time = this.time(i);
     return edit.pins.find((p) => p.bone === this.bone && inRange(p, time)) ??
       (any ? edit.pins.find((p) => p.bone === this.bone && p.id === this.pin) : undefined);
+  }
+  // The inspector may still have a pin selected after a seek beyond its range, where the prop can be hidden.
+  pinBasis(pin: Pin, i: number) {
+    const at = inRange(pin, this.time(i)) ? i : Math.min(firstTick(pin.start), this.program.end);
+    const time = this.time(at);
+    return { frame: this.frame(at), distance: this.program.distanceAt(time), prop: this.program.gripAt(time)?.prop };
   }
   affecting(i: number) {
     return isEnd(this.bone) ? lockAt(this.edit.pins, this.bone, this.time(i)) : undefined;

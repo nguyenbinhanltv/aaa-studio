@@ -95,16 +95,36 @@ export function targetOf(body: Body, frame: Frame, pin: Pin, distance: T.Vector3
   return { target: point(pin.target), pole: pin.pole && point(pin.pole), turn: pin.turn && spin(pin.turn).premultiply(q) };
 }
 
+/** Inverse of targetOf, shared by capture, pointer movement and changing an existing pin's space. */
+export function intoPinSpace(body: Body, frame: Frame, space: Pin["space"], distance: T.Vector3, prop?: InHand) {
+  const { p, q, k } = spaceOf(body, frame, space, distance, prop);
+  if (!(k > 0)) throw Error("Invalid pin scale");
+  const back = q.clone().invert();
+  return {
+    point: (v: T.Vector3) => xyz(v.clone().sub(p).applyQuaternion(back).divideScalar(k)),
+    turn: (r: T.Quaternion) => xyzw(r.clone().premultiply(back).normalize()),
+  };
+}
+
+/** Keep the actual goal, including unreachable goals, and the original sole or joint offset. */
+export function rebasePin(body: Body, frame: Frame, pin: Pin, space: Pin["space"], distance: T.Vector3, prop?: InHand): Pin {
+  if (space === pin.space) return pin;
+  const goal = targetOf(body, frame, pin, distance, prop);
+  const local = intoPinSpace(body, frame, space, distance, prop);
+  return { ...pin, space, target: local.point(goal.target),
+    ...(goal.turn && { turn: local.turn(goal.turn) }),
+    ...(goal.pole && { pole: local.point(goal.pole) }) };
+}
+
 export function anchorOf(frame: Frame, { bone, tip }: Pick<Pin, "bone" | "tip">) {
   return vector(tip).applyQuaternion(frame.turn.get(bone)!).add(frame.at.get(bone)!);
 }
 
 export function pinAt(body: Body, frame: Frame, distance: T.Vector3, bone: End, range: Range, id: string, space: Pin["space"] = "world", prop?: InHand): Pin {
   const tip = contactOf(body, frame, bone);
-  const { p, q, k } = spaceOf(body, frame, space, distance, prop);
-  const back = q.clone().invert();
-  const target = xyz(anchorOf(frame, { bone, tip }).sub(p).applyQuaternion(back).divideScalar(k));
-  const turn = xyzw(frame.turn.get(bone)!.clone().premultiply(back));
+  const local = intoPinSpace(body, frame, space, distance, prop);
+  const target = local.point(anchorOf(frame, { bone, tip }));
+  const turn = local.turn(frame.turn.get(bone)!);
   return { id, bone, target, tip, turn, space, ...range };
 }
 

@@ -3,7 +3,7 @@ import { CURVES, firstTick, inRange, lastTick, newLayer, spanOf, tickAt, type Cu
 import { stricter } from "../../../packages/animation/file";
 import { passPin } from "../../../packages/animation/grips";
 import type { Human } from "../../../packages/animation/human";
-import { limbOf, propOf, vector, xyz, xyzw, type Residual } from "../../../packages/animation/pins";
+import { limbOf, propOf, rebasePin, vector, xyz, xyzw, type Residual } from "../../../packages/animation/pins";
 import { FPS } from "../../../packages/animation/text";
 import { sourceAt, withClock } from "../../../packages/animation/timing";
 import { SaidError, t } from "../lang";
@@ -139,9 +139,9 @@ export function change(pose: Pose, draft: MotionEdit, i: number, a: Action): Mot
       break;
     }
     case "space": {
-      const p = pin(), captured = pose.target(i, a.value as Pin["space"], p.bone);
-      Object.assign(p, { target: captured.target, tip: captured.tip, turn: p.turn && captured.turn, space: captured.space });
-      delete p.pole;
+      const p = pin(), { frame, distance, prop } = pose.pinBasis(p, i);
+      if (a.value === "prop" && (!prop || p.bone === prop.hand + "Hand")) throw new SaidError(t("A prop must be driven by another hand."));
+      Object.assign(p, rebasePin(pose.body, frame, p, a.value as Pin["space"], distance, prop));
       break;
     }
     case "lock": {
