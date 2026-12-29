@@ -33,7 +33,7 @@ const ids = (when) => ORDER[when].map(([, id]) => id)
 // ---- static ------------------------------------------------------------------------------------------------------
 // Per-object hooks (a mesh's own onBeforeRender, which three calls for that mesh alone): file → the objects allowed.
 const OBJECT_HOOKS = {
-  'apps/studio/motions/take/post.ts': ['mesh'], // fade the post when it hides the character
+  'apps/studio/motions/take/post.ts': ['mesh'], // the practice post fades only when this mesh obscures the player
   'apps/studio/characters/stylize.ts': ['mat'], // per-draw material parameters use this camera and viewport
   'apps/studio/stagekit/floor.ts': ['ground'], // the floor disc takes the look of the scene that draws it (UX14)
   'apps/studio/stagekit/look.ts': ['sweep', 'disc'], // the stage's tone, per material
@@ -51,6 +51,12 @@ const OBJECT_HOOKS = {
   assert.equal(offences('apps/studio/x.ts', '  host.scene.onAfterRender = () => {}').length, 1)
   assert.equal(offences('apps/studio/x.ts', '// scene.onBeforeRender = f\n/* scene.onAfterRender */').length, 0)
   assert.equal(offences('apps/studio/stagekit/look.ts', 'sweep.onBeforeRender = tone(m)', OBJECT_HOOKS['apps/studio/stagekit/look.ts']).length, 0)
+  const post = 'apps/studio/motions/take/post.ts'
+  assert.equal(offences(post, 'mesh.onBeforeRender = fade', OBJECT_HOOKS[post]).length, 0)
+  assert.equal(offences(post, 'scene.onBeforeRender = fade', OBJECT_HOOKS[post]).length, 1)
+  const look = 'apps/studio/characters/stylize.ts'
+  assert.equal(offences(look, 'mat.onBeforeRender = setOutline', OBJECT_HOOKS[look]).length, 0)
+  assert.equal(offences(look, 'scene.onBeforeRender = setOutline', OBJECT_HOOKS[look]).length, 1)
   console.log('static: no scene render callback outside the registry in ' + tops.join(', ') + ';', seen.length, 'object-hook files listed' + (own.length ? '; with a check of their own: ' + own.join(', ') : ''))
 }
 

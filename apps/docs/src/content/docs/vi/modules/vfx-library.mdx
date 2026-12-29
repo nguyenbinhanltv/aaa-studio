@@ -1,18 +1,20 @@
 ---
 title: Thư viện VFX
-description: Thử 220 hiệu ứng tham khảo, chỉnh hình dạng và màu, rồi đặt một hiệu ứng lên nhân vật ở đúng frame cần nó.
+description: Thử 226 hiệu ứng tham khảo, chỉnh hình dạng và màu, rồi đặt một hiệu ứng lên nhân vật ở đúng frame cần nó.
 ---
 
 import { Steps } from '@astrojs/starlight/components'
 import Shot from '../../../../components/Shot.astro'
 
-**Thư viện VFX** (Alt+6) có 220 hiệu ứng làm sẵn của hai tác giả, dự án nào cũng có như nhau, và các phòng thử do gói dự án mang theo. Dùng nó để tìm một kiểu hình, xem hiệu ứng to nhỏ ra sao bên cạnh nhân vật, và biết nó tốn bao nhiêu trước khi tự làm.
+**Thư viện VFX** (Alt+6) có sẵn 226 hiệu ứng và phòng thử **Thiên Quang** trong mọi dự án. Mỗi gói dự án có thể có thêm phòng riêng. Dùng nó để tìm một kiểu hình, xem hiệu ứng to nhỏ ra sao bên cạnh nhân vật, và biết nó tốn bao nhiêu trước khi tự làm.
+
+Chọn **AAA Studio** trong bộ lọc **Nguồn** để xem riêng sáu hiệu ứng Nhật Lăng, Triều Bậc, Kiếm Phiến, Giếng Sao, Lôi Chỉ và Thủy Điệp. Bạn có thể tua từng frame ở 60 FPS và thử từng hiệu ứng trong cảnh.
 
 <Shot of="vfx-library" alt="Thư viện VFX đang mở một phòng thử: các nhóm bên trái, hiệu ứng rồng, các lớp và thông số của nó bên phải." />
 
 Hình chụp một phòng thử của Studio Demo, dự án có trên Studio của site này. Dự án của bạn mở ra ngay ở lưới hiệu ứng.
 
-Đây là tài liệu tham khảo. Không chiêu nào của dự án dùng chúng, và bản build của Studio không chứa chúng.
+Bạn có thể xem thử hiệu ứng và đặt lên clip mà vẫn giữ nguyên các chiêu của dự án. Studio tải mã của từng nguồn khi bạn dùng đến.
 
 ## Tìm hiệu ứng
 
@@ -24,7 +26,7 @@ Các nút nhỏ phía trên lưới dùng để lọc. Mỗi loại bật đư�
 |---|---|
 | Nguyên tố | **Lửa**, **Băng**, **Nước** và mười nguyên tố khác |
 | Cách phát | **Phát một lần**, hoặc **Liên tục**: vùng, tia, mưa chạy mãi tới khi bị dừng |
-| Nguồn | **00GameDevs** hoặc **Eteru** |
+| Nguồn | **AAA Studio**, **00GameDevs** hoặc **Eteru** |
 | Chỉ hiện | **Của dự án này**: hiệu ứng mà dự án đã đặt hoặc đã sửa. **Bám theo động tác**: hiệu ứng chạy theo lưỡi vũ khí, bay ra từ tay hoặc hiện ở chỗ chân chạm đất. Có thể bật cả hai |
 
 Ctrl+K tìm được hiệu ứng theo tên từ mọi không gian làm việc.
@@ -46,7 +48,7 @@ Hiệu ứng của Eteru có phần **Tinh chỉnh** khi đang ở trên sân kh
 | **Tốc độ** | 25 đến 300 % |
 | **Biến thể** | 1 đến 9999: một lần gieo khác của cùng hiệu ứng |
 
-Thay đổi có hiệu lực với hiệu ứng đó ở mọi nơi trong dự án, kể cả chỗ đã đặt lên nhân vật. Ctrl+Z lùi một bước, **Về bản gốc** bỏ hết thay đổi. Hiệu ứng của 00GameDevs không có các thông số này; khi đặt lên nhân vật, bạn chỉnh được tỉ lệ của nó.
+Thay đổi có hiệu lực với hiệu ứng đó ở mọi nơi trong dự án, kể cả chỗ đã đặt lên nhân vật. Ctrl+Z lùi một bước, **Về bản gốc** bỏ hết thay đổi. Với hiệu ứng của AAA Studio và 00GameDevs, bạn có thể chỉnh tỉ lệ khi đặt lên nhân vật.
 
 ## Đặt lên nhân vật
 
@@ -96,16 +98,19 @@ Muốn biết cả khung hình, mở thẻ **Hiệu năng** ở bảng dưới r
 
 ## Phòng thử
 
-Nhóm **Phòng thử** chỉ hiện trong [dự án có mã nguồn riêng](/docs/vi/contracts/project), như Studio Demo trên Studio của site này. Nhóm chứa các phòng mà dự án mang theo cho hiệu ứng của mình: nơi phát một hiệu ứng, tắt từng lớp, xem nó khi trúng, trượt hoặc bị hủy. Chọn thẻ rồi bấm **Mở phòng**. Sang không gian khác thì phòng đóng lại. Hình vẽ trong phòng còn tới khi tải lại trang; muốn giữ lâu hơn, dùng **Xuất PNG**.
+Chọn **Phòng thử → Thiên Quang → Mở phòng**. Trong bảng **Hiệu ứng**, chọn **Nhật Lăng**, **Triều Bậc**, **Kiếm Phiến**, **Giếng Sao**, **Lôi Chỉ** hoặc **Thủy Điệp**. Bấm **Khung chính** để xem khoảnh khắc nổi bật, **Góc gốc** để đặt lại máy quay. Bạn có thể bật tắt **Quầng sáng**, **Hạt và ánh sáng nền** và **Lưới sàn**. Để đặt một chiêu lên clip, bấm **Về lưới**, chọn **Tất cả hiệu ứng** rồi lọc theo **AAA Studio**.
+
+[Dự án có mã nguồn riêng](/docs/vi/contracts/project) có thể thêm phòng với các tùy chọn khác như trúng, trượt và hủy chiêu. Phòng đóng khi bạn chuyển sang không gian khác. Với phòng có bảng vẽ, dùng **Xuất PNG** để giữ hình sau khi tải lại trang.
 
 ## Hiệu ứng từ đâu ra
 
 | Nguồn | Số hiệu ứng | Giấy phép | Trong kho mã |
 |---|---|---|---|
+| AAA Studio | 6 | Mã của Studio | `packages/vfx/spells/` |
 | [00GameDevs](https://00gamedevs.com/) | 100 | MIT, thông báo bản quyền ở đầu mỗi tệp | `vendor/00gamedevs/` |
 | [Eteru-ThreeJS-VFX](https://github.com/sunnev/Eteru-ThreeJS-VFX) của SunneV | 120 | Apache 2.0, kèm `LICENSE`, `NOTICE` và `THIRD_PARTY.md` | `vendor/eteru/` |
 
-Mỗi hiệu ứng ghi giấy phép và trang gốc trong phần **Chi tiết**. Khi đưa mã vào game của bạn, hãy mang theo thông báo bản quyền. Đừng sửa tệp trong `vendor/`: máy chủ và bản build đều kiểm các tệp này, sai một byte là dừng.
+Với hiệu ứng của 00GameDevs và Eteru, phần **Chi tiết** ghi giấy phép và trang gốc. Khi đưa mã vào game của bạn, hãy mang theo thông báo bản quyền. Đừng sửa tệp trong `vendor/`: máy chủ và bản build đều kiểm các tệp này, sai một byte là dừng.
 
 ## Khi có gì đó không ổn
 

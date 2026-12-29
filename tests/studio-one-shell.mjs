@@ -15,7 +15,7 @@
 //              camera back
 //   models     a GLB added in Tài nguyên is an item: its figures, its clips (play, speed, scrub, Lặp, Tại chỗ); Thay tệp and a new
 //              name follow, Xóa goes back to the empty stage; closed and opened again, the project is where it was left
-//   library    every reference effect, and no test room; on the empty stage nothing is placed, and the button says why; on a
+//   library    every reference effect and the shared test room; on the empty stage nothing is placed, and the button says why; on a
 //              model an effect is placed at the frame its clip is held at, also when it was tried on the stage first, moved
 //              and given a colour, with the play bar beside it; saved, it is there and draws in another browser, whose page asks for
 //              the library's files by itself. Whoever only looks at the project sees it too, opens no library and sends
@@ -391,7 +391,30 @@ try {
     await workspace('library')
     await wait(() => window.__studio.vfx.library()?.count() > 200, null, 'the grid of effects')
     const all = await v(async () => (await window.__studio.vfx.catalog()).length)
-    same(await v(() => [window.__studio.vfx.library().count(), document.querySelectorAll('#studio [data-group="rooms"], #studio [data-room]').length, document.querySelector('#studio [data-hook="library-search"]').placeholder]), [all, 0, 'Tìm tên hoặc nhóm…'], 'library: every effect, no test room, and no word of one')
+    same(await v(() => [window.__studio.vfx.library().count(), document.querySelectorAll('#studio [data-group="rooms"], #studio [data-room]').length, document.querySelector('#studio [data-hook="library-search"]').placeholder]), [all, 1, 'Tìm tên, nhóm hoặc phòng thử…'], 'library: every effect and the shared room group')
+    // A new project can play the same six moves as the cards, without a character or an installed package.
+    const spells = await v(async () => (await window.__studio.vfx.catalog()).filter((e) => e.from === 'studio'))
+    same(spells.length, 6, 'library: six Studio spells')
+    await page.click('#studio [data-cmd="lib.group"][data-group="rooms"]')
+    const room = page.locator('#studio [data-hook="card"][data-room="studio-spells"]')
+    await room.click()
+    await room.click()
+    await wait(() => window.__studio.vfx.room()?.id === 'studio-spells' && window.__studio.vfx.active()?.id.startsWith('lib:studio-spells:'), null, 'the shared room')
+    const moves = page.locator('#studio button[data-src^="lib:studio-spells:"]')
+    same(await moves.allTextContents(), spells.map((e) => e.label), 'room: moves have their card names')
+    for (const [i, spell] of spells.entries()) {
+      await moves.nth(i).click()
+      await wait((id) => window.__studio.vfx.active()?.id === 'lib:studio-spells:' + id, spell.id, spell.label)
+      await v(() => window.__studio.tl.stop(true))
+      await page.click('#studio [data-cmd="room.hero"]')
+      const shot = await v(() => {
+        const x = window.__studio.vfx, s = x.active()
+        return [s.frames, Math.round(s.frame), s.scrub, x.layers().map((l) => l.id), x.probe().glError]
+      })
+      same(shot, [spell.frames, Math.round(spell.shot * 60), 'pure', ['glow', 'particles', 'floor'], 0], 'room: ' + spell.label)
+    }
+    await page.click('#studio [data-cmd="lib.grid"]')
+    await page.click('#studio [data-cmd="lib.group"][data-group="all"]')
     const PLACE = '#studio [data-hook="card-facts"] [data-act="place"]'
     const card = async (words, id) => {
       await page.fill('#studio [data-hook="library-search"]', words)

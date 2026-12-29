@@ -1,6 +1,6 @@
 // Studio v2 V4: thumbnails of the reference effects of one source, for the card grid of the "Thư viện VFX" workspace
-// (apps/studio/ui/thumbgrid.ts, apps/studio/vfx/library.ts): 00GameDevs (vendor/00gamedevs) or, with SOURCE=eteru, Eteru.
-//   [SOURCE=eteru] node tools/studio/vfx-thumbs.mjs <buildDir> [--project <id>]   headless, muted, port 14244; run it inside tools/test/locked.sh
+// (apps/studio/ui/thumbgrid.ts, apps/studio/vfx/library.ts): 00GameDevs (vendor/00gamedevs) Eteru (SOURCE=eteru) or AAA Studio (SOURCE=studio).
+//   [SOURCE=eteru|studio] node tools/studio/vfx-thumbs.mjs <buildDir> [--project <id>]   headless, muted, port 14244; run it inside tools/test/locked.sh
 // The Studio is opened for an installed project (tools/project-cli.mjs: --project or AAA_PROJECT; with neither, the
 // legacy package, said on stderr), on the first item of its project.json "qa": {"golden": [...]} when it has one.
 // Each effect is opened in the Studio's reference room on a build served by vite preview, moved to the moment the old
@@ -33,11 +33,13 @@ const item = project.package.qa?.golden?.[0]
 const studioPage = 'studio?project=' + encodeURIComponent(project.id) + (item ? '&item=' + encodeURIComponent(item) : '')
 const W = 256, H = 144, LIMIT = ROOMS ? 200 * 1024 : 1.5 * 1024 * 1024
 const SOURCE = process.env.SOURCE || '00gamedevs', OUT = ROOMS ? project.base + '/studio/effects' : 'vendor/thumbs', NAME = ROOMS ? 'rooms' : SOURCE
-const VENDOR = 'vendor/' + SOURCE
-const manifest = JSON.parse(readFileSync(join(VENDOR, 'manifest.json'), 'utf8'))
+const STUDIO = SOURCE === 'studio'
+const VENDOR = STUDIO ? 'packages/vfx/spells' : 'vendor/' + SOURCE
+const manifest = STUDIO ? (await import('./vfx-spells.mjs')).studioSpells() : JSON.parse(readFileSync(join(VENDOR, 'manifest.json'), 'utf8'))
 const COLS = ROOMS ? 5 : Math.min(10, manifest.assets.length)
 const presets = SOURCE === 'eteru' ? JSON.parse(readFileSync(join(VENDOR, 'presets.json'), 'utf8')) : null
 const sums = Object.fromEntries(manifest.assets.map((e) => {
+  if (STUDIO) return [e.id, e.sha256]
   if (presets) return [e.id, createHash('sha256').update(JSON.stringify(presets[e.preset])).digest('hex')]
   const sum = createHash('sha256').update(readFileSync(join(VENDOR, e.id + '.js'))).digest('hex')
   if (sum !== e.sha256) throw Error(`${e.id}.js does not match manifest.json`)
@@ -101,7 +103,7 @@ async function shootEffects() {
 async function shootRooms() {
   const at = existsSync(join(OUT, NAME + '.json')) ? JSON.parse(readFileSync(join(OUT, NAME + '.json'), 'utf8')).rooms : []
   await open(null)
-  const ids = await page.evaluate(async () => (await window.__studio.vfx.rooms()).filter((r) => r.ready).map((r) => r.id))
+  const ids = await page.evaluate(async () => (await window.__studio.vfx.rooms()).filter((r) => r.ready && !r.shared).map((r) => r.id))
   if (!ids.length) throw Error(project.id + ' has no test room')
   for (const id of ids) {
     // A page of its own: a room starts as it is made.
@@ -151,7 +153,7 @@ try {
   writeFileSync(join(OUT, NAME + '.webp'), bytes)
   const about = ROOMS ? "Pictures of the test rooms in rooms.webp, written by tools/studio/vfx-thumbs.mjs --rooms" : 'Thumbnails of ' + VENDOR + ', written by tools/studio/vfx-thumbs.mjs'
   const json = { about, width: W, height: H, columns: COLS, quality, ...(ROOMS ? { rooms: cells } : { three: manifest.three, effects: cells }) }
-  writeFileSync(join(OUT, ROOMS || presets ? NAME + '.json' : 'thumbs.json'), JSON.stringify(json, null, 1) + '\n')
+  writeFileSync(join(OUT, ROOMS || presets || STUDIO ? NAME + '.json' : 'thumbs.json'), JSON.stringify(json, null, 1) + '\n')
   console.log(`vfx-thumbs: ${cells.length} cells, ${bytes.length} B at quality ${quality} -> ${OUT}/${NAME}.webp`)
 } catch (e) {
   console.error('FAILED', e.message)

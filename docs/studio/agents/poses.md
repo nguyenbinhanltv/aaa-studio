@@ -1,57 +1,58 @@
 # Agents: write a motion
 
-For a missing motion. [Start](../agents.md)
+[Start](../agents.md)
 
-1. Use `find` on `motions`. Found it? Go to 4. Else try `read_settings` with a similar `motion` (`akimbo-1`: hands on hips).
+1. Use `find` in `motions`. If found, go to 4. Else `read_settings` on the closest `motion` (`akimbo-1`: hands on hips).
 2. `give_motion` to `figure` with a `name` and `text`.
-3. Use `take_picture` with `round: [0, 90, 180]` or `frames` and the user's `reference` id. Run `check_motion`. Send corrections as new `text` with `motion: "own-…"`. Stop and report after three tries at one fault.
-4. `give_motion` with just that `motion` to a finished workshop character or saved VRM. For `moves`, use `set` for the chain and its individual clips.
+3. `take_picture` with `round: [0, 90, 180]` or several `frames`, then `check_motion`. Keep the clip by sending new `text` with `motion: "own-…"`. After three tries at one fault, stop and report it.
+4. `give_motion` to a workshop character or saved VRM with `motion` alone. For `moves`, `set` plays all three attacks. Each also has a clip.
 
-**Never a sexual pose. Never poses in bulk from a gallery:** only a picture the user gave you, named in `reference`.
+**Never a sexual pose. Never poses in bulk from a gallery.** Use only a user-supplied picture, with its id as `reference` in `take_picture`.
 
 ## The form
 
-`{"pose":{…}}` holds and breathes. `{"keys":[{"t":0,"pose":{…}}, …]}` moves. Seconds from 0 at 60 FPS, at most 80 keys and 30 s. Add `"loop": true`, its last pose the first again, or `"goes": [x, z]`, how far on the last one stands. Omitted parts stand at each key.
+`{"pose": {…}}` holds and breathes. `{"keys": [{"t": 0, "pose": {…}}, …]}` moves from 0 s at 60 fps (at most 80 keys and 30 s). Add `"loop": true`, its last pose the first again, or `"goes": [x, z]`, how far on the last one stands. **Omitted parts reset to standing at each key.**
 
-Lengths scale with a leg of 0.767 m. Positive `x` is **its** left, `y` up, `z` forward. In metres, hips 0.87 high, chest 1.06, shoulders 1.25 at x ±0.14, head 1.36, crown 1.55, arm 0.47.
+Metres scale with leg length. For a leg of 0.767 m, hips 0.87 high, chest 1.06, shoulders 1.25 at x ±0.14, head 1.36, crown 1.55, arm 0.47. +x is its left (your right facing it), +y up, +z forward.
 
 - `hips` [x, y, z]: how far from where they stand.
-- `pelvis`, `chest`, `head` [bow forward, turn to its left, lean to its right], degrees, each on top of the one before.
-- `l`, `r`, the legs: `toe` [x, z], where the ball of the foot stands (standing: `l` [0.1, 0.15], `r` [-0.12, 0.06]), or `ankle` [x, y, z] in the air, y from the floor. `yaw` + to its left, `pitch` + heel up, degrees; `knee`: where it points. None turns with the body; the same `toe` in two keys keeps it there.
-- `sits` (a seat comes under it), `down` (sinks to the floor), `wall` (leans back): `true`, in each key.
-- `L`, `R`, the arms: `at` [x, y, z] is the **wrist**, seen from `from`:
-  - `hips`, `chest`, `head`: metres, turned with that part
-  - `shoulder`: arm lengths, turned with the chest: [0, 0, 1] is straight ahead
-  - `leftKnee`, `rightKnee`, `otherHand`: metres, not turned
-  - left out: metres from the floor under it, not turned
+- `pelvis`, `chest`, `head` add [bow forward, turn left, lean right] in degrees, in order.
+- Legs `l`, `r` use `toe` [x, z] at the ball of the foot (standing `l` [0.1, 0.15], `r` [-0.12, 0.06]) or raised `ankle` [x, height above floor, z]. Positive `yaw` turns left, `pitch` lifts the heel (degrees). `knee` gives direction. Use room axes. Repeat `toe` to plant.
+- Set `sits` (seat), `down` (floor) or `wall` (lean back) to `true` per key.
+- For arms `L`, `R`, `at` [x, y, z] locates the **wrist** relative to `from`.
+  - `hips`, `chest`, `head` use metres in that part's axes.
+  - `shoulder` uses arm lengths in chest axes. [0, 0, 1] points ahead.
+  - `leftKnee`, `rightKnee`, `otherHand` or the floor below (default) use metres in room axes.
 
-`elbow`, `fingers`, `palm`: the way each points, [x, y, z] of the room, **never turned with the body**: `palm` [0, 0, 1] looks to the front. `curl` 0 flat, 1 fist; or `shape`: `point`, `two`, `thumb`, `spread`, `grip`. `rest`: `head`, `trunk`, `leg`, `arm`, `hand`, `floor`: the hand goes on where its palm looks until it touches. `behind: true`: behind the back; `"near"`, `from: "hips"`: z from what is worn there.
+`elbow`, `fingers`, `palm` point along [x, y, z] in **room axes**. `palm` [0, 0, 1] faces forward. Use `curl` from 0 (flat) to 1 (fist) or `shape`: `point`, `two`, `thumb`, `spread`, `grip`. `rest`: `head`, `trunk`, `leg`, `arm`, `hand`, `floor`: the hand moves palm-first to contact. `behind: true` reaches behind. `"near"`, `from: "hips"`: z from what is worn there.
 
-Check reach by eye. To mirror, swap sides and negate x, turn, lean and `yaw`.
+Unreachable hands stop short silently. Mirror by swapping sides and negating x, turn, lean and `yaw`.
 
-**A sword:** `"sword": "right"` or `"left"` beside `pose` or `keys`, and in that arm `shape: "grip"`. `B` is where the blade points, `E` where its edge looks, square to `B`, both of length 1: `fingers` = 0.41 `B` + 0.91 `E`; `palm` = `B` × `E` in the right hand, `E` × `B` in the left. `"hit": true` on a key: a blow lands there.
+For a **sword**, put `"sword": "right"` or `"left"` beside `pose` or `keys` with `shape: "grip"` on that arm. For orthogonal unit vectors `B` (blade) and `E` (edge), `fingers` = 0.41 `B` + 0.91 `E`, `palm` = `B` × `E` in the right hand, `E` × `B` in the left. Add `"hit": true` to the impact key.
 
-**An arm from a picture:** `u` and `f` are where upper arm and forearm point, [x, y, z] of length 1, z the depth. Then `from: "shoulder"`, `elbow` = `u`, `at` = 0.53 `u` + 0.47 `f` (y × 1.115 when over 0), and `wrist: {"roll": 0, "bend": [0, 0]}`; its `roll`, up to ±80, turns the palm: + down when the forearm points ahead. `bend`: [up, to the front], degrees. On a turned body, `a` = `pelvis`'s turn + 0.65 of `chest`'s: `at` is [x cos a - z sin a, y, x sin a + z cos a].
+For an **arm from a picture**, use upper arm and forearm unit vectors `u`, `f` [x, y, depth]. Set `from: "shoulder"`, `elbow` = `u`, `at` = 0.53 `u` + 0.47 `f` (y × 1.115 when over 0). In `wrist: {"roll": 0, "bend": [0, 0]}`, `roll`, up to ±80° (+ palm down if pointing forward). `bend` is [up, forward] in degrees. For `a` = `pelvis`'s turn + 0.65 of `chest`'s, `at` is [x cos a - z sin a, y, x sin a + z cos a].
 
 ## Examples
 
-A hand up
+A hand up:
 
 ```json
 {"pose":{"head":[0,4,8],"R":{"from":"shoulder","at":[-0.4,0.4,0.3],"elbow":[-1,-1,0],"palm":[0,0,1],"curl":0.1}}}
 ```
 
-Seated
+Sitting:
 
 ```json
 {"pose":{"hips":[0,-0.38,-0.42],"sits":true,"pelvis":[-6,0,0],"chest":[8,0,-4],"head":[0,4,8],"R":{"from":"shoulder","at":[-0.4,0.4,0.3],"elbow":[-1,-1,0],"palm":[0,0,1],"curl":0.1},"L":{"from":"leftKnee","at":[0,0.1,-0.14],"rest":"leg","elbow":[1,0,-1],"fingers":[-0.2,0,1],"palm":[0,-1,0]}}}
 ```
 
-A wave
+A wave:
 
 ```json
 {"keys":[{"t":0,"pose":{}},
-{"t":0.4,"pose":{"R":{"from":"shoulder","at":[-0.3,0.4,0.3],"elbow":[-1,-1,0]}}},
-{"t":0.65,"pose":{"R":{"from":"shoulder","at":[-0.5,0.3,0.3],"elbow":[-1,-1,0]}}},
-{"t":1.1,"pose":{}}]}
+{"t":0.4,"pose":{"head":[0,0,6],"R":{"from":"shoulder","at":[-0.3,0.4,0.3],"elbow":[-1,-1,0],"palm":[0,0,1],"curl":0.1}}},
+{"t":0.65,"pose":{"head":[0,0,6],"R":{"from":"shoulder","at":[-0.5,0.3,0.3],"elbow":[-1,-1,0],"palm":[0,0,1],"curl":0.1}}},
+{"t":0.9,"pose":{"head":[0,0,6],"R":{"from":"shoulder","at":[-0.3,0.4,0.3],"elbow":[-1,-1,0],"palm":[0,0,1],"curl":0.1}}},
+{"t":1.15,"pose":{"head":[0,0,6],"R":{"from":"shoulder","at":[-0.5,0.3,0.3],"elbow":[-1,-1,0],"palm":[0,0,1],"curl":0.1}}},
+{"t":1.8,"pose":{}}]}
 ```

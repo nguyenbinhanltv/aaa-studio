@@ -67,7 +67,8 @@ const USAGE = 'node tests/vfx-library.mjs <buildDir>'
 const outDir = buildDir(USAGE, true)
 const manifest = JSON.parse(readFileSync('vendor/00gamedevs/manifest.json', 'utf8'))
 const eteru = JSON.parse(readFileSync('vendor/eteru/manifest.json', 'utf8'))
-const ALL = manifest.assets.length + eteru.assets.length
+const spells = (await import('../tools/studio/vfx-spells.mjs')).studioSpells()
+const ALL = manifest.assets.length + eteru.assets.length + spells.assets.length
 const thumbs = JSON.parse(readFileSync('vendor/thumbs/thumbs.json', 'utf8'))
 const sceneOk = JSON.parse(readFileSync('tools/studio/vfx-scene-ok.json', 'utf8'))
 const say = (...a) => console.log('[vfx-library]', ...a)
@@ -83,7 +84,11 @@ const say = (...a) => console.log('[vfx-library]', ...a)
   const presets = JSON.parse(readFileSync('vendor/eteru/presets.json', 'utf8')), own = JSON.parse(readFileSync('vendor/thumbs/eteru.json', 'utf8'))
   assert.deepEqual(own.effects.map((t) => [t.id, t.sha256]), eteru.assets.map((e) => [e.id, createHash('sha256').update(JSON.stringify(presets[e.preset])).digest('hex')]), 'eteru.json')
   assert(statSync('vendor/thumbs/eteru.webp').size <= 1.5 * 1024 * 1024)
-  say('thumbs: ' + ALL + ' as in the two manifests; atlas', bytes, 'B')
+  const studio = JSON.parse(readFileSync('vendor/thumbs/studio.json', 'utf8'))
+  assert.deepEqual(studio.effects, spells.assets.map(({ id, sha256 }, cell) => ({ id, cell, sha256 })), 'studio.json')
+  const size = statSync('vendor/thumbs/studio.webp').size
+  assert(size > 0 && size <= 1.5 * 1024 * 1024)
+  say('thumbs: ' + ALL + ' from three sources, Studio atlas', size, 'B')
 }
 
 // ---- fail (U1.2, HU1): lazy chunks and card files that do not load, and fast picks ----
@@ -857,6 +862,12 @@ try {
     await page.click('#studio [data-cmd="lib.filter.clear"]')
     assert.deepEqual(await v(() => [window.__studio.vfx.library().count(), !!document.querySelector('#studio [data-cmd="lib.filter.clear"]')?.checkVisibility()]), [ALL, false], 'Bỏ lọc')
     assert.equal(new Set((await looks()).map((r) => r.colour)).size, 1, 'the groups look unlike each other with no filter')
+    await chip('source:studio')
+    assert.deepEqual((await left()).ids.sort(), spells.assets.map((e) => e.id).sort())
+    const entries = await v(async () => (await window.__studio.vfx.catalog()).filter((e) => e.from === 'studio'))
+    assert.deepEqual(entries.map((e) => e.label), ['Nhật Lăng', 'Triều Bậc', 'Kiếm Phiến', 'Giếng Sao', 'Lôi Chỉ', 'Thủy Điệp'])
+    assert(entries.every((e) => e.origin === 'library' && e.seconds === e.frames / 60))
+    await chip('source:studio')
     // What follows a move, and what the project has of its own: as it is placed, changed and taken back.
     const titled = () => v(() => document.querySelector('#studio [data-filter="own:yes"]').title)
     await chip('move:yes')

@@ -1,0 +1,40 @@
+{
+ "about": "Thumbnails of packages/vfx/spells, written by tools/studio/vfx-thumbs.mjs",
+ "width": 256,
+ "height": 144,
+ "columns": 6,
+ "quality": 0.82,
+ "three": "0.180.0",
+ "effects": [
+  {
+   "id": "studio-nhat-lang",
+   "cell": 0,
+   "sha256": "ccdbc441f3bc8d7299b296eacc443aaadfc7d821ecfa5a9e15ebe707c2b44bb6"
+  },
+  {
+   "id": "studio-trieu-bac",
+   "cell": 1,
+   "sha256": "12eb1f0ed635642d7d328056de474e55cf5cb2276ec5d893400c5c44dcac42d7"
+  },
+  {
+   "id": "studio-kiem-phien",
+   "cell": 2,
+   "sha256": "1306be090b4ea0788a937c522850fc329d322df60e7e73376b87cc8647152884"
+  },
+  {
+   "id": "studio-gieng-sao",
+   "cell": 3,
+   "sha256": "a7f106661413f680cc2ba78765d77a27cdf0abe1fdeb4353f9650cfc82403f8b"
+  },
+  {
+   "id": "studio-loi-chi",
+   "cell": 4,
+   "sha256": "27966baddf8ee0c2e6e1df542bb9ce59ec43ecfe8e26cee91b43f99fa568e8d2"
+  },
+  {
+   "id": "studio-thuy-diep",
+   "cell": 5,
+   "sha256": "43b77dab985773d72f8eaa46f381e63d1b154e03005af907764863be6e7a7656"
+  }
+ ]
+}

@@ -9,9 +9,9 @@
 // cảnh" for the effects of vfx-scene-ok.json: where one was placed is the project's (placed.ts, scene.ts).
 import { loadOther, otherWords, t } from "../lang";
 import * as T from "three";
-import { base, catalog, sceneOk } from "virtual:vfx-vendor";
+import { base, sceneOk } from "virtual:vfx-vendor";
 import type { VendorEntry, VendorSource } from "./adapters/vendor";
-import { loadEffect, SOURCES, type Build, type Source } from "./vendors";
+import { entries, loadEffect, SOURCES, type Build, type Source } from "./vendors";
 import { GROUPS, meaningsOf, shotOf } from "./shots";
 import { ELEMENTS, elementsOf, goesOn, type Element } from "./tags";
 import { isTweaked, tweakOf } from "./tweaks";
@@ -61,11 +61,21 @@ const thumbsOf = async (from: Source): Promise<Thumbs> =>
         .catch(() => NO_THUMBS)
     : NO_THUMBS;
 const THUMBS = Object.fromEntries(await Promise.all((Object.keys(SOURCES) as Source[]).map(async (from) => [from, await thumbsOf(from)]))) as Record<Source, Thumbs>;
-const entries = catalog as VendorEntry[];
 
 /** The catalogue, for window.__studio.vfx.catalog(). */
 export const list = () =>
-  entries.map((e) => ({ ...e, origin: "vendor" as const, label: shotOf(e)[0], group: GROUPS[e.category] ?? e.category, note: REFERENCE, shot: shotOf(e)[3], follows: !!followOf(e) }));
+  entries.map((e) => {
+    const [label, , , shot] = shotOf(e);
+    return {
+      ...e,
+      origin: e.from === "studio" ? ("library" as const) : ("vendor" as const),
+      label,
+      group: GROUPS[e.category] ?? e.category,
+      note: e.from === "studio" ? SOURCES.studio.name : REFERENCE,
+      shot,
+      follows: !!followOf(e),
+    };
+  });
 
 export interface VendorRoom extends LabHost {
   select(id: string): Promise<void>;
@@ -112,7 +122,7 @@ export function vendorRoom(): VendorRoom {
         if (!source) return;
         const [, h, r, , yaw = 0.44, pitch = 0.28] = shotOf(source.entry);
         look.set(0, h, 0);
-        camera.position.setFromSphericalCoords(r / Math.min(1, camera.aspect), Math.PI / 2 - pitch, yaw).add(look);
+        camera.position.setFromSphericalCoords(r / Math.min(1, camera.aspect / (source.entry.from === "studio" ? 1.45 : 1)), Math.PI / 2 - pitch, yaw).add(look);
         camera.lookAt(look);
       }
       view = ctx.view;
@@ -158,7 +168,7 @@ export function vendorRoom(): VendorRoom {
         stage.floor(!ink);
         // Eteru's stones and spikes come up out of the ground and go back into it: its floor hides them there, as the
         // scene's and the author's own do.
-        stage.solid?.(entry.from === "eteru");
+        stage.solid?.(entry.from !== "00gamedevs");
         source = build(scene, gl, camera, () => ctx.view.draw());
         home();
         ctx.progress(null);
@@ -275,7 +285,7 @@ const HEAD = "m-0 font-sans text-xs font-semibold text-dim";
 /** The chips of every kind run on in one flow (their groups are `contents`), so a kind that breaks leaves no line of its own;
  *  the last of a kind keeps the next one 16 px away. */
 const CHIP =
-  "vx-chip last:mr-3 inline-flex h-6 min-h-6 w-auto flex-none cursor-pointer items-center rounded-pill border border-solid border-line bg-transparent px-2.5 font-sans text-xs text-dim hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-focus aria-pressed:border-transparent aria-pressed:bg-tint aria-pressed:text-accent aria-pressed:shadow-glow aria-pressed:hover:shadow-mark-hover";
+  "vx-chip last:mr-3 inline-flex h-6 min-h-6 w-auto flex-none cursor-pointer items-center rounded-pill border border-solid border-line bg-transparent px-2 font-sans text-xs text-dim hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-focus aria-pressed:border-transparent aria-pressed:bg-tint aria-pressed:text-accent aria-pressed:shadow-glow aria-pressed:hover:shadow-mark-hover";
 const NOTE = "m-0 text-xs text-dim";
 
 export function libraryPanel(ctx: LibraryCtx) {
@@ -292,7 +302,7 @@ export function libraryPanel(ctx: LibraryCtx) {
       group: ROOMS_GROUP,
       room: r,
       cmd: ctx.casts.some((c) => c.id === r.id) ? "vfx.cast." + r.id : "vfx.room.open",
-      words: [t("Test room"), r.id, r.title, r.range, r.topics],
+      words: [t("Test room"), r.id, r.title, r.range, r.topics, ...(r.id === "studio-spells" ? entries.filter((e) => e.from === "studio").map((e) => shotOf(e)[0]) : [])],
       own: written(""),
       hay: written(""),
     }));
@@ -350,7 +360,10 @@ export function libraryPanel(ctx: LibraryCtx) {
         p = c.room.picture;
       if (url) thumb.append(h("img", { class: "size-full object-cover", src: url, alt: "" }));
       else if (p) showCell(thumb, p.sheet, p.cell, p.columns, p.rows);
-      else thumb.append(icon("sparkles"));
+      else if (c.id === "studio-spells" && cells.has("studio-nhat-lang")) {
+        const s = sheetOf("studio");
+        showCell(thumb, s.url, cells.get("studio-nhat-lang")!, s.columns, s.rows);
+      } else thumb.append(icon("sparkles"));
     } else if (c.cell >= 0) {
       const s = sheetOf(c.fx.from);
       showCell(thumb, s.url, c.cell, s.columns, s.rows);
@@ -367,7 +380,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     card: (c) =>
       h(
         "div",
-        { class: "vx-card", data: "room" in c ? { hook: "card", room: c.id } : { hook: "card", fx: c.id, group: c.group }, title: "room" in c ? `${c.label} · ${c.room.topics}` : `${c.label} · ${c.fx.name}\n${REFERENCE}` },
+        { class: "vx-card", data: "room" in c ? { hook: "card", room: c.id } : { hook: "card", fx: c.id, group: c.group }, title: "room" in c ? `${c.label} · ${c.room.topics}` : `${c.label} · ${c.fx.name}\n${c.fx.note}` },
         thumbOf(c),
         h("span", { data: { hook: "card-name" }, class: "vx-cardname" }, c.label),
         h("span", { data: { hook: "card-meta" }, class: "vx-cardmeta" }, metaOf(c)),
@@ -376,7 +389,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     pick: (c) => void (c === picked ? openPicked() : commands.run("lib.pick", c.key)),
   });
   const search = searchField({
-    // Only an installed package brings test rooms.
+    // The library has a shared test room. A project may also bring its own.
     label: rooms.length ? t("Find an effect or a test room") : t("Find an effect"),
     placeholder: rooms.length ? t("Find a name, a group or a test room…") : t("Find a name or a group…"),
     hook: "library-search", class: "ui-input vx-search h-9 max-w-[420px] flex-[1_1_240px]",
@@ -409,7 +422,9 @@ export function libraryPanel(ctx: LibraryCtx) {
         ),
       ),
     ),
-    note = h("p", { class: NOTE }, t("{REFERENCE}. Needs the Studio's own server: a static copy does not have them.", { REFERENCE }));
+    referenceNote = t("{REFERENCE}. Needs the Studio's own server: a static copy does not have them.", { REFERENCE }),
+    studioNote = t("Open Test rooms → Celestial Arts to switch between the six moves and compare their layers."),
+    note = h("p", { class: NOTE }, referenceNote);
   ctx.main.append(
     h(
       "div",
@@ -497,6 +512,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     title.textContent = nameOf(group);
     count.textContent = words || filtered ? t("{n} results", { n: shown.length }) : String(shown.length);
     note.hidden = filterRow.hidden = rooms;
+    note.textContent = filters.source === "studio" ? studioNote : referenceNote;
     clear.hidden = !filtered;
     for (const [key, b] of chips) b.setAttribute("aria-pressed", String(filters[key.slice(0, key.indexOf(":")) as Filter] === key.slice(key.indexOf(":") + 1)));
     // A group says how many of its effects the filters leave.
@@ -564,7 +580,8 @@ export function libraryPanel(ctx: LibraryCtx) {
     // The move itself is the best place for an effect that can follow it; one that cannot goes where the others do.
     if (!placedNow()?.anchor && (!anchored || (anchor.kind === "clip" && !has.clip))) {
       anchored = false;
-      anchor.kind = bestAnchor(ctx.place, has.clip).kind;
+      // These spells open on the floor. Keep an explicit socket when the user has chosen one.
+      anchor.kind = e.from === "studio" ? "pos" : bestAnchor(ctx.place, has.clip).kind;
     }
     anchorSelect.select.value = anchor.kind;
     boneSelect.select.replaceChildren(...names.map((n) => h("option", { value: n }, n)));
@@ -705,12 +722,17 @@ export function libraryPanel(ctx: LibraryCtx) {
     if (e.gpu) row(t("GPU, seen close"), gpuLine(e.gpu), "gpu");
     if (e.sceneGpu) row(t("GPU, in the scene"), gpuLine(e.sceneGpu), "scene-gpu");
     if (p && sceneCosts.has(e.id)) row(t("In the scene"), costLine(sceneCosts.get(e.id)!), "scene-cost");
-    row(t("Licence"), SOURCES[e.from].licence, "licence");
-    row(t("Original page"), h("a", { class: "text-fg underline underline-offset-2 hover:no-underline", href: e.page, target: "_blank", rel: "noopener noreferrer" }, SOURCES[e.from].site + " ↗"), "page");
-    row("sha256", h("code", null, sha12(e)), "sha");
-    row("three", t("{three} from the vendor, {PROJECT_THREE} in the project", { three: THUMBS[e.from].three, PROJECT_THREE }), "three");
+    if (e.from === "studio") {
+      row(t("Source"), SOURCES.studio.name, "source");
+      row("three", PROJECT_THREE, "three");
+    } else {
+      row(t("Licence"), SOURCES[e.from].licence, "licence");
+      row(t("Original page"), h("a", { class: "text-fg underline underline-offset-2 hover:no-underline", href: e.page, target: "_blank", rel: "noopener noreferrer" }, SOURCES[e.from].site + " ↗"), "page");
+      row("sha256", h("code", null, sha12(e)), "sha");
+      row("three", t("{three} from the vendor, {PROJECT_THREE} in the project", { three: THUMBS[e.from].three, PROJECT_THREE }), "three");
+    }
     const kids: (Node | false)[] = [
-      heading(c, REFERENCE),
+      heading(c, e.note),
       failed?.id === c.id &&
         h(
           "div",
