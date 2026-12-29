@@ -325,6 +325,8 @@ To compare the overlay in one tab, run `node tests/studio-animation-profile.mjs 
 
 On public pull requests that touch animation, the Studio workflow also runs the motion checks and selected local editor tests on macOS Arm64. Only generated fixtures are used. Run the performance profile separately on the artist's own machine.
 
+A hand that lands exactly at the 40° limit in `layOn` can lean differently on Apple Silicon. The Mac job sets `AAA_MOTION_REFERENCE` to a read-only checkout of `6e4a4bf7` from before the editor. On the generated robe it compares every bone in all 762 frames of `kneel-down-1`, `salute-1` and `floor-1` with that solver on the same machine, along with the texts, pins and unrounded verdicts. It reports the five affected readings separately when they differ from x64. A changed pose fails the comparison. All rules and the remaining pins still apply. The ordinary command and Linux CI check all the x64 pins. Never rewrite the shelves to resolve a platform difference.
+
 For a synthetic corrective comparison run `node tests/avatar-corrective.mjs blender`, replacing `blender` with the executable path when necessary. Three.js and Blender apply the same shape to an invented sleeve at three bend angles. Check the rest pose, seam, UV, volume and silhouettes from four directions. The optional Blender step checks all vertex positions against Three.js. Real corrective shapes still require a matching rig and an artist's review.
 
 For Blender use a fresh output folder per run. The extra UV sets are test data. Omit `--probe-uv` for a real model.
