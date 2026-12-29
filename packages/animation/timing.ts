@@ -44,12 +44,18 @@ export function outputAt(edit: MotionEdit, source: number): number | null {
 }
 
 /** Carry the edit's own intervals, keys and hand changes along with their source. An operation never silently merges keys. */
-export function withClock(edit: MotionEdit, clock: ClockKey[]): MotionEdit {
+export function withClock(edit: MotionEdit, clock: ClockKey[], move?: (second: number) => number): MotionEdit {
   const next: MotionEdit = { ...edit, clock };
   const end = (lastTick(next) + 1) / FPS;
-  const remap = (t: number) => outputAt(next, sourceAt(edit.clock, t));
+  // An explicit output-to-output map preserves the order of keys within a prior hold or a joined take.
+  const remap = (t: number) => {
+    if (!move) return outputAt(next, sourceAt(edit.clock, t));
+    const tick = tickAt(move(t));
+    return tick < 0 || tick > lastTick(next) ? null : tick / FPS;
+  };
   const edge = (t: number, right: boolean) => {
     if (t > lastTick(edit) / FPS + 1e-8) return end;
+    if (move) return Math.min(end, Math.max(0, tickAt(move(t)) / FPS));
     const source = sourceAt(edit.clock, t);
     if (source < (clock[0]?.source ?? 0)) return 0;
     if (source > (clock.at(-1)?.source ?? edit.duration)) return end;
@@ -65,8 +71,24 @@ export function withClock(edit: MotionEdit, clock: ClockKey[]): MotionEdit {
     return time === null ? [] : [{ ...key, time }];
   });
   const nonempty = (r: { start: number; end: number }) => r.start < r.end;
-  next.layers = edit.layers.map((l) => ({ ...range(l), keys: keyed(l.keys), face: keyed(l.face) })).filter(nonempty);
+  next.layers = edit.layers.map((l) => {
+    const next = range(l);
+    if (l.from && move) {
+      const width = move(l.end) - move(l.start);
+      if (width > 1e-8) {
+        const ratio = (l.end - l.start) / width;
+        next.rate = (l.rate ?? 1) * ratio;
+        if (move(l.start) < 0) next.offset = (l.offset ?? 0) - move(l.start) * next.rate;
+        if (l.fadeOut !== undefined) next.fadeOut = l.fadeOut / ratio;
+      }
+    }
+    return { ...next, keys: keyed(l.keys), face: keyed(l.face) };
+  }).filter(nonempty);
   next.pins = edit.pins.map(range).filter(nonempty);
   next.grips = keyed(edit.grips);
+  if (move && next.grips[0]?.time !== 0) {
+    const held = edit.grips.filter((g) => move(g.time) < 0).at(-1);
+    if (held && held.hand !== "away") next.grips.unshift({ ...held, time: 0 });
+  }
   return next;
 }

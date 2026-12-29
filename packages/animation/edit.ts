@@ -68,6 +68,10 @@ export interface Layer extends Range {
   from?: Origin;
   offset?: number;
   rate?: number;
+  /** Only an explicit transition may take over from another root, with a continuous fade at its start. */
+  join?: boolean;
+  /** Omission uses the same duration as the fade in. Zero leaves the last sample at full strength. */
+  fadeOut?: number;
   /** Follow the source's travel or align the two roots at the join. */
   root?: "stay" | "align" | "travel";
 }
@@ -119,7 +123,7 @@ const finite = (v: unknown, lo = -1000, hi = 1000): v is number => typeof v === 
 const text = (v: unknown, max = 120): v is string => typeof v === "string" && !!v.trim() && v.length <= max && !/[\p{Cc}\p{Cf}]/u.test(v);
 const id = (s: string) => text(s, 64) && /^[a-z0-9-]+$/.test(s);
 const hash = (s: string) => text(s, 64) && /^(?:[a-f0-9]{16}|[a-f0-9]{64})$/.test(s);
-const origin = (o: Origin) => text(o.clip, 128) && !/^(edit-|last-run|local:|try:)/.test(o.clip) && hash(o.hash);
+const origin = (o: Origin) => text(o.clip, 128) && !/^(edit-|last-run|local:|try:|new:)/.test(o.clip) && hash(o.hash);
 const vector = (a: Point) => Array.isArray(a) && a.length === 3 && a.every((x) => finite(x));
 const rotation = (q: Spin) => Array.isArray(q) && q.length === 4 && q.every((x) => finite(x, -1.001, 1.001)) && Math.abs(Math.hypot(...q) - 1) < 0.001;
 const list = <T>(xs: T[], n: number, check: (x: T, i: number) => boolean) => Array.isArray(xs) && xs.length <= n && xs.every(check);
@@ -146,13 +150,15 @@ export function validEdit(value: unknown): value is MotionEdit {
     const goodKey = (k: Key) => plain(k, "time bone turn move curve") && keyed(k) && bone(k.bone) && rotation(k.turn) && (k.move === undefined || (k.bone === "hips" && vector(k.move)));
     const face = (k: ExpressionKey) => plain(k, "time expression value curve") && keyed(k) && text(k.expression, 64) && finite(k.value, 0, 1);
     if (!list(e.layers, 32, (l) =>
-      plain(l, "id name start end fade weight muted solo mode mask keys face from offset rate root") &&
+      plain(l, "id name start end fade weight muted solo mode mask keys face from offset rate root join fadeOut") &&
       id(l.id) && text(l.name) && range(l) && finite(l.weight, 0, 1) && typeof l.muted === "boolean" && typeof l.solo === "boolean" &&
       (l.mode === "add" || l.mode === "replace") && list(l.mask, HUMANS.length, bone) && unique(l.mask, (b) => b) &&
       list(l.keys, 4096, goodKey) && unique(l.keys, (k) => k.bone + ":" + tickAt(k.time)) &&
       list(l.face, 1024, face) && unique(l.face, (k) => k.expression + ":" + tickAt(k.time)) &&
       (l.from === undefined || (origin(l.from) && plain(l.from, "clip hash"))) &&
       (l.offset === undefined || finite(l.offset, 0, 600)) && (l.rate === undefined || finite(l.rate, 0.01, 16)) &&
+      (l.join === undefined || typeof l.join === "boolean" && (!l.join || !!l.from && l.root === "align")) &&
+      (l.fadeOut === undefined || finite(l.fadeOut, 0, 600)) &&
       (l.root === undefined || ["stay", "align", "travel"].includes(l.root)))) return false;
     if (!unique(e.layers, (l) => l.id)) return false;
     if (!list(e.grips, 512, (g, i) => plain(g, "hand time support turn") && time(g.time) && (!i || g.time > e.grips[i - 1].time) &&

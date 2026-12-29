@@ -55,15 +55,19 @@ function yawOf(frame: Frame) {
   return Math.atan2(forward.x, forward.z);
 }
 
-function align(body: Body, source: Motion, edit: MotionEdit, layer: Layer, take: Motion) {
-  const from = sourceAt(edit.clock, layer.start), at = layer.offset ?? 0;
-  const a = sample(body, source, from), b = sample(body, take, at);
+// A new take meets the preceding take in character space. Align around the support foot when both
+// clips plant it, otherwise around the hips. External locomotion is included exactly once.
+function align(a: Frame, b: Frame, advance: T.Vector3, incoming: T.Vector3, foot?: "leftFoot" | "rightFoot") {
   const yaw = yawOf(a) - yawOf(b);
-  const origin = a.at.get("hips")!.clone().add(travel(source, from));
-  const there = b.at.get("hips")!.clone().add(travel(take, at)).applyAxisAngle(new T.Vector3(0, 1, 0), yaw);
-  return origin.sub(there).setY(0).toArray().concat(yaw);
+  const pivot = foot ?? "hips";
+  const here = a.at.get(pivot)!.clone().add(advance);
+  const there = b.at.get(pivot)!.clone().add(incoming).applyAxisAngle(new T.Vector3(0, 1, 0), yaw);
+  return here.sub(there).setY(0).toArray().concat(yaw);
 }
 
+function covered(spans: Span[], i: number, n: number) {
+  return spans.some(([a, b]) => (a <= i && i <= b) || (b > n && i <= b - n));
+}
 const carriesRoot = (l: Layer) => !!l.from && l.root !== "stay" && !!l.root && (!l.mask.length || l.mask.includes("hips"));
 export const activeLayers = (e: MotionEdit) => e.layers.filter((l) => !l.muted && (l.solo || !e.layers.some((x) => x.solo && !x.muted)));
 
@@ -72,7 +76,16 @@ export function compileEdit(body: Body, source: Motion, edit: MotionEdit, resolv
   if (edit.rig !== rigOfEdit(body)) throw Error("Different rig");
   const end = lastTick(edit), layers = activeLayers(edit), retimed = !!edit.clock.length;
   const roots = layers.filter(carriesRoot);
-  if (roots.some((l, i) => roots.slice(i + 1).some((r) => l.start < r.end && r.start < l.end))) throw Error("Two sources own root motion");
+  for (let i = 0; i < roots.length; i++) {
+    const next = roots[i];
+    for (let j = 0; j < i; j++) {
+      const prior = roots[j];
+      if (prior.end <= next.start || next.end <= prior.start) continue;
+      // Ownership is sequenced. Only the previous take can supply the outgoing part of a crossfade.
+      if (!next.join || !prior.join || i !== j + 1 || prior.start >= next.start || prior.end > next.start + next.fade + 1 / FPS + 1e-7)
+        throw Error("Two sources own root motion");
+    }
+  }
   const loop = source.loop && !roots.length && (!retimed || edit.clock[0].source === 0 && edit.clock.at(-1)!.source === edit.duration);
   const ratio = (sourceAt(edit.clock, end / FPS) - sourceAt(edit.clock, 0)) * FPS / end;
   const speed = roots.length ? 0 : source.speed * ratio, aside = roots.length ? 0 : (source.aside ?? 0) * ratio;
@@ -83,19 +96,33 @@ export function compileEdit(body: Body, source: Motion, edit: MotionEdit, resolv
   };
   const origin = travel(source, sourceAt(edit.clock, 0));
   const distanceAt = (t: number) => travel({ speed, aside }, t);
+  type Take = { layer: Layer; take: Motion; get: (t: number) => Frame | undefined; local: (t: number) => number };
+  const joined: Take[] = [];
   const sources = layers.map((layer) => {
     const take = layer.from && resolve?.(layer.from);
     if (layer.from && !take) throw Error("Missing or changed layer source");
     if (layer.keys.some((k) => !body.at.has(k.bone))) throw Error("Missing bone");
-    const [x, , z, yaw] = take && layer.root === "align" ? align(body, source, edit, layer, take) : [0, 0, 0, 0];
+    const local = (time: number) => (layer.offset ?? 0) + (time - layer.start) * (layer.rate ?? 1);
+    function meet(take: Motion) {
+      const prev = joined.filter((r) => inRange(r.layer, layer.start)).at(-1);
+      const from = prev ? prev.local(layer.start) : sourceAt(edit.clock, layer.start);
+      const at = local(layer.start), prior = prev?.take ?? source;
+      const a = prev?.get(layer.start) ?? sample(body, source, from);
+      const advance = prev ? new T.Vector3() : travel(source, from).sub(origin);
+      const planted = (m: Motion, time: number, s: Side) => covered(m.stands[s], Math.round(momentOf(m, time * FPS)), m.frames.length - 1);
+      const side = layer.join && (["left", "right"] as const).find((s) => planted(prior, from, s) && planted(take, at, s));
+      return align(a, sample(body, take, at), advance, travel(take, at), side ? `${side}Foot` : undefined);
+    }
+    const [x, , z, yaw] = take && layer.root === "align" ? meet(take) : [0, 0, 0, 0];
     const get = (time: number) => {
       if (!take) return;
-      const t = (layer.offset ?? 0) + (time - layer.start) * (layer.rate ?? 1);
+      const t = local(time);
       const f = sample(body, take, t);
       if (!carriesRoot(layer)) return f;
       const moved = travel(take, t).applyAxisAngle(new T.Vector3(0, 1, 0), yaw);
       return placedFrame(f, { yaw, x: x + moved.x, z: z + moved.z });
     };
+    if (take && carriesRoot(layer)) joined.push({ layer, take, get, local });
     return { layer, get, keys: group(layer.keys, (k) => k.bone), face: group(layer.face, (k) => k.expression) };
   });
   const grips = edit.grips.map((g) => ({ at: g.time, prop: propOf(body, g), support: supportOf(g, spanOf(edit)) }));
@@ -184,24 +211,56 @@ export function compileEdit(body: Body, source: Motion, edit: MotionEdit, resolv
       return out;
     };
     const n = source.frames.length - 1;
-    const covers = (spans: Span[], i: number) => spans.some(([a, b]) => (a <= indices[i] && indices[i] <= b) || (b > n && indices[i] <= b - n));
+    const covers = (spans: Span[], i: number) => covered(spans, indices[i], n);
+    const owner = (i: number) => {
+      const time = i / FPS;
+      for (let j = joined.length - 1; j >= 0; j--) {
+        const next = joined[j];
+        if (next.layer.weight * weightAt(next.layer, time) >= 0.5) return next;
+      }
+    };
+    const planted = (side: Side, i: number) => {
+      const other = owner(i);
+      return other ? covered(other.take.stands[side], Math.round(momentOf(other.take, other.local(i / FPS) * FPS)), other.take.frames.length - 1) : covers(source.stands[side], i);
+    };
     const remap = (spans: Span[]) => retimed ? intervals((i) => covers(spans, i)) : spans;
     const pinAt = (bone: Pin["bone"], i: number) => pins.find((p) => p.bone === bone && weightAt(p, i / FPS) > 0);
     const hands = (side: Side, i: number) => !!pinAt(`${side}Hand`, i) || !!gripAt(i / FPS)?.prop;
     const bySide = <V>(make: (side: Side) => V) => ({ left: make("left"), right: make("right") });
-    const hits = source.hits?.flatMap((frame) => {
+    const markers = new Set<number>();
+    for (const frame of source.hits ?? []) {
       const time = outputAt(edit, frame / FPS);
-      return time === null ? [] : [tickAt(time)];
-    });
-    const way = source.way && retimed ? frames.map((_, i) => wayAt(sourceAt(edit.clock, i / FPS))) : source.way;
+      if (time !== null && !owner(tickAt(time))) markers.add(tickAt(time));
+    }
+    for (const other of joined) {
+      const { layer, take } = other;
+      for (const key of take.hits ?? []) {
+        const stop = take.frames.length - 1;
+        for (let j = key; j <= tickAt(other.local(layer.end)); j += stop) {
+          const i = tickAt(layer.start + (j / FPS - (layer.offset ?? 0)) / (layer.rate ?? 1));
+          if (i >= 0 && i <= end && owner(i) === other) markers.add(i);
+          if (!take.loop || stop < 1) break;
+        }
+      }
+    }
+    const hits = markers.size || source.hits ? [...markers].sort((a, b) => a - b) : undefined;
+    const startHips = frames[0].at.get("hips")!;
+    const way: Motion["way"] = joined.length ? frames.map((f) => {
+      const delta = f.at.get("hips")!.clone().sub(startHips);
+      return [delta.x, delta.z] as Way;
+    }) : retimed && (source.way || source.speed || source.aside) ? frames.map((_, i) => {
+      const input = sourceAt(edit.clock, i / FPS), [x, z] = wayAt(input);
+      const delta = travel(source, input).sub(origin).sub(distanceAt(i / FPS));
+      return [x + delta.x, z + delta.z] as Way;
+    }) : source.way;
     const motion: Motion = {
       ...source, frames, loop, speed, aside: aside || undefined, way, hits,
       stands: bySide((side) => {
         const bone = `${side}Foot` as const;
-        if (!pins.some((p) => p.bone === bone)) return remap(source.stands[side]);
+        if (!joined.length && !pins.some((p) => p.bone === bone)) return remap(source.stands[side]);
         return intervals((i) => {
           const pin = pinAt(bone, i);
-          return pin ? pin.space === "world" && Math.abs(pin.target[1]) < 0.02 * body.k && weightAt(pin, i / FPS) === 1 : covers(source.stands[side], i);
+          return pin ? pin.space === "world" && Math.abs(pin.target[1]) < 0.02 * body.k && weightAt(pin, i / FPS) === 1 : planted(side, i);
         });
       }),
       free: bySide((side) => intervals((i) => !hands(side, i) && covers(source.free[side], i))),

@@ -17,9 +17,14 @@ export const xyzw = (q: T.Quaternion): Spin => [q.x, q.y, q.z, q.w];
 /** Travel outside the mixer only. Motion.way already belongs to the hips. */
 export const travel = (motion: Pick<Motion, "aside" | "speed">, t: number) => new T.Vector3((motion.aside ?? 0) * t, 0, motion.speed * t);
 
-export function weightAt(range: Range, t: number) {
+export function weightAt(range: Range & { fadeOut?: number }, t: number) {
   if (!inRange(range, t)) return 0;
   const { start, end, fade } = range;
+  if (range.fadeOut !== undefined) {
+    const a = fade > 0 ? T.MathUtils.smoothstep(t - start, 0, fade) : 1;
+    const b = range.fadeOut > 0 ? T.MathUtils.smoothstep(end - t, 0, range.fadeOut) : 1;
+    return Math.min(a, b);
+  }
   return fade ? T.MathUtils.smoothstep(Math.min(t - start, end - t), 0, Math.min(fade, (end - start) / 2)) : 1;
 }
 

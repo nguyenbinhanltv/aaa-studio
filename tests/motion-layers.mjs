@@ -59,3 +59,27 @@ assert.equal(residuals[0].bone, 'rightHand')
 assert.ok(Number.isFinite(residuals[0].mm))
 assert.equal(validEdit({ ...edit, pins: [{ ...heldBy.gripAt(0).support, bone: 'leftHand' }] }), false)
 console.log('[motion-layers] keys, masks, source alignment, clock holds, event ownership, hand-off and prop cycle')
+
+// A second join must meet the last take, not the stationary tail of the original. Only explicit joins may overlap.
+const a = fixture(lib, 'stand-1')
+const walk = of(lib, a.body, 'walk-1'), wave = of(lib, a.body, 'wave-1')
+const t0 = a.edit.duration, t1 = t0 + (walk.frames.length - 7) / 60, t2 = t1 + (wave.frames.length - 7) / 60
+function join(id, start, end) {
+  return { ...newLayer(id, id, end + 1/60), start: start - 0.1, fade: 0.1, fadeOut: 0,
+    from: { clip: id, hash: 'c'.repeat(16) }, root: 'align', join: true }
+}
+const seq = { ...a.edit, clock: [{ time: 0, source: 0 }, { time: t0, source: t0 }, { time: t2, source: t0 }],
+  layers: [join('walk-1', t0, t1), join('wave-1', t1, t2)] }
+const sources = ({ clip }) => clip === 'walk-1' ? walk : { ...wave, hits: [14] }
+const linked = evaluateEdited(a.body, a.source, seq, sources).motion
+assert.equal(linked.loop, false)
+assert.deepEqual(linked.hits, [Math.round(t1 * 60) + 8])
+const stride = linked.frames.slice(1).map((f, i) => f.at.get('hips').distanceTo(linked.frames[i].at.get('hips')))
+assert.ok(Math.max(...stride) < 0.12, 'discontinuity ' + Math.max(...stride))
+assert.ok(linked.way.at(-1)[1] > 0.2)
+assert.ok(lib.localOf(a.body, linked.frames.at(-1), 'rightUpperArm').angleTo(lib.localOf(a.body, wave.frames.at(-1), 'rightUpperArm')) < 0.0001)
+const later = withClock(seq, seq.clock.map((k) => ({ ...k, time: k.time * 2 })), (s) => s * 2)
+assert.ok(validEdit(later))
+assert.equal(later.layers.at(-1).rate, 0.5)
+assert.ok(Math.abs(later.layers.at(-1).start - seq.layers.at(-1).start * 2) < 1 / 60)
+console.log('[motion-layers] joined walk → wave, max root step', Math.max(...stride).toFixed(4), 'm')
