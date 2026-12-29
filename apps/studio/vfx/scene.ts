@@ -4,7 +4,7 @@
 // the project has one on the item on the stage, or with the VFX library (apps/studio/mount/placed.ts).
 import { t } from "../lang";
 import * as T from "three";
-import { catalog, sceneOk } from "virtual:vfx-vendor";
+import { sceneOk } from "virtual:vfx-vendor";
 import type { Clip } from "../../../packages/project-api/scene";
 import type { EffectCost } from "../perf";
 import type { VendorEntry } from "./adapters/vendor";
@@ -19,9 +19,9 @@ import { shotOf } from "./shots";
 import { goesOn } from "./tags";
 import { tweakOf, type Tweak } from "./tweaks";
 import { onKept } from "../project/storage";
-import { loadEffect } from "./vendors";
+import { entries as catalog, loadEffect } from "./vendors";
 
-const entries = new Map((catalog as VendorEntry[]).map((e) => [e.id, e]));
+const entries = new Map(catalog.map((e) => [e.id, e]));
 const OK = new Set<string>(sceneOk.ok);
 /** How many stay built; past that the one shown longest ago makes room. */
 const BUILT = 12;

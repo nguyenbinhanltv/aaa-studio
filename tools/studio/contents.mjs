@@ -1,6 +1,6 @@
 // What stands in a project before anything is saved there, by id. Two kinds of files, both served by the local API (GET
 // /studio-api/v1/projects/<id>/contents, apps/api/contents.ts):
-//   apps/api/library.json                  the effects of the Studio's library and its grey figure, the same in every project
+//   apps/api/library.json                  the effects and rooms of the Studio's library and its grey figure, the same in every project
 //   projects/<id>/catalog/contents.json    of an installed package: its items with their clips and moves, sounds, arenas, rooms
 // Characters, clips and effects are code and model files, so only an open page knows them all: this opens one, hidden and
 // silent, on an empty store, and keeps what it lists.
@@ -47,7 +47,8 @@ async function readLibrary() {
     await new Promise((r) => setTimeout(r, 50))
   }
   const placeable = new Set(studio.vfx.library().sceneOk())
-  return { items: [figure], effects: effects.map((e) => ({ id: e.id, name: e.label, group: e.group, from: e.from, seconds: e.seconds, placeable: placeable.has(e.id), follows: e.follows, colors: e.colors, fixed: e.fixed })) }
+  const rooms = (await studio.vfx.rooms()).filter((r) => r.shared).map(({ id, title, topics }) => ({ id: 'room:' + id, name: title, about: topics }))
+  return { items: [figure], rooms, effects: effects.map((e) => ({ id: e.id, name: e.label, group: e.group, from: e.from, seconds: e.seconds, placeable: placeable.has(e.id), follows: e.follows, colors: e.colors, fixed: e.fixed })) }
 }
 
 /** In the page: everything the Studio lists for this package, in the page's language. */
@@ -79,7 +80,7 @@ async function readPackage() {
     })
   }
   const arenas = [...document.querySelectorAll('[data-arena]')].map((e) => ({ id: e.dataset.arena, name: e.firstChild.textContent.trim() }))
-  const rooms = (await studio.vfx.rooms()).map(({ id, title, topics }) => ({ id: 'room:' + id, name: title, about: topics }))
+  const rooms = (await studio.vfx.rooms()).filter((r) => !r.shared).map(({ id, title, topics }) => ({ id: 'room:' + id, name: title, about: topics }))
   await studio.ui.show('ws:sfx')
   await until('the sounds', () => document.querySelector('[data-sfx]'))
   const heard = [...document.querySelectorAll('[data-group] [data-sfx]')].map((e) => ({ id: e.dataset.sfx, name: text(e.querySelector('span')), group: text(e.closest('[data-group]').querySelector('[data-hook="sfx-group"] span')).replaceAll('\u00a0', ' ') }))

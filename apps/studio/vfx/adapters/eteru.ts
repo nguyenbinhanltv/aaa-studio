@@ -5,7 +5,7 @@
 // The user's own colours, size and so on (tweaks.ts) are laid over the preset: retune() builds the effect again in place.
 // V7: follow() builds it as several plays of itself, one for each swing, throw or step of the character's clip (follow.ts).
 import * as T from "three";
-import type { Placed, VendorEntry, VendorSource } from "./vendor";
+import type { Placed, ReferenceEntry, VendorSource } from "./vendor";
 import type { Beat, Plan, Play } from "../follow";
 import type { Tweak } from "../tweaks";
 
@@ -20,7 +20,7 @@ const FPS = 60;
  *  has one (Heart of the Asteroid begins in space). */
 const BEHIND = new T.Color(0);
 
-export function eteruSource(entry: VendorEntry, module: EteruModule, preset: Preset, tweak: Tweak, scene: T.Scene, gl: T.WebGLRenderer, camera: T.PerspectiveCamera, redraw: () => void, placed?: Placed): VendorSource {
+export function eteruSource(entry: ReferenceEntry, module: EteruModule, preset: Preset, tweak: Tweak, scene: T.Scene, gl: T.WebGLRenderer, camera: T.PerspectiveCamera, redraw: () => void, placed?: Placed): VendorSource {
   // The effect's own group is replaced by retune(); this one stays, and is what the player and the anchor hold.
   const group = new T.Group();
   let plan: Plan | null = null;

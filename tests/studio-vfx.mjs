@@ -286,7 +286,9 @@ try {
     const before = { canvases: await canvases(), programs: await v(() => window.__studio.vfx.programs()) }
     const rooms = await v(() => window.__studio.vfx.rooms())
     say('rooms', rooms.map((r) => r.id + (r.ready ? '*' : '')).join(' '))
-    assert.deepEqual(rooms.map((r) => [r.id, r.ready]), JSON.parse(fs.readFileSync('projects/harbour/catalog/contents.json', 'utf8')).rooms.map((r) => [r.id.replace('room:', ''), true]), 'the rooms of the project')
+    const packaged = JSON.parse(fs.readFileSync('projects/harbour/catalog/contents.json', 'utf8')).rooms
+    const shared = JSON.parse(fs.readFileSync('apps/api/library.json', 'utf8')).rooms
+    assert.deepEqual(rooms.map((r) => [r.id, r.ready]), [...packaged, ...shared].map((r) => [r.id.replace('room:', ''), true]), 'the rooms of the project and the Studio')
     await v(() => window.__studio.vfx.open('eclipse'))
     await page.waitForTimeout(500)
     assert.equal(await canvases(), before.canvases + 1, 'opening a room adds one canvas')

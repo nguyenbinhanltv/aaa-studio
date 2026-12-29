@@ -8,7 +8,7 @@ import type { Plugin } from 'vite'
 
 const PREVIEW = '/vfx-vendor/thumbs/'
 /** A picture sheet and its index for each source. */
-export const THUMBS: Record<string, string> = { '00gamedevs.webp': 'image/webp', 'thumbs.json': 'application/json; charset=utf-8', 'eteru.webp': 'image/webp', 'eteru.json': 'application/json; charset=utf-8' }
+export const THUMBS: Record<string, string> = { '00gamedevs.webp': 'image/webp', 'thumbs.json': 'application/json; charset=utf-8', 'eteru.webp': 'image/webp', 'eteru.json': 'application/json; charset=utf-8', 'studio.webp': 'image/webp', 'studio.json': 'application/json; charset=utf-8' }
 
 export function vfxThumbs(): Plugin {
   let dir = resolve('vendor/thumbs')

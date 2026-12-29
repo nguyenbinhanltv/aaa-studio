@@ -324,7 +324,7 @@ export function shippedContents(id: string) {
   const contents = packageContents(id)
   if (!contents && !LOCAL.test(id)) return
   const library = JSON.parse(readFileSync(new URL('library.json', import.meta.url), 'utf8'))
-  return { ...contents, ...library, items: [...(contents?.items ?? []), ...library.items] }
+  return { ...contents, ...library, items: [...(contents?.items ?? []), ...library.items], rooms: [...(contents?.rooms ?? []), ...library.rooms] }
 }
 /** Where a file of a package's catalogue is on the disk. One the package serves, "public/assets/…", is in its own folder
  *  `public`. Any other is a path of the repository. `root`: the packages' folder. */

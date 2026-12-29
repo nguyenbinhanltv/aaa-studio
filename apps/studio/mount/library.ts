@@ -1,5 +1,6 @@
 // The two library workspaces in the shell, Thư viện VFX and Thư viện SFX; taken out of apps/studio/studio.ts (U4.2).
 import { t } from "../lang";
+import type { RoomInfo } from "../../../packages/project-api/effects";
 import { nothingStays } from "../motions/last";
 import type { ProjectSession } from "../project/lifecycle";
 import { onlyLook } from "../project/shared";
@@ -82,7 +83,17 @@ export function libraryWorkspace(o: {
   const { sh, session } = o;
   const { effects } = session.caps;
   const casts = effects?.casts ?? [];
-  const ROOMS = effects?.rooms ?? [];
+  const ROOMS: RoomInfo[] = [...(effects?.rooms ?? [])];
+  if (o.reference) ROOMS.push({
+    id: "studio-spells",
+    shared: true,
+    ready: true,
+    title: t("Celestial Arts"),
+    topics: t("beam, vortex, swords, abyss, lightning, water arcs"),
+    summary: t("{n} moves", { n: 6 }),
+    range: "",
+    loop: "studio",
+  });
   // Studio v3 W6, UX11: the Thư viện VFX: its groups here, the grid of effects and rooms in the main region.
   const libGroups = sh.section(h("section", { class: "sh-panel", data: { pane: "rooms" } }), "rooms");
   const libBack = button({ variant: "secondary", size: "sm", cmd: "lib.grid", attrs: { class: "sh-back pointer-events-auto absolute top-3 left-3 z-2 shadow-float", title: t("Close the effect on view and go back to the grid") } }, icon("grid"), t("Back to the grid"));

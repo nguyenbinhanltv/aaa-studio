@@ -559,7 +559,12 @@ test('in a project made in the Studio an agent has the library of effects, and p
   assert.ok((await there('capabilities')).features.includes('vfx-library'))
   // The library is one and the same, and so is the grey figure; of the sample project's own things there is nothing.
   const [mine, demo] = [await there('contents'), await agent('contents')]
-  assert.deepEqual([mine.effects.length > 200, mine.effects, mine.items.map((i: any) => i.id), mine.sounds, mine.rooms, mine.arenas], [true, demo.effects, ['figure'], [], [], []])
+  assert.deepEqual([mine.effects.length > 200, mine.effects, mine.items.map((i: any) => i.id), mine.sounds, mine.arenas], [true, demo.effects, ['figure'], [], []])
+  assert.deepEqual(mine.rooms.map((r: any) => r.id), ['room:studio-spells'])
+  assert.deepEqual(mine.rooms, demo.rooms.filter((r: any) => r.id === 'room:studio-spells'))
+  const studio = mine.effects.filter((e: any) => e.from === 'studio')
+  assert.equal(studio.length, 6)
+  assert.ok(studio.every((e: any) => e.placeable && e.size.length === 2))
   writeFileSync(join(root, 'projects', p, 'inbox', 'box.glb'), glb)
   const [{ id: model }] = await change({ change: 'model', file: 'box.glb', name: 'Box', author: 'a', source: 'b', licence: 'c' })
   const on = { effect: 'fireball', item: 'model:' + model, clip: 'Rise', frame: 12 }

@@ -50,6 +50,9 @@
       ],
       "moves": [] }
   ],
+  "rooms": [
+    {"id":"room:studio-spells","name":"Celestial Arts","nameVi":"Thiên Quang","about":"beam, vortex, swords, abyss, lightning, water arcs","aboutVi":"tia, lốc, kiếm, vực sâu, sét, vòng nước"}
+  ],
   "effects": [
     {"id":"fireball","name":"Blazing Fireball","nameVi":"Cầu lửa","group":"Projectile","groupVi":"Đạn","from":"00gamedevs","seconds":4,"placeable":true,"size":[3,0.98],"largest":[8.1,7.7]},
     {"id":"plasma-bolt","name":"Plasma Dart","nameVi":"Phi tiêu plasma","group":"Projectile","groupVi":"Đạn","from":"00gamedevs","seconds":4,"placeable":true,"size":[2.8,1.3],"largest":[3.5,2.3]},
@@ -270,6 +273,12 @@
     {"id":"eteru-watercolor-tree","name":"Watercolor Tree","nameVi":"Cây màu nước","group":"Environment","groupVi":"Môi trường","from":"eteru","seconds":10,"placeable":true,"colors":["#05110f","#134e18","#3b951e"],"fixed":["turbulence"],"size":[5.6,7.1]},
     {"id":"eteru-watercolor-bush","name":"Watercolor Bush","nameVi":"Bụi cây màu nước","group":"Environment","groupVi":"Môi trường","from":"eteru","seconds":10,"placeable":true,"colors":["#05110f","#134e18","#3b951e"],"fixed":["turbulence"],"size":[4.6,2.3]},
     {"id":"eteru-twilight-canopy-source","name":"Twilight Canopy","nameVi":"Tán cây hoàng hôn","group":"Environment","groupVi":"Môi trường","from":"eteru","seconds":7.2,"placeable":true,"colors":["#0a352d","#37ad73","#fff69f"],"size":[4.6,4.4]},
-    {"id":"eteru-fireflies","name":"Fireflies","nameVi":"Đom đóm","group":"Environment","groupVi":"Môi trường","from":"eteru","seconds":5.71,"placeable":true,"colors":["#dc7317","#ffc52b","#fffff1"],"size":[6.8,3.5]}
+    {"id":"eteru-fireflies","name":"Fireflies","nameVi":"Đom đóm","group":"Environment","groupVi":"Môi trường","from":"eteru","seconds":5.71,"placeable":true,"colors":["#dc7317","#ffc52b","#fffff1"],"size":[6.8,3.5]},
+    {"id":"studio-nhat-lang","name":"Solar Prism","nameVi":"Nhật Lăng","group":"Beam","groupVi":"Tia","from":"studio","seconds":3.6,"placeable":true,"size":[10.4,12.5]},
+    {"id":"studio-trieu-bac","name":"Tiered Tide","nameVi":"Triều Bậc","group":"Vortex","groupVi":"Xoáy","from":"studio","seconds":3.5,"placeable":true,"size":[7.4,5.2]},
+    {"id":"studio-kiem-phien","name":"Bladefall","nameVi":"Kiếm Phiến","group":"Ultimates","groupVi":"Chiêu cuối","from":"studio","seconds":4.1,"placeable":true,"size":[8.4,5.2],"largest":[30.5,10.8]},
+    {"id":"studio-gieng-sao","name":"Star Well","nameVi":"Giếng Sao","group":"Ultimates","groupVi":"Chiêu cuối","from":"studio","seconds":4,"placeable":true,"size":[8.3,4.4]},
+    {"id":"studio-loi-chi","name":"Thunder Draw","nameVi":"Lôi Chỉ","group":"Melee","groupVi":"Cận chiến","from":"studio","seconds":3,"placeable":true,"size":[9.1,6.5]},
+    {"id":"studio-thuy-diep","name":"Water Arcs","nameVi":"Thủy Điệp","group":"Water","groupVi":"Nước","from":"studio","seconds":2.7,"placeable":true,"size":[7.9,1.8]}
   ]
 }

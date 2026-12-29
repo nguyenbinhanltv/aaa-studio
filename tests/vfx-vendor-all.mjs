@@ -15,6 +15,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { buildDir, launch, twice } from './lib/studio-page.mjs'
 
 const USAGE = "node tools/test/harbour.mjs --back node tests/vfx-vendor-all.mjs <harbour's build>"
+const spells = JSON.parse(readFileSync('packages/vfx/spells/catalog.json', 'utf8'))
 const only = process.env.ONLY ? process.env.ONLY.split(',') : null
 const outDir = buildDir(USAGE, true)
 const { preview } = await import('vite')
@@ -35,7 +36,7 @@ try {
   const v = (fn, arg) => page.evaluate(fn, arg)
   const list = await v(() => window.__studio.vfx.catalog())
   const listed = (dir) => JSON.parse(readFileSync(`vendor/${dir}/manifest.json`, 'utf8')).assets.map((e) => e.id)
-  assert.deepEqual(list.map((e) => e.id), [...listed('00gamedevs'), ...listed('eteru')])
+  assert.deepEqual(list.map((e) => e.id), [...listed('00gamedevs'), ...listed('eteru'), ...spells.map((e) => e.id)])
   await v(() => window.__studio.vfx.open('vendor'))
   await v(() => window.__studio.tl.stop(true))
   for (const [i, e] of list.entries()) {
