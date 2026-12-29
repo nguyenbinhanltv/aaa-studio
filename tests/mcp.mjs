@@ -75,7 +75,7 @@ const until = async (what, is) => {
 }
 const read = (file) => JSON.parse(readFileSync(join(repo, file), 'utf8'))
 const library = read('apps/api/library.json'), harbour = read('projects/harbour/catalog/contents.json')
-const shipped = { ...harbour, ...library, items: [...harbour.items, ...library.items] }
+const shipped = { ...harbour, ...library, items: [...harbour.items, ...library.items], rooms: [...harbour.rooms, ...library.rooms] }
 const P = 'harbour'
 
 try {
