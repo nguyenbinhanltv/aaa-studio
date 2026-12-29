@@ -433,13 +433,17 @@ async function gone() {
 }
 
 // ---- same -----------------------------------------------------------------------------------------------------------
-/** Until two pictures 20 frames apart are the same. */
+/** An easing camera can give the same pixels twice before the last subpixel movement. */
 const atRest = (p) => p.v(async () => {
+  const camera = () => {
+    const { eye } = window.stage
+    return [...eye.matrixWorldInverse.elements, ...eye.projectionMatrix.elements]
+  }
   for (const end = performance.now() + 15000; performance.now() < end; ) {
-    const was = (await window.stage.picture()).slice()
+    const was = (await window.stage.picture()).slice(), view = camera()
     await window.stage.frames(20)
     const now = await window.stage.picture()
-    if (now.every((v, i) => v === was[i])) return true
+    if (camera().every((x, i) => Math.abs(x - view[i]) < 1e-12) && now.every((v, i) => v === was[i])) return true
   }
   return false
 })
@@ -457,7 +461,13 @@ async function same() {
     await p.v(() => window.__studio.rig.ready())
     // What moves by itself on the stage would make two pictures of the same thing differ: the clip is held, and the camera
     // and what sways get their time to come to rest.
-    await p.v(() => { const { tl } = window.__studio; if (tl.current) tl.pick('idle'), tl.seek(0) })
+    // A fresh Character view can have no current clip. Its hair still moves until we hold a pose.
+    const held = await p.v(() => {
+      const { tl } = window.__studio
+      if (tl.pick('idle') || tl.current) tl.seek(0)
+      return [tl.clip, tl.stopped, tl.at().t]
+    })
+    if (id === 'keeper') same_(held, ['idle', true, 0], 'hold the keeper at the start of idle')
     assert(await atRest(p), `${id}: the stage does not come to rest, so nothing can be compared`)
     const now = () => p.v(async () => {
       const m = window.__studio.characters.model()
