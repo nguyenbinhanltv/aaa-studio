@@ -7,7 +7,7 @@ import { inRange, lastTick, spanOf, tickAt, validEdit, type ExpressionKey, type 
 import type { Side } from "./human";
 import { rigOfEdit } from "./identity";
 import type { Span } from "./keys";
-import { localOf, propOf, solvePin, spin, supportOf, travel, vector, weightAt, type Residual } from "./pins";
+import { localOf, lockAt, propOf, solvePin, spin, supportOf, travel, vector, weightAt, type Residual } from "./pins";
 import { recordingOf, type Recorded } from "./recorded";
 import { Standing } from "./solve";
 import { FPS, type Way } from "./text";
@@ -130,6 +130,7 @@ export function compileEdit(body: Body, source: Motion, edit: MotionEdit, resolv
     for (let i = grips.length - 1; i >= 0; i--) if (grips[i].at <= time + 1e-8) return grips[i];
   };
   const pins = edit.pins.slice().sort((a, b) => Number(a.space === "prop") - Number(b.space === "prop"));
+  const constrained = [...new Set(pins.map((p) => p.bone))];
   const hasEdits = retimed || pins.length || grips.length || sources.some(({ layer }) => layer.weight && (layer.from || layer.keys.length || layer.face.length));
   const expressions = new Set(sources.flatMap(({ face }) => [...face.keys()]));
   const valueAt = (expression: string, time: number, base: number) => {
@@ -147,7 +148,13 @@ export function compileEdit(body: Body, source: Motion, edit: MotionEdit, resolv
   function pose(i: number, residuals: Residual[] = []): Frame {
     const time = (loop && i === end ? 0 : i) / FPS, input = sourceAt(edit.clock, time), distance = distanceAt(time);
     const base = sample(body, source, input);
-    const grip = gripAt(time), locks = pins.filter((p) => inRange(p, time));
+    const grip = gripAt(time), locks: Pin[] = [];
+    for (const bone of constrained) {
+      const lock = lockAt(pins, bone, time);
+      if (lock) locks.push(lock);
+    }
+    if (locks.length > 1 && locks.some((p) => p.space === "prop"))
+      locks.sort((a, b) => Number(a.space === "prop") - Number(b.space === "prop"));
     if (grip?.support && !locks.some((p) => p.bone === grip.support!.bone)) locks.push(grip.support);
     const active = sources.flatMap(({ layer, get, keys }) => {
       const weight = weightAt(layer, time) * layer.weight;
@@ -262,7 +269,10 @@ export function compileEdit(body: Body, source: Motion, edit: MotionEdit, resolv
       const from = sampleAt(i);
       return follows(from, from.motion[key]);
     });
-    const pinAt = (bone: Pin["bone"], i: number) => pins.find((p) => p.bone === bone && weightAt(p, i / FPS) > 0);
+    const pinAt = (bone: Pin["bone"], i: number) => {
+      const pin = lockAt(pins, bone, i / FPS);
+      return pin && weightAt(pin, i / FPS) > 0 ? pin : undefined;
+    };
     const available = (side: Side, i: number) => {
       const held = gripAt(i / FPS);
       return !pinAt(`${side}Hand`, i) && held?.prop?.hand !== side && held?.support?.bone !== `${side}Hand`;

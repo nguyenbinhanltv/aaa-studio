@@ -17,15 +17,33 @@ export const xyzw = (q: T.Quaternion): Spin => [q.x, q.y, q.z, q.w];
 /** Travel outside the mixer only. Motion.way already belongs to the hips. */
 export const travel = (motion: Pick<Motion, "aside" | "speed">, t: number) => new T.Vector3((motion.aside ?? 0) * t, 0, motion.speed * t);
 
-export function weightAt(range: Range & { fadeOut?: number }, t: number) {
-  if (!inRange(range, t)) return 0;
-  const { start, end, fade } = range;
+export function weightAt(range: Range & { fadeOut?: number; outside?: [number, number] }, t: number) {
+  const { start, end, fade, outside } = range;
+  if (!inRange(range, t)) {
+    if (!outside) return 0;
+    const before = t < start, width = outside[before ? 0 : 1];
+    return width > 0 ? 1 - T.MathUtils.smoothstep(before ? start - t : t - end, 0, width) : 0;
+  }
   if (range.fadeOut !== undefined) {
     const a = fade > 0 ? T.MathUtils.smoothstep(t - start, 0, fade) : 1;
     const b = range.fadeOut > 0 ? T.MathUtils.smoothstep(end - t, 0, range.fadeOut) : 1;
     return Math.min(a, b);
   }
   return fade ? T.MathUtils.smoothstep(Math.min(t - start, end - t), 0, Math.min(fade, (end - start) / 2)) : 1;
+}
+
+/** One owner per limb. A hard interval takes precedence over a neighbouring eased tail.
+ * In a gap the stronger transition wins, in document order on a tie. */
+export function lockAt(pins: readonly Pin[], bone: End, t: number) {
+  let best: Pin | undefined, amount = 0;
+  for (const p of pins) {
+    if (p.bone !== bone) continue;
+    if (inRange(p, t)) return p;
+    if (!p.outside) continue;
+    const value = weightAt(p, t);
+    if (value > amount) { best = p; amount = value; }
+  }
+  return best;
 }
 
 /** Choose a point of the actual skinned sole. Keep this same point as the ankle turns, even when the toe lifts. */

@@ -1,5 +1,5 @@
 // A session owns only a trial and its local Undo stack. Commit creates a new immutable row.
-import { lastTick, tickAt, validEdit, type MotionEdit } from "../../../packages/animation/edit";
+import { firstTick, lastTick, tickAt, validEdit, type MotionEdit } from "../../../packages/animation/edit";
 import type { Human } from "../../../packages/animation/human";
 import { FPS } from "../../../packages/animation/text";
 import { hands } from "../arenas/hands";
@@ -75,7 +75,7 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
   let readAt = -1;
   function read(i: number) {
     readAt = i;
-    const pin = pose.selected(pose.edit, i);
+    const pin = pose.affecting(i);
     const rows = pin && stand.editResult()?.residuals;
     // Readings are appended in frame order. A long take can have four for every frame.
     let r;
@@ -316,7 +316,7 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
         if (!pin) throw invalid();
         pose.tool = "pin";
         pose.pin = pin.id;
-        seek(tickAt(pin.start), pin.bone);
+        seek(firstTick(pin.start), pin.bone);
         break;
       }
       case "toggle":

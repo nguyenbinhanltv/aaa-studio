@@ -1,4 +1,4 @@
-import { CURVES, ENDS, lastTick, tickAt } from "../../../packages/animation/edit";
+import { CURVES, ENDS, firstTick, lastTick, tickAt } from "../../../packages/animation/edit";
 import type { Human } from "../../../packages/animation/human";
 import { limbOf, localOf, spin, xyz } from "../../../packages/animation/pins";
 import { FPS } from "../../../packages/animation/text";
@@ -31,9 +31,14 @@ function pins(p: Pose, i: number) {
   } else {
     const { id, bone, target, turn, space, pole } = pin;
     out.push(
-      pair(number(t("First frame"), tickAt(pin.start), (v) => ({ op: "pinRange", id, range: [v, tickAt(pin.end)] })),
-        number(t("First unlocked frame"), tickAt(pin.end), (v) => ({ op: "pinRange", id, range: [tickAt(pin.start), v] }))),
-      pair(number(t("Ease · frames"), tickAt(pin.fade), (value) => ({ op: "pinRange", id, value })), cmd(t("Split pin"), "splitPin", { id })),
+      pair(number(t("First frame"), firstTick(pin.start), (v) => ({ op: "pinRange", id, range: [v, firstTick(pin.end)] })),
+        number(t("First unlocked frame"), firstTick(pin.end), (v) => ({ op: "pinRange", id, range: [firstTick(pin.start), v] }))),
+      ...(pin.outside ? [
+        pair(number(t("Before pin · frames"), pin.outside[0] * FPS, (value) => ({ op: "pinBefore", id, value }), 0.01),
+          number(t("After pin · frames"), pin.outside[1] * FPS, (value) => ({ op: "pinAfter", id, value }), 0.01)),
+        note(t("The pin is fully on inside the range. Outside it, the stronger transition wins.")),
+        cmd(t("Split pin"), "splitPin", { id }),
+      ] : [pair(number(t("Ease · frames"), tickAt(pin.fade), (value) => ({ op: "pinRange", id, value })), cmd(t("Split pin"), "splitPin", { id }))]),
       choice(t("Space"), space, [["world", t("World")], ["hips", t("Hips")], ["prop", t("Prop")]], (value) => ({ op: "space", id, value })),
       triple(t("Target XYZ · m"), target, (point) => ({ op: "target", id, point })),
       row(cmd(t("Lock rotation"), "lock", { id }, !!turn), cmd(t("Pole"), "toggle", { value: "pole" }, p.pole)),
@@ -46,7 +51,7 @@ function pins(p: Pose, i: number) {
     out.push(row(cmd(t("Match FK"), "match"), cmd(t("Remove pin"), "removePin", { id })));
   }
   if (p.edit.pins.length) out.push(row(...p.edit.pins.map((a) =>
-    cmd(t("{bone} · {a}–{b}", { bone: limbs[a.bone], a: tickAt(a.start), b: tickAt(a.end) - 1 }), "goPin", { id: a.id }, pin === a))));
+    cmd(t("{bone} · {a}–{b}", { bone: limbs[a.bone], a: firstTick(a.start), b: firstTick(a.end) - 1 }), "goPin", { id: a.id }, pin === a))));
   return out;
 }
 

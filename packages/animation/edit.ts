@@ -27,6 +27,8 @@ export interface Pin extends Range {
   tip: Point;
   /** Absent means retain the motion's orientation. */
   turn?: Spin;
+  /** Optional lead-in and release in seconds, outside the hard hold. An inside fade and this pair are exclusive. */
+  outside?: [number, number];
   /** Where the elbow or knee should point, in target space. */
   pole?: Point;
 }
@@ -114,6 +116,8 @@ export interface MotionEdit {
 }
 
 export const tickAt = (s: number) => Math.round(s * FPS);
+/** First 60 Hz sample at or after an interval boundary, including for a 90 Hz source. */
+export const firstTick = (s: number) => Math.max(0, Math.ceil((s - 1e-8) * FPS));
 export const lastTick = (e: MotionEdit) => tickAt(e.clock.at(-1)?.time ?? e.duration);
 export const spanOf = (e: MotionEdit) => (lastTick(e) + 1) / FPS;
 export const inRange = ({ start, end }: Range, time: number) => time >= start - 1e-8 && time < end - 1e-8;
@@ -172,15 +176,17 @@ export function validEdit(value: unknown): value is MotionEdit {
       (g.catchPin === undefined || (g.hand !== "away" && id(g.catchPin) && g.catchPin.startsWith("pass-"))) &&
       (g.turn === undefined || rotation(g.turn)))) return false;
     if (!list(e.pins, 512, (p) =>
-      plain(p, "id bone space target tip turn pole start end fade") && id(p.id) && ENDS.includes(p.bone) && range(p) &&
+      plain(p, "id bone space target tip turn pole start end fade outside") && id(p.id) && ENDS.includes(p.bone) && range(p) &&
+      (p.outside === undefined || p.fade === 0 && Array.isArray(p.outside) && p.outside.length === 2 && p.outside.every((v) => finite(v, 0, 600))) &&
       ["world", "hips", "prop"].includes(p.space) && vector(p.target) && vector(p.tip) &&
       (p.turn === undefined || rotation(p.turn)) && (p.pole === undefined || vector(p.pole)))) return false;
     if (!unique(e.pins, (p) => p.id)) return false;
     for (const p of e.pins) {
       if (e.pins.some((b) => p !== b && p.bone === b.bone && crosses(p, b))) return false;
       if (p.space === "prop") {
-        const active = e.grips.filter((g) => g.time <= p.start).at(-1);
-        if (!active || [active, ...e.grips.filter((g) => g.time > p.start && inRange(p, g.time))].some((g) => g.hand === "away" || p.bone === g.hand + "Hand")) return false;
+        const start = Math.max(0, p.start - (p.outside?.[0] ?? 0)), end = p.end + (p.outside?.[1] ?? 0);
+        const active = e.grips.filter((g) => g.time <= start).at(-1);
+        if (!active || [active, ...e.grips.filter((g) => g.time > start && g.time < end - 1e-8)].some((g) => g.hand === "away" || p.bone === g.hand + "Hand")) return false;
       }
     }
     return true;

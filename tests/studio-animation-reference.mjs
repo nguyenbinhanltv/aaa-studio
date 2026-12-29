@@ -124,9 +124,22 @@ await animationPage(async ({ page, outDir, localEditor }) => {
     }
     await data('exchangeRead', { skeleton: { spine: '4.1' }, ...events })
     await data('exchangePins', { format: 'neko-animation', version: 1, active: 'A',
-      clips: [{ id: 'A', fps: 60, length: 80, tracks: {}, pins: [{ limb: 'left-foot', start: 2, end: 18,
+      clips: [{ id: 'A', fps: 90, length: 80, tracks: {}, pins: [{ limb: 'left-foot', start: 5, end: 26,
         pos: [0.1, 0.05, 0], rot: [0,0,0,1], lockRot: false, ease: 1 }] }] })
     await shot('exchange')
+    const savedPins = async () => JSON.parse(readFileSync(await download('saveEdit'), 'utf8')).pins
+    const external = (await savedPins()).find(p => p.outside)
+    assert.equal(external.start, 5/90)
+    assert.deepEqual(external.outside, [1/90,1/90])
+    await ok('goPin', { id:external.id })
+    assert.equal(await page.evaluate(() => Math.round(window.__studio.tl.at().t * 60)), 4)
+    await ok('pinBefore', { id:external.id, value:3 })
+    await ok('pinAfter', { id:external.id, value:4 })
+    await ok('pinRange', { id:external.id, range:[4,20] })
+    await ok('seek', {frame:9})
+    await ok('splitPin', {id:external.id})
+    const halves = (await savedPins()).filter(p => p.outside).sort((a,b)=>a.start-b.start)
+    assert.deepEqual(halves.map(p => [p.start,p.end,...p.outside]), [[5/90,9/60,3/60,0],[9/60,20/60,0,4/60]])
     await ui('mix')
     for (const width of [1024, 1366, 2350]) {
       await page.setViewportSize({ width, height: width < 1400 ? 768 : 1050 })

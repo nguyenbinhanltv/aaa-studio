@@ -1,6 +1,6 @@
 // Deliberately small interchange. Neko v1 pins are in the scene, at the joint (not at the shoe).
 // Raw rotation tracks depend on the original skeleton's rest basis and must arrive baked in GLB or FBX.
-import { type End, type Pin, type Point, type Spin, lastTick, tickAt, validEdit, type MotionEdit } from "./edit";
+import { type End, type Pin, type Point, type Spin, firstTick, lastTick, tickAt, validEdit, type MotionEdit } from "./edit";
 import { isJson } from "./glb";
 import { FPS } from "./text";
 
@@ -25,9 +25,11 @@ export function nekoPins(raw: unknown, edit: MotionEdit, scale: number, id: () =
       throw Error("Unsupported pin");
     const until = p.end ?? length + 1;
     check(Number.isInteger(p.start) && p.start >= 0 && p.start <= length && Number.isInteger(until) && until > p.start && until <= length + 1);
-    check(vec(p.pos, 3) && vec(p.rot, 4) && typeof p.lockRot === "boolean" && p.ease >= 0);
+    check(vec(p.pos, 3) && vec(p.rot, 4) && typeof p.lockRot === "boolean" && p.ease >= 0 && p.ease <= fps * 600);
+    check(firstTick(p.start / fps) < Math.min(lastTick(edit) + 1, firstTick(until / fps)));
     pins.push({ id: id(), bone, start: p.start / fps, end: Math.min((lastTick(edit) + 1) / FPS, until / fps),
-      space: "world", target: (p.pos as Point).map((v) => v * scale) as Point, tip: [0, 0, 0], fade: p.ease / fps,
+      space: "world", target: (p.pos as Point).map((v) => v * scale) as Point, tip: [0, 0, 0], fade: 0,
+      ...(p.ease > 0 && { outside: [p.ease / fps, p.ease / fps] as [number, number] }),
       ...(p.lockRot === true && { turn: (p.rot as Spin).slice() as Spin }) });
   }
   const next = { ...edit, pins: [...edit.pins, ...pins], scope: "private" as const };

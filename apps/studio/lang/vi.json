@@ -1525,6 +1525,9 @@
     "{n} LOD groups, {m} levels at most. Read from the model's T.LOD.": "{n} nhóm LOD, nhiều nhất {m} mức. Đọc từ T.LOD của model."
   },
   "motions": {
+    "Before pin · frames": "Trước ghim · frame",
+    "After pin · frames": "Sau ghim · frame",
+    "The pin is fully on inside the range. Outside it, the stronger transition wins.": "Ghim giữ nguyên lực trong khoảng đã chọn. Bên ngoài, chuyển tiếp có lực lớn hơn được ưu tiên.",
     "Cancel scan": "Hủy quét",
     "Scan clearance": "Quét va chạm",
     "Use a shorter clip or fewer spring joints.": "Dùng clip ngắn hơn hoặc giảm số khớp spring.",

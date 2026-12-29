@@ -4,7 +4,7 @@ import { type Body, type Frame } from "../../../packages/animation/body";
 import { ENDS, inRange, lastTick, newLayer, spanOf, tickAt, type Curve, type End, type Key, type Layer, type MotionEdit, type Pin, type Point } from "../../../packages/animation/edit";
 import { compileEdit } from "../../../packages/animation/evaluate";
 import { HUMANS, type Human, type Side } from "../../../packages/animation/human";
-import { localOf, pinAt, spin, vector, xyz, xyzw } from "../../../packages/animation/pins";
+import { localOf, lockAt, pinAt, spin, vector, xyz, xyzw } from "../../../packages/animation/pins";
 import { FPS } from "../../../packages/animation/text";
 import { sourceAt } from "../../../packages/animation/timing";
 import { SaidError, t } from "../lang";
@@ -122,6 +122,9 @@ export class Pose {
     return edit.pins.find((p) => p.bone === this.bone && inRange(p, time)) ??
       (any ? edit.pins.find((p) => p.bone === this.bone && p.id === this.pin) : undefined);
   }
+  affecting(i: number) {
+    return isEnd(this.bone) ? lockAt(this.edit.pins, this.bone, this.time(i)) : undefined;
+  }
   layerOf(edit: MotionEdit) {
     if (!edit.layers.length) edit.layers.push(newLayer(newId(), t("Pose"), spanOf(edit)));
     return edit.layers[Math.min(this.layer, edit.layers.length - 1)];
@@ -160,6 +163,12 @@ export class Pose {
     edit.pins = edit.pins.filter((p) => p !== pin);
     if (pin.start < time) edit.pins.push({ ...pin, end: time });
     if (pin.end > time + 1 / FPS + 1e-8) edit.pins.push({ ...pin, id: newId(), start: time + 1 / FPS });
+    // The FK sample cannot inherit an overlapping approach or release from another lock.
+    for (const p of edit.pins) {
+      if (p.bone !== pin.bone || !p.outside) continue;
+      if (p.start > time) p.outside[0] = Math.min(p.outside[0], p.start - time);
+      else if (p.end <= time) p.outside[1] = Math.min(p.outside[1], time - p.end);
+    }
     this.pin = "";
     const s = pin.bone.startsWith("left") ? "left" : "right", arm = pin.bone.endsWith("Hand");
     const bones = HUMANS.filter((b) => b.startsWith(s) && (arm ? /Arm|Hand/.test(b) : /Leg|Foot/.test(b)));

@@ -1,5 +1,5 @@
 // All operations work on an unshared copy. The desk commits it only after validation and evaluation on the current rig.
-import { CURVES, inRange, lastTick, newLayer, spanOf, tickAt, type Curve, type Key, type Layer, type MotionEdit, type Pin, type Point } from "../../../packages/animation/edit";
+import { CURVES, firstTick, inRange, lastTick, newLayer, spanOf, tickAt, type Curve, type Key, type Layer, type MotionEdit, type Pin, type Point } from "../../../packages/animation/edit";
 import { stricter } from "../../../packages/animation/file";
 import { passPin } from "../../../packages/animation/grips";
 import type { Human } from "../../../packages/animation/human";
@@ -114,6 +114,10 @@ export function change(pose: Pose, draft: MotionEdit, i: number, a: Action): Mot
       const p = pin();
       if (time <= p.start || time >= p.end) throw collide();
       const other = { ...p, id: newId(), start: time };
+      if (p.outside) {
+        other.outside = [0, p.outside[1]];
+        p.outside = [p.outside[0], 0];
+      }
       edit.pins.push(other);
       p.end = time;
       pose.pin = other.id;
@@ -121,8 +125,17 @@ export function change(pose: Pose, draft: MotionEdit, i: number, a: Action): Mot
     }
     case "pinRange": {
       const p = pin();
-      if (a.range) [p.start, p.end] = a.range.map(seconds);
-      else p.fade = seconds(value);
+      if (a.range) {
+        // Preserve subframe input on an untouched boundary.
+        if (a.range[0] !== firstTick(p.start)) p.start = seconds(a.range[0]);
+        if (a.range[1] !== firstTick(p.end)) p.end = seconds(a.range[1]);
+      } else p.fade = seconds(value);
+      break;
+    }
+    case "pinBefore": case "pinAfter": {
+      const p = pin();
+      if (!p.outside) throw collide();
+      p.outside[op === "pinBefore" ? 0 : 1] = value / FPS;
       break;
     }
     case "space": {

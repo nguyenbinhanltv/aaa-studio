@@ -154,7 +154,7 @@ export function handles(host: EditHost, pose: Pose, gesture: Gestures) {
     // The animation mixer already owns every solved frame. Only a loose pose or a gesture supersedes it.
     const solved = pose.stand.editResult()?.motion, bone = pose.bone;
     const frame = scratch?.pose ?? (pose.loose?.frame === i ? pose.loose.value : solved?.frames[i] ?? pose.frame(i));
-    const pin = scratch?.pin ?? pose.selected(pose.edit, i);
+    const pin = scratch?.pin ?? pose.affecting(i);
     const time = pose.time(i);
     const distance = pose.program.distanceAt(time);
     const goal = pin && targetOf(pose.body, frame, pin, distance, pose.program.gripAt(time)?.prop);

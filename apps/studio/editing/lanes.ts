@@ -1,5 +1,5 @@
 // Additional rows inside the timeline's own grid. All bars share its ruler and playhead.
-import { lastTick, tickAt, type Pin } from "../../../packages/animation/edit";
+import { firstTick, lastTick, tickAt, type Pin } from "../../../packages/animation/edit";
 import { t } from "../lang";
 import { button } from "../ui/button";
 import { fire } from "../ui/commands";
@@ -22,7 +22,7 @@ export function drawLanes(root: HTMLElement, pose: Pose, gesture: Gestures) {
   const changeRange = (event: PointerEvent, p: Pin, track: HTMLElement, bar: HTMLElement, edge: number) => {
     if (dragging() || event.button || !gesture.valid()) return;
     event.stopPropagation();
-    const start = tickAt(p.start), stop = tickAt(p.end), box = track.getBoundingClientRect();
+    const start = firstTick(p.start), stop = firstTick(p.end), box = track.getBoundingClientRect();
     let lo = start, hi = stop, changed = false;
     const draw = () => {
       bar.style.left = percent(lo);
@@ -46,7 +46,7 @@ export function drawLanes(root: HTMLElement, pose: Pose, gesture: Gestures) {
     });
   };
   const add = (track: HTMLElement, pin: Pin) => {
-    const start = tickAt(pin.start), stop = tickAt(pin.end);
+    const start = firstTick(pin.start), stop = firstTick(pin.end);
     const bar = h("div", { class: "absolute inset-y-0 z-2 flex min-w-3 overflow-hidden rounded-sm bg-tint shadow-mark", data: { pin: pin.id },
       style: { left: percent(start), width: percent(stop - start) } });
     for (const edge of [-1, 0, 1]) {

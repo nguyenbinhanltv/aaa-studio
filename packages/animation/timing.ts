@@ -84,7 +84,14 @@ export function withClock(edit: MotionEdit, clock: ClockKey[], move?: (second: n
     }
     return { ...next, keys: keyed(l.keys), face: keyed(l.face) };
   }).filter(nonempty);
-  next.pins = edit.pins.map(range).filter(nonempty);
+  next.pins = edit.pins.map((pin) => {
+    const out = range(pin);
+    if (pin.outside) {
+      const factor = (out.end - out.start) / (pin.end - pin.start);
+      out.outside = [pin.outside[0] * factor, pin.outside[1] * factor];
+    }
+    return out;
+  }).filter(nonempty);
   next.grips = keyed(edit.grips);
   if (move && next.grips[0]?.time !== 0) {
     const held = edit.grips.filter((g) => move(g.time) < 0).at(-1);
