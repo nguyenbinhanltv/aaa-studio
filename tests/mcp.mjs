@@ -999,6 +999,7 @@ if (/tools.studio.look\\.mjs$/.test(process.argv[1] ?? '')) {
   // The program that starts a session looks first: nothing leaves, and what is private is named, for it is the user's to send.
   const looked = await a.get('send_project')
   assert.deepEqual([looked.project, looked.state, looked.name, looked.revision, looked.models.map((m) => [m.name, m.onlyHere]), looked.link], [made.project, 'look', 'Forest', 1, [['Crate', true]], undefined])
+  assert.match(looked.next, /Local motion edits.*stay on this computer/)
   assert.ok(looked.bytes > Buffer.from(glb, 'base64').length && /receive_project/.test(looked.next))
   // What comes with the Studio is online already, and what was changed in it goes into the same one there.
   const there = await a.get('send_project', { project: P })

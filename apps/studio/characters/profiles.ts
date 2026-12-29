@@ -149,7 +149,7 @@ export function profiles(scene: T.Scene, who: () => Actor | null, roots: () => r
       value("profile", t("Side strength")), value("back", t("Back strength")),
       ...(eyes || p.mask === "iris" ? [value("u", "U"), value("v", "V"), value("radius", t("Radius"), 1)] : []),
       ...(eyes ? [value("blink", t("Blink")), value("gaze", t("Gaze"))] : []),
-      h("p", { class: "m-0 text-xs leading-relaxed text-dim" }, t("Missing masks use the original material. Existing eye keys take priority. Changes stay on this model version.")),
+      h("p", { class: "m-0 text-xs leading-relaxed text-dim" }, t("Missing masks use the original material. Existing eye keys take priority. This look stays on this computer with this model version.")),
       h("div", { class: "flex flex-wrap gap-1" }, plain, keep, remove, buttonFor(t("Revert"), "discard")));
     buttons();
     if (focus >= 0) [role, mask][focus]?.select.focus({ preventScroll: true });

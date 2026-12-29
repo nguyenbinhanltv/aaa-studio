@@ -25,6 +25,7 @@ export function motionFiles(p: Pose) {
   const out = [
     heading(t("Working copy")),
     note(p.base.source.clip + " · " + p.edit.fps + " FPS → " + FPS + " FPS · " + (lastTick(p.edit) + 1) + " · " + p.edit.scope),
+    note(t("Motion edits, their cues, frame notes and pictures stay here when you send a project.")),
     note(t("A local JSON keeps the layers, timing and pins. It needs the source motions and rig.")),
     row(cmd(t("Save edit JSON"), "saveEdit"), cmd(t("Open edit JSON"), "openEdit")),
     cmd(t("Preview other JSON on this rig"), "rebindEdit"),
