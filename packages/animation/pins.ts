@@ -140,6 +140,23 @@ export interface Residual {
   goal: Point;
 }
 
+/** Fractions of the full-lock tolerances. An unrequested orientation is never reported as zero degrees. */
+export const pinError = (r: Residual) => Math.max(r.mm / 2, (r.degrees ?? 0) / 0.5);
+
+/** The inspector and a program reading its proposal must pick the same failing sample, including a bad angle. */
+export function worstLocks(readings: readonly Residual[]) {
+  const byPin = new Map<string, Residual>();
+  let worst: Residual | undefined;
+  for (const r of readings) {
+    if (r.weight < 0.999) continue;
+    const last = byPin.get(r.id);
+    if (last && pinError(last) >= pinError(r)) continue;
+    byPin.set(r.id, r);
+    if (!worst || pinError(worst) < pinError(r)) worst = r;
+  }
+  return { byPin, worst };
+}
+
 /** Replace only this limb. All relatives below a locked wrist/ankle follow its rotation, retaining their own local keys. */
 export function solvePin(on: Standing, pin: Pin, distance: T.Vector3, frame: number, weight: number, prop?: InHand): Residual {
   const { body } = on, { bone } = pin;

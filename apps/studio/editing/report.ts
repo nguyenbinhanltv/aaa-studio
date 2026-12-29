@@ -1,7 +1,7 @@
 // A bounded motion report for permitted items. No file names, project rights, reference images or key data.
 import type { Motion } from "../../../packages/animation/clip";
 import { revisionOf } from "../../../packages/animation/identity";
-import type { Residual } from "../../../packages/animation/pins";
+import { worstLocks, type Residual } from "../../../packages/animation/pins";
 import { FPS } from "../../../packages/animation/text";
 import type { Clip } from "../../../packages/project-api/scene";
 import { entryOf, isOwn, motionsOf } from "../motions/given";
@@ -25,7 +25,7 @@ export const versionOf = (item: string, input: Input) =>
   revisionOf(JSON.stringify([activeProject(), item, input.rig, input.source.clip, input.source.hash, input.fps]));
 
 export function facts(input: Input, motion: Motion, clip: Pick<Clip, "swings" | "blade">, residuals: Residual[] = []) {
-  const worst = residuals.filter((r) => r.weight >= 0.999).sort((a, b) => b.mm - a.mm)[0];
+  const { worst } = worstLocks(residuals);
   const contacts = (["left", "right"] as const).flatMap((side) => motion.stands[side].slice(0, 4)
     .map(([first, last]) => ({ side, first, last })));
   return { fps: FPS, frames: motion.frames.length, loop: motion.loop, contacts,

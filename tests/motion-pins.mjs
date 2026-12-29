@@ -44,6 +44,14 @@ edit.pins = pins
 const { motion, residuals } = lib.evaluateEdited(body, source, edit)
 assert.equal(residuals.length, 4 * 20)
 assert.deepEqual([residuals[0].frame, residuals.at(-1).frame], [36, 55])
+// A rotation over the limit must not be hidden by a larger position error that still passes.
+const small = { ...residuals[0], mm: 1.9, degrees: null }, twisted = { ...small, frame: 38, mm: 0.01, degrees: 0.51 }
+const ranked = lib.worstLocks([small, twisted, { ...twisted, weight: 0.2, mm: 100 }, { ...small, id: 'other' }])
+assert.equal(ranked.worst, twisted)
+assert.equal(ranked.byPin.get(small.id), twisted)
+assert.equal(ranked.byPin.size, 2)
+assert.equal(lib.pinError({ ...small, mm: 2, degrees: 0.5 }), 1)
+assert.equal(lib.worstLocks([]).worst, undefined)
 assert.equal(motion.frames[35], source.frames[35])
 assert.equal(motion.frames[56], source.frames[56])
 for (const r of residuals) {

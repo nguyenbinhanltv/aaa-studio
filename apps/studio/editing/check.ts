@@ -1,6 +1,6 @@
 // Use the existing motion jury. Show unmeasurable checks separately and include the last sample even when Play wraps.
 import type { End } from "../../../packages/animation/edit";
-import type { Residual } from "../../../packages/animation/pins";
+import { pinError, worstLocks, type Residual } from "../../../packages/animation/pins";
 import { seams } from "../../../packages/animation/seams";
 import { t } from "../lang";
 import type { Judged } from "../motions/judged";
@@ -24,16 +24,11 @@ export function checks(pose: Pose, result: readonly Judged[] | undefined, readin
         ankle ? cmd(t("Support · {n} mm", { n: ankle.value.toFixed(1) }), "seek", { frame: ankle.at }) :
           note(t("No shared support."))));
   }
-  const worst = new Map<string, Residual>();
-  for (const r of readings) {
-    const last = worst.get(r.id);
-    if (r.weight < 0.999) continue;
-    if (!last || Math.max(last.mm, 4 * (last.degrees ?? 0)) < Math.max(r.mm, 4 * (r.degrees ?? 0))) worst.set(r.id, r);
-  }
+  const { byPin: worst } = worstLocks(readings);
   out.push(heading(t("Pin error at full strength")));
   if (!worst.size) out.push(note(t("No fully locked samples.")));
   for (const r of worst.values()) {
-    const failed = r.mm > 2 || (r.degrees ?? 0) > 0.5;
+    const failed = pinError(r) > 1;
     out.push(note((failed ? t("Check") : t("Pass")) + " · " + measure(r)),
       row(cmd(t("Frame {n}", { n: r.frame }), "seek", { frame: r.frame, bone: r.bone }),
         correct && failed && r.id !== "support" && cmd(t("Try closer"), "correct", { frame: r.frame, bone: r.bone })));
