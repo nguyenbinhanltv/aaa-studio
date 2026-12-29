@@ -50,7 +50,7 @@ function pins(p: Pose, i: number) {
       const towards = pole ?? intoPinSpace(p.body, frame, space, distance, prop).point(joint);
       out.push(triple(t("Bend toward XYZ · m"), towards, (point) => ({ op: "pole", id, point })), row(cmd(t("Automatic bend"), "pole", { id })));
     }
-    out.push(row(cmd(t("Match FK"), "match"), cmd(t("Remove pin"), "removePin", { id })));
+    out.push(row(cmd(t("Match FK"), "match", {}, undefined, !p.selected(p.edit, i)), cmd(t("Remove pin"), "removePin", { id })));
   }
   if (p.edit.pins.length) out.push(row(...p.edit.pins.map((a) =>
     cmd(t("{bone} · {a}–{b}", { bone: limbs[a.bone], a: firstTick(a.start), b: firstTick(a.end) - 1 }), "goPin", { id: a.id }, pin === a))));

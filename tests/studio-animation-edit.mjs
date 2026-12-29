@@ -104,6 +104,33 @@ await animationPage(async ({ page, ready, outDir, localEditor, item }) => {
       return { id: 'give', bone: 'rightHand', start: 0, end: 1, space: 'world', fade: 0,
         tip: [0, 0, 0], target: [0, shoulder.y - 0.2 * body.k, 0.27 * body.k], turn: [0, 0, 0, 1] }
     })
+    // A match releases a single IK sample. A partial solo layer excluding the wrist must not
+    // weaken the FK pose, and splitting an eased lock must not pull neighbouring frames off target.
+    await ok('bone', { bone: 'rightHand' })
+    await ok('layer', { layer: { mask: ['head'], weight: 0.2, solo: true } })
+    await ok('pinValue', { pin: { ...give, fade: 6 / 60 } })
+    const angles = () => page.evaluate(() => {
+      const app = window.__studio, result = app.characters.saved.stand(app.state().item).editResult()
+      return { held: result.residuals.map(r => r.frame), frames: result.motion.frames.slice(0, 74).map(f =>
+        ['rightUpperArm', 'rightLowerArm', 'rightHand'].map(b => [...f.at.get(b).toArray(), ...f.turn.get(b).toArray()])) }
+    })
+    const locked = await angles()
+    assert.ok(locked.held.includes(7))
+    await ok('match')
+    const matched = await angles()
+    assert.deepEqual(matched.held, locked.held.filter(i => i !== 7))
+    for (const [i, list] of matched.frames.entries()) for (const [k, a] of list.entries()) {
+      const b = locked.frames[i][k]
+      const distance = Math.hypot(...a.slice(0, 3).map((v, j) => v - b[j]))
+      const dot = Math.abs(a.slice(3).reduce((n, v, j) => n + v * b[3 + j], 0))
+      assert.ok(distance < 1e-5 && 2 * Math.acos(Math.min(1, dot)) < 1e-5, 'FK pop at frame ' + i + ' bone ' + k)
+    }
+    assert.equal(await run('history.undo'), true)
+    await settle(locked.held.length)
+    assert.deepEqual(await angles(), locked)
+    await run('clip.back')
+    await frames(page)
+    assert.equal(await run('clip.edit'), true)
     await ok('pinValue', { pin: give })
     await ok('tool', { value: 'mix' })
     await ok('grip', { value: 'right' })

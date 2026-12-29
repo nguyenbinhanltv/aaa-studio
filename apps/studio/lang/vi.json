@@ -1525,6 +1525,8 @@
     "{n} LOD groups, {m} levels at most. Read from the model's T.LOD.": "{n} nhóm LOD, nhiều nhất {m} mức. Đọc từ T.LOD của model."
   },
   "motions": {
+    "Release the second grip before matching this hand.": "Thả tay cầm phụ trước khi khớp tay này.",
+    "A one-frame FK match needs a free layer.": "Cần một lớp trống để khớp FK cho một frame.",
     "Preview other JSON on this rig": "Thử JSON khác trên rig này",
     "A new binding keeps the targets in metres and uses this rig’s soles. Review the contacts before accepting.": "Bản thử giữ đích theo mét và lấy đế chân của rig hiện tại. Kiểm tra điểm chạm trước khi nhận.",
     "This rig has no measured sole for the pin.": "Rig này chưa có số đo đế chân cho ghim.",

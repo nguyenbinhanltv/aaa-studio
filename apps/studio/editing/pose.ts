@@ -3,8 +3,8 @@ import * as T from "three";
 import { type Body, type Frame } from "../../../packages/animation/body";
 import { ENDS, firstTick, inRange, lastTick, newLayer, spanOf, tickAt, type Curve, type End, type Key, type Layer, type MotionEdit, type Pin, type Point } from "../../../packages/animation/edit";
 import { compileEdit } from "../../../packages/animation/evaluate";
-import { HUMANS, type Human, type Side } from "../../../packages/animation/human";
-import { localOf, lockAt, pinAt, spin, vector, xyz, xyzw } from "../../../packages/animation/pins";
+import type { Human, Side } from "../../../packages/animation/human";
+import { limbOf, localOf, lockAt, pinAt, pinSection, spin, vector, xyz, xyzw } from "../../../packages/animation/pins";
 import { FPS } from "../../../packages/animation/text";
 import { sourceAt } from "../../../packages/animation/timing";
 import { SaidError, t } from "../lang";
@@ -166,9 +166,13 @@ export class Pose {
     const pin = this.selected(edit, i);
     if (!pin) return;
     const time = this.time(i);
-    edit.pins = edit.pins.filter((p) => p !== pin);
-    if (pin.start < time) edit.pins.push({ ...pin, end: time });
-    if (pin.end > time + 1 / FPS + 1e-8) edit.pins.push({ ...pin, id: newId(), start: time + 1 / FPS });
+    if (this.program.gripAt(time)?.support?.bone === pin.bone) throw new SaidError(t("Release the second grip before matching this hand."));
+    if (edit.layers.length >= 32) throw new SaidError(t("A one-frame FK match needs a free layer."));
+    const after = (tickAt(time) + 1) / FPS, prior = this.frame(i);
+    const parts: Pin[] = [];
+    if (pin.start < time - 1e-8) parts.push(pinSection(pin, pin.start, time));
+    if (pin.end > after + 1e-8) parts.push(pinSection(pin, after, pin.end, parts.length ? newId() : pin.id));
+    edit.pins.splice(edit.pins.indexOf(pin), 1, ...parts);
     // The FK sample cannot inherit an overlapping approach or release from another lock.
     for (const p of edit.pins) {
       if (p.bone !== pin.bone || !p.outside) continue;
@@ -176,9 +180,14 @@ export class Pose {
       else if (p.end <= time) p.outside[1] = Math.min(p.outside[1], time - p.end);
     }
     this.pin = "";
-    const s = pin.bone.startsWith("left") ? "left" : "right", arm = pin.bone.endsWith("Hand");
-    const bones = HUMANS.filter((b) => b.startsWith(s) && (arm ? /Arm|Hand/.test(b) : /Leg|Foot/.test(b)));
-    setKeys(this.layerOf(edit), this.poseKeys(edit, i, bones), true);
+    // A muted, masked or partial layer cannot reproduce the IK result. A lone key in a full
+    // take would also move the limb outside the requested frame. Keep three local rotations only.
+    const layer = newLayer(newId(), t("Match FK"), after);
+    layer.start = time;
+    layer.solo = edit.layers.some((l) => l.solo && !l.muted);
+    layer.keys = limbOf(pin.bone).bones.map((bone) => keyAt(this.body, prior, bone, time, this.curve));
+    edit.layers.push(layer);
+    this.layer = edit.layers.length - 1;
     this.tool = "pose";
   }
   rotate(edit: MotionEdit, i: number, angles?: Point, move?: Point) {
