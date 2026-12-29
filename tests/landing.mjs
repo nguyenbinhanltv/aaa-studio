@@ -1044,7 +1044,9 @@ run.hands = async () => {
         await page.keyboard.press('Enter')
         await until(page, 'the button saying so', (was) => document.getElementById('copy').innerText !== was, before[0], 5000)
         const after = await said()
-        assert.equal(await page.evaluate(() => navigator.clipboard.readText()), await page.evaluate(() => document.querySelector('#get pre').textContent))
+        const copied = await page.evaluate(() => navigator.clipboard.readText())
+        // The Windows clipboard uses CRLF for the same line breaks.
+        assert.equal(copied.replaceAll('\r\n', '\n'), await page.evaluate(() => document.querySelector('#get pre').textContent))
         await until(page, 'the button as it was', (was) => document.getElementById('copy').innerText === was, before[0], 5000)
         assert.notEqual(after, before[1], 'only the button changes its name: nothing a screen reader is told of')
       })
