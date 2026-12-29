@@ -75,5 +75,20 @@ const event = { name: 'step', time: 0.585 }
 const spine = { skeleton:{spine:'4.1.24'}, ...lib.eventFragment('march',[event]) }
 const [{ frame, time, action }] = lib.spineEvents(spine)
 assert.deepEqual([time, action, frame],[0.585,'march',35])
-assert.throws(() => lib.spineEvents({ ...spine, skeleton: { spine: '4.10' } }))
+// The frame selected in the editor is rounded. The event in the file still has its original time.
+for (const fps of [24, 25, 30, 50, 60, 90, 120, 240]) {
+  const steps = Array.from({ length: 240 }, (_, i) => ({
+    name: ['hit', 'leftFoot', 'rightFoot'][i % 3], time: (i + (i % 2 ? 0.5 : 0.125)) / fps,
+  }))
+  steps.push({ name: 'hit', time: 0 }, { name: 'leftFoot', time: 0 }, { name: 'rightFoot', time: 600 })
+  const exchange = JSON.parse(JSON.stringify(lib.eventFragment('motion', steps)))
+  const events = lib.spineEvents({ skeleton: spine.skeleton, ...exchange })
+  assert.deepEqual(events.map(({ name, time }) => ({ name, time })), steps.sort((a, b) => a.time - b.time))
+  for (const { action, frame, time } of events) {
+    assert.equal(action, 'motion')
+    assert.ok(Math.abs(frame / 60 - time) <= 1 / 120 + 1e-8)
+  }
+}
+for (const v of ['4.0', '4.2', '4.10']) assert.throws(() => lib.spineEvents({ ...spine, skeleton: { spine: v } }))
+assert.equal(lib.spineEvents({ skeleton: { spine: '4.1' }, animations: { Idle: { events: [{ name: 'start' }] } } })[0].time, 0)
 console.log('[interchange] Neko v1 pin timing and units, Spine 4.1 event timestamps')
