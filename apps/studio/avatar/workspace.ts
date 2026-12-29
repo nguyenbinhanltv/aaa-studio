@@ -40,7 +40,7 @@ import { characterWizard } from "./wizard";
 import { lastJob } from "./last-job";
 import { requestFlow } from "./requests";
 import { changeScope } from "./scope";
-import { road, startCards } from "./start";
+import { road } from "./start";
 import type { avatarStage } from "./stage";
 import { PROPORTION_NOTE, proportionStep, type ReviewFrame } from "./steps/proportion";
 import { steps13, type AskGate, type Workshop } from "./steps/steps13";
@@ -106,6 +106,7 @@ export function avatarWorkshop(o: {
   api: AvatarApi;
   /** The browser's section (part `charakuru`), the inspector's and the dock's panes. */
   browser: HTMLElement;
+  start: HTMLElement;
   slots: { frame: HTMLElement; stepTools: HTMLDivElement };
   panes: { step: HTMLElement; info: HTMLElement; progress: HTMLElement };
   viewport: HTMLElement;
@@ -929,7 +930,7 @@ export function avatarWorkshop(o: {
   const frameNote = h("p", { data: { hook: "avatar-frame-note" }, class: "av-frame-note", "aria-live": "polite" });
   const { frame, stepTools } = o.slots;
   frame.append(frameHead, last.states, frameNote);
-  const start = startCards();
+  const { start } = o;
   o.viewport.append(nav, frame, start);
   // What lies above the frame at any height of it (avatar.css): its words take one line or two.
   new ResizeObserver(() => o.viewport.style.setProperty("--av-frame-high", `${frame.offsetHeight}px`)).observe(frame);

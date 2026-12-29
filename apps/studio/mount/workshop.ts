@@ -10,6 +10,7 @@ import type { avatarStage } from "../avatar/stage";
 import { httpAvatarApi } from "../avatar/api";
 import { mockAvatarApi } from "../avatar/mock";
 import { reserveWorkshop } from "../avatar/menu";
+import { startCards } from "../avatar/start";
 import { defaultThreeView } from "../avatar/steps/proportion-data";
 import { COLORS } from "../avatar/steps/marks";
 import { restJoints } from "../avatar/steps/state";
@@ -94,8 +95,11 @@ export function workshopWorkspace(o: {
   };
   type Workshop = ReturnType<typeof avatarWorkshop>;
   let active: Workshop | undefined, loading: Promise<Workshop | undefined> | undefined;
+  // The empty-project card and the inspection slots exist before the first workspace switch.
+  const start = startCards();
+  sh.viewport.append(slots.frame, start);
   const config: Parameters<typeof avatarWorkshop>[0] = {
-    slots,
+    start, slots,
     api: o.data.api,
     async openVersion(id, hash, destination, askToSwitch) {
       const key = PROJECT_ITEM + id;
@@ -165,7 +169,12 @@ export function workshopWorkspace(o: {
 
   // The public inspection hooks can be read from another workspace, including at startup.
   // Their idle values describe an empty stage and never start a poll or fetch a character.
-  const avatarApi = {
+  const avatarApi: Omit<Workshop, "take"> & {
+    agent: typeof o.data.agent;
+    show(): void;
+    hide(): void;
+    open(id: string): Promise<boolean>;
+  } = {
     get shown() { return shown.peek(); },
     api: o.data.api,
     wizard: {
@@ -195,6 +204,7 @@ export function workshopWorkspace(o: {
         dims: null, placements: null, saving: 0, guides: [], views: { drawn: 0, shares: null }, gizmo: { on: false, hot: null, dragging: false },
       },
       handles: () => active?.proportion.handles() ?? null,
+      figure: () => active?.proportion.figure() ?? null,
       parts: () => active?.proportion.parts() ?? null,
       settled: () => active?.proportion.settled() ?? Promise.resolve(0),
       displaying: (id: string, at: string) => active?.proportion.displaying(id, at) ?? false,

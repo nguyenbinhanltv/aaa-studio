@@ -18,7 +18,6 @@ import { workshopItem } from "../menu";
 import { t } from "../../lang";
 import "./proportion.css";
 import * as T from "three";
-import { renderHooks } from "../../renderhooks";
 import { parseFBX } from "../../../../packages/avatar/fbx.mjs";
 import { h } from "../../ui/dom";
 import { keyText } from "../../ui/keymap";
@@ -305,7 +304,6 @@ export function proportionStep(o: {
 }) {
   const api = o.api;
   const holder = o.stage.holder;
-  const scene = holder.parent as T.Scene;
   const active = computed(() => o.shown() && o.view() === "proportion" && !!o.chosen());
   /** A step already passed, or the agent at work: look, do not change. */
   const ro = computed(() => o.locked() || o.view() !== o.place());
@@ -837,7 +835,6 @@ export function proportionStep(o: {
   };
   let takingPicture = false;
   const gizmoOn = () => !!gizmo && !!fit && !!prop.peek() && editable.peek() && !takingPicture && !!mainCam && !!canvasRect;
-  const hooks = renderHooks(scene);
   o.stage.before((renderer, camera) => {
     if (!own || drawing) return;
     if (!canvas) {
@@ -864,7 +861,7 @@ export function proportionStep(o: {
       }
     gizmo.group.updateMatrixWorld(true);
   });
-  hooks.after("proportion.views", (renderer) => {
+  o.stage.drawViews((renderer) => {
     if (!own || !fit || drawing || !shares || o.comparing.peek() || status.peek() !== "ready") return;
     const at = shares;
     drawing = true;

@@ -496,5 +496,5 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
   w.askGate.regenerate = () => ({ hidden: true, why: study() ? leave : !both() ? t("both the head and body meshes are needed") : undefined });
   w.askGate.materials = () => (study() ? { why: leave } : !both() ? { why: t("both the head and body meshes are needed") } : {});
 
-  return { loading: () => here.peek() && status.peek()[part.peek()].state === "loading", state: () => ({ part: part.peek(), /** What lies on the turntable. */ stands: (table?.children[0]?.userData.key as string) ?? null, spin: spin.peek(), front: Math.abs(angle - w.stage.facing()) < 0.01, wire: wire.peek(), meshes: Object.fromEntries((["head", "body"] as const).map((p) => [p, { ...status.peek()[p] }])), turntable: onStage() ? table!.children.length : 0 }) };
+  return { loading: () => here.peek() && status.peek()[part.peek()].state === "loading", state: () => ({ part: part.peek(), /** What lies on the turntable. */ stands: (table?.children[0]?.userData.key as string | undefined) ?? null, spin: spin.peek(), front: Math.abs(angle - w.stage.facing()) < 0.01, wire: wire.peek(), meshes: Object.fromEntries((["head", "body"] as const).map((p) => [p, { ...status.peek()[p] }])), turntable: onStage() ? table!.children.length : 0 }) };
 }

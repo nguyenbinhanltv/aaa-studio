@@ -89,8 +89,9 @@ try {
   })
   assert.deepEqual(await v(() => {
     const a = window.__studio.avatar
-    return [a.state().loaded, a.chosenId(), a.wizard.covered(), a.early.state().loaded, a.late.probe(), a.proportion.state().status]
-  }), [false, null, false, false, null, 'idle'])
+    return [a.state().loaded, a.chosenId(), a.wizard.covered(), a.early.state().loaded, a.late.probe(), a.proportion.state().status,
+      a.proportion.figure(), document.querySelector('[data-ui="avatar-start"]')?.hidden]
+  }), [false, null, false, false, null, 'idle', null, true])
 
   // ---- webgl (before) ----
   const glBefore = await v(() => window.__gl.length)
@@ -106,6 +107,8 @@ try {
     return a.wizard === wizard && a.early === early && a.slots.stepTools === step && a.slots.frame === frame && frame.isConnected
   }))
   await saved.dispose()
+  const hooks = await v(() => window.__studio.renderHooks().rows.filter((r) => r.id.startsWith('proportion.')))
+  assert.deepEqual(hooks.map(({ id, count }) => [id, count]), [['proportion.gizmo', 1], ['proportion.views', 1]])
 
   // ---- shell ----
   const shell = await v(() => {

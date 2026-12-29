@@ -174,7 +174,11 @@ export function avatarStage(
   }
   /** What a step does before each picture (the gizmo of Tỉ lệ), with the camera it is drawn with. */
   const before: ((renderer: T.WebGLRenderer, camera: T.PerspectiveCamera) => void)[] = [];
-  renderHooks(scene).before("proportion.gizmo", (renderer, _scene, c) => {
+  // The scene owns both hook slots from startup. The step attaches its side views on first use.
+  let drawProportionViews: ((renderer: T.WebGLRenderer) => void) | undefined;
+  const hooks = renderHooks(scene);
+  hooks.after("proportion.views", (renderer) => drawProportionViews?.(renderer));
+  hooks.before("proportion.gizmo", (renderer, _scene, c) => {
     if (!holder.visible) return;
     camera = c as T.PerspectiveCamera;
     if (canvas !== renderer.domElement) watch.observe((canvas = renderer.domElement));
@@ -232,6 +236,7 @@ export function avatarStage(
       floorMaterial.color.set(dark ? 0x232427 : PAPER);
     },
     before: (f: (typeof before)[number]) => void before.push(f),
+    drawViews(f: (renderer: T.WebGLRenderer) => void) { drawProportionViews = f; },
     /** Something that lies over the picture on one side: what the step shows is fitted beside it. */
     cover(side: keyof typeof over, el: HTMLElement) {
       over[side].push(el);
