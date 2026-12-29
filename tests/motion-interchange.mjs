@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { zipOf } from './lib/kit-zip.mjs'
+import { unzip, zipMember } from '../packages/avatar/archive.mjs'
 import { fixture, library } from './lib/edits.mjs'
 
 const lib = await library('interchange')
@@ -7,7 +9,33 @@ const doc = { format: 'neko-animation', version: 1, active: 'a', clips: [
   { id: 'a', fps: 90, length: 90, tracks: { 'Spine|q': [] },
     pins: [{ limb:'left-foot', start: 13, end: 37, pos: [10,4,0], rot: [0,0,0,1], lockRot: true, ease: 2 }] },
 ] }
-const pair = lib.nekoPins(doc, edit, 0.01, () => 'a1')
+// A .nekoanim contains its model and may have pictures under names like "props/picture:...".
+const entry = { name: 'project.json', data: Buffer.from(JSON.stringify(doc)), deflate: true }
+const file = (...entries) => new Blob([zipOf(entries)])
+const read = (blob, max = 4_000_000) => zipMember(blob, entry.name, max)
+const model = Buffer.alloc(5_000_000)
+const slices = []
+class Monitored extends Blob {
+  slice(from, to) { slices.push([from, to]); return super.slice(from, to) }
+  async arrayBuffer() { throw Error('The reader must not copy the whole project') }
+}
+const pack = new Monitored([zipOf([entry, { name: 'model.bin', data: model }, { name: 'props/picture:01', data: Buffer.from('ref') }])])
+const decoded = JSON.parse(new TextDecoder().decode(await read(pack)))
+assert.deepEqual(decoded, doc)
+assert.ok(slices.reduce((sum, [a, b]) => sum + b - a, 0) < 70000)
+assert.deepEqual(JSON.parse(new TextDecoder().decode(await read(file({ ...entry, deflate: false })))), doc)
+await assert.rejects(read(pack, entry.data.length - 1))
+await assert.rejects(read(file({ ...entry, size: 8 })))
+await assert.rejects(read(file(entry, entry)))
+await assert.rejects(read(file({ ...entry, name: 'model.bin' })))
+const bad = zipOf([{ ...entry, deflate: false }])
+bad[30 + entry.name.length + 1] ^= 1
+await assert.rejects(read(new Blob([bad])))
+bad[30] ^= 1
+await assert.rejects(read(new Blob([bad])), /header/)
+assert.deepEqual(Buffer.from((await unzip(zipOf([entry])))['project.json']), entry.data)
+await assert.rejects(unzip(zipOf([entry, { name:'props/picture:01', data: Buffer.alloc(1) }])), 'The kit still checks every member')
+const pair = lib.nekoPins(decoded, edit, 0.01, () => 'a1')
 assert.equal(pair.tracks, 1)
 assert.deepEqual(pair.next.pins[0], { id:'a1', bone:'leftFoot', start:13/90, end:37/90, target:[0.1,0.04,0], tip:[0,0,0], space:'world', turn:[0,0,0,1], fade:0, outside:[2/90,2/90] })
 assert.equal(edit.pins.length, 0)

@@ -2,6 +2,7 @@ import type { MotionEdit } from "../../../packages/animation/edit";
 import { eventFragment, nekoPins, spineEvents } from "../../../packages/animation/interchange";
 import { animatedCopy, modelTakes } from "../../../packages/animation/model-animation";
 import { FPS } from "../../../packages/animation/text";
+import { zipMember } from "../../../packages/avatar/archive.mjs";
 import { fileBytes } from "../avatar/api";
 import { SaidError, t } from "../lang";
 import { newId } from "../project/laid";
@@ -47,7 +48,7 @@ export function exchange(p: Pose, valid: () => boolean, still: () => boolean, ho
       }
     }
     out.push(heading(t("Timing exchange")),
-      note(t("Neko v1 project.json imports pins on the active clip only. Match axes and units first. Use a baked clip for animation tracks.")),
+      note(t("Open .nekoanim or project.json v1 for active clip pins only. Match axes and units first. Use a baked clip for animation tracks.")),
       number(t("Metres per unit"), scale, (value) => ({ op: "exchangeScale", value }), 0.01),
       row(cmd(t("Try Neko pins"), "exchangePins"), cmd(t("Read Spine 4.1 events"), "exchangeRead")),
       note(t("Spine exchange uses event times only. It requires matching event names in your project.")),
@@ -114,10 +115,12 @@ export function exchange(p: Pose, valid: () => boolean, still: () => boolean, ho
         saveJson(edit.id + ".events.json", eventFragment(edit.name, events));
       } else if (op === "exchangeScale" && Number(value) > 0 && Number(value) <= 10000) scale = Number(value);
       else if (op === "exchangePins" || op === "exchangeRead") {
-        const file = await picker(".json");
+        const file = await picker(op === "exchangePins" ? ".nekoanim,.json" : ".json");
         if (!file) return;
-        if (file.size > 4_000_000) throw fail();
-        const data = JSON.parse(await file.text());
+        const packed = op === "exchangePins" && /\.nekoanim$/i.test(file.name);
+        if (!packed && file.size > 4_000_000) throw fail();
+        const bytes = packed ? await zipMember(file, "project.json", 4_000_000) : await file.arrayBuffer();
+        const data = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
         check();
         if (op === "exchangePins") {
           const offered = nekoPins(data, edit, scale, newId);

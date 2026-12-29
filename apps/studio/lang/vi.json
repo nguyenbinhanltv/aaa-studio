@@ -1689,7 +1689,7 @@
     "Replace {clip}": "Thay {clip}",
     "Save animated GLB": "Lưu GLB có chuyển động",
     "Timing exchange": "Trao đổi thời gian",
-    "Neko v1 project.json imports pins on the active clip only. Match axes and units first. Use a baked clip for animation tracks.": "project.json của Neko v1 chỉ lấy ghim ở clip đang chọn. Khớp trục và đơn vị trước. Dùng clip đã bake cho các track.",
+    "Open .nekoanim or project.json v1 for active clip pins only. Match axes and units first. Use a baked clip for animation tracks.": "Mở .nekoanim hoặc project.json v1 để lấy ghim của clip đang chọn. Khớp trục và đơn vị trước. Dùng clip đã bake cho các track.",
     "Metres per unit": "Mét mỗi đơn vị",
     "Try Neko pins": "Thử ghim Neko",
     "Read Spine 4.1 events": "Đọc sự kiện Spine 4.1",

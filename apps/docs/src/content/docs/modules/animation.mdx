@@ -62,7 +62,7 @@ In **File**, save the edit JSON before changing a rig or a source. Reopening it 
 |---|---|
 | VRMA | Baked humanoid motion. Keep the JSON for layers, face keys, constraints and changing grips. |
 | Animated GLB | Inspect the matching source model. Append a clip or replace a selected take in a private download. It contains the model, skin, textures and supported morph animation. Keep runtime springs for multiple takes. Baking needs a fully mapped, single VRM 1.0 take. |
-| Neko v1 | Import pins from the active clip of an extracted `project.json`. Check axes and metres per unit. Use baked motion for the tracks. |
+| Neko v1 | Open a `.nekoanim` file or its `project.json` to import pins from the active clip. The reader skips the model, pictures and props. Check axes and metres per unit. Use baked motion for the tracks. |
 | Spine 4.1 | Exchange event times only. Define the same events in Spine before using the timeline. |
 
 If another window changed the same edit, save your draft as JSON and reopen the current project before trying again. Opening a local project with `?motionEdit=0` hides its edits and preserves the saved data.
