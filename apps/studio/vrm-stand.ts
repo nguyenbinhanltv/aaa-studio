@@ -846,7 +846,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
       if (is && ("moves" in is || "played" in is || "edit" in is || isLaid(is))) await motions?.soon(is);
     },
     /** Its file: the address, or the bytes; "" for one that has none. */
-    source: () => character.source(),
+    source: () => source(),
     /** It has motions beside its own rows. */
     takes: !!more,
     /** One it has not is made ready to be tried: its file comes in, where it is not of the library, and a set is put together. */

@@ -59,7 +59,9 @@ function clipsOf(file: Entry, model: T.Object3D, spend: Spend): T.AnimationClip[
     put(on, child, { parent, as });
   }
   model.traverse((o) => {
-    if ("ID" in o) nodes.set(String(o.ID), o);
+    // FBXLoader gives a joint shared by several skins an identity child per extra binding,
+    // with the very same FBX id. Animate their common parent, never one of those leaves.
+    if ("ID" in o && !(o.parent && "ID" in o.parent && o.parent.ID === o.ID)) nodes.set(String(o.ID), o);
   });
   const called = (name: string) => new Map(of(objects, name).map((entry) => [String(entry.values()[0]), entry])),
     curves = called("AnimationCurve"),

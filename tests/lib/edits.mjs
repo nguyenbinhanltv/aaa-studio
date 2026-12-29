@@ -1,6 +1,15 @@
 import { animation, of } from './animation.mjs'
 
-export const library = () => animation('edit', 'identity', 'evaluate', 'timing', 'pins', 'solve', 'human')
+export async function library() {
+  const lib = await animation('edit', 'identity', 'evaluate', 'timing', 'pins', 'solve', 'human')
+  const evaluateEdited = (...args) => {
+    const steps = lib.compileEdit(...args).evaluate()
+    let step = steps.next()
+    while (!step.done) step = steps.next()
+    return step.value
+  }
+  return { ...lib, evaluateEdited }
+}
 export function fixture(lib, name = 'wave-1', shape = 'figure') {
   const body = lib.dressed(lib.BODIES[shape]())
   const source = of(lib, body, name)

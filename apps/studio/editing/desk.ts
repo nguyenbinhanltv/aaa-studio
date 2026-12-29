@@ -15,6 +15,7 @@ import { history } from "../ui/history";
 import { change, nextId, type Action } from "./actions";
 import { checks, measure } from "./check";
 import { cmd, note, row } from "./fields";
+import { exchange } from "./exchange";
 import { localFile, motionFiles } from "./files";
 import { inspector } from "./inspector";
 import { drawLanes } from "./lanes";
@@ -38,6 +39,7 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
   let stopped = false, busy = false, reading = false, shown = -1, scanning = 0;
   let judged: readonly Judged[] | undefined;
   let candidate: Snapshot | undefined;
+  let delivery: ReturnType<typeof exchange> | undefined;
   let guide: ReturnType<typeof reference> | undefined;
   let moving: { at: number; selected: Pose["selection"]; pin: string; layer: number; sample?: MotionEdit; op?: string } | undefined;
   const live = () => !stopped && !onlyLook() && canEditHere() && host.active() && host.item() === item && host.stand() === stand && !!stand.ready;
@@ -63,7 +65,7 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
     if (pose.tool === "fit") guide ??= reference(host, pose, draw, at);
     guide?.show(pose.tool === "fit");
     const view = inspector(pose, i, () => pose.tool === "check" ? checks(pose, judged, reading) :
-      pose.tool === "file" ? motionFiles(pose) : guide!.fields());
+      pose.tool === "file" ? [...motionFiles(pose), ...(delivery ??= exchange(pose, valid, () => tl.still)).fields()] : guide!.fields());
     keepFocus(() => {
       const review = candidate ? [note(t("Preview the correction before continuing.")),
         row(cmd(t("Accept"), "accept"), cmd(t("Discard"), "reject"))] : [];
@@ -313,6 +315,13 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
           if (!valid() || old.edit !== pose.edit || pose.tool !== "fit") return false;
           if (fitted && at() === fitted.frame) loose(fitted);
         }
+        draw();
+        return true;
+      }
+      if (delivery && pose.tool === "file" && a.op.startsWith("exchange")) {
+        const edit = await delivery.act(a);
+        if (!valid() || pose.edit !== old.edit) return false;
+        if (edit) return await apply(edit, old, a.op, old.at);
         draw();
         return true;
       }

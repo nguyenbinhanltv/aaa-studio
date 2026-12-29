@@ -1,4 +1,5 @@
 import './lib/harbour.mjs'
+import { animation } from './lib/animation.mjs'
 import { animationPage, command, frames, pick } from './lib/animation-page.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -89,6 +90,27 @@ await animationPage(async ({ page, outDir, localEditor }) => {
     await ok('option', { id: 'take', value: 'walk-1' })
     await ok('join')
     await shot('mix')
+    await ui('file')
+    await ok('exchangeModel')
+    const model = readFileSync(await download('exchangeGLB'))
+    const { modelTakes, readGlb } = await animation('model-copy', 'glb')
+    const take = modelTakes(model).at(-1)
+    assert.ok(take)
+    assert.ok(readGlb(model).json.extensions.VRMC_vrm.humanoid.humanBones.hips)
+    const events = JSON.parse(readFileSync(await download('exchangeEvents'), 'utf8'))
+    assert.ok(Array.isArray(events.animations[take].events))
+    const data = async (op, doc) => {
+      const ask = page.waitForEvent('filechooser')
+      const action = run(op)
+      await (await ask).setFiles({ name: 'project.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(doc)) })
+      assert.equal(await action, true, op)
+    }
+    await data('exchangeRead', { skeleton: { spine: '4.1' }, ...events })
+    await data('exchangePins', { format: 'neko-animation', version: 1, active: 'A',
+      clips: [{ id: 'A', fps: 60, length: 80, tracks: {}, pins: [{ limb: 'left-foot', start: 2, end: 18,
+        pos: [0.1, 0.05, 0], rot: [0,0,0,1], lockRot: false, ease: 1 }] }] })
+    await shot('exchange')
+    await ui('mix')
     for (const width of [1024, 1366, 2350]) {
       await page.setViewportSize({ width, height: width < 1400 ? 768 : 1050 })
       await frames(page)

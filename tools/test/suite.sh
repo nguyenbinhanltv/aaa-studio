@@ -209,6 +209,8 @@ run node tests/motion-baseline.mjs # time sampling, the frame paths and detectio
 run node tests/motion-pins.mjs
 run node tests/motion-layers.mjs
 run node tests/motion-fit.mjs
+run node tests/motion-model-copy.mjs
+run node tests/motion-interchange.mjs
 run node tests/motion-edit-roundtrip.mjs
 run node tests/motion-gate.mjs # ML1a: every motion of the library on five bodies made in code, a broken example of each rule, and the numbers kept beside the shelf
 run node tests/motion-text.mjs # ML9: the texts, numbers and signs of the page for agents who write a motion, on six bodies, and the library as data

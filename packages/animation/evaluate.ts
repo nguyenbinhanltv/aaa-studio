@@ -272,10 +272,3 @@ export function compileEdit(body: Body, source: Motion, edit: MotionEdit, resolv
   }
   return { pose, evaluate, end, distanceAt, gripAt, expressions, valueAt, loop };
 }
-
-export function evaluateEdited(...args: Parameters<typeof compileEdit>) {
-  const steps = compileEdit(...args).evaluate();
-  let step = steps.next();
-  while (!step.done) step = steps.next();
-  return step.value;
-}
