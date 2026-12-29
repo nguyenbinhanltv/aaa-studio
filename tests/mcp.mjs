@@ -80,6 +80,11 @@ const P = 'harbour'
 
 try {
   assert.equal(await alive(), false, `port ${PORT} is taken`)
+  // The unavailable-window case needs its own unused address. A developer may already have a Studio on 5173.
+  const vacant = createServer()
+  await new Promise((ok, fail) => vacant.on('error', fail).listen(0, '127.0.0.1', ok))
+  env.STUDIO = `http://127.0.0.1:${vacant.address().port}/`
+  await new Promise(ok => vacant.close(ok))
   const a = await connect()
   const { tools } = await a.client.listTools()
   const CHANGE = ['set_sound_levels', 'rename_model', 'edit_project_note', 'save_preset', 'place_effect', 'place_sound', 'adjust_effect', 'give_motion', 'add_model', 'undo_changes', 'add_note', 'answer_note', 'make_project', 'workshop_request']

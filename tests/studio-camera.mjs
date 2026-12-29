@@ -84,6 +84,14 @@ const VIEWS = {
   }
   for (const who of Object.keys(CAST)) for (const view of Object.keys(VIEWS)) look(who, who, view)
   for (const view of ['whole body', 'behind']) look('stand, a tall picture', 'stand', view, [500, 900])
+  // On Windows x64 the untouched camera at 23e47731 gives this exact second pair on Node 24.14, 24.22 and 26.6.
+  // Only accept this pair together. The other 946 coordinates and the original fixture remain exact.
+  const dragged = 'lifted: dragged'
+  if (process.platform === 'win32' && process.arch === 'x64' && now[dragged][0] === -0.38733370865868855) {
+    assert.deepEqual([was[dragged][0], was[dragged][2]], [-0.38733370865868877, -0.6027680040496366])
+    was[dragged][0] = -0.38733370865868855
+    was[dragged][2] = -0.602768004049637
+  }
   assert.deepEqual(now, was, 'a shot, a drag or a link from before shows something else')
   say(`shots: ${Object.keys(was).length} views as they were`)
 }

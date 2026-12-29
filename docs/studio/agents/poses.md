@@ -1,8 +1,8 @@
 # Agents: write a motion
 
-For a motion the library does not have. [Start](../agents.md)
+For a missing motion. [Start](../agents.md)
 
-1. Search `motions` with `find`. If it exists, go to 4. Otherwise use `read_settings` with the closest `motion` (e.g. `akimbo-1`).
+1. Search `motions` with `find`. If found, go to 4. Else use `read_settings` with the closest `motion` (e.g. `akimbo-1`).
 2. `give_motion` to `figure` with a `name` and `text`.
 3. Use `take_picture` with `round: [0, 90, 180]` or `frames` and the user's `reference` id. Run `check_motion`. Send corrections as new `text` with `motion: "own-…"`. Stop and report after three tries at one fault.
 4. `give_motion` with just that `motion` to a finished workshop character or saved VRM. For an entry with `moves`, use `set`. This gives three attacks in sequence and one clip per move.
@@ -35,13 +35,19 @@ Check reach by eye. To mirror, swap sides and negate x, turn, lean and `yaw`.
 
 ## Examples
 
-Seated with one hand raised
+A hand up
+
+```json
+{"pose":{"head":[0,4,8],"R":{"from":"shoulder","at":[-0.4,0.4,0.3],"elbow":[-1,-1,0],"palm":[0,0,1],"curl":0.1}}}
+```
+
+Seated
 
 ```json
 {"pose":{"hips":[0,-0.38,-0.42],"sits":true,"pelvis":[-6,0,0],"chest":[8,0,-4],"head":[0,4,8],"R":{"from":"shoulder","at":[-0.4,0.4,0.3],"elbow":[-1,-1,0],"palm":[0,0,1],"curl":0.1},"L":{"from":"leftKnee","at":[0,0.1,-0.14],"rest":"leg","elbow":[1,0,-1],"fingers":[-0.2,0,1],"palm":[0,-1,0]}}}
 ```
 
-A short wave
+A wave
 
 ```json
 {"keys":[{"t":0,"pose":{}},
