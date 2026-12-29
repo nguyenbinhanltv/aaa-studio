@@ -3,7 +3,7 @@ import { CURVES, firstTick, inRange, lastTick, newLayer, spanOf, tickAt, type Cu
 import { stricter } from "../../../packages/animation/file";
 import { passPin } from "../../../packages/animation/grips";
 import type { Human } from "../../../packages/animation/human";
-import { limbOf, propOf, rebasePin, vector, xyz, xyzw, type Residual } from "../../../packages/animation/pins";
+import { limbOf, pinSection, propOf, rebasePin, vector, xyz, xyzw, type Residual } from "../../../packages/animation/pins";
 import { FPS } from "../../../packages/animation/text";
 import { sourceAt, withClock } from "../../../packages/animation/timing";
 import { SaidError, t } from "../lang";
@@ -113,13 +113,8 @@ export function change(pose: Pose, draft: MotionEdit, i: number, a: Action): Mot
     case "splitPin": {
       const p = pin();
       if (time <= p.start || time >= p.end) throw collide();
-      const other = { ...p, id: newId(), start: time };
-      if (p.outside) {
-        other.outside = [0, p.outside[1]];
-        p.outside = [p.outside[0], 0];
-      }
-      edit.pins.push(other);
-      p.end = time;
+      const other = pinSection(p, time, p.end, newId());
+      edit.pins.splice(edit.pins.indexOf(p), 1, pinSection(p, p.start, time), other);
       pose.pin = other.id;
       break;
     }
@@ -129,7 +124,10 @@ export function change(pose: Pose, draft: MotionEdit, i: number, a: Action): Mot
         // Preserve subframe input on an untouched boundary.
         if (a.range[0] !== firstTick(p.start)) p.start = seconds(a.range[0]);
         if (a.range[1] !== firstTick(p.end)) p.end = seconds(a.range[1]);
-      } else p.fade = seconds(value);
+      } else {
+        p.fade = seconds(value);
+        delete p.inset;
+      }
       break;
     }
     case "pinBefore": case "pinAfter": {

@@ -29,6 +29,8 @@ export interface Pin extends Range {
   turn?: Spin;
   /** Optional lead-in and release in seconds, outside the hard hold. An inside fade and this pair are exclusive. */
   outside?: [number, number];
+  /** Seconds removed from each edge of the original inside fade by a split. */
+  inset?: [number, number];
   /** Where the elbow or knee should point, in target space. */
   pole?: Point;
 }
@@ -176,8 +178,9 @@ export function validEdit(value: unknown): value is MotionEdit {
       (g.catchPin === undefined || (g.hand !== "away" && id(g.catchPin) && g.catchPin.startsWith("pass-"))) &&
       (g.turn === undefined || rotation(g.turn)))) return false;
     if (!list(e.pins, 512, (p) =>
-      plain(p, "id bone space target tip turn pole start end fade outside") && id(p.id) && ENDS.includes(p.bone) && range(p) &&
+      plain(p, "id bone space target tip turn pole start end fade outside inset") && id(p.id) && ENDS.includes(p.bone) && range(p) &&
       (p.outside === undefined || p.fade === 0 && Array.isArray(p.outside) && p.outside.length === 2 && p.outside.every((v) => finite(v, 0, 600))) &&
+      (p.inset === undefined || p.fade > 0 && Array.isArray(p.inset) && p.inset.length === 2 && p.inset.every((v) => finite(v, 0, 600))) &&
       ["world", "hips", "prop"].includes(p.space) && vector(p.target) && vector(p.tip) &&
       (p.turn === undefined || rotation(p.turn)) && (p.pole === undefined || vector(p.pole)))) return false;
     if (!unique(e.pins, (p) => p.id)) return false;

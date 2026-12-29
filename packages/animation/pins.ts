@@ -17,7 +17,17 @@ export const xyzw = (q: T.Quaternion): Spin => [q.x, q.y, q.z, q.w];
 /** Travel outside the mixer only. Motion.way already belongs to the hips. */
 export const travel = (motion: Pick<Motion, "aside" | "speed">, t: number) => new T.Vector3((motion.aside ?? 0) * t, 0, motion.speed * t);
 
-export function weightAt(range: Range & { fadeOut?: number; outside?: [number, number] }, t: number) {
+/** Splitting must not put a release and a second approach in the middle of a held limb.
+ * Keep the uncut ease clock for an inside fade. A Neko tail stays at its original outer edge only. */
+export function pinSection(pin: Pin, start: number, end: number, id = pin.id): Pin {
+  const left = Math.max(0, start - pin.start), right = Math.max(0, pin.end - end);
+  const section = { ...pin, id, start, end };
+  if (pin.fade) section.inset = [(pin.inset?.[0] ?? 0) + left, (pin.inset?.[1] ?? 0) + right];
+  if (pin.outside) section.outside = [left ? 0 : pin.outside[0], right ? 0 : pin.outside[1]];
+  return section;
+}
+
+export function weightAt(range: Range & { fadeOut?: number; outside?: [number, number]; inset?: [number, number] }, t: number) {
   const { start, end, fade, outside } = range;
   if (!inRange(range, t)) {
     if (!outside) return 0;
@@ -29,7 +39,9 @@ export function weightAt(range: Range & { fadeOut?: number; outside?: [number, n
     const b = range.fadeOut > 0 ? T.MathUtils.smoothstep(end - t, 0, range.fadeOut) : 1;
     return Math.min(a, b);
   }
-  return fade ? T.MathUtils.smoothstep(Math.min(t - start, end - t), 0, Math.min(fade, (end - start) / 2)) : 1;
+  if (!fade) return 1;
+  const from = start - (range.inset?.[0] ?? 0), to = end + (range.inset?.[1] ?? 0);
+  return T.MathUtils.smoothstep(Math.min(t - from, to - t), 0, Math.min(fade, (to - from) / 2));
 }
 
 /** One owner per limb. A hard interval takes precedence over a neighbouring eased tail.

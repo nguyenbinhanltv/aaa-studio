@@ -86,10 +86,9 @@ export function withClock(edit: MotionEdit, clock: ClockKey[], move?: (second: n
   }).filter(nonempty);
   next.pins = edit.pins.map((pin) => {
     const out = range(pin);
-    if (pin.outside) {
-      const factor = (out.end - out.start) / (pin.end - pin.start);
-      out.outside = [pin.outside[0] * factor, pin.outside[1] * factor];
-    }
+    const factor = (out.end - out.start) / (pin.end - pin.start);
+    if (pin.outside) out.outside = [pin.outside[0] * factor, pin.outside[1] * factor];
+    if (pin.inset) out.inset = [pin.inset[0] * factor, pin.inset[1] * factor];
     return out;
   }).filter(nonempty);
   next.grips = keyed(edit.grips);

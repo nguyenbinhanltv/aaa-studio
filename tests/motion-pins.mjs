@@ -66,6 +66,24 @@ assert.deepEqual(one.pose(40).at.get('leftFoot'), two.pose(40).at.get('leftFoot'
 const faded = { ...pins[0], fade: 3 / 60 }
 assert.deepEqual([36, 39, 53, 56].map((i) => Math.round(lib.weightAt(faded, i / 60))), [0, 1, 1, 0])
 
+// Splitting in either ramp, at the plateau and again on the right must preserve every sample.
+for (const original of [faded, { ...faded, fade: 12 / 60 }, { ...pins[0], outside: [0.13, 0.07] }]) {
+  for (const cut of [37, 46, 53]) {
+    const mid = cut / 60
+    const head = lib.pinSection(original, original.start, mid)
+    const tail = lib.pinSection(original, mid, original.end, 'second')
+    const parts = [head, lib.pinSection(tail, mid, 54 / 60), lib.pinSection(tail, 54 / 60, original.end, 'third')]
+    assert.ok(lib.validEdit({ ...edit, pins: parts }))
+    for (let i = 48; i < 132; i++) {
+      const t = i / 120, selected = lib.lockAt(parts, original.bone, t)
+      const wanted = lib.weightAt(original, t)
+      assert.ok(Math.abs((selected ? lib.weightAt(selected, t) : 0) - wanted) < 1e-8, 'jump on split ' + i)
+    }
+  }
+}
+for (const bad of [[1], [-1, 0], [0, Infinity], [1, 2, 3]]) assert.equal(lib.validEdit({ ...edit, pins: [{ ...faded, inset: bad }] }), false)
+assert.equal(lib.validEdit({ ...edit, pins: [{ ...pins[0], inset: [1, 0], outside: [1, 1] }] }), false)
+
 // Unequal links. The annulus is [0.1, 0.5]. Coincident goals must also remain finite.
 for (const [d, reach, error] of [[0.02, 'near', 80], [0, 'near', 100], [0.35, 'within', 0], [0.5, 'within', 0], [0.7, 'far', 200]]) {
   const altered = { ...body, offset: new Map(body.offset) }
