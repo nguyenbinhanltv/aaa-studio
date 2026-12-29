@@ -118,6 +118,9 @@ export function lateState() {
     facts: signal<VrmFacts | null>(null),
     bones: signal(true),
     springs: signal(true),
+    inspectSkin: signal(false),
+    driving: signal(false),
+    skinReport: signal<import("./skin-scan").SkinReport | null>(null),
     joints: signal(restJoints(), () => false),
     /** The test pose it stands in (./stances.ts), and none ("") when the sliders turn it. */
     stance: signal(""),

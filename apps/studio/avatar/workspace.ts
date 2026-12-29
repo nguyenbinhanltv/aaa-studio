@@ -1197,6 +1197,7 @@ export function avatarWorkshop(o: {
   });
   // Round A5: step 4 Tỉ lệ.
   const proportion = proportionStep({ api, chosen, place, view, locked, comparing, frameReview: o.frameReview, shown: o.shown, stage: o.stage, viewport: o.viewport, tools: stepTools, frame, toast: o.toast, note });
+  reference.assembly(proportion.measurement);
 
   // Steps 5-7 and Đã xong (round A6): the VRM on the stage and its tools.
   // The gaze is not set on a figure that is only looked at.

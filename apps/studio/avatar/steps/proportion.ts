@@ -986,6 +986,10 @@ export function proportionStep(o: {
   /** Where a world point is on the page (for tests that drag the gizmo). */
   const page = (v: T.Vector3) => (mainCam && canvasRect ? toScreen(v, mainCam, canvasRect) : null);
   return {
+    measurement: () => ({
+      pictures: data()?.threeViews ?? {},
+      solid: () => fit ? { root: fit.root } : null,
+    }),
     /** The step's state, plain values (for tests and agents). */
     state: () => ({
       status: status.peek(),

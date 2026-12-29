@@ -238,6 +238,7 @@ export function avatarStage(
       watch.observe(el);
     },
     /** The turn (rad) that shows the front of what stands on the spot to the camera. */
+    camera: () => camera,
     facing: () => (camera ? Math.atan2(camera.position.x - at.x, camera.position.z - at.z) : 0),
     head: () => view?.head?.() ?? at.y + 1.55,
     top: () => size.tall + 0.1,

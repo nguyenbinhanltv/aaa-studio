@@ -151,7 +151,7 @@ const NEVER: [why: string, commands: string][] = [
     "In the Character workshop the user changes a character, or hands a step to an agent (workshop_status).",
     "wizard.* avatar.stop avatar.recopy avatar.closeRequest avatar.freeSkill avatar.freeAttach avatar.redoAttach avatar.create avatar.duplicate avatar.rename avatar.delete avatar.import avatar.ask avatar.remake avatar.review avatar.finish avatar.takeBack avatar.exportVrm " +
       "avatar.exportKit avatar.sourcePick avatar.meshSource avatar.meshFile avatar.meshTurn avatar.toMeshes avatar.markTool avatar.markColor avatar.whole avatar.markDelete avatar.marksClear avatar.propSet avatar.propReset " +
-      "avatar.guideSet avatar.guideReset avatar.motionAdd",
+      "avatar.rigInspect avatar.corrective avatar.measure avatar.guideSet avatar.guideReset avatar.motionAdd",
   ],
 ];
 

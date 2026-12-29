@@ -13,6 +13,7 @@
 //         expression keeps its name; those without a shape left do nothing
 // The reduction (meshoptimizer) only picks among the vertices the model has, so weights, UVs and shapes stay exact.
 // The files hold EXT_meshopt_compression: give the loader a decoder (GLTFLoader.setMeshoptDecoder).
+import {coverage,silhouette} from '../../packages/avatar/silhouette.mjs';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import fs from 'node:fs';
@@ -177,31 +178,14 @@ function posed(src,prims){
   return o;
  });
 }
-const SIZE=512;
-function silhouette(points,lists,yaw,box){
- const mask=new Uint8Array(SIZE*SIZE),c=Math.cos(yaw),s=Math.sin(yaw),k=SIZE*.96/box.span;
- lists.forEach((list,n)=>{
-  const p=points[n],X=new Float32Array(p.length/3),Y=new Float32Array(p.length/3);
-  for(let i=0;i<X.length;i++){X[i]=SIZE/2+((p[i*3]-box.x)*c+(p[i*3+2]-box.z)*s)*k;Y[i]=SIZE/2-(p[i*3+1]-box.y)*k;}
-  for(let t=0;t<list.length;t+=3){
-   const [i,j,l]=[list[t],list[t+1],list[t+2]],x0=Math.max(0,Math.floor(Math.min(X[i],X[j],X[l]))),x1=Math.min(SIZE-1,Math.ceil(Math.max(X[i],X[j],X[l]))),y0=Math.max(0,Math.floor(Math.min(Y[i],Y[j],Y[l]))),y1=Math.min(SIZE-1,Math.ceil(Math.max(Y[i],Y[j],Y[l])));
-   const A=(X[j]-X[i])*(Y[l]-Y[i])-(X[l]-X[i])*(Y[j]-Y[i]);if(!A)continue;
-   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
-    const px=x+.5,py=y+.5,u=((X[j]-px)*(Y[l]-py)-(X[l]-px)*(Y[j]-py))/A,v=((X[l]-px)*(Y[i]-py)-(X[i]-px)*(Y[l]-py))/A;
-    if(u>=0&&v>=0&&u+v<=1)mask[y*SIZE+x]=1;
-   }
-  }
- });
- return mask;
-}
 /** The overlap of each level's outline with the full model's, from 8 cameras around it: [level][camera]. */
 function outlines(src,prims,levels){
  const points=posed(src,prims),lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
  for(const p of points)for(let i=0;i<p.length;i++){lo[i%3]=Math.min(lo[i%3],p[i]);hi[i%3]=Math.max(hi[i%3],p[i]);}
  const box={x:(lo[0]+hi[0])/2,y:(lo[1]+hi[1])/2,z:(lo[2]+hi[2])/2,span:Math.max(hi[1]-lo[1],Math.hypot(hi[0]-lo[0],hi[2]-lo[2]))||1};
  return levels.map(l=>Array.from({length:8},(_,k)=>{
-  const a=silhouette(points,prims.map(q=>q.index),k*Math.PI/4,box),b=silhouette(points,l,k*Math.PI/4,box);let both=0,any=0;
-  for(let i=0;i<a.length;i++){both+=a[i]&b[i];any+=a[i]|b[i];}return any?both/any:1;
+  const a=silhouette(points,prims.map(q=>q.index),k*Math.PI/4,box),b=silhouette(points,l,k*Math.PI/4,box);
+  return coverage(a,b).iou;
  }));
 }
 

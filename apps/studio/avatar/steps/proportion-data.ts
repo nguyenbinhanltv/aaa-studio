@@ -338,7 +338,7 @@ function cornerColor(data: ArrayLike<number>, width: number, height: number) {
     return (v[1] + v[2]) / 2;
   });
 }
-function outerBackground(data: ArrayLike<number>, width: number, height: number) {
+export function outerBackground(data: ArrayLike<number>, width: number, height: number) {
   if (hasTransparency(data)) return null;
   const [r, g, b] = cornerColor(data, width, height),
     mask = new Uint8Array(width * height),

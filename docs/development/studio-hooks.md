@@ -126,6 +126,7 @@ Every dialog of the kit has `data-dialog` on its content (`dialog({ name })`, `a
 | Name | What it is |
 |---|---|
 | `palette` | The search (Ctrl+K). |
+| `avatar-measure` | Mark the current picture, read proportions and compare a matching outline at rest. |
 | `wizard-reference`, `wizard-picture` | Add a note to a reference or inspect a comparison at full size. |
 | `wizard-feedback`, `wizard-checks` | Mark a comparison and give feedback, or check the fit and final model. |
 | `guide` | **Hướng dẫn studio** (`?`). |

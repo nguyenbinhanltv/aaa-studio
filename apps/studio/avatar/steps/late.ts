@@ -89,7 +89,7 @@ export function lateSteps(c: LateContext, reference: Reference, last: Around) {
   });
 
   // ---- the Bước pane: the tools of the step on view
-  const rig = rigTools(s, c);
+  const rig = rigTools(s, c, () => view?.inspect());
   const face = expressionTools(s, c, last);
   const motion = motionTools(s, c);
   const file = fileFacts(s, c);

@@ -10,7 +10,8 @@
 import { t } from "../../lang";
 import { h } from "../../ui/dom";
 import { button, offWhy, WRAP } from "../../ui/button";
-import { bind, commands } from "../../ui/commands";
+import { saveJson } from "../../ui/download";
+import { bind, commands, fire } from "../../ui/commands";
 import { pressed } from "../../ui/field";
 import { offer } from "../../ui/palette";
 import { slider } from "../../ui/slider";
@@ -19,7 +20,9 @@ import { effect } from "../../ui/store";
 import { stanceOf, STANCES } from "./stances";
 import { GROUP, JOINTS, put, putValue, restJoints, section, when, type Joint, type LateContext, type LateState } from "./state";
 
-export function rigTools(s: LateState, c: LateContext) {
+type Inspect = () => ReturnType<ReturnType<typeof import("./vrm-view").vrmStepView>["inspect"]> | undefined;
+
+export function rigTools(s: LateState, c: LateContext, inspect: Inspect) {
   const on = when(s, c, ["rig"]);
   const joint = (a: unknown) => {
     const o = (a ?? {}) as { joint?: Joint; value?: number };
@@ -105,6 +108,82 @@ export function rigTools(s: LateState, c: LateContext) {
     button({ variant: "outline", size: "sm", cmd: "avatar.rigReset", attrs: { title: t("Back to the first pose (Shift+T)") } }, t("Back to the first pose")),
     button({ variant: "outline", size: "sm", cmd: "avatar.rigShake", attrs: { title: t("Shake the swaying parts (Shift+J)") } }, t("Shake the swaying parts")),
   );
-  const root = h("fieldset", { class: "avl-group", data: { late: "rig" } }, section("rig-show", t("Show"), std.row, spr.row), section("rig-test", t("Try the joints"), ...sliders.map((x) => x.row)), section("rig-poses", t("Try a pose"), h("div", { class: "avl-faces", role: "group", "aria-label": t("Try a pose") }, ...poses), noFist, act));
+  const reason = {
+    empty: t("No weights"), sum: t("Invalid weights"),
+    joint: t("Unknown joint"), bind: t("Invalid bind"),
+    across: t("Both sides"), area: t("Small area"), volume: t("Volume loss"),
+  };
+  const more = h("p", { class: "avl-hint", role: "status" });
+  const rows = h("ol", { class: "m-0 grid gap-1 pl-4 text-xs leading-relaxed" });
+  const toggle = button({ cmd: "avatar.rigInspect", size: "sm", variant: "outline" }, t("Inspect skin"));
+  const again = button({ cmd: "avatar.rigInspect", args: "refresh", size: "sm", variant: "outline" }, t("Check this view"));
+  const save = button({ cmd: "avatar.rigInspect", args: "save", size: "sm", variant: "outline" }, t("Save report"));
+  const input = h("input", { type: "file", accept: ".json", hidden: true });
+  const disable = button({ cmd: "avatar.corrective", args: "clear", size: "sm", variant: "outline" }, t("Stop correction"));
+  const open = button({ cmd: "avatar.corrective", size: "sm", variant: "outline" }, t("Try correction"));
+  input.addEventListener("change", () => {
+    const file = input.files?.[0];
+    input.value = "";
+    if (file) void fire("avatar.corrective", file);
+  });
+  commands.add(
+    {
+      id: "avatar.rigInspect", title: t("Inspect skin in this pose"), group: GROUP, ...on,
+      async run(a) {
+        if (a === "state") return structuredClone(s.skinReport.peek());
+        if (a === "save") {
+          const report = s.skinReport.peek();
+          if (!report) return false;
+          saveJson("skin.json", { version: 1, pose: s.stance.peek(), angles: s.joints.peek(), corrective: s.driving.peek(), ...report }, 2);
+          return true;
+        }
+        const now = await inspect();
+        if (!now) return false;
+        now.refresh();
+        s.inspectSkin.set(a === "refresh" || !s.inspectSkin.peek());
+        return s.inspectSkin.peek();
+      },
+    },
+    {
+      id: "avatar.corrective", title: t("Try a corrective shape map"), group: GROUP, ...on,
+      async run(a) {
+        if (a === undefined) { input.click(); return true; }
+        const now = await inspect();
+        if (!now) return false;
+        if (a === "clear") return now.drive(null);
+        if (a === "template") {
+          saveJson("corrective.json", now.template(), 2);
+          return true;
+        }
+        if (a instanceof File && a.size <= 65536) {
+          try {
+            const value = JSON.parse(await a.text());
+            if (value && await inspect() === now && now.drive(value)) return true;
+          } catch { /* An unreadable map leaves the preview as it was. */ }
+        }
+        c.toast(t("Use a version 1 map for this rig and unused shape keys. Baked channels cannot run twice."));
+        return false;
+      },
+    },
+  );
+  const note = h("p", { class: "avl-hint" }, t("Study only. Orange points may be visible from the checked view. Blue points may be hidden. The loader can repair weights."));
+  effect(() => {
+    const on = s.inspectSkin(), info = s.skinReport();
+    pressed(toggle, on);
+    again.hidden = more.hidden = note.hidden = !on;
+    save.hidden = rows.hidden = !on || !info;
+    disable.hidden = !s.driving();
+    open.hidden = s.driving();
+    put(more, !info ? t("Checking…") :
+      (info.limited ? t("Partial results") + " · " : "") +
+      t("{n} vertices · {m} skins · {k} groups to review", { n: info.vertices, m: info.meshes, k: info.issues.length }));
+    rows.replaceChildren(...(info?.issues.slice(0, 6) ?? []).map((r) => h("li", { class: "break-all" },
+      reason[r.reason] + " · " + r.part + " / " + r.joint + " · " + t("{n} of {m} in view", { n: r.visible, m: r.total }))));
+  });
+  const review = section("rig-skin", t("Skin and corrective shapes"),
+    h("div", { class: "avl-row " + WRAP }, toggle, again, save), more, note, rows, input,
+    h("div", { class: "avl-row " + WRAP },
+      button({ cmd: "avatar.corrective", args: "template", size: "sm", variant: "outline" }, t("Save map template")), open, disable));
+  const root = h("fieldset", { class: "avl-group", data: { late: "rig" } }, section("rig-show", t("Show"), std.row, spr.row), section("rig-test", t("Try the joints"), ...sliders.map((x) => x.row)), section("rig-poses", t("Try a pose"), h("div", { class: "avl-faces", role: "group", "aria-label": t("Try a pose") }, ...poses), noFist, act), review);
   return root;
 }
