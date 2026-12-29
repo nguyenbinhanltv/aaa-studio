@@ -114,6 +114,9 @@ def run(args):
         bone.matrix_basis = Matrix.Identity(4)
         for field in ("location", "scale", "rotation_quaternion" if bone.rotation_mode == "QUATERNION" else "rotation_euler"):
             bone.keyframe_insert(data_path=field, frame=-1)
+    # Keep the requested time base. At 24 and 30 fps, subframe keys retain the
+    # Studio's 60 Hz poses instead of interpolating over fast hand motion.
+    step = min(1.0, args.fps / 60)
     for mesh, path in zip(modes, files):
         scene.frame_set(-1)
         bpy.ops.object.select_all(action="DESELECT")
@@ -125,12 +128,12 @@ def run(args):
             filepath=str(path), use_selection=True, object_types={"ARMATURE", "MESH"} if mesh else {"ARMATURE"},
             axis_forward="-Z", axis_up="Y", apply_unit_scale=True, add_leaf_bones=False, use_mesh_modifiers=False,
             bake_anim=True, bake_anim_use_all_bones=True, bake_anim_use_nla_strips=False, bake_anim_use_all_actions=False,
-            bake_anim_force_startend_keying=True, bake_anim_step=1.0, bake_anim_simplify_factor=0.0,
+            bake_anim_force_startend_keying=True, bake_anim_step=step, bake_anim_simplify_factor=0.0,
             path_mode="STRIP", embed_textures=False,
         )
         if "FINISHED" not in status:
             raise RuntimeError("FBX export failed")
-    report.write_text(json.dumps(dict(version=1, blender=bpy.app.version_string, fps=args.fps, take=name,
+    report.write_text(json.dumps(dict(version=1, blender=bpy.app.version_string, fps=args.fps, take=name, key_step=step,
                                       seconds=duration, files=[p.name for p in files],
                                       uv={o.name: len(o.data.uv_layers) for o in meshes}, paths=paths),
                                  allow_nan=False), encoding="utf-8")

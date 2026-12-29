@@ -333,6 +333,8 @@ For Blender use a fresh output folder per run. The extra UV sets are test data. 
 node tests/motion-model.mjs work/exchange
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python pipelines/blender/animation.py -- work/exchange/wave.glb work/exchange/blender --fps 60 --both --probe-uv
 node tests/motion-blender.mjs work/exchange blender
+# For each other time base, use a fresh subfolder for the export and read that same folder.
+# At 24 and 30 fps, retain the 60 Hz motion samples as fractional FBX keys.
 node tests/avatar-part.mjs work/guide-samples
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python pipelines/blender/check_part.py -- work/guide-samples/hair work/guide-samples/cloth work/guide-samples/accessory
 ```
