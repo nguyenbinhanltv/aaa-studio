@@ -67,6 +67,7 @@ export class Pose {
   layer = 0;
   pin = "";
   length = 12;
+  count = 121;
   curve: Curve = "auto";
   world = false;
   auto = false;

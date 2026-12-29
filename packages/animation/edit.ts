@@ -103,6 +103,8 @@ export interface MotionEdit {
   fps: number;
   duration: number;
   scope: Scope;
+  /** Sources of pasted poses. Their current terms still apply when no layer plays them. */
+  poseSources?: Origin[];
   layers: Layer[];
   pins: Pin[];
   clock: ClockKey[];
@@ -135,10 +137,12 @@ const plain = (o: object, fields: string) => Object.keys(o).every((k) => fields.
 export function validEdit(value: unknown): value is MotionEdit {
   try {
     const e = value as MotionEdit;
-    if (e.version !== 1 || !plain(e, "version id item name source rig fps duration scope layers pins clock grips")) return false;
+    if (e.version !== 1 || !plain(e, "version id item name source rig fps duration scope poseSources layers pins clock grips")) return false;
     if (!id(e.id) || !/^edit-[a-f0-9]{8,32}$/.test(e.id) || !text(e.item, 256) || !text(e.name) || !hash(e.rig)) return false;
     if (!origin(e.source) || !plain(e.source, "clip hash") || !finite(e.duration, 1 / FPS, 600) || !finite(e.fps, 1, 1000)) return false;
     if (!["private", "local-test", "redistributable"].includes(e.scope)) return false;
+    if (e.poseSources !== undefined && (!list(e.poseSources, 32, (o) => origin(o) && plain(o, "clip hash")) ||
+        !unique(e.poseSources, (o) => o.clip))) return false;
     if (e.clock.length === 1 || !list(e.clock, 1024, (k, i) =>
       plain(k, "time source ramp") && finite(k.time, 0, 600) && finite(k.source, 0, e.duration + 1e-7) &&
       (k.ramp === undefined || typeof k.ramp === "boolean") &&

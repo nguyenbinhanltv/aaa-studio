@@ -1525,6 +1525,17 @@
     "{n} LOD groups, {m} levels at most. Read from the model's T.LOD.": "{n} nhóm LOD, nhiều nhất {m} mức. Đọc từ T.LOD của model."
   },
   "motions": {
+    "Choose a saved pose for this rig. Its original clips must still be available.": "Chọn tư thế đã lưu cho rig này. Các clip gốc vẫn phải còn trong dự án.",
+    "Choose an active override layer for all bones.": "Chọn layer ghi đè đang bật cho toàn bộ xương.",
+    "Reusable poses": "Tư thế dùng lại",
+    "Save pose JSON": "Lưu tư thế JSON",
+    "Insert pose JSON": "Chèn tư thế JSON",
+    "Insert a saved pose on this frame. This replaces keys at the playhead.": "Chèn tư thế đã lưu tại frame này. Các key ở đầu phát sẽ được thay.",
+    "Start a clip": "Tạo clip",
+    "Frames in new clip": "Số frame của clip mới",
+    "From this pose": "Từ tư thế này",
+    "From rest": "Từ tư thế nghỉ",
+    "Starts over in this draft. Undo to go back. Keep a single pose to reuse it on this character.": "Tạo lại trong bản nháp này. Có thể hoàn tác. Giữ clip một tư thế để dùng lại cho nhân vật.",
     "Local shape preview is off.": "Đã tắt xem thử chỉnh hình cục bộ.",
     "Close part preview": "Đóng phần xem thử",
     "Preview a part": "Xem thử bộ phận",

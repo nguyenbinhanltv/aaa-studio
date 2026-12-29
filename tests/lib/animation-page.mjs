@@ -17,7 +17,7 @@ export async function animationPage(test, query = '', model = sampleVRM({ name: 
   const saved = await localEditor({ action: 'save', base: revision, state, upload })
   const item = 'model:' + saved.state.models.at(-1).id
   const { preview } = await import('vite')
-  const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14391, strictPort: false }, logLevel: 'error' })
+  const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 15662, strictPort: false }, logLevel: 'error' })
   let browser
   try {
     browser = await launch()

@@ -24,6 +24,7 @@ import { drawLanes } from "./lanes";
 import type { EditHost } from "./open";
 import { blank, isEnd, Pose, type Stand, type Tool } from "./pose";
 import { authorized, permitted, type Proposal } from "./proposal";
+import { posture } from "./posture";
 import { facts } from "./report";
 import { reference } from "./reference";
 import { handles, type Gestures } from "./viewport";
@@ -297,6 +298,7 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
         break;
       case "option":
         if (id === "finger" || id === "mask" || id === "face" || id === "take") pose[id] = String(value);
+        else if (id === "count" && Number.isInteger(v) && v >= 2 && v <= 36001) pose.count = v;
         else if (id === "rate" && v >= 0.01 && v <= 16) pose.rate = v;
         else if ((id === "length" || id === "blend" || id === "start" || id === "end") && Number.isInteger(v) && v >= (id === "length" ? 1 : 0) && v <= 36000) pose[id] = v;
         else throw invalid();
@@ -371,6 +373,19 @@ export function desk(host: EditHost, stand: Stand, panel: HTMLElement, lanes: HT
         if (edit) return await apply(edit, old, a.op, old.at);
         draw();
         return true;
+      }
+      if (pose.tool === "pose" && a.op.startsWith("still")) {
+        const edit = await posture(pose, old.at, a);
+        if (!valid() || pose.edit !== old.edit || at() !== old.at) return false;
+        if (!edit) return true;
+        const restart = a.op === "stillPose" || a.op === "stillRest";
+        const ok = await apply(edit, old, a.op, restart ? 0 : old.at);
+        if (ok && restart) {
+          pose.selection = null;
+          pose.pin = "";
+          draw();
+        }
+        return ok;
       }
       if (["saveEdit", "openEdit", "bind"].includes(a.op)) {
         const edit = await localFile(pose, a.op, a.id);

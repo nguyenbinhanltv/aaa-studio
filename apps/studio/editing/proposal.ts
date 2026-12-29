@@ -41,6 +41,7 @@ const frame = (v: unknown, last: number) => {
 const limit = 3600;
 export function permitted(edit: MotionEdit) {
   return openToAgents.peek() && allowedSource(edit.item, edit.source.clip) &&
+    (edit.poseSources ?? []).every((o) => allowedSource(edit.item, o.clip)) &&
     edit.layers.every((l) => !l.from || allowedSource(edit.item, l.from.clip));
 }
 export async function authorized(edit: MotionEdit) {

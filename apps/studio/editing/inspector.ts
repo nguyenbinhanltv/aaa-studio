@@ -5,6 +5,7 @@ import { FPS } from "../../../packages/animation/text";
 import { t } from "../lang";
 import { h } from "../ui/dom";
 import { input } from "../ui/field";
+import { postureFields } from "./posture";
 import { conflicts } from "./actions";
 import { choice, cmd, heading, note, number, pair, row, send, triple } from "./fields";
 import { isEnd, toDegrees, type Pose, type Tool } from "./pose";
@@ -109,6 +110,7 @@ function poseFields(p: Pose, i: number) {
     out.push(choice(t("Expression"), p.face, faces, (value) => ({ op: "option", id: "face", value })),
       number(t("Expression weight · %"), p.program.valueAt(p.face, p.time(i), 0) * 100, (v) => ({ op: "expression", value: v / 100 })));
   }
+  out.push(...postureFields(p));
   return out;
 }
 

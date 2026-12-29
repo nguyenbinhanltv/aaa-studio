@@ -81,7 +81,7 @@ export function revisions(body: Body, written: (input: Entry) => Motion) {
   }
   function binding(edit: MotionEdit, read: Reader): Revision | undefined {
     const inputs = new Map<string, Input>();
-    for (const from of [edit.source, ...edit.layers.flatMap((l) => l.from ?? [])]) {
+    for (const from of [edit.source, ...edit.poseSources ?? [], ...edit.layers.flatMap((l) => l.from ?? [])]) {
       const of = read(from.clip);
       if (!of || origin(of).hash !== from.hash) return;
       inputs.set(from.clip, of);
@@ -91,7 +91,9 @@ export function revisions(body: Body, written: (input: Entry) => Motion) {
   function* working(of: Revision) {
     const { edit, base, inputs } = of, motion = yield* work(base);
     const layers = new Map<string, Motion>();
+    const playing = new Set(edit.layers.flatMap((l) => l.from ? [l.from.clip] : []));
     for (const [id, input] of inputs) {
+      if (!playing.has(id)) continue;
       if (input === base) layers.set(id, motion);
       else {
         yield;
