@@ -157,6 +157,20 @@ const until = async (what: string, is: () => unknown) => {
     assert.ok(Date.now() < end, what)
   }
 }
+// Windows exposes the read-only bit but not distinct Unix owner/group modes. Use the native projection
+// of an explicit 0600 control file there. On Unix the expected mode is exact.
+function privateMode(path: string) {
+  let wanted = 0o600
+  if (process.platform === 'win32') {
+    using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-mode-'))
+    const control = join(tmp.path, 'private')
+    writeFileSync(control, '', { mode: 0o600 })
+    wanted = statSync(control).mode & 0o777
+  }
+  const actual = statSync(path)
+  assert.ok(actual.isFile())
+  assert.equal(actual.mode & 0o777, wanted)
+}
 const said: string[] = [], error = console.error
 console.error = (...a) => void said.push(a.map((x) => (x instanceof Error ? x.stack + JSON.stringify(x) : String(x))).join(' '))
 afterEach(() => {
@@ -273,7 +287,7 @@ test('from the ticket to the project: a visit proves the account, then the list,
     site.arrive(to)
     const listed = await is('listed')
     assert.deepEqual([listed.link, listed.account, listed.until, tickets(root), accountOf(root)], [`${site.at}/arriving/${row.id}`, { name: 'An', email: AN.email }, row.until, ['sending.json'], undefined])
-    assert.equal(statSync(join(root, 'sessions/sending.json')).mode & 0o777, 0o600)
+    privateMode(join(root, 'sessions/sending.json'))
     assert.equal(it().visit(link, BROWSER), listed.link, 'the link leads nowhere after the first visit')
     await save('Later') // what is saved now does not go
     row.state = 'agreed'
@@ -880,7 +894,7 @@ test('the site and the account that this computer knows', () => {
   assert.match(packaged, /^https:\/\/[^/]+$/)
   remember(root, { ...AN, more: 'x' } as typeof AN)
   assert.deepEqual([siteOf(root), accountOf(root)], [packaged, AN])
-  assert.equal(statSync(join(root, 'online.json')).mode & 0o777, 0o600)
+  privateMode(join(root, 'online.json'))
   setSite(root, packaged + '/mcp')
   assert.deepEqual(accountOf(root), AN, 'the same site forgot the account')
   setSite(root, 'http://studio.localhost:5000/')
