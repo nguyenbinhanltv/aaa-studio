@@ -1275,7 +1275,8 @@ async function place() {
 async function film() {
   const p = await open('?ws=animation&item=keeper&clip=idle')
   const line = async () => {
-    await p.v(() => void window.__studio.commands.run('video.open'))
+    // Closing the last window aborts its estimate. Wait for the button to be enabled again while it releases the stage.
+    await p.page.locator('#studio [data-ui="camera"] [data-cmd="video.open"]').click()
     const box = p.page.locator('[data-dialog="film"]')
     await box.waitFor()
     const l = box.locator('[data-hook="film-mode"]'), said = (await l.count()) && (await l.isVisible()) ? await l.textContent() : ''
