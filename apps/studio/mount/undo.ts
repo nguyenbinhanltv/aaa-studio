@@ -2,6 +2,7 @@
 // with their messages.
 import { t, tn } from "../lang";
 import type { avatarWorkshop } from "../avatar/workspace";
+import { trial } from "../motions/trying";
 import { toast } from "../toast";
 import type { Command } from "../ui/commands";
 import { keepFocus } from "../ui/dom";
@@ -42,8 +43,12 @@ export const elsewhere = (n: { skipped: number; places: string[] }) => tn("{n} s
  *  other places it left; with nothing here, where the steps are. A step that asks a server has its message once it is
  *  saved, and none when it was refused: the change says so itself. */
 function step(way: "undo" | "redo") {
+  // A pose drag publishes asynchronously. Undo should discard its sample before it can reach the mixer.
+  if (way === "undo" && trial.peek()?.cancelDrag?.()) return true;
   // Before the message is worded: a drag may make its step only now.
   history.letGo();
+  const local = trial.peek()?.history;
+  if (local) return local(way, true);
   const n = history.next(way),
     back = way === "undo";
   if (!n.label) {
@@ -67,7 +72,7 @@ export const undoCommands: Command[] = [
     group: t("Edit"),
     keys: ["Ctrl+Z"],
     untouched: true,
-    enabled: () => dragging() || history.next("undo").label !== null || history.next("undo").skipped > 0,
+    enabled: () => dragging() || (trial.peek()?.history?.("undo", false) ?? (history.next("undo").label !== null || history.next("undo").skipped > 0)),
     why: () => t("nothing to undo yet"),
     run: () => step("undo"),
   },
@@ -77,7 +82,7 @@ export const undoCommands: Command[] = [
     group: t("Edit"),
     keys: ["Ctrl+Shift+Z", "Ctrl+Y"],
     untouched: true,
-    enabled: () => history.next("redo").label !== null || history.next("redo").skipped > 0,
+    enabled: () => trial.peek()?.history?.("redo", false) ?? (history.next("redo").label !== null || history.next("redo").skipped > 0),
     why: () => t("nothing to redo yet"),
     run: () => step("redo"),
   },

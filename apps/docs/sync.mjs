@@ -5,13 +5,14 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, posix, resolve } from 'node:path'
 import { createRequire } from 'node:module'
+import { pathToFileURL } from 'node:url'
 import { ABOUT, API, GUIDE, REFERENCE } from './nav.mjs'
 import { apiPages } from './project-api.mjs'
 
 const root = resolve(import.meta.dirname, '../..'), out = resolve(import.meta.dirname, 'src/content/docs')
 const REPO = 'https://github.com/nguyenbinhanltv/aaa-studio/blob/main/'
 // The package Astro makes its headings' anchors with.
-const { default: Slugger } = await import(createRequire(import.meta.resolve('astro')).resolve('github-slugger'))
+const { default: Slugger } = await import(pathToFileURL(createRequire(import.meta.resolve('astro')).resolve('github-slugger')).href)
 
 const pages = REFERENCE.flatMap((g) => g.pages)
 const address = new Map(pages)

@@ -10,7 +10,9 @@ import { register } from '../catalog.ts'
 import { fingerprint, hash, objectOf, type Store } from '../db.ts'
 import { bytesOf, putInPlace, readContents, takeListed } from '../delivery.ts'
 import { editor } from '../editor.ts'
-import { documentOf, pack } from '../packing.ts'
+import { newNote } from '../notes.ts'
+import { notesOn } from '../notes-rows.ts'
+import { besideIn, besideOf, documentOf, pack } from '../packing.ts'
 import { insertProject, newProjectId } from '../projects.ts'
 import { kept, MODEL_LIMIT } from '../uploads.ts'
 import { localOnly, open } from './kept.ts'
@@ -85,11 +87,42 @@ test('a motion that plays a file of the shelf stays here, with what lies on its 
     assert.deepEqual(doc.extensions, plain, 'of the same person: also the picture a text was written after')
     // With a file, and an effect, a sound and a mark on its clip: what goes is byte for byte what went before.
     const more = (id: 'motion.given' | 'vfx.placed', data: object) => part({ ...JSON.parse(plain[id].data), ...data }), on = { item: 'crane', clip: 'm_0123456789' }
-    const all = { ...plain, 'motion.given': more('motion.given', { 'crane m_0123456789': { item: 'crane', file: 'm_0123456789', name: 'Dance', order: 3 } }), 'vfx.placed': more('vfx.placed', { b: { effect: 'fire', ...on } }), 'sfx.placed': part({ c: { sound: 'slot:clang', ...on } }) }
+    const all = { ...plain, 'shader.actors': { version: 1, data: 'local-only actor material' }, 'motion.layers': { version: 99, data: 'private hash and landmarks' }, 'motion.given': more('motion.given', { 'crane m_0123456789': { item: 'crane', file: 'm_0123456789', name: 'Dance', order: 3 } }), 'vfx.placed': more('vfx.placed', { b: { effect: 'fire', ...on }, edit: { item: 'crane', clip: 'edit-0123abcd', effect: 'fire' } }), 'sfx.placed': part({ c: { sound: 'slot:clang', ...on }, copy: { item: 'crane', clip: 'edit-0123abcd' } }) }
     const now = await save({ extensions: all })
     assert.ok((await pack(s, p)).document.equals(before.document))
     assert.ok((await documentOf(s, p, now.revision, [])).equals(before.document))
     assert.deepEqual(now.state.extensions['motion.given'], all['motion.given'], 'and here it is as it was')
+  }))
+
+test('a note and picture of a local motion edit stay local even when the other notes travel', () =>
+  on(async (s, p, save) => {
+    await save({ note: 'test' })
+    const notes = notesOn(s, p), place = { item: 'crane', itemName: 'Crane' }
+    const id = await notes.change((all) => {
+      const note = newNote({ ...place, clip: 'edit-0123abcd' }, 'private pose', 'me', all)
+      all.push(note, { ...newNote(place, 'private view', 'me', [...all, note]), state: { clip: 'edit-0123abcd' } })
+      return note.id
+    })
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9])
+    const shot = await notes.keepPicture(id, jpeg)
+    await notes.change((all) => { all.find((n) => n.id === id)!.shot = shot })
+    const here = await pack(s, p, { notes: true })
+    assert.equal(here.notes.count, 0)
+    assert.equal(here.list?.notes, undefined)
+    assert.equal(here.from.has(hash(jpeg)), false)
+    assert.equal(await besideOf(s, p, [], true), besideIn(here.list!))
+
+    await notes.change((all) => { all.push(newNote({ ...place, clip: 'wave-1' }, 'hello', 'me', all)) })
+    const mixed = await pack(s, p, { notes: true })
+    assert.equal(mixed.notes.count, 1)
+    assert.deepEqual(mixed.list?.notes?.pictures, [])
+    const json = mixed.from.get(mixed.list!.notes!.hash)
+    assert.ok(Buffer.isBuffer(json))
+    assert.deepEqual(JSON.parse(json.toString()).map((n: { text: string }) => n.text), ['hello'])
+    assert.equal(mixed.from.has(hash(jpeg)), false)
+    assert.equal(await besideOf(s, p, [], true), besideIn(mixed.list!))
+    assert.equal((await notes.load()).length, 3)
+    assert.deepEqual(await notes.picture(id), jpeg)
   }))
 
 test('a model that is left out is in neither the list nor the document, and one that is not there is no mistake to pass over', () =>

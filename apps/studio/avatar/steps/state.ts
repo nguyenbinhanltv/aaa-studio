@@ -118,6 +118,9 @@ export function lateState() {
     facts: signal<VrmFacts | null>(null),
     bones: signal(true),
     springs: signal(true),
+    inspectSkin: signal(false),
+    driving: signal(false),
+    skinReport: signal<import("./skin-scan").SkinReport | null>(null),
     joints: signal(restJoints(), () => false),
     /** The test pose it stands in (./stances.ts), and none ("") when the sliders turn it. */
     stance: signal(""),
@@ -139,7 +142,6 @@ export function lateState() {
 }
 export type LateState = ReturnType<typeof lateState>;
 
-export const GROUP = t("Character workshop");
 /** Write the text only when it changed, so an idle workspace writes nothing to the page. */
 export const put = (el: HTMLElement, s: string) => {
   if (el.textContent !== s) el.textContent = s;

@@ -61,7 +61,7 @@ export function fileOf(recorded: Recorded, notes: Notes): Uint8Array {
     const up = above(bone, (b) => offset.has(b)),
       ups = up && lie.get(up)!,
       own = alike(frames.map(({ turn }, i) => (ups ? ups[i].clone().invert().multiply(turn.get(bone)!) : turn.get(bone)!.clone()))),
-      kept = keys(own, (a, b, share) => a.clone().slerp(b, share), (a, b) => a.angleTo(b) < TURNS * T.MathUtils.DEG2RAD),
+      kept = keys(own, (a, b, share) => a.clone().slerp(b, share), (a, b) => a.angleTo(b) < (recorded.baked ? 0.015 : TURNS) * T.MathUtils.DEG2RAD),
       shorts = Int16Array.from(kept.flatMap((i) => own[i].toArray()), (x) => Math.round(x * 32767));
     channel(node, "rotation", kept, shorts);
     const read = kept.map((_, k) => new T.Quaternion(...(Array.from(shorts.subarray(k * 4, k * 4 + 4), (x) => x / 32767) as [number, number, number, number])).normalize());
@@ -78,7 +78,7 @@ export function fileOf(recorded: Recorded, notes: Notes): Uint8Array {
     return { name: bone, translation: offset.get(bone)!.toArray().map(round5), ...(children.length && { children }) };
   });
   const places = frames.map(({ at }) => at.get("hips")!),
-    kept = keys(places, (a, b, share) => a.clone().lerp(b, share), (a, b) => a.distanceTo(b) < MOVES);
+    kept = keys(places, (a, b, share) => a.clone().lerp(b, share), (a, b) => a.distanceTo(b) < (recorded.baked ? 0.00008 : MOVES));
   channel(0, "translation", kept, Float32Array.from(kept.flatMap((i) => places[i].toArray())));
 
   const { author, licence, source } = notes.rights,
@@ -92,7 +92,7 @@ export function fileOf(recorded: Recorded, notes: Notes): Uint8Array {
     animations: [{ channels, samplers }],
     extensionsUsed: ["VRMC_vrm_animation"],
     extensions: { VRMC_vrm_animation: { specVersion: "1.0", humanoid: { humanBones: Object.fromEntries(bones.map((bone, node) => [bone, { node }])) } } },
-    extras: { motion: { ...notes, frames: frames.length - 1, loop, speed, ...(aside && { aside }), stands, ...(down && { down }), rests, hilts, own } },
+    extras: { motion: { ...notes, ...(recorded.baked && { baked: recorded.baked }), frames: frames.length - 1, loop, speed, ...(aside && { aside }), stands, ...(down && { down }), rests, hilts, own } },
   });
 }
 const round5 = (x: number) => Math.round(x * 1e5) / 1e5 + 0;
@@ -189,5 +189,12 @@ function saidOf(says: Json, frames: number): Said | undefined {
     { slides, deep, wrist, inside, jerks } = own,
     told = [slides, deep, wrist, inside, jerks];
   if (!left || !right || !both || !lying || ![...left, ...right, ...both, ...lying].every(most) || !lies[0] || !lies[1] || !told.every((x): x is number => isNumber(x, 1e6) && x >= 0)) return;
-  return { loop, speed, ...(aside && { aside }), stands: { left, right }, ...(lying.length && { down: lying }), rests: { left: lies[0], right: lies[1] }, hilts: both, own: { slides: told[0], deep: told[1], wrist: told[2], inside: told[3], jerks: told[4] } };
+  const b = says.baked;
+  let baked: Said["baked"];
+  if (isJson(b) && typeof b.rig === "string" && /^[0-9a-f]{16}$/.test(b.rig)) {
+    const hits = some(b.hits, 4096, (x): x is number => isNumber(x, frames) && Number.isInteger(x) && x >= 0) ? b.hits : undefined;
+    const way = some(b.way, frames + 1, (x): x is [number, number] => Array.isArray(x) && x.length === 2 && x.every((v) => isNumber(v, 1000))) && b.way.length === frames + 1 ? b.way : undefined;
+    baked = { rig: b.rig, ...(hits && { hits }), ...(way && { way }) };
+  }
+  return { ...(baked && { baked }), loop, speed, ...(aside && { aside }), stands: { left, right }, ...(lying.length && { down: lying }), rests: { left: lies[0], right: lies[1] }, hilts: both, own: { slides: told[0], deep: told[1], wrist: told[2], inside: told[3], jerks: told[4] } };
 }

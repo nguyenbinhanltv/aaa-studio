@@ -7,7 +7,7 @@ import { named } from "../../../packages/project-api/words";
 import { t } from "../lang";
 import { signal } from "../ui/store";
 import { entryOf, SETS, type Row } from "./given";
-import { onlyTried } from "./trying";
+import { onlyTried, trial } from "./trying";
 
 /** What its clip is called on the stage. */
 export const LAST = "last-run";
@@ -33,7 +33,7 @@ export const lastShows = signal(false);
 /** Why nothing is laid on the clip on the bar: a motion that is only tried goes with the bar, this one with the next that is played. */
 export const nothingStays = () => onlyTried() ?? (lastShows() ? t("Lay it on the move itself: the last run is replaced each time you play") : undefined);
 /** The same for what is kept beside a clip: a version of it, its video. */
-export const nothingKept = () => (lastShows() ? t("Choose the move itself: the last run is replaced each time you play") : undefined);
+export const nothingKept = () => trial()?.row.edit ? t("Keep the edited clip first.") : (lastShows() ? t("Choose the move itself: the last run is replaced each time you play") : undefined);
 /** The move that is seen at that second, and its own second there. */
 export function inMove({ parts = [] }: Pick<Clip, "parts">, at: number): { clip: string; name: string; t: number } | undefined {
   const part = parts.filter(({ from }) => from <= at + 1e-6).pop();

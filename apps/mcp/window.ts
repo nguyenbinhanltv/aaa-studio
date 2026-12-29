@@ -280,6 +280,7 @@ export function faultsTold(answer: Said['answer'], file?: string) {
     checked,
     meant,
     places: places.slice(0, MOST_PLACES),
+    ...(answer.editing && { editing: answer.editing }),
     more: n > MOST_PLACES ? n - MOST_PLACES : undefined,
     pictured: n ? (pictured ?? 0) : undefined,
     rules: rules?.slice(0, MOST_RULES),
@@ -542,6 +543,13 @@ export const WINDOW: Tool[] = [
     }),
     example: { item: 'knight', clips: ['slash_01'] },
     output: z.object({
+      editing: z.object({
+        project: z.string(), item: z.string(), clip: z.string(), revision: z.string(), rig: z.literal('humanoid'), fps: z.number(), frames: z.number(), loop: z.boolean(),
+        contacts: z.array(z.object({ side: z.string(), first: z.number(), last: z.number() })),
+        maxError: z.object({ bone: z.string(), frame: z.number(), mm: z.number(), degrees: z.number().nullable() }).nullable(),
+        cues: z.array(z.object({ kind: z.string(), frame: z.number(), socket: z.string(), reason: z.string(), confidence: z.string() })),
+        hits: z.array(z.number()), export: z.string(),
+      }).optional().describe('One permitted library or written clip on a humanoid. Revision for window_run motion.propose, first contacts, pin error, suggested cue times and export formats.'),
       checked: z.number().int().describe('How many clips were looked through.'),
       places: z
         .array(

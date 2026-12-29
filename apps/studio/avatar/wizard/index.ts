@@ -1,5 +1,6 @@
 // The graph is a view of the chosen character. The inspector and every production tool
 // continue to belong to the workshop, including its single stage and its request flow.
+import { workshopItem } from "../menu";
 import { t } from "../../lang";
 import { button, TOOL } from "../../ui/button";
 import { commands, type Command } from "../../ui/commands";
@@ -215,9 +216,8 @@ export function characterWizard(o: Options) {
     }
     return true;
   }
-  const group = t("Character Wizard");
-  const command = (id: string, title: string, enabled: () => boolean, run: Command["run"]): Command => ({
-    id: "wizard." + id, title, group, enabled: () => !!api && enabled(), run,
+  const command = (id: string, enabled: () => boolean, run: Command["run"]): Command => ({
+    ...workshopItem("wizard." + id), enabled: () => !!api && enabled(), run,
     why: () => !o.shown.peek() ? t("only in the Character workshop") : !api ? t("Use the local Studio for the Wizard.") : busy.peek() ? t("Saving…") : t("Open the Wizard and select a stage first."),
   });
   const detail = reviews({
@@ -239,19 +239,19 @@ export function characterWizard(o: Options) {
   const stateChange = (action: string) => change(current.peek()!, { action });
   commands.add(
     ...detail.commands,
-    command("openCharacter", t("Open in Character"), canOpen, () => openVersion("character")),
-    command("openAnimation", t("Open in Animation"), canOpen, () => openVersion("animation")),
-    command("open", t("Open Wizard"), () => o.shown.peek() && !!o.chosenId.peek() && !busy.peek(), () => show()),
-    command("new", t("New Wizard"), () => o.shown.peek() && !busy.peek(), () => show(true)),
-    command("steps", t("Show the seven steps"), () => active.peek() && mode.peek() !== "steps", () => {
+    command("openCharacter", canOpen, () => openVersion("character")),
+    command("openAnimation", canOpen, () => openVersion("animation")),
+    command("open", () => o.shown.peek() && !!o.chosenId.peek() && !busy.peek(), () => show()),
+    command("new", () => o.shown.peek() && !busy.peek(), () => show(true)),
+    command("steps", () => active.peek() && mode.peek() !== "steps", () => {
       mode.set("steps");
       requestAnimationFrame(() => open.focus());
     }),
-    command("leave", t("Leave Wizard"), () => active.peek() && !waiting() && !busy.peek(), async () => {
+    command("leave", () => active.peek() && !waiting() && !busy.peek(), async () => {
       const w = current.peek()!;
       if (await o.ask(t("Leave Wizard?"), t("The seven steps will work without the extra approvals. Your pictures, work and decisions will stay here."), t("Leave Wizard"))) return change(w, { action: "leave" });
     }),
-    command("revise", t("Go back to fix this part"), () => writable() && !waiting() && mode.peek() === "detail" && !!revisit(selected.peek(), o.place.peek()!), async () => {
+    command("revise", () => writable() && !waiting() && mode.peek() === "detail" && !!revisit(selected.peek(), o.place.peek()!), async () => {
       const from = revisit(selected.peek(), o.place.peek()!);
       if (!from) return;
       await o.flush();
@@ -259,19 +259,19 @@ export function characterWizard(o: Options) {
       if (made) await auto.now();
       return made;
     }),
-    command("rebuild", t("Rebuild the shared mesh"), () => writable() && !waiting() && isPart(selected.peek()) && o.view.peek() === "candidates" && o.place.peek() === "candidates" && current.peek()?.source !== "file", () => {
+    command("rebuild", () => writable() && !waiting() && isPart(selected.peek()) && o.view.peek() === "candidates" && o.place.peek() === "candidates" && current.peek()?.source !== "file", () => {
       const part = selected.peek();
       if (isPart(part)) return commands.run("avatar.ask", { kind: "regenerate", input: { part: meshOf(part) } });
     }),
-    command("queue", t("Queue this stage"), () => writable() && node()?.queued === -1, () => selectedAction("queue")),
-    command("unqueue", t("Remove from queue"), () => writable() && (node()?.queued ?? -1) >= 0, () => selectedAction("unqueue")),
-    command("pause", t("Pause Wizard"), writable, () => stateChange("pause")),
-    command("resume", t("Resume Wizard"), () => active.peek() && !!current.peek()?.paused && !busy.peek(), () => stateChange("resume")),
-    command("node", t("Open a Wizard stage"), active.peek, visit),
-    command("next", t("Next review"), active.peek, () => visit(current.peek()!.next)),
-    command("fit", t("Fit all"), covered.peek, graph.fit),
-    command("in", t("Zoom in"), covered.peek, () => graph.zoom(1.2)),
-    command("out", t("Zoom out"), covered.peek, () => graph.zoom(1 / 1.2)),
+    command("queue", () => writable() && node()?.queued === -1, () => selectedAction("queue")),
+    command("unqueue", () => writable() && (node()?.queued ?? -1) >= 0, () => selectedAction("unqueue")),
+    command("pause", writable, () => stateChange("pause")),
+    command("resume", () => active.peek() && !!current.peek()?.paused && !busy.peek(), () => stateChange("resume")),
+    command("node", active.peek, visit),
+    command("next", active.peek, () => visit(current.peek()!.next)),
+    command("fit", covered.peek, graph.fit),
+    command("in", covered.peek, () => graph.zoom(1.2)),
+    command("out", covered.peek, () => graph.zoom(1 / 1.2)),
   );
   offer("wizard.node", () => nodes.map(id => ({ label: names[id], args: id })));
 

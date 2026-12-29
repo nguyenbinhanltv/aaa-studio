@@ -7,7 +7,8 @@ import type { Motion } from "./clip";
 import { ankleOf, putDown } from "./footing";
 import { HUMANS, SIDES } from "./human";
 import { busy, freeOf, layHands } from "./laying";
-import type { Recorded } from "./recorded";
+import { rigOfEdit } from "./identity";
+import { standsAt, type Recorded } from "./recorded";
 import { Standing } from "./solve";
 import { turnsFor } from "./turns";
 
@@ -22,7 +23,22 @@ export function givenTo(recorded: Recorded, body: Body): Motion {
 }
 /** The same with rests between its parts, for a page that has a picture to draw. */
 export function* giving(recorded: Recorded, body: Body): Generator<undefined, Motion> {
-  const { frames, loop, speed, aside, stands } = recorded,
+  const { frames, loop, speed, aside, stands, baked } = recorded;
+  if (baked && baked.rig === rigOfEdit(body) && [...body.at.keys()].every((bone) => recorded.offset.has(bone))) {
+    // A second automatic foot/hand pass would move a hand the author deliberately lifted off a surface.
+    const floor = standsAt(body), out: Frame[] = [];
+    for (let i = 0; i < frames.length - Number(loop); i++) {
+      const frame = frames[i], on = new Standing(body);
+      on.at.set("hips", frame.at.get("hips")!.clone().multiplyScalar(body.k).addScaledVector(UP, floor));
+      for (const bone of HUMANS) if (body.at.has(bone)) on.set(bone, frame.turn.get(bone)!);
+      out.push({ at: on.at, turn: on.turn });
+      if (i % 32 === 31) yield;
+    }
+    if (loop) out.push(out[0]);
+    return { frames: out, loop, speed: speed * body.k, ...(aside && { aside: aside * body.k }), stands, rests: recorded.rests,
+      free: freeOf(recorded), down: recorded.down ?? [], sits: [], leans: [], hits: baked.hits, way: baked.way };
+  }
+  const
     // The first frame of a loop comes once more at its end, and is solved once.
     own = loop ? frames.slice(0, -1) : frames,
     turns = turnsFor(recorded, body),

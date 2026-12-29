@@ -14,10 +14,10 @@
 // is one entry of the Studio's history (Ctrl+Z) and one save (PATCH early {proportion} or {threeView}), sent when the
 // gesture ends. A step already passed, or a character the agent works on, is shown read-only.
 // The parts are built on entering the step and every geometry and texture is given back on leaving it.
+import { workshopItem } from "../menu";
 import { t } from "../../lang";
 import "./proportion.css";
 import * as T from "three";
-import { renderHooks } from "../../renderhooks";
 import { parseFBX } from "../../../../packages/avatar/fbx.mjs";
 import { h } from "../../ui/dom";
 import { keyText } from "../../ui/keymap";
@@ -79,7 +79,6 @@ import {
 import { drawFlat, loadPicture, shareOf, type Share } from "./flat-view";
 import { sampleGeometry, type SampleRole } from "./proportion-sample";
 
-const GROUP = t("Character workshop");
 /** What the step's frame says under its title. */
 export const PROPORTION_NOTE = t("Click the head or the body to choose the part. Drag an arrow to move along an axis, the white ball to move freely, the white ring to change the size.");
 const PART_WORDS: Record<Part, string> = { head: t("Head"), body: t("Body") };
@@ -305,7 +304,6 @@ export function proportionStep(o: {
 }) {
   const api = o.api;
   const holder = o.stage.holder;
-  const scene = holder.parent as T.Scene;
   const active = computed(() => o.shown() && o.view() === "proportion" && !!o.chosen());
   /** A step already passed, or the agent at work: look, do not change. */
   const ro = computed(() => o.locked() || o.view() !== o.place());
@@ -627,13 +625,13 @@ export function proportionStep(o: {
   const why = () => (!o.shown.peek() ? t("only in the Character workshop") : !active() ? t("only in the Proportions step") : status() === "empty" ? t("the head and body are not joined yet") : status() !== "ready" ? t("the model is loading") : undefined);
   const whyEdit = () => why() ?? (o.locked() ? t("the agent is working on this character") : ro() ? t("this is a past step") : undefined);
   const list: Command[] = [
-    { id: "avatar.part", title: t("Change the part being set (head, body)"), group: GROUP, keys: ["Shift+P"], enabled: inStep, why, run: choosePart },
-    { id: "avatar.propSet", title: t("Set a proportion number"), group: GROUP, enabled: () => editable(), why: whyEdit, run: setNumber },
-    { id: "avatar.propReset", title: t("Put the part being set back to default"), group: GROUP, enabled: () => editable(), why: whyEdit, run: reset },
-    { id: "avatar.guides", title: t("Show or hide the three-view image"), group: GROUP, keys: ["Shift+H"], enabled: () => editable() && hasGuides(), why: () => whyEdit() ?? t("the character has no three-view images yet"), run: toggleGuides },
-    { id: "avatar.guideView", title: t("Choose the three-view image to match"), group: GROUP, enabled: () => inStep() && hasGuides(), why: () => why() ?? t("the character has no three-view images yet"), run: (v) => (!dragging() && (v === "front" || v === "side") ? (fitting.set(v), v) : false) },
-    { id: "avatar.guideSet", title: t("Set a three-view number"), group: GROUP, enabled: () => editable() && hasGuides(), why: () => whyEdit() ?? t("the character has no three-view images yet"), run: setGuide },
-    { id: "avatar.guideReset", title: t("Put the three-view image back to default"), group: GROUP, enabled: () => editable() && hasGuides(), why: () => whyEdit() ?? t("the character has no three-view images yet"), run: resetGuides },
+    { ...workshopItem("avatar.part"), enabled: inStep, why, run: choosePart },
+    { ...workshopItem("avatar.propSet"), enabled: () => editable(), why: whyEdit, run: setNumber },
+    { ...workshopItem("avatar.propReset"), enabled: () => editable(), why: whyEdit, run: reset },
+    { ...workshopItem("avatar.guides"), enabled: () => editable() && hasGuides(), why: () => whyEdit() ?? t("the character has no three-view images yet"), run: toggleGuides },
+    { ...workshopItem("avatar.guideView"), enabled: () => inStep() && hasGuides(), why: () => why() ?? t("the character has no three-view images yet"), run: (v) => (!dragging() && (v === "front" || v === "side") ? (fitting.set(v), v) : false) },
+    { ...workshopItem("avatar.guideSet"), enabled: () => editable() && hasGuides(), why: () => whyEdit() ?? t("the character has no three-view images yet"), run: setGuide },
+    { ...workshopItem("avatar.guideReset"), enabled: () => editable() && hasGuides(), why: () => whyEdit() ?? t("the character has no three-view images yet"), run: resetGuides },
   ];
   commands.add(...list);
   offer("avatar.part", () => (["head", "body"] as const).map((p) => ({ label: PART_WORDS[p], args: p })));
@@ -837,7 +835,6 @@ export function proportionStep(o: {
   };
   let takingPicture = false;
   const gizmoOn = () => !!gizmo && !!fit && !!prop.peek() && editable.peek() && !takingPicture && !!mainCam && !!canvasRect;
-  const hooks = renderHooks(scene);
   o.stage.before((renderer, camera) => {
     if (!own || drawing) return;
     if (!canvas) {
@@ -864,7 +861,7 @@ export function proportionStep(o: {
       }
     gizmo.group.updateMatrixWorld(true);
   });
-  hooks.after("proportion.views", (renderer) => {
+  o.stage.drawViews((renderer) => {
     if (!own || !fit || drawing || !shares || o.comparing.peek() || status.peek() !== "ready") return;
     const at = shares;
     drawing = true;
@@ -986,6 +983,10 @@ export function proportionStep(o: {
   /** Where a world point is on the page (for tests that drag the gizmo). */
   const page = (v: T.Vector3) => (mainCam && canvasRect ? toScreen(v, mainCam, canvasRect) : null);
   return {
+    measurement: () => ({
+      pictures: data()?.threeViews ?? {},
+      solid: () => fit ? { root: fit.root } : null,
+    }),
     /** The step's state, plain values (for tests and agents). */
     state: () => ({
       status: status.peek(),

@@ -6,7 +6,7 @@ import type { Body, Carried } from "../body";
 import type { Motion } from "../clip";
 import { SIDES, type Human, type Side } from "../human";
 import type { Span } from "../keys";
-import { bladeOf, inHand, SWORD, type Blade } from "../weapon";
+import { bladeOf, inHand, SWORD, type Blade, type InHand } from "../weapon";
 import type { Played } from "./rules";
 
 export const BLADE = {
@@ -32,14 +32,14 @@ export interface BladeVerdict {
 }
 
 /** `points`: the frames in which it has to point to the front, for a motion that is no stance as a whole. */
-export function judgeBlade(played: Played, { sword, hits = [], loop }: Pick<Motion, "sword" | "hits" | "loop">, points: readonly Span[] = loop ? [[0, played.carried.length - 1]] : []): BladeVerdict[] {
+export function judgeBlade(played: Played, { sword, hits = [], loop }: Pick<Motion, "sword" | "hits" | "loop">, points: readonly Span[] = loop ? [[0, played.carried.length - 1]] : [], held?: InHand): BladeVerdict[] {
   if (!sword) return [];
   const { body, carried, lost } = played,
     level = Math.min(...SIDES.flatMap((side) => body.soles[side].map(({ at }) => at.y))),
     list: BladeVerdict[] = [],
     says = (rule: BladeRule, worst: number | null, at?: number, part?: Human) => void list.push({ rule, worst, limit: BLADE[rule].limit, ok: worst !== null && worst <= BLADE[rule].limit, at, part });
   if (lost !== undefined) return (Object.keys(BLADE) as BladeRule[]).map((rule) => ({ rule, worst: null, limit: BLADE[rule].limit, ok: false, at: lost }));
-  const blades = bladeOf(inHand(body, sword), carried),
+  const blades = bladeOf(held ?? inHand(body, sword), carried),
     worst = (of: (blade: Blade) => number, frames: readonly number[]) => frames.map((i) => ({ i, much: of(blades[i]) })).reduce((a, b) => (b.much > a.much ? b : a));
   if (points.length) {
     const { i, much } = worst(({ guard, tip }) => tip.clone().sub(guard).angleTo(FRONT) * T.MathUtils.RAD2DEG, points.flatMap(([from, to]) => Array.from({ length: to - from + 1 }, (_, n) => from + n)));

@@ -53,6 +53,11 @@ const NEW = [
 const plain = (v) => {
   if (typeof v === 'string') {
     let s = v.replace(/(?:\.\.\/)+(?:\S*\/)?api-calls-\w+\//, '<tmp>/').replaceAll(tmp, '<tmp>').replaceAll(ROOT, '<root>')
+    if (path.sep === '\\') {
+      // The API returns native folder names and also embeds slash paths in printable instructions.
+      s = s.replaceAll(tmp.replaceAll('\\', '/'), '<tmp>').replaceAll(ROOT.replaceAll('\\', '/'), '<root>')
+      if (/^<(tmp|root)>\\/.test(s)) s = s.replaceAll('\\', '/')
+    }
     for (const [re, name] of NEW) s = s.replace(re, name)
     return s.length > 400 ? `${s.slice(0, 80)}… (${s.length > 2000 ? 'long' : s.length})` : s
   }

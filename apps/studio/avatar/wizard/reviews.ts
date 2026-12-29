@@ -28,7 +28,7 @@ type Actions = {
   refresh(): Promise<void>;
   reread(): Promise<void>;
   change(w: Wizard, body: Record<string, unknown>): Promise<boolean>;
-  command(id: string, title: string, enabled: () => boolean, run: Command["run"]): Command;
+  command(id: string, enabled: () => boolean, run: Command["run"]): Command;
   ask(title: string, description: string, yes: string): Promise<boolean>;
   toast(text: string): void;
   fail(e: unknown): void;
@@ -177,16 +177,16 @@ export function reviews(o: Actions) {
   offer("wizard.removeReference", () => (o.current()?.references ?? []).map((r, i) => ({ label: t("Reference {n}", { n: i + 1 }), args: r.picture })));
   const { command } = o;
   const commands = [
-    command("reference", t("Add reference"), () => o.editing() && at("ideation") && o.current().references.length < 12, addReference),
-    command("removeReference", t("Remove a reference"), () => o.editing() && at("ideation") && !!o.current().references.length, removeReference),
-    command("image", t("Choose a picture for a view"), ready, k => slots.includes(k as Slot) && images(k as Slot)),
-    command("import", t("Import named pictures"), ready, () => images()),
-    command("angle", t("Choose a comparison view"), () => !taking.peek() && o.feedback() && isPart(o.selected().id) && o.current().assembled, chooseView),
-    command("capture", t("Capture for review"), canCapture, capture),
-    command("submit", t("Submit for review"), canSubmit, submit),
-    command("approve", t("Approve"), () => o.editing() && o.selected().approve, approve),
-    command("reject", t("Send back"), () => o.editing() && o.selected().reject, () => feedback(true)),
-    command("feedback", t("Give feedback"), o.feedback, () => feedback(false)),
+    command("reference", () => o.editing() && at("ideation") && o.current().references.length < 12, addReference),
+    command("removeReference", () => o.editing() && at("ideation") && !!o.current().references.length, removeReference),
+    command("image", ready, k => slots.includes(k as Slot) && images(k as Slot)),
+    command("import", ready, () => images()),
+    command("angle", () => !taking.peek() && o.feedback() && isPart(o.selected().id) && o.current().assembled, chooseView),
+    command("capture", canCapture, capture),
+    command("submit", canSubmit, submit),
+    command("approve", () => o.editing() && o.selected().approve, approve),
+    command("reject", () => o.editing() && o.selected().reject, () => feedback(true)),
+    command("feedback", o.feedback, () => feedback(false)),
   ];
   function fill(tools: HTMLElement, w: Wizard, r: Review, data: Early | null, off: boolean) {
     const url = (key: string) => o.api!.picture(w.character, key);

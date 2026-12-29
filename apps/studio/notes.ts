@@ -885,6 +885,9 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     get notes() {
       return notes;
     },
+    /** Compare the timing of a cut without passing the editor a note's text or picture. */
+    clipTimes: (item: string) => notes.flatMap((n) => n.item === item && n.clip && !roomOf(n) && (n.t !== undefined || n.frame !== undefined)
+      ? [{ clip: n.clip, time: n.t ?? n.frame! / (n.fps || 30) }] : []),
     get online() {
       return online;
     },

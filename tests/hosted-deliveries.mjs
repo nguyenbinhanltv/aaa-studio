@@ -27,7 +27,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { existsSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import { createRequire } from 'node:module'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { ask, clean, image, killAll, ports, STOPPED } from './lib/hosted.mjs'
@@ -616,7 +616,16 @@ try {
     const editorOf = async () => (await an.get(again)).json, was = await editorOf(), file = at('một thanh kiếm [v2].glb'), named = { name: 'Kiếm <i> dài', author: 'An', source: 'https://example.com/kiem', licence: 'CC0' }
     writeFileSync(file, Buffer.from('not a model at all, and long enough'))
     /** The command as an agent with a shell runs it, but for the address of the site. */
-    const sends = (send) => promisify(execFile)('/bin/sh', ['-c', send.replace('FILE', file).replace(SITE, `http://127.0.0.1:${port}`).replace('curl ', 'curl -H "Host: studio.test" ')]).then((r) => [0, JSON.parse(r.stdout)], (e) => [e.code, JSON.parse(e.stdout).code])
+    const sends = (send) => {
+      const shell = process.platform === 'win32' ? 'sh.exe' : '/bin/sh'
+      // Git for Windows' bundled curl loses non-ASCII file names on some code pages.
+      const curl = process.platform === 'win32' ? `"${process.env.SystemRoot.replaceAll('\\', '/')}/System32/curl.exe"` : 'curl'
+      const command = send.replace('FILE', basename(file)).replace(SITE, `http://127.0.0.1:${port}`).replace('curl ', `${curl} -H "Host: studio.test" `)
+      return promisify(execFile)(shell, ['-c', command], { cwd: tmp.path }).then((r) => [0, JSON.parse(r.stdout)], (e) => {
+        if (!e.stdout) throw new Error(`Model upload via ${shell} failed before an HTTP response (${e.code})`)
+        return [e.code, JSON.parse(e.stdout).code]
+      })
+    }
     const add = (args) => claude2.call('add_model', { project: p, ...named, ...args })
     assert.match((await add({ replace: 'model:local-nobody' })).refused, /UNKNOWN_MODEL/)
     // Words that the database would take and never give back: the account's pages stay open.

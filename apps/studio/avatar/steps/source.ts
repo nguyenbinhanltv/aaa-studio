@@ -3,6 +3,7 @@
 // most 20 MB, checked by the server too); then the picture on a checker with zoom (50 % to 400 %, ×1.25 a step) and
 // Thay ảnh nguồn. The Bước pane lists what makes a good source picture until there is one, then its size; Đặc điểm
 // cần giữ (the workspace's field) shows once there is a picture, and the images request needs the picture.
+import { workshopItem } from "../menu";
 import { t } from "../../lang";
 import { h } from "../../ui/dom";
 import { button } from "../../ui/button";
@@ -13,7 +14,6 @@ import { computed, effect, signal } from "../../ui/store";
 import { errorWords } from "../api";
 import type { EarlyState, Workshop } from "./steps13";
 
-const GROUP = t("Character workshop");
 const TYPES = /^image\/(png|jpeg|webp)$/;
 /** What makes a source picture work (the kit's TIPLIST), each with its reason in words. */
 const TIPS = [
@@ -69,19 +69,14 @@ export function sourceStep(w: Workshop, E: EarlyState, box: HTMLElement) {
   }
   commands.add(
     {
-      id: "avatar.sourcePick",
-      title: t("Choose or change the source picture"),
-      group: GROUP,
-      keys: ["Shift+O"],
+      ...workshopItem("avatar.sourcePick"),
       enabled: () => !why(),
       why,
       // A file given (a test, a drop anywhere on the workshop, ../workspace.ts) is uploaded; none opens the file picker. Rest args: the palette runs it bare.
       run: (...a: unknown[]) => (a[0] instanceof Blob ? upload(a[0]) : void picker.click()),
     },
     {
-      id: "avatar.sourceZoom",
-      title: t("Zoom the source picture"),
-      group: GROUP,
+      ...workshopItem("avatar.sourceZoom"),
       enabled: () => here() && has(),
       why: () => (!here() ? t("only in the Source step") : t("there is no source picture yet")),
       run: (x) => {

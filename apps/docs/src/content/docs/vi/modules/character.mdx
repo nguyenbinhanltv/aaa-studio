@@ -82,6 +82,12 @@ node pipelines/avatar/lod.mjs <thư mục nhân vật>
 
 Lệnh in ra một bảng kiểm và thoát với mã 1 khi có dòng không đạt. Nó cần Blender để thu nhỏ texture; `--no-images` giữ nguyên texture và không cần Blender.
 
+## Thử vật liệu riêng cho từng nhân vật
+
+Với VRM cục bộ, mở thẻ shader trong bảng kiểm tra nhân vật, quét cảnh và chọn một vật liệu MToon. Mở **Cấu hình vật liệu nhân vật**. Chọn loại bề mặt rồi chọn toàn bộ vật liệu, kênh đỏ ở đỉnh hoặc một vòng tròn trên UV0. Chỉnh độ sáng, vùng bắt sáng, ánh viền và cường độ khi nhìn nghiêng hoặc từ phía sau. Chỉnh được độ dày viền nếu vật liệu đã có viền. Ở mống mắt, bạn có thể chỉnh chớp mắt và hướng nhìn. Key có sẵn trong clip được ưu tiên.
+
+So với **Vật liệu gốc** trước khi nhấn **Giữ cấu hình**, rồi lưu dự án. Cấu hình gắn với nhân vật, phiên bản model và vật liệu này. Thiếu mask thì Studio dùng vật liệu gốc. **Bỏ cấu hình** xóa thiết lập đã lưu. Thay đổi nằm trong dự án cục bộ và giữ nguyên tệp model.
+
 ## Ngân sách
 
 **Ngân sách model** so các tệp của gói dự án với giới hạn trong `projects/<id>/catalog/budgets.json`: dung lượng, tam giác, xương và cỡ texture. Ô đỏ là vượt. Sau khi đổi một tệp, bấm **Đọc lại** để đo lại.

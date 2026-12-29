@@ -34,6 +34,7 @@ import { refill } from "./ui/refill";
 import { rowFilter, rowWords } from "./ui/rowfilter";
 import { effect, every, type Read } from "./ui/store";
 import { projectKey } from "./project/storage";
+import { profiles, type Actor } from "./characters/profiles";
 import { findEntry, isShader, placeOf, scanMaterials, slotsOf, titleOf, type MaterialEntry } from "./shaderkeys";
 import { meshesOf, triedColours } from "./characters/model";
 import { atStrength, GROUPS, idle, inFile, strength, wordsOf, type Parts, type Tried } from "./shaderwords";
@@ -67,6 +68,7 @@ const rank = (u: UniformView) => {
 };
 
 export interface ShaderHost {
+  actor?(): Actor | null;
   /** The tab shows. */
   shown: Read<boolean>;
   /** The picture is held on a frame. */
@@ -99,6 +101,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
   let missed: string[] = [];
   /** The copies that draw a material's outline, as of the last scan: each value goes to them too. */
   const outlines = new WeakMap<T.Material, T.Material[]>();
+  const style = profiles(scene, () => host.actor?.() ?? null, host.item);
   /** The picture shows the look without what is held (shader.before). */
   let plain = false;
 
@@ -257,6 +260,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
   const redraw = (m: T.Material) => (filter.on() || find(pick.value) === m) && drawUniforms();
   renderHooks(scene).before("shader.hold", () => {
     if (held.size) apply();
+    style.apply(plain);
   });
   function value(key: string, name: string) {
     return uniforms(key).find((u) => u.name === name)?.value ?? null;
@@ -354,6 +358,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
   const state = h("div", { class: "flex flex-wrap items-center justify-between gap-2 text-xs text-dim [&>button]:w-auto" }, h("span", { class: "min-w-0 flex-1", "aria-live": "polite" }, line), stop);
   const pickField = selectField({ label: t("Material"), class: "ui-numfield lab-body", options: [], onChange: () => ((picked = pick.value), drawUniforms()) });
   const pick = pickField.select;
+  pick.dataset.hook = "shader-material";
   /** The key the user picked in the list; one the tab opened on by itself gives way to the next move's. */
   let picked = "";
   const filter = rowFilter({
@@ -385,7 +390,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
   const note = h("p", { class: "m-0 text-xs text-danger", role: "status", "data-shader": "missed", hidden: true });
   const foot = h("p", { class: "m-0 pt-2 text-xs text-dim" }, t("A value dragged here is held over the one the game writes each frame; ↺ gives it back to the game."));
   const advanced = h("summary", null, t("Advanced"));
-  const body = h("div", { class: "flex flex-col gap-3 *:flex-none" }, state, filter.root, pickField.root, list, othersFold, found, filter.none, tooMany, note, tools, presets, h("details", { data: { fold: "advanced" } }, advanced, more, foot));
+  const body = h("div", { class: "flex flex-col gap-3 *:flex-none" }, state, filter.root, pickField.root, style.root, list, othersFold, found, filter.none, tooMany, note, tools, presets, h("details", { data: { fold: "advanced" } }, advanced, more, foot));
   pane.append(body);
   // Studio v2 L1: every button runs a command.
   const make = (id: string, text: string, title: string, args?: unknown) => button({ variant: "outline", size: "sm", cmd: id, args, attrs: { title } }, text);
@@ -685,6 +690,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
     drawTools();
     const { of, all, left } = wanted(),
       finding = filter.on();
+    style.selectEntry(finding ? undefined : findEntry(entries, pick.value));
     if (finding !== !found.hidden) {
       found.hidden = !finding;
       pickField.root.hidden = list.hidden = finding;

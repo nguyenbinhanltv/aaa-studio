@@ -11,14 +11,16 @@ import type { Way } from "../../packages/animation/text";
 import type { InHand } from "../../packages/animation/weapon";
 import { errorWords } from "./avatar/api";
 import { madeAt } from "./characters/mixer";
-import { freeVrm, loadVrm, loadVrma, readVrma, studioLook, vrmLoader, vrmaClip, type VRMAnimation } from "./characters/vrm";
+import { eyePose, releaseEyes } from "./characters/eyelids";
+import { freeVrm, modelVersion, springNode, loadVrm, loadVrma, readVrma, studioLook, vrmLoader, vrmaClip, type VRMAnimation } from "./characters/vrm";
 import { hold, letGo, putBack, takeOff, type TakenOff } from "./characters/attach";
 import { addLevels, type LevelFile, type Levels } from "./characters/lods";
 import { whyNotOpened } from "./project/unread";
-import { SaidError, t as words } from "./lang";
+import { SaidError, t } from "./lang";
 import { SETS, SHELVES, type Row as Listed } from "./motions/given";
 import { isHeld } from "./motions/held";
 import type { Judged } from "./motions/judged";
+import type { Revision } from "./motions/revision";
 import type { Laid, Motions, Solved } from "./motions/onbody";
 import type { Clip } from "./timeline";
 import { STAND_FLOOR } from "./stagekit/palette";
@@ -65,6 +67,7 @@ interface Entry extends Row {
   /** What it sits on and leans against, and the sword in its hand. */
   on?: Solved["on"];
   sword?: Solved["sword"];
+  edited?: Solved["edited"];
 }
 /** A file of the project as it came. */
 interface Read {
@@ -155,6 +158,13 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
   /** What somebody played last with this character, made into a clip. */
   let last: Listed["ran"];
   /** The texts that were worked out here, by their ids: an agent may write one anew under the same id. */
+  const revisions = new Map<string, Revision>();
+  let preparing: Revision | undefined;
+  function cancelEdit() {
+    if (preparing) motions?.forget(preparing);
+    preparing = undefined;
+  }
+  let posing: { name: string; frame: Frame } | undefined;
   const texts = new Map<string, NonNullable<Listed["entry"]>>();
   /** What plays: `playing` is its name, "" at rest. */
   let current: Entry | undefined;
@@ -173,6 +183,35 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
   let playing = "";
   let clock = 0;
   let inPlace = true;
+  let secondary: ReturnType<Motions["springClock"]>;
+  let guards: ReturnType<Motions["bodyGuards"]>;
+  let clearance = false;
+  function releaseSprings() {
+    if (vrm) releaseEyes(vrm);
+    guards?.remove();
+    guards = secondary = undefined;
+  }
+  function startSprings() {
+    const manager = vrm?.springBoneManager;
+    if (!manager || !current?.edited || program || !motions || current.dur > 600 ||
+        new URLSearchParams(globalThis.location?.search).get("motionSprings") === "0") return;
+    if (clearance) guards = motions.bodyGuards();
+    secondary = motions.springClock(manager, (time, delta) => poseAt(delta, time));
+    if (!secondary) releaseSprings();
+  }
+  function timeOf(e: Entry) {
+    const span = e.dur * (!inPlace && (e.speed || e.aside) ? e.cycles : 1);
+    return e.loop && span > 0 ? clock % span : Math.min(clock, e.dur);
+  }
+  function clearBody(value: boolean) {
+    if (value === clearance) return;
+    clearance = value;
+    releaseSprings();
+    if (current?.edited && !driver && !lentNow) {
+      startSprings();
+      pose(0);
+    }
+  }
   let loading: Promise<boolean> | null = null;
   let error = "";
   /** Where the file comes from now (swap() changes it); a load started for another one is dropped. */
@@ -223,7 +262,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
       if ("lost" in read) return void filed.set(id, read);
       const clip = vrmaClip(read.anim, vrm!),
         fps = madeAt(clip);
-      if (!clip.tracks.length || !(clip.duration > 0)) throw new SaidError(words("it has no motion for these bones"));
+      if (!clip.tracks.length || !(clip.duration > 0)) throw new SaidError(t("it has no motion for these bones"));
       const laid = motions?.open(id, read.bytes, clip, fps);
       filed.set(id, laid ?? entryOf({ name: id, label: id, loop: goesRound(clip), files: [], fps }, [partOf(clip)]));
       if (laid) motions!.prepare(laid);
@@ -256,9 +295,25 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
   const ofLibrary = (r: Listed) => r.entry ?? r.moveset ?? r.ran;
   /** The one of this name, in the list or tried. */
   const find = (name: string) => listed().find((r) => r.id === name) ?? ((r) => (r?.id === name ? r : undefined))(more?.tried());
+  /** Resolve only independent motions. An edit cannot refer to itself, a chain or the last run. */
+  function input(name: string) {
+    const r = find(name);
+    if (!r || r.edit || r.moveset || r.ran) return;
+    const of = r.entry ?? filed.get(name);
+    return of && ("is" in of || isLaid(of)) ? of : undefined;
+  }
+  function version(row: Listed) {
+    if (!row.edit || !motions) return;
+    const previous = revisions.get(row.id);
+    if (previous?.edit === row.edit) return previous;
+    const bound = motions.changes.binding(row.edit, input);
+    if (bound) revisions.set(row.id, bound);
+    return bound;
+  }
   /** What that is worked out from: its text, or the motion of its file. */
   function basis(name: string) {
     const row = find(name);
+    if (row?.edit) return version(row);
     if (row?.entry) texts.set(name, row.entry);
     return row && (ofLibrary(row) ?? filed.get(name));
   }
@@ -274,6 +329,10 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
   function clipOf(r: Listed): Clip | undefined {
     const say = { name: r.id, label: r.name, group: SHELVES[r.shelf] };
     if (r.ran) return ((made) => made && { ...say, ...made })(motions?.ran(r.ran));
+    if (r.edit) {
+      const of = version(r);
+      return of && motions ? { ...say, ...motions.row(of) } : { ...say, ...lostRow({ lost: t("The source clip changed or is missing. Bind a copy to another clip.") }) };
+    }
     const of = r.entry ?? r.moveset ?? filed.get(r.id);
     if (!of) return;
     if (isLost(of)) return { ...say, ...lostRow(of) };
@@ -286,11 +345,17 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
    *  the same time, and what it plays and has no more gives way to the motion it opens in. */
   function follow() {
     if (!mixer || !more) return;
-    const wanted = [...listed(), more.tried()].flatMap((r) => (r && !ofLibrary(r) ? [r.id] : []));
+    const wanted = [...listed(), more.tried()].flatMap((r) => (r && !r.edit && !ofLibrary(r) ? [r.id] : []));
     for (const id of wanted) void bring(id);
     const hung = motions?.hang(more.arms()),
       old = hung ?? [];
     if (hung) driver?.ended();
+    for (const [id, was] of revisions) {
+      if (!hung && find(id)?.edit === was.edit && motions?.changes.sameInputs(was, input)) continue;
+      revisions.delete(id);
+      const clip = motions?.forget(was);
+      if (clip) old.push(clip);
+    }
     for (const [id, was] of texts) {
       const now = find(id)?.entry;
       if (!now || now === was) continue;
@@ -445,6 +510,8 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
   /** Give back the VRM on the spot and forget its clips (the next load starts over). */
   function unload() {
     driver?.ended();
+    releaseSprings();
+    clearance = false;
     token++;
     lods?.drop();
     lods = null;
@@ -456,6 +523,9 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     filed.clear();
     coming.clear();
     texts.clear();
+    cancelEdit();
+    revisions.clear();
+    posing = undefined;
     motions?.drop();
     motions = null;
     liftFloor();
@@ -481,12 +551,20 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
 
   /** Which round of a walk it is in, and how its hair and cloth hang: what this gives back puts that there again. */
   function keep() {
+    const fixed = secondary, restore = fixed?.hold();
     const on = playing,
       was = clock,
       hung = springs().map((j) => ({ j, turn: j.bone.quaternion.clone(), tail: j._currentTail?.clone(), before: j._prevTail?.clone() }));
     return () => {
       if (playing !== on) return;
-      if (on && clock !== was) (clock = was), pose(0);
+      if (fixed && fixed === secondary && restore && current) {
+        clock = was;
+        restore();
+        poseAt(0, timeOf(current));
+        return;
+      }
+      if (on && (clock !== was || secondary)) (clock = was), pose(0);
+      if (secondary) return;
       for (const { j, turn, tail, before } of hung) {
         j.bone.quaternion.copy(turn);
         if (tail) j._currentTail?.copy(tail);
@@ -496,7 +574,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
   }
 
   /** A motion that was worked out for this body as a row that plays. */
-  const rowOf = (name: string, { clip, speed, aside, way, cycles, loop, on, goes, held, sword }: Solved): Entry => ({
+  const rowOf = (name: string, { clip, speed, aside, way, cycles, loop, on, goes, held, sword, edited }: Solved): Entry => ({
     ...entryOf({ name, label: name, loop, files: [], speed, cycles }, [partOf(clip)]),
     written: true,
     stays: !goes || !held,
@@ -505,10 +583,19 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     way,
     on,
     sword,
+    edited,
   });
 
   /** Pose the playing entry at the clock and place the body. */
   function pose(dt: number) {
+    if (secondary && current && !posing) {
+      const time = timeOf(current);
+      secondary.at(Math.min(time, 600));
+      return;
+    }
+    poseAt(dt, clock);
+  }
+  function poseAt(dt: number, clock: number) {
     const e = current;
     if (!e || !mixer || !vrm) return;
     if (program && player) {
@@ -542,7 +629,11 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
       prev.part.action.setEffectiveWeight(1 - w);
       prev.part.action.time = Math.min(prev.len + t, prev.part.dur - 1e-4);
     }
+    releaseEyes(vrm);
     mixer.update(0);
+    if (!prev) eyePose(vrm, seg.part.action.getClip(), seg.part.action.time);
+    if (posing?.name === playing) motions?.put(posing.frame);
+    if (e.edited?.prop) motions?.sword.hold(e.edited.prop(seg.part.action.time));
     const stays = e.speed || e.aside || e.stays,
       seconds = e.loop ? clock % span : clock;
     /** How far the clip itself has taken it. */
@@ -567,7 +658,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     at.z = holder.position.z + body.position.z + ahead;
     motions?.sword.at(seg.part.action.time);
     // A jump of more than a stride (a travelled loop going back, a new clip) carries the springs with it.
-    if (Math.hypot(at.x - x, at.z - z) > 0.5) carrySprings(at.x - x, at.z - z);
+    if ((!secondary || dt > 0) && Math.hypot(at.x - x, at.z - z) > 0.5) carrySprings(at.x - x, at.z - z);
     vrm.update(dt);
   }
 
@@ -578,6 +669,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     if (!mixer || !vrm || !motions || lentNow || driver) throw Error(character.name + " cannot be driven now");
     const back = keep(),
       stood = playing ? undefined : vrm.humanoid.getNormalizedPose();
+    releaseSprings();
     mixer.stopAllAction();
     vrm.expressionManager?.resetValues();
     body.position.set(0, body.position.y, 0);
@@ -647,6 +739,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
   }
   /** At its place on the stand, with the face and the hair at rest. */
   function still() {
+    releaseSprings();
     motions?.furnish({}, holder);
     motions?.sword.hold();
     vrm!.expressionManager?.resetValues();
@@ -665,6 +758,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     // Solved here and now the first time, so that it stands in its first frame when this is done.
     const e = playable(name);
     if (!e) return false;
+    releaseSprings();
     mixer.stopAllAction();
     if (program && vrm && !playing) {
       standPose = vrm.humanoid.getNormalizedPose();
@@ -680,6 +774,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
       }
     }
     playing = name;
+    posing = undefined;
     current = e;
     clock = 0;
     motions?.sword.hold(e.sword);
@@ -691,6 +786,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     // In its first frame it stands where its seat has to be.
     motions?.furnish(e.on ?? {}, holder);
     if (!program) vrm?.springBoneManager?.reset();
+    startSprings();
     return true;
   }
 
@@ -705,6 +801,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
       return !!mixer;
     },
     /** The VRM on the spot, once loaded. */
+    lookVersion: () => vrm && modelVersion.get(vrm),
     get vrm() {
       return vrm;
     },
@@ -800,11 +897,11 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     settled: async (name: string) => {
       await coming.get(name);
       const row = find(name),
-        is = row?.moveset ?? row?.ran ?? filed.get(name);
-      if (is && ("moves" in is || "played" in is || isLaid(is))) await motions?.soon(is);
+        is = row?.edit ? version(row) : row?.moveset ?? row?.ran ?? filed.get(name);
+      if (is && ("moves" in is || "played" in is || "edit" in is || isLaid(is))) await motions?.soon(is);
     },
     /** Its file: the address, or the bytes; "" for one that has none. */
-    source: () => character.source(),
+    source: () => source(),
     /** It has motions beside its own rows. */
     takes: !!more,
     /** One it has not is made ready to be tried: its file comes in, where it is not of the library, and a set is put together. */
@@ -826,6 +923,84 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
       await this.settled(id);
       const of = basis(id);
       return of && motions && !isLost(of) && !("parts" in of || "played" in of) ? motions.judged(of) : [];
+    },
+    /** A transient pose replaces only the mixer output, at the same clock. The next release bakes the whole revision. */
+    poseEdit(frame?: Frame) {
+      if (driver || lentNow || !current || !motions || !vrm) return;
+      posing = frame ? { name: playing, frame } : undefined;
+      pose(0);
+    },
+    editAxes: () => motions?.axesOn(body),
+    cancelEdit,
+    /** Build between frames. Until the new action is ready the last good one keeps playing. */
+    async prepareEdit(row: Listed, publish: () => boolean) {
+      cancelEdit();
+      const engine = motions, renderer = mixer;
+      if (!engine || !row.edit || !renderer || !vrm) return false;
+      const next = engine.changes.binding(row.edit, input);
+      if (!next) return false;
+      preparing = next;
+      await engine.soon(next);
+      if (preparing !== next || motions !== engine) return false;
+      if (!engine.changes.sameInputs(next, input) || !engine.ready(next)) {
+        cancelEdit();
+        return false;
+      }
+      const was = revisions.get(next.id);
+      revisions.set(next.id, next);
+      preparing = undefined;
+      if (!publish()) {
+        if (was) revisions.set(next.id, was);
+        else revisions.delete(next.id);
+        const clip = engine.forget(next);
+        if (clip) renderer.uncacheClip(clip);
+        return false;
+      }
+      if (was) {
+        const clip = engine.forget(was);
+        if (clip) renderer.uncacheClip(clip);
+      }
+      return true;
+    },
+    editCurrent(edit: NonNullable<Listed["edit"]>) {
+      const was = revisions.get(edit.id);
+      return !!was && was.edit === edit && !!motions?.changes.sameInputs(was, input);
+    },
+    editInput(id: string) {
+      const base = input(id);
+      return base && motions?.changes.input(base);
+    },
+    editResult: () => current?.edited,
+    clearBody,
+    secondary() {
+      if (!secondary || driver || lentNow) return;
+      return {
+        joints: secondary.bones.length, available: secondary.bones.every((b) => springNode.has(b)),
+        guarded: !!guards, capsules: guards?.count ?? 0, contacts: guards?.contacts() ?? [],
+      };
+    },
+    async scanSprings(count: number, valid: () => boolean) {
+      const fixed = secondary, entry = current, guard = guards, motion = motions;
+      if (!fixed || !entry?.edited || !guard || !motion) return;
+      const same = () => fixed === secondary && entry === current && guard === guards && motion === motions &&
+        !posing && !lentNow && !driver && valid();
+      const hits: (ReturnType<typeof guard.contacts>[number] & { frame: number })[] = [];
+      const done = await fixed.walk(count, keep, same, (frame) => {
+        const touched = guard.contacts();
+        const room = motion.roomHit();
+        if (room) touched.push(room);
+        // One deepest point per frame bounds memory even for a ten-minute take.
+        if (touched.length) hits.push({ frame, ...touched.reduce((a, b) => a.mm >= b.mm ? a : b) });
+      });
+      if (done && same()) return hits;
+    },
+    async bakeSprings(count: number, valid: () => boolean) {
+      const fixed = secondary, entry = current;
+      if (!fixed || !entry?.edited || fixed.bones.some((b) => !springNode.has(b))) return;
+      const same = () => fixed === secondary && entry === current && !posing && !lentNow && !driver && valid();
+      const values = await fixed.sample(count, keep, same);
+      if (!values || !same()) return;
+      return new Map(fixed.bones.map((b, i) => [springNode.get(b)!, values[i]]));
     },
     arms: () => motions?.arms(),
     /** The sword in its hand while a motion with one plays: the grey one, or the character's own weapon. */

@@ -34,7 +34,7 @@ const EMPTY = 'nothing stands on the stage (open an item there, or bring one wit
  *  setting of the item, and says whether there is one of that name. */
 const OPENLY = /^((ws|panels?|arena|scene|notes)\.|ui\.(?!show$)|camera\.(?!closeTo$)|(item\.choose|fx\.dummy|play\.speed|perf\.hud|lib\.(grid|search|group|filter|filter\.clear|pick|room))$)/
 /** Commands that are there for what they find out. */
-const FINDS = /^(motion\.(faults?|scanAll|record)|measure\.run|perf\.measureAll)$/
+const FINDS = /^(motion\.(faults?|scanAll|record|review|propose)|measure\.run|perf\.measureAll)$/
 const nothing = (of: string) => `${of}, so nothing of its clips or its cost is told. They measure it in the Studio: Animation, bottom panel, Motion, Measures or Performance.`
 export const openly = (command: string) => OPENLY.test(command)
 

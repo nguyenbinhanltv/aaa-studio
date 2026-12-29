@@ -172,6 +172,9 @@ q node tests/projects-matrix.mjs # copies with no project, the minimal fixture, 
 run node tests/avatar-wizard-proof.mjs # Four reviews on two meshes, and a private working folder for each agent job
 run node tests/avatar-workflow.mjs # Xưởng nhân vật A0: the kit's workflow as test data, against the plan and the kit's own code
 run node tests/avatar-proportion.mjs # Xưởng nhân vật A5: step 4 Tỉ lệ's saved measurements and positions against the kit's own code
+run node tests/avatar-measure.mjs
+run node tests/avatar-skin.mjs
+run node tests/avatar-corrective.mjs # three controlled bends on a synthetic sleeve
 run node tests/api-calls.mjs # some 500 calls to the store's server and the Studio's answer as before, and as the table of addresses says (apps/api/routes); then every example of the API's pages
 run npm --prefix apps test # the store's rules, its backups, saves at the same moment, the API's lists, what agents change and undo, its stream of saves, its refusals, the user's notes, the table of routes
 run node tests/server-store.mjs # the same rules on PostgreSQL and SeaweedFS, two accounts, two servers at once; needs Docker
@@ -205,6 +208,16 @@ run node tests/vfx-follow.mjs # V7: effects that follow a move, on a rig whose b
 q node tests/studio-vfx-hosts.mjs "$HARBOUR" # U4.3: the VFX player's two hosts, in the code and on the page
 run node tests/project-extensions.mjs # a tool's part of a project's document, kept with and without the tool
 q node tests/project-storage.mjs "$HARBOUR" # P6: browser data keyed by project, old data adopted once by the package that claims it
+run node tests/motion-baseline.mjs # time sampling, the frame paths and detection of shifted or duplicated hits
+run node tests/motion-pins.mjs
+run node tests/motion-layers.mjs
+run node tests/motion-grips.mjs
+run node tests/motion-cues.mjs
+run node tests/motion-fit.mjs
+run node tests/motion-model.mjs
+run node tests/motion-secondary.mjs
+run node tests/motion-interchange.mjs
+run node tests/motion-edit-roundtrip.mjs
 run node tests/motion-gate.mjs # ML1a: every motion of the library on five bodies made in code, a broken example of each rule, and the numbers kept beside the shelf
 run node tests/motion-text.mjs # ML9: the texts, numbers and signs of the page for agents who write a motion, on six bodies, and the library as data
 run node tests/motion-joins.mjs # ML12: a motion begins and ends where the loop before and after it goes on, on the same bodies
@@ -216,6 +229,13 @@ q node tests/studio-agent.mjs "$HARBOUR" # AX6: a window the user opened to agen
 q node tests/studio-agent-camera.mjs "$HARBOUR" # HU6: an agent's pictures from four sides, from the spot of an earlier one and at a note's place; hands and feet on four kinds of skeleton; the user's camera is given back
 q node tests/studio-ask.mjs "$HARBOUR" # AX9: Ask an agent: the text for each kind of place in both languages, a private model's id alone, the window by the keys
 q node tests/studio-faults.mjs "$HARBOUR" # MC1, MC2: the motion check, on a figure whose arms go wrong where the test says: the stage as it was, since last time, meant, VRM, Mixamo and VRoid names, agents
+q node tests/studio-animation-cues.mjs "$HARBOUR" # silent cue review, atomic Keep and rollback
+q node tests/studio-actor-look.mjs "$HARBOUR"
+q node tests/studio-material-views.mjs # MToon pixels, eyes, multi-view and program reuse
+q node tests/studio-animation-reference.mjs "$HARBOUR" # timeline edits, pose fitting and local OpenPose exchange
+q node tests/studio-animation-access.mjs "$HARBOUR"
+q node tests/studio-animation-keyboard.mjs "$HARBOUR" # navigation, numeric input and accessibility in both languages
+q node tests/studio-animation-edit.mjs "$HARBOUR" # local working copy, pointer cancellation, Undo, reload, export and rollback
 q node tests/studio-base-motions.mjs "$HARBOUR" # ML1b: the base motions on workshop characters and saved VRMs: planted feet read on the page, the row that does not suit a body, the same eyes in a film and a picture, effects over a new version
 q node tests/studio-figure.mjs "$HARBOUR" # ML7: the grey figure on an empty stage, the poses found by what they do, a picture from three sides
 q node tests/studio-motion-library.mjs "$HARBOUR" # ML8: the page of the motions, a pose kept in three presses or by keyboard, the character's own list, Ctrl+K
@@ -235,6 +255,7 @@ run node tests/avatar-fbx.mjs # an FBX keeps its size: the unit the assemble ste
 run node tests/model-facts.mjs # HU19: what cannot be read in a model, against the installed three.js and three-vrm: red when one of them reads something else
 run node tests/avatar-engine.mjs # Charakuru A1: the engine in the repo: create, requests, the 9 kinds, remake, save, .charakit
 run node tests/avatar-export.mjs # Round A6: the exported VRM opens in the Studio (three-vrm) and the kit (its validators); .charakit back in with the same sha256
+run node tests/avatar-part.mjs # three local studies, geometry, skin, pictures, collision and cancellation
 run node tests/avatar-lod.mjs # the three levels of a finished character and their check table
 run node tests/avatar-scripted.mjs # a character built by scripts, from the recipe to the review VRM (Blender; skipped without it)
 run node tests/avatar-store.mjs # Xưởng nhân vật A2: per-project store, legacy import by copy, dev/preview/local API, SQLite index

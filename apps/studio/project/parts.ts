@@ -1,6 +1,8 @@
 // The Studio's own parts of the working document (extensions.ts), registered when the session loads.
 import { MAPS } from '../../../packages/project-api/join'
 import { t } from '../lang'
+import { registerLooks } from './looks'
+import { registerEdits } from './edits'
 import { registerExtension, type DocumentExtension } from './extensions'
 import { resources } from './installed'
 import { projectKey, tellKept } from './storage'
@@ -31,6 +33,8 @@ export const cueLevels: DocumentExtension<Record<string, number>> = {
   },
 }
 registerExtension(cueLevels)
+registerEdits(studioPage)
+registerLooks(studioPage)
 
 // These tools keep their presets in this browser (projectKey) and have done so since before document extensions. The
 // session mirrors those keys whether or not the tool's code is loaded on the page: a preset made on an earlier page is

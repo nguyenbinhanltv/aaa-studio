@@ -7,6 +7,7 @@
 //              since; a step of the history, so Ctrl+Z is the other one
 // The steps draw the state on view: `look` is the one that is not there now while it is looked at, `other` the same one as
 // long as it is kept, so that a step may hold both ready (steps/mesh.ts, steps/vrm-view.ts).
+import { workshopItem } from "./menu";
 import { t, when } from "../lang";
 import { button, offWhy } from "../ui/button";
 import { commands } from "../ui/commands";
@@ -21,7 +22,6 @@ import { jobScope, type Standing } from "./scope";
 import { kindOf, type Place } from "./steps";
 import { isLate } from "./steps/state";
 
-const GROUP = t("Character workshop");
 /** What a person changes (apps/api/avatar/requests/before.mjs SINCE). */
 const SINCE: Record<string, string> = {
   name: t("the name"),
@@ -131,11 +131,7 @@ export function lastJob(o: {
   const whyBack = () => (chosen() && locked() ? t("the agent is working on this character") : (whyKept() ?? (chosen()!.job?.stage === "copied" ? t("a request for it waits for the agent: withdraw it first") : undefined)));
   commands.add(
     {
-      id: "avatar.before",
-      title: t("Look at the character before the agent's last job, or as it is now"),
-      group: GROUP,
-      keys: ["Shift+Z"],
-      also: "compare previous earlier",
+      ...workshopItem("avatar.before"),
       enabled: () => !whyLook(),
       why: whyLook,
       run(to) {
@@ -144,10 +140,7 @@ export function lastJob(o: {
       },
     },
     {
-      id: "avatar.takeBack",
-      title: t("Take the agent's last job back, or bring its result back"),
-      group: GROUP,
-      also: "undo revert restore",
+      ...workshopItem("avatar.takeBack"),
       enabled: () => !whyBack(),
       why: whyBack,
       run: (sure) => takeBack(sure === true),

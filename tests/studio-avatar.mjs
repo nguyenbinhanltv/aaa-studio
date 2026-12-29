@@ -75,6 +75,24 @@ try {
   }
   const agent = (what, ...a) => v(([w, a]) => window.__studio.avatar.agent[w](...a), [what, a])
 
+  // Animation starts with the workshop closed. A key or a saved inspection handle must
+  // keep its meaning when the workshop arrives. No command should run on the empty stage.
+  const workshopCommands = () => v(() => window.__studio.commands.list()
+    .filter(({ id }) => /^(avatar|wizard)\./.test(id)).sort((a, b) => a.id.localeCompare(b.id)))
+  const descriptions = (items) => items.map(({ id, group, title, keys, scope }) => ({ id, group, title, keys, scope }))
+  const idleCommands = await workshopCommands()
+  assert(idleCommands.length && idleCommands.every((c) => !c.enabled))
+  assert(idleCommands.some((c) => c.id === 'avatar.stop' && c.keys.includes('Shift+X')))
+  const saved = await page.evaluateHandle(() => {
+    const a = window.__studio.avatar
+    return { wizard: a.wizard, early: a.early, step: a.slots.stepTools, frame: a.slots.frame }
+  })
+  assert.deepEqual(await v(() => {
+    const a = window.__studio.avatar
+    return [a.state().loaded, a.chosenId(), a.wizard.covered(), a.early.state().loaded, a.late.probe(), a.proportion.state().status,
+      a.proportion.figure(), document.querySelector('[data-ui="avatar-start"]')?.hidden]
+  }), [false, null, false, false, null, 'idle', null, true])
+
   // ---- webgl (before) ----
   const glBefore = await v(() => window.__gl.length)
   await v(() => window.__studio.ui.show('panel:inspector'))
@@ -82,6 +100,15 @@ try {
   await v(() => window.__studio.ui.show('panel:dock')) // Closed here until asked for, whatever the other workspaces have.
   await page.waitForFunction(() => window.__studio.avatar.state().loaded && window.__studio.avatar.state().chosen, null, { timeout: 15000 })
   await page.waitForTimeout(300)
+
+  assert.deepEqual(descriptions(await workshopCommands()), descriptions(idleCommands))
+  assert(await saved.evaluate(({ wizard, early, step, frame }) => {
+    const a = window.__studio.avatar
+    return a.wizard === wizard && a.early === early && a.slots.stepTools === step && a.slots.frame === frame && frame.isConnected
+  }))
+  await saved.dispose()
+  const hooks = await v(() => window.__studio.renderHooks().rows.filter((r) => r.id.startsWith('proportion.')))
+  assert.deepEqual(hooks.map(({ id, count }) => [id, count]), [['proportion.gizmo', 1], ['proportion.views', 1]])
 
   // ---- shell ----
   const shell = await v(() => {

@@ -34,6 +34,8 @@
 //   node tests/studio-avatar-steps13.mjs <buildDir>
 // On harbour (tests/lib/harbour.mjs).
 import './lib/harbour.mjs'
+import { makePart } from '../pipelines/avatar/part.mjs'
+import { temporary } from './lib/tmp.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -63,7 +65,7 @@ try {
       return c
     }
   })
-  await page.goto(demoURL(base + '?ws=animation&avatars=mock'))
+  await page.goto(demoURL(base + '?ws=animation&avatars=mock&partStudy=1'))
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
   await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
   await page.evaluate(() => window.__studio.ready)
@@ -505,6 +507,31 @@ try {
   await page.waitForTimeout(300)
   assert.equal((await early()).front, true, 'Chính diện does not show the front')
   assert.equal(await run('avatar.meshSpin'), true)
+  // A locally generated study can borrow the turntable. It may not replace the accepted body.
+  const study = path.join(temporary('studio-part-').path, 'candidate')
+  const made = await makePart({ version: 1, kind: 'cloth', segments: 48, width: 0.2, thickness: 0.009,
+    points: [[0,0,0],[0,-0.2,-0.03],[0.03,-0.45,-0.02]] }, study)
+  assert(made.pass)
+  const previous = await early()
+  const fileChoice = page.waitForEvent('filechooser')
+  await page.locator('#studio [data-cmd="avatar.tryPart"]').click()
+  await (await fileChoice).setFiles(path.join(study, 'lod1.glb'))
+  await page.waitForFunction(() => window.__studio.avatar.early.state().stands?.startsWith('study-'))
+  await frames()
+  const trying = await early()
+  assert.deepEqual(trying.meshes, previous.meshes)
+  assert.equal(trying.turntable, 1)
+  assert.equal(await run('avatar.meshWire'), true)
+  await frames()
+  await page.screenshot({ path: path.join(outDir, 'author-part.png') })
+  assert.equal(await run('avatar.meshWire'), false)
+  assert.equal(await run('avatar.tryPart', 'close'), true)
+  await frames()
+  const back = await early()
+  assert.equal(back.stands, previous.stands)
+  assert.equal(back.turntable, 1)
+  assert.deepEqual(back.meshes, previous.meshes)
+  say('part: candidate with wireframe, returned to the same mesh')
   // Dựng lại thân.
   const regen = run('avatar.ask', { kind: 'regenerate', input: { part: 'body' } })
   await page.waitForSelector('[data-dialog="request"] [data-act="copy-request"]', { timeout: 5000 })

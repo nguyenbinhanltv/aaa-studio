@@ -35,9 +35,17 @@ export function image(app, site = SITE) {
 }
 /** The ports a program says it listens on, by what it calls them. */
 export async function ports(it, ...names) {
-  for (let i = 0; i < 200; i++) {
+  // The native Windows test stack cold-starts an unpacked server in a fresh path each time.
+  // Only allow for that startup here. Probes, events and request deadlines keep their own limits.
+  const native = process.platform === 'win32' && process.env.AAA_TEST_WINDOWS_SERVERS
+  const started = performance.now()
+  for (let i = 0; i < (native ? 1200 : 200); i++) {
     const found = names.map((n) => new RegExp(n + '.* on ([\\d.]+):(\\d+)').exec(it.said))
-    if (found.every(Boolean)) return found.map((m) => ({ host: m[1], port: Number(m[2]) }))
+    if (found.every(Boolean)) {
+      const ms = Math.round(performance.now() - started)
+      if (native && ms >= 10000) console.log('[hosted] native startup', ms, 'ms')
+      return found.map((m) => ({ host: m[1], port: Number(m[2]) }))
+    }
     if (it.child.exitCode !== null) break
     await new Promise((r) => setTimeout(r, 50))
   }

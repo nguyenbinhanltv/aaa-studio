@@ -4,6 +4,7 @@
 //   avatar.motion       {id}     walk, idle, pose or a motion the user added
 //   avatar.motionPlay   Shift+U  pause or go on
 //   avatar.motionAdd    Shift+M  add a VRMA (a file picker, or the file as argument)
+import { workshopItem } from "../menu";
 import { t } from "../../lang";
 import { h, keyed } from "../../ui/dom";
 import { button } from "../../ui/button";
@@ -12,7 +13,7 @@ import { pressed } from "../../ui/field";
 import { offer } from "../../ui/palette";
 import { effect } from "../../ui/store";
 import { errorWords, type Motion } from "../api";
-import { GROUP, isLate, MOTIONS, put, section, when, type LateContext, type LateState } from "./state";
+import { isLate, MOTIONS, put, section, when, type LateContext, type LateState } from "./state";
 
 /** Is this a VRM animation: a binary glTF whose JSON names VRMC_vrm_animation (what the engine checks too)? */
 async function isVrma(file: Blob) {
@@ -68,9 +69,7 @@ export function motionTools(s: LateState, c: LateContext) {
 
   commands.add(
     {
-      id: "avatar.motion",
-      title: t("Choose a motion"),
-      group: GROUP,
+      ...workshopItem("avatar.motion"),
       ...on,
       run: (a) => {
         const id = typeof a === "string" ? a : (a as { id?: string } | undefined)?.id;
@@ -80,8 +79,8 @@ export function motionTools(s: LateState, c: LateContext) {
         return true;
       },
     },
-    { id: "avatar.motionPlay", title: t("Play or pause the motion"), group: GROUP, keys: ["Shift+U"], ...when(s, c, ["review", "finished"], () => (s.motion.peek() === "pose" ? t("the character is standing still") : undefined)), run: () => (s.playing.set(!s.playing.peek()), s.playing.peek()) },
-    { id: "avatar.motionAdd", title: t("Add a VRMA motion"), group: GROUP, keys: ["Shift+M"], ...when(s, c, ["review", "finished"], () => (lookOnly() ? t("the agent is working on this character") : undefined)), run: (f) => add(f instanceof Blob ? f : undefined) },
+    { ...workshopItem("avatar.motionPlay"), ...when(s, c, ["review", "finished"], () => (s.motion.peek() === "pose" ? t("the character is standing still") : undefined)), run: () => (s.playing.set(!s.playing.peek()), s.playing.peek()) },
+    { ...workshopItem("avatar.motionAdd"), ...when(s, c, ["review", "finished"], () => (lookOnly() ? t("the agent is working on this character") : undefined)), run: (f) => add(f instanceof Blob ? f : undefined) },
   );
   offer("avatar.motion", () => [...MOTIONS.map(([id, words]) => ({ label: words, args: id })), ...s.motions.peek().map((m) => ({ label: m.name, args: m.id }))]);
 

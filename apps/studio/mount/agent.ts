@@ -132,6 +132,11 @@ export function agentWindow(o: {
     stage: () => o.sh.stage(true),
     cost: () => ({ ...o.perf.live(), gpuBytes: o.perf.memory().gpuBytes }),
     faults: o.motion.faults.check,
+    async review(clip) {
+      const { reviewSource } = await import("../editing/report");
+      const who = o.cast.own();
+      if (who && "editInput" in who) return reviewSource(who, o.cast.item.id, clip);
+    },
     async judged(clip) {
       const who = o.cast.own();
       return who && "judged" in who ? who.judged(clip) : [];

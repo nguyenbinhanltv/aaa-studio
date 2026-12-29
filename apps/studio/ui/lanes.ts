@@ -87,6 +87,7 @@ const STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
 export function timelineLanes(
   pane: HTMLElement,
   host: {
+    editing?: HTMLElement;
     /** The clip on the timeline (tl.current). */
     clip(): Clip | null;
     /** Seconds into it, when it is the one playing. */
@@ -150,6 +151,7 @@ export function timelineLanes(
     "div",
     { class: "ui-lanes" },
     h("div", { data: { hook: "lane-ruler" }, class: "ui-lane ui-lane-ruler" }, h("span", { data: { hook: "lane-label" }, class: "ui-lane-label" }, t("Seconds · frame")), ruler),
+    host.editing ?? [],
     bars.map((b) => b.root),
     rows,
     scrub.root,

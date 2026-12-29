@@ -39,7 +39,7 @@ test('programs that write at once lose nothing, and one that was stopped holds n
   utimesSync(join(dir, 'notes.lock'), 1, 1)
   const place = placeOf([{ id: 'knight', name: 'Knight' }], { item: 'knight' })!
   await store.change((all) => all.push(newNote(place, 'the first', 'me', all)))
-  const write = `import { newNote, notesStore } from ${JSON.stringify(join(root, 'apps/api/notes.ts'))}
+  const write = `import { newNote, notesStore } from ${JSON.stringify(new URL('../notes.ts', import.meta.url).href)}
     const s = notesStore('harbour', false, ${JSON.stringify(tmp.path)})
     for (let i = 0; i < 25; i++) await s.change((all) => all.push(newNote({ item: 'knight', itemName: 'Knight' }, 'x', 'p', all)))`
   await Promise.all(Array.from({ length: 4 }, () => node(process.execPath, ['--input-type=module', '-e', write])))

@@ -352,7 +352,7 @@ export function mount(session: ProjectSession) {
   const { tbar, noteButton } = topBar({ sh, camera, scene, audio, hints, practice: !!practice });
   // The motions of a character of the project: playing a set with keys and mouse, trying, keeping, their order (apps/studio/mount/motions.ts).
   const control = takeControl({ sh, host, cast, cam, tl: () => tl, motions: () => motions, elsewhere: () => inWorkshop() || !!vfx?.onRow(), setWorkspace, pick: (it) => pick(it) });
-  const motions = motionBench({ control, sh, host, cast, playback: measured, onStage, tl: () => tl, setWorkspace, pick: (it) => pick(it), hush, cam, stage, picture: () => qa.frame(true), grid: () => motionPages.grid() });
+  const motions = motionBench({ audio: session.caps.audio, effects: access.has("library"), noteTimes: (item) => notes.clipTimes(item), control, sh, host, cast, playback: measured, onStage, tl: () => tl, setWorkspace, pick: (it) => pick(it), hush, cam, stage, picture: () => qa.frame(true), grid: () => motionPages.grid() });
   const motionPages = motionWorkspace({ sh, motions, item: () => cast.item, clip: () => tl?.clip ?? null }); // Thư viện động tác (apps/studio/mount/motionpage.ts)
   // Hoạt ảnh: the clip inspector, the timeline and its lanes (apps/studio/mount/clipbar.ts).
   ({ insp, tl, lanes } = clipBar({ sh, panes, host, cast, book, playback: measured, motion, giveBack, bones: () => rig.bones(), list: anim, transport: tbar, effects: effectRows(() => placed), library: access.has("library"), sounds: laidSounds?.rows, motions }));

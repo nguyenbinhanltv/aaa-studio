@@ -12,6 +12,7 @@
 // last change, the pictures for the agent 900 ms after (./steps13.ts). Every change of the marks is one entry of the
 // Studio's history (Ctrl+Z). With marks, the step asks for image-fix (the count in its words) and Xóa mọi dấu; with
 // none, for models, once all 8 images are there.
+import { workshopItem } from "../menu";
 import { t, tn } from "../../lang";
 import { h, keyed } from "../../ui/dom";
 import { button } from "../../ui/button";
@@ -27,7 +28,6 @@ import { COLORS, IMAGE_KEYS, IMAGE_NAMES, markSvg, svgEl, TYPE_NAMES, VIEW_NAMES
 import type { MeshSourceState } from "./mesh-source";
 import type { EarlyState, Workshop } from "./steps13";
 
-const GROUP = t("Character workshop");
 type Key = ImageKey | "source";
 type Tool = "select" | "pen" | "ring" | "arrow" | "pin" | "erase";
 const TOOLS: [Tool, string][] = [
@@ -145,16 +145,16 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
     return sel.peek();
   };
   const list: Command[] = [
-    { id: "avatar.image", title: t("Open an image to mark it"), group: GROUP, enabled: () => !whyHere(), why: whyHere, run: (k) => (typeof k === "string" && available().includes(k as Key) ? (sel.set(k as Key), true) : false) },
+    { ...workshopItem("avatar.image"), enabled: () => !whyHere(), why: whyHere, run: (k) => (typeof k === "string" && available().includes(k as Key) ? (sel.set(k as Key), true) : false) },
     // Esc (../../mount/commands.ts) in the middle of a stroke drops the stroke only.
-    { id: "avatar.imageBack", title: t("Back to all images"), group: GROUP, keys: ["Shift+G"], enabled: () => !whyBig(), why: whyBig, run: (by) => ((by === "Escape" && undraw()) || sel.set(""), true) },
-    { id: "avatar.imagePrev", title: t("Previous image"), group: GROUP, keys: ["Shift+PageUp"], enabled: () => !whyBig(), why: whyBig, run: () => nav(-1) },
-    { id: "avatar.imageNext", title: t("Next image"), group: GROUP, keys: ["Shift+PageDown"], enabled: () => !whyBig(), why: whyBig, run: () => nav(1) },
-    { id: "avatar.markTool", title: t("Marking tools"), group: GROUP, enabled: () => !whyMark(), why: whyMark, run: (t) => (TOOLS.some(([id]) => id === t) ? (tool.set(t as Tool), t) : false) },
-    { id: "avatar.markColor", title: t("Mark colour"), group: GROUP, enabled: () => !whyMark(), why: whyMark, run: (c) => (COLORS.some(([v]) => v === c) ? (color.set(c as string), c) : false) },
-    { id: "avatar.whole", title: t("Draw the whole open image again"), group: GROUP, keys: ["Shift+W"], enabled: () => !whyMark(), why: whyMark, run: () => toggleWhole(big.peek() as Key) },
-    { id: "avatar.markDelete", title: t("Delete a mark"), group: GROUP, enabled: () => !whyMarks(), why: whyMarks, run: (id) => (typeof id === "string" ? removeMark(id) : false) },
-    { id: "avatar.marksClear", title: t("Delete every mark"), group: GROUP, enabled: () => !whyMarks(), why: whyMarks, run: () => edit(t("Delete every mark"), (l) => void (l.items = [])) },
+    { ...workshopItem("avatar.imageBack"), enabled: () => !whyBig(), why: whyBig, run: (by) => ((by === "Escape" && undraw()) || sel.set(""), true) },
+    { ...workshopItem("avatar.imagePrev"), enabled: () => !whyBig(), why: whyBig, run: () => nav(-1) },
+    { ...workshopItem("avatar.imageNext"), enabled: () => !whyBig(), why: whyBig, run: () => nav(1) },
+    { ...workshopItem("avatar.markTool"), enabled: () => !whyMark(), why: whyMark, run: (t) => (TOOLS.some(([id]) => id === t) ? (tool.set(t as Tool), t) : false) },
+    { ...workshopItem("avatar.markColor"), enabled: () => !whyMark(), why: whyMark, run: (c) => (COLORS.some(([v]) => v === c) ? (color.set(c as string), c) : false) },
+    { ...workshopItem("avatar.whole"), enabled: () => !whyMark(), why: whyMark, run: () => toggleWhole(big.peek() as Key) },
+    { ...workshopItem("avatar.markDelete"), enabled: () => !whyMarks(), why: whyMarks, run: (id) => (typeof id === "string" ? removeMark(id) : false) },
+    { ...workshopItem("avatar.marksClear"), enabled: () => !whyMarks(), why: whyMarks, run: () => edit(t("Delete every mark"), (l) => void (l.items = [])) },
   ];
   commands.add(...list);
   // Shift+S is one key for every step (./reference.ts): here it puts the source picture beside the open image.

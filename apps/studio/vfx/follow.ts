@@ -15,6 +15,7 @@ import { footLocks, type Sample } from "../footlocks";
 import { feetOf } from "../subject";
 import type { VendorEntry } from "./adapters/vendor";
 import { bladeOn, hasBlade, socketsOf, topOf, weaponHand, type Anchor, type PlaceHost } from "./place";
+import { swingBeats } from "./swings";
 import type { Tweak } from "./tweaks";
 
 export type Follow = "blade" | "shots" | "steps";
@@ -84,8 +85,7 @@ const FINE = 240;
 const KEPT = 8;
 /** The most swings of a clip that get a trail of their own; how many of those show at once, and how many volleys or dust
  *  clouds. */
-const SWINGS = 32,
-  TRAILS = 2,
+const TRAILS = 2,
   POOL = 3;
 /** A volley leaves the hand and lands at these shares of its length, and the engine's own prints: a foot's number to its
  *  second, and how long a print lasts, as shares of the length (effect.mjs volleyShaders, trackShaders). */
@@ -234,7 +234,7 @@ function read(host: PlaceHost, clip: Clip, at: number, bone?: string): Reading {
     });
     out.samples.push({ t: i * dt, root: host.at().toArray(), feet: lowest });
   }
-  out.swings = swingsOf(out);
+  out.swings = swingBeats(out);
   for (const s of clip.blade ? out.swings : []) {
     const m = Math.ceil((s.to - s.from) * FINE) + 1;
     s.fine = { grip: new Float32Array(m * 3), tip: new Float32Array(m * 3) };
@@ -260,59 +260,6 @@ interface Swing {
  *  of that span. An effect on a cut is the same each time the cut comes. */
 const inSpans = <X>(all: readonly X[], when: (x: X) => number, spans: Spans) =>
   spans.flatMap(([from, to]) => all.filter((x) => when(x) >= from && when(x) < to).map((is, nth) => ({ is, opens: from, nth })));
-
-/** The swings of the clip, each with the blade that goes farthest in it and the moment its blow falls: those the clip
- *  names, else where a blade's point is at its fastest. */
-function swingsOf(r: Reading): Swing[] {
-  const speed = (k: number, i: number) => {
-    const { tip } = r.blades[k],
-      a = i * 3 - 3,
-      root = r.samples[i].root,
-      was = r.samples[i - 1].root;
-    return Math.hypot(tip[a + 3] - tip[a] - root[0] + was[0], tip[a + 4] - tip[a + 1] - root[1] + was[1], tip[a + 5] - tip[a + 2] - root[2] + was[2]) / r.dt;
-  };
-  let spans = r.clip.swings ?? [];
-  if (!spans.length) {
-    const fastest = r.samples.map((_, i) => (i ? Math.max(0, ...r.blades.map((_, k) => speed(k, i))) : 0)),
-      floor = Math.max(4, 0.4 * Math.max(...fastest)),
-      found: [number, number][] = [];
-    fastest.forEach((s, i) => {
-      if (s < floor) return;
-      const last = found.at(-1);
-      if (last && (i - 1) * r.dt - last[1] < 0.06) last[1] = i * r.dt;
-      else found.push([(i - 1) * r.dt, i * r.dt]);
-    });
-    spans = found.filter(([from, to]) => to - from > 0.04);
-  }
-  const out: Swing[] = [],
-    { drawn } = r.clip.blade ?? {};
-  if (!r.blades.length) return out;
-  for (const [from, to] of spans) {
-    const first = Math.max(1, Math.floor(from / r.dt)),
-      last = Math.min(r.n - 1, Math.ceil(to / r.dt));
-    let blade = 0,
-      far = 0,
-      peak = first;
-    r.blades.forEach((_, k) => {
-      let long = 0,
-        top = 0,
-        when = first;
-      for (let i = first; i <= last; i++) {
-        const s = speed(k, i);
-        long += s * r.dt;
-        if (s > top) (top = s), (when = i);
-      }
-      if (long > far) (far = long), (blade = k), (peak = when);
-    });
-    if (far < 0.15) continue;
-    const hit = r.clip.hits?.find((x) => x > from - 0.04 && x < to + 0.05),
-      blow = hit ?? peak * r.dt;
-    // An arm that swings while its blade is put away leaves no trail.
-    if (drawn && !drawn.some(([a, b]) => blow >= a && blow <= b)) continue;
-    out.push({ from, to, blow, blade });
-  }
-  return out.slice(0, SWINGS);
-}
 
 /** How far a walk that goes on over several rounds has taken the subject from where the clip was read, `ago` rounds back. */
 function drift(r: Reading, at: () => T.Vector3) {

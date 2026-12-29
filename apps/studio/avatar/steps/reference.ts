@@ -16,11 +16,14 @@
 // a camera a quarter turn round towards +X. The side is read from the camera of each picture drawn and costs two sums;
 // the page is written only when the side changes. A picture is kept while it can come back, so a turn loads it once.
 //   __studio.avatar.beside()   what is shown, plain values
+import { workshopItem } from "../menu";
 import { t } from "../../lang";
 import * as T from "three";
 import { pictureSharp } from "../../../../packages/renderer/covered";
 import { renderHooks } from "../../renderhooks";
 import { button, offWhy } from "../../ui/button";
+import { part } from "../../ui/chunks";
+import { onTheme } from "../../ui/theme";
 import { commands } from "../../ui/commands";
 import { h } from "../../ui/dom";
 import { pressed } from "../../ui/field";
@@ -32,7 +35,10 @@ import type { Character, Early } from "../api";
 import type { avatarStage } from "../stage";
 import type { Place } from "../steps";
 import { characterIn, drawFlat, reachOf, shareOf, type Share } from "./flat-view";
-import { IMAGE_NAMES, type ImageKey } from "./marks";
+import { IMAGE_KEYS, IMAGE_NAMES, VIEW_NAMES, type ImageKey } from "./marks";
+
+type Assembly = () => { pictures: Record<string, { url: string }>; solid: Model["solid"] };
+const measurements = part(() => import("./measure"));
 
 /** What a step shows on the spot. */
 export interface Model {
@@ -110,11 +116,7 @@ export function referencePicture(o: {
     return some.peek() ? undefined : t("this character has no approved pictures");
   };
   commands.add({
-    id: "avatar.compare",
-    title: t("Put the picture to compare with beside, or put it away"),
-    group: t("Character workshop"),
-    keys: ["Shift+S"],
-    also: "approved reference source",
+    ...workshopItem("avatar.compare"),
     enabled: () => !why(),
     why,
     // Put away, it stands beside again the next time.
@@ -123,18 +125,13 @@ export function referencePicture(o: {
   const whyOver = () => (own[o.view.peek()!] ? t("there is no model in this step") : (why() ?? model.peek()!.off()));
   commands.add(
     {
-      id: "avatar.over",
-      title: t("Lay the approved picture over the model, or beside it"),
-      group: t("Character workshop"),
-      also: "compare reference overlay",
+      ...workshopItem("avatar.over"),
       enabled: () => !whyOver(),
       why: whyOver,
       run: () => (wish.set(!over.peek()), on.set(true), wish.peek()),
     },
     {
-      id: "avatar.overMix",
-      title: t("From the approved picture to the model"),
-      group: t("Character workshop"),
+      ...workshopItem("avatar.overMix"),
       enabled: () => over.peek(),
       why: () => whyOver() ?? (over.peek() ? undefined : t("the picture does not lie over the model")),
       run: (v) => typeof v === "number" && v >= 0 && v <= 1 && (mix.set(v), true),
@@ -145,6 +142,54 @@ export function referencePicture(o: {
     { label: "50%", args: 0.5 },
     { label: t("The model"), args: 1 },
   ]);
+  const assembly = signal<Assembly | null>(null);
+  let sheet: ReturnType<typeof import("./measure").measurePictures> | undefined;
+  let opening = 0;
+  const available = computed(() => {
+    const step = o.view();
+    if (!o.shown() || !o.chosen() || !step) return false;
+    if (step === "proportion") return Object.keys(assembly()?.().pictures ?? {}).length > 0;
+    return (step === "images" || !!model()) && some();
+  });
+  const measure = button({ variant: "outline", size: "sm", cmd: "avatar.measure" }, t("Measure"));
+  effect(() => {
+    measure.hidden = !available();
+    o.chosen()?.updatedAt;
+    o.view();
+    o.pictures();
+    opening++;
+    sheet?.close();
+  });
+  onTheme(() => sheet?.draw());
+  commands.add({
+    ...workshopItem("avatar.measure"),
+    enabled: () => available.peek(),
+    why: () => available.peek() ? undefined : t("this character has no approved pictures"),
+    run: async (args) => {
+      if (sheet) return args && typeof args === "object" ? sheet.act(args) : sheet.ready;
+      if (args && typeof args === "object" && "op" in args) return false;
+      const token = ++opening;
+      const { measurePictures } = await measurements();
+      const character = o.chosen.peek();
+      if (token !== opening || !character || !available.peek()) return false;
+      const joined = o.view.peek() === "proportion" && assembly.peek()?.();
+      const target: Model | undefined = joined
+        ? { kind: () => "body", solid: joined.solid, off: () => undefined }
+        : model.peek() ?? undefined;
+      const views = joined ? Object.entries(joined.pictures).flatMap(([view, { url }]) =>
+        ["front", "side", "back"].includes(view) && url ? [{
+          key: "three-" + view, name: view === "side" ? t("Right side") : VIEW_NAMES[view], url, view, match: true,
+        }] : []) : IMAGE_KEYS.flatMap((key) => {
+          const url = o.pictures.peek()?.[key]?.url;
+          const [kind, view] = key.split("-");
+          return url ? [{ key, name: IMAGE_NAMES[key], url, view, match: kind === target?.kind() }] : [];
+        });
+      if (!views.length) return false;
+      const rank = (v: (typeof views)[number]) => Number(v.match) * 2 + Number(v.view === side.peek());
+      sheet = measurePictures(character.id, views.sort((a, b) => rank(b) - rank(a)), target, () => { sheet = undefined; });
+      return sheet.ready;
+    },
+  });
   const toggle = button({ variant: "outline", size: "sm", cmd: "avatar.compare", attrs: { title: t("Put the approved picture beside the model (Shift+S)") } }, t("Approved picture"));
   const overButton = button({ variant: "outline", size: "sm", cmd: "avatar.over", attrs: { title: t("Lay the picture over the model, drawn flat from the same side") } }, t("Over the model"));
   effect(() => {
@@ -344,8 +389,9 @@ export function referencePicture(o: {
     /** What the step's model is, or what the step does with the key instead. */
     model: (p: Place, m: Model) => void (models[p] = m),
     own: (p: Place, x: Own) => void (own[p] = x),
-    /** The two buttons, for the head of the step's frame. */
-    buttons: h("div", { class: "flex flex-wrap justify-end gap-2" }, overButton, toggle),
+    assembly: (read: Assembly) => assembly.set(read),
+    /** The buttons, for the head of the step's frame. */
+    buttons: h("div", { class: "flex flex-wrap justify-end gap-2" }, overButton, toggle, measure),
     state: () => ({ on: on.peek(), key: key.peek(), side: side.peek(), shown: !figure.hidden, over: over.peek(), mix: mix.peek() }),
   };
 }

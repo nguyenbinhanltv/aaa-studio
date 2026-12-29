@@ -123,6 +123,14 @@ Chrome 159.0.8154.59 (`work/x1-webgpu/run.mjs` also prints it through `browser.v
 - Bundle +240 872 B raw for the WebGPU build, or +579 780 B if both renderers ship.
 - The move touches *projects/studio-demo/studio/scene.ts* and `packages/renderer/render.ts`; the trial must not be turned into the move.
 
+### Actor material trial
+
+Run `node tests/studio-material-views.mjs --webgpu` for the optional TSL comparison. Without the flag the gate checks the production WebGL2 MToon hooks, pixel outlines, camera and actor isolation, eyelid timing, authored tracks, fallback and program links. The extra run uses Three 0.180 as installed. The test bundles a node material separately, with no Studio import of WebGPU. A browser that cannot provide a WebGPU backend reports the trial as skipped.
+
+The test compares the full-material metal profile on an untextured sphere, under neutral ambient light, at camera angles of 0, 45, 90 and 180 degrees. Both renderers use a 480 by 480 buffer per view, no multisampling and sRGB output. `work/material-views/metal.png` puts the MToon results above the TSL results. Its JSON records the intersection over union of the silhouettes, mean absolute RGB difference on their intersection, maximum channel error and wall times including synchronous readback.
+
+On Windows with an RTX 3060 Ti and Chrome 159, the four IoU values were 1. The largest mean channel difference was 0.029 on a scale of 255, rounded up, with a maximum of one level. One run took 376 ms from renderer creation through first readback, then 14–24 ms per remaining render and readback. These figures include CPU and image transfer costs. They cannot predict Studio playback. Skinning, textured masks, outlines, multiple materials, effects and the post-processing chain still use the Studio's existing renderer. The earlier decision stands.
+
 ## 6. Conditions for looking again
 
 Look again when one of the following is true, and rerun the trial command first:

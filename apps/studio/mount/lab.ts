@@ -109,6 +109,12 @@ export function labTools(o: {
   });
   const shader = studioShaderLab(host.scene, o.panes.lab("shader"), {
     shown: o.panes.shown("shader"),
+    actor: () => {
+      const stand = cast.own();
+      if (!stand || !("lookVersion" in stand) || !stand.vrm) return null;
+      const revision = stand.lookVersion();
+      return revision ? { id: cast.item.id, vrm: stand.vrm, revision } : null;
+    },
     // Held: the bar is stopped, or "back to frame N" has the fight.
     held: () => !!o.tl()?.clip && (o.tl()!.stopped || o.vfx()?.api.held() !== null),
     playing: () => !!o.tl()?.clip,

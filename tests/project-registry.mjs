@@ -320,13 +320,16 @@ async function broken() {
     // A folder for each rule: its project.json, or that and one more file.
     const EVIL = '<img src=x onerror="window.hit=1">'
     const good = (id, more) => ({ id, name: 'Nice ' + id, integration: 'studio/index.ts', ...more })
+    // Win32 forbids C0 controls in a path. Keep the line break and terminal control hazards
+    // with the Unicode line separator and C1 CSI there. The manifest cases still use LF and ESC.
+    const twoLines = process.platform === 'win32' ? 'two\u2028lines \u009b31mred' : 'two\nlines \u001b[31mred'
     const cases = {
       torn: 'no JSON\r\nat all', list: [good('list'), 'catalog/assets.json', '{ "assets": ['], array: [[]], twin: good('alpha', { name: 'Alpha' }), nameless: good('nameless', { name: undefined }),
       field: good('field', { [EVIL + '\n\u001b[31m']: 1 }), typo: good('typo', { name: 'Typo ' + EVIL, capabilities: ['practice', EVIL] }), twice: good('twice', { capabilities: ['audio', 'audio'] }),
       schema: good('schema', { $schema: 1 }), qa: good('qa', { qa: { silver: [] } }), golden: good('golden', { qa: { golden: 'crane' } }), old: good('old', { legacy: 'true' }), light: good('light', { lightItem: 'A B' }),
       cloud: good('cloud', { storage: 'cloud' }), away: good('away', { catalog: '../x.json' }), home: good('home'), module: good('module', { integration: 'studio/main.ts' }), empty: good('empty'),
       entry: good('entry', { entry: '/x.html' }), pageless: good('pageless', { entry: '/projects/pageless/index.html' }), budgets: good('budgets', { capabilities: ['asset-budgets'] }),
-      'Nice copy': good('nice'), 'two\nlines \u001b[31mred': good('two'), 'local-copy': good('local-copy'), first: good('first', { legacy: true }), second: good('second', { legacy: true }),
+      'Nice copy': good('nice'), [twoLines]: good('two'), 'local-copy': good('local-copy'), first: good('first', { legacy: true }), second: good('second', { legacy: true }),
     }
     for (const [id, given] of Object.entries(cases)) {
       const [manifest, file, text] = Array.isArray(given) ? given : [given]
@@ -344,10 +347,10 @@ async function broken() {
     const terminal = (what, said) => {
       const lines = said.split('\n')
       for (const { id, reason } of problems) {
-        const own = lines.filter((l) => l.includes(`projects/${id.replace(/[\n \u001b]+/g, ' ')} `))
+        const own = lines.filter((l) => l.includes(`projects/${id.replace(/[\n \u001b\u2028\u009b]+/g, ' ')} `))
         same([own.length, own[0]?.includes(reason)], [1, true], `${what}: one line for ${id}: ${reason}\n${said.slice(0, 3000)}`)
       }
-      same([/^\s+at /m.test(said), said.includes('\u001b[31m')], [false, false], what + ': no stack trace, and no sign of the file that colours the terminal')
+      same([/^\s+at /m.test(said), /\u001b\[31m|\u009b31m/.test(said)], [false, false], what + ': no stack trace, and no sign of the file that colours the terminal')
     }
 
     const dev = await open(vite(`const s = await v.createServer({ cacheDir: ${JSON.stringify(path.join(tmp, 'broken-deps'))}, server: { host: '127.0.0.1', port: 0, hmr: false, watch: null } }); await s.listen(); console.log('at ' + s.resolvedUrls.local[0] + ' .')`), env, /^at (\S+) \.$/m)
@@ -375,7 +378,12 @@ async function broken() {
             cut: c.scrollWidth > c.clientWidth || c.scrollHeight > c.clientHeight,
           })),
         )
-      await p.goto(dev.at + 'studio')
+      // A fresh Vite cache transforms the whole Studio graph on the first navigation. On Windows
+      // this can outlast Playwright's 30 s default. All page, keyboard and repair checks are unchanged.
+      const cold = process.platform === 'win32' && lang === 'en'
+      const opened = performance.now()
+      await p.goto(dev.at + 'studio', cold ? { timeout: 120_000 } : {})
+      if (cold) console.log('[registry] cold Vite navigation', Math.round(performance.now() - opened), 'ms')
       await p.waitForSelector('[data-broken]')
       const shown = await cards()
       same([shown.map((c) => c.id).sort(), await p.$$eval('[data-project]', (all) => all.map((c) => c.dataset.project))], [problems.map((x) => x.id).sort(), ['alpha']], `list ${lang}: a card for each, and the right one as ever`)
@@ -436,7 +444,7 @@ async function broken() {
     // "Nice copy", "home" and the name of two lines can be no id at all: the API says that of them.
     const told = api.said.split('\n').filter((l) => / (PROJECT_INVALID|BAD_PROJECT_ID) /.test(l))
     same([/^alpha \S/m.test(api.said), told.length], [true, problems.length], 'api: opens the right one, and has one line for each other: ' + api.said)
-    for (const { id, reason } of problems) if (!['Nice copy', 'home'].includes(id) && !id.includes('\n')) same(told.some((l) => l.startsWith(id + ' PROJECT_INVALID ') && l.endsWith(reason)), true, `api: ${id}: ${reason}`)
+    for (const { id, reason } of problems) if (!['Nice copy', 'home', twoLines].includes(id)) same(told.some((l) => l.startsWith(id + ' PROJECT_INVALID ') && l.endsWith(reason)), true, `api: ${id}: ${reason}`)
     await api.stop()
 
     // The tool that writes a catalogue opens the package whose catalogue is broken: that is the repair.

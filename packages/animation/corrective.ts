@@ -1,0 +1,62 @@
+// Opt-in rig-room experiment. Only a morph the artist supplied for this exact model can move.
+// A preview owns its channels exclusively and restores them on release. A baked channel never gets a driver.
+import * as T from "three";
+
+interface Driver {
+  mesh: string;
+  morph: string;
+  bone: string;
+  start: number;
+  full: number;
+  gain: number;
+}
+const allowed = /^(left|right)(LowerArm|UpperArm|LowerLeg|Shoulder)$/;
+const between = (value: number, lo: number, hi: number) => Number.isFinite(value) && value >= lo && value <= hi;
+
+export function correctiveDrivers(
+  root: T.Object3D,
+  joint: (name: string) => T.Object3D | null,
+  revision: string,
+  input: unknown,
+  protectedChannel: (mesh: T.Mesh, index: number) => boolean = () => false,
+) {
+  const map = input as { version: number; rig: string; mode: string; targets: Driver[] };
+  if (map?.version !== 1 || map.rig !== revision || map.mode !== "runtime" || !Array.isArray(map.targets) ||
+      !map.targets.length || map.targets.length > 32) return;
+  const taken = new Set<string>();
+  const meshes: T.Mesh[] = [];
+  root.traverse((m) => { if ((m as T.Mesh).morphTargetInfluences) meshes.push(m as T.Mesh); });
+  const drivers: { values: number[]; index: number; node: T.Object3D; rule: Driver; last: number }[] = [];
+  for (const d of map.targets) {
+    if (!d || typeof d.bone !== "string" || !allowed.test(d.bone) || typeof d.mesh !== "string" || !d.mesh ||
+        typeof d.morph !== "string" || !d.morph || !between(d.start, 1, 178) ||
+        !between(d.full, d.start + 1, 180) || !between(d.gain, 0.01, 1)) return;
+    const node = joint(d.bone), matches = meshes.filter((m) => m.name === d.mesh);
+    if (!node || matches.length !== 1) return;
+    const mesh = matches[0], index = mesh.morphTargetDictionary?.[d.morph];
+    if (index === undefined || !Number.isInteger(index) || index < 0 || mesh.morphTargetInfluences![index] !== 0 ||
+        !mesh.geometry.morphAttributes.position?.[index] || protectedChannel(mesh, index)) return;
+    const key = mesh.uuid + "/" + index;
+    if (taken.has(key)) return;
+    taken.add(key);
+    drivers.push({ node, values: mesh.morphTargetInfluences!, index, rule: { ...d }, last: 0 });
+  }
+  let active = true;
+  function reset() {
+    for (const d of drivers) if (d.values[d.index] === d.last) d.values[d.index] = 0;
+    active = false;
+  }
+  return {
+    reset,
+    apply() {
+      if (!active || drivers.some((d) => d.values[d.index] !== d.last)) { reset(); return false; }
+      for (const d of drivers) {
+        const degrees = 2 * Math.acos(Math.min(1, Math.abs(d.node.quaternion.w))) * 180 / Math.PI;
+        const { start, full, gain } = d.rule;
+        d.last = gain * T.MathUtils.smoothstep(degrees, start, full);
+        d.values[d.index] = d.last;
+      }
+      return true;
+    },
+  };
+}

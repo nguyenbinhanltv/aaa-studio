@@ -66,6 +66,7 @@ const LOOK: Record<string, string> = {
   "measure.ruler": "", "measure.live": "", "measure.dark": "", "measure.run": "",
   "motion.record": "", "motion.scanAll": "", "motion.trail": "", "shader.scan": "",
   "shader.find": "words of a setting's name", "shader.heldOnly": ON, "shader.all": "", "rig.find": "words of a blend shape's name", "rig.heldOnly": ON, "rig.all": "",
+  "motion.review": "",
   "motion.faults": "", "motion.fault": "the number of a row of the last check, from 0, the worst first", "motion.showMeant": ON,
   "anim.markers.bones": ON, "anim.markers.feet": ON, "anim.markers.add": "the name of a bone", "anim.markers.remove": "the name of a bone", "anim.markers.bake": "",
   "anim.attach": "the id of a clip in the list of the Clip tab", "anim.detach": "",
@@ -88,6 +89,7 @@ const LOOK: Record<string, string> = {
 };
 
 const EDIT: Record<string, string> = {
+  "motion.propose": '{"project":"<id>","item":"figure","clip":"stand-1","revision":"<motion.review>","request":"unique-id","changes":[{"op":"pin","bone":"leftFoot","frame":2,"to":15,"floor":true}]}. Up to 8 changes, 60 Hz, to exclusive. Also offset (metres XYZ), layer (clip, mask, weight), retime (rate) or fit (views, OpenPose JSON, no to). Review only. The user accepts and keeps it.',
   "lib.place": '{"again": true} for a second one of the same effect; without it, the chosen effect',
   "sfx.place": "", "sfx.variant": "which take, from 0; the chosen sound on the clip has it from then on", "sfx.start": "the number of a frame", "sfx.loud": "a number of per cent, from 0 to 200", "sfx.unplace": "the id of a placed sound; without it, the chosen one",
   "lib.start": '{"clip": "<clip>", "frame": 20}; the clip null for every clip',
@@ -109,6 +111,7 @@ const EDIT: Record<string, string> = {
 /** The reason, and the commands it holds for; `practice.*` is every other one with such a name, as a project brings one for
  *  each of its fighters. */
 const NEVER: [why: string, commands: string][] = [
+  ["The user controls the local draft, import and deletion.", "clip.edit clip.dropEdit edit.change edit.inspect"],
   ["The Studio stays silent while an agent uses it.", "audio.mute audio.mixMute sfx.play sfx.stop sfx.perform sfx.toggle sfx.auto room.cast.sfx"],
   ["It is a setting of the user's own.", "lang.next lang.set theme.next theme.set keys.single rail.labels scene.reduceFlash arena.follow tree.view"],
   [
@@ -131,6 +134,7 @@ const NEVER: [why: string, commands: string][] = [
   ["Which place of the motion check is meant is the user's to say.", "motion.meant"],
   ["It opens a menu on the user's picture. ui.show goes to a material's settings or a blend shape itself.", "pick.menu"],
   ["Use the tool save_preset, kind skill.", "skill.savePreset skill.removePreset"],
+  ["A profile is tried and kept by a person on this local VRM.", "shader.profile"],
   ["Use the tool save_preset, kind shader.", "shader.savePreset shader.removePreset"],
   ["Use the tool take_picture.", "qa.shot qa.sequence room.capture"],
   ["The tool take_video makes a film, in a browser of its own.", "video.open video.record video.save"],
@@ -147,8 +151,8 @@ const NEVER: [why: string, commands: string][] = [
   [
     "In the Character workshop the user changes a character, or hands a step to an agent (workshop_status).",
     "wizard.* avatar.stop avatar.recopy avatar.closeRequest avatar.freeSkill avatar.freeAttach avatar.redoAttach avatar.create avatar.duplicate avatar.rename avatar.delete avatar.import avatar.ask avatar.remake avatar.review avatar.finish avatar.takeBack avatar.exportVrm " +
-      "avatar.exportKit avatar.sourcePick avatar.meshSource avatar.meshFile avatar.meshTurn avatar.toMeshes avatar.markTool avatar.markColor avatar.whole avatar.markDelete avatar.marksClear avatar.propSet avatar.propReset " +
-      "avatar.guideSet avatar.guideReset avatar.motionAdd",
+      "avatar.exportKit avatar.sourcePick avatar.meshSource avatar.meshFile avatar.meshTurn avatar.tryPart avatar.toMeshes avatar.markTool avatar.markColor avatar.whole avatar.markDelete avatar.marksClear avatar.propSet avatar.propReset " +
+      "avatar.rigInspect avatar.corrective avatar.measure avatar.guideSet avatar.guideReset avatar.motionAdd",
   ],
 ];
 

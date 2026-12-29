@@ -82,6 +82,12 @@ node pipelines/avatar/lod.mjs <character folder>
 
 The command prints a check table and exits with 1 when a row fails. It needs Blender to shrink the textures; `--no-images` leaves them as they are and needs no Blender.
 
+## Try a material on one character
+
+On a local VRM, open the shader tab in the character inspector, scan the scene and choose an MToon material. Open **Character material profile**. Pick the surface and choose the whole material, the red vertex channel or a circle in UV0. Adjust lighting, highlight, rim, side and back strength. **Outline** is available on materials that already draw one. An iris profile can also adjust blink and gaze. Keys already in the clip take priority.
+
+Compare with **Original material** before using **Keep profile**. Save the project. A profile follows this character, model revision and material. Missing masks fall back to the original material. **Remove profile** clears the saved settings. These changes stay in the local project and leave the model file untouched.
+
 ## Budgets
 
 **Model budgets** compares the files of a package with the limits in `projects/<id>/catalog/budgets.json`: bytes, triangles, bones and texture size. A red cell is over. **Read again** measures the files again after you change one.

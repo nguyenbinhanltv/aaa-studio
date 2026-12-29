@@ -9,7 +9,7 @@ import { headOf, readDocument, savedAt, toStored, type Doc } from './editor.ts'
 import { failureOf, type Code } from './faults.ts'
 import { openJson } from './json.ts'
 import { modelHash } from './models.ts'
-import { withoutFiles } from './motions.ts'
+import { editedClip, withoutFiles } from './motions.ts'
 import { notesOn } from './notes-rows.ts'
 import { type Note, type Notes } from './notes.ts'
 import { projectInfo } from './packages.ts'
@@ -80,9 +80,13 @@ async function modelOf(t: Tx, project: string, { id, label, rev }: Doc['models']
     return { model: { ...model, cannot: codeOf(e) } }
   }
 }
+// A saved shot can show a local edit even after the clip has been removed. Ignore the free text
+// of the note. The clip and the saved stage state are what identify the private view.
+const travelling = (all: Note[]) => all.filter((n) => !editedClip(n.clip) && !editedClip(JSON.stringify(n.state)))
+
 /** The notes with their pictures, and where each stands on this computer. One whose picture is lost goes without it. */
-async function notesOf(s: Store, project: string, notes: Notes) {
-  const all = readNotes(await notes.load())
+async function notesOf(s: Store, project: string, notes: Notes, selected: Note[]) {
+  const all = readNotes(selected)
   ensure(all.length <= COUNTS.notes, 'SEND_MANY')
   const json = Buffer.from(JSON.stringify(all)), from = new Map<string, Buffer | string>([[hash(json), json]]), pictures = []
   for (const { id } of all) {
@@ -100,7 +104,7 @@ async function notesOf(s: Store, project: string, notes: Notes) {
 export const besideIn = (c: Pick<Contents, 'characters' | 'notes'>) => fingerprint([(c.characters ?? []).map((x) => [x.id, x.print]), c.notes?.hash ?? null])
 /** The same as they are now. */
 export async function besideOf(s: Store, project: string, without: string[], withNotes: boolean) {
-  return fingerprint([(await going(s, project, without)).flatMap((c) => (c.goes ? [[c.id, c.goes.print]] : [])), withNotes ? await notesPrint(await notesOn(s, project).load()) : null])
+  return fingerprint([(await going(s, project, without)).flatMap((c) => (c.goes ? [[c.id, c.goes.print]] : [])), withNotes ? notesPrint(travelling(await notesOn(s, project).load())) : null])
 }
 function notesPrint(all: Note[]) {
   try {
@@ -130,7 +134,7 @@ export async function pack(s: Store, project: string, { revision, without = [], 
     const { created } = at ? await inspect(t, project, STATE, at) as unknown as { created: number } : await t.project(project)
     return { at, doc, all, saved: Number(created), name: (await projectInfo(project, t)).name ?? project }
   })
-  const notes = notesOn(s, project)
+  const notes = notesOn(s, project), selected = travelling(await notes.load())
   const goes = all.flatMap((m) => m.goes ?? []), ids = new Set(goes.map((m) => m.id))
   const document = travels(doc, new Set(doc.models.map((m) => m.id).filter((id) => !ids.has(id))))
   // Said also when there is none left and there were some the last time: they were deleted here. Else nothing is said of them,
@@ -139,13 +143,13 @@ export async function pack(s: Store, project: string, { revision, without = [], 
   const list: Contents = { format: 1, studio: STUDIO, name, document: { hash: hash(document), bytes: document.length }, models: goes, ...(into && { into: { project: into.project, ...(into.since && { since: into.since }), from: project, without: told ? without : without.filter((id) => !left.includes(id)) } }) }
   const from = new Map(characters.flatMap((c) => (c.goes ? [...c.from] : [])))
   const out: Omit<Pack, 'list' | 'bytes'> = {
-    name, revision: at, saved, document, models: all.map((m) => m.model), from, notes: { count: (await notes.load()).length, go: withNotes },
+    name, revision: at, saved, document, models: all.map((m) => m.model), from, notes: { count: selected.length, go: withNotes },
     characters: characters.map(({ id, label, bytes, finished, cannot }) => ({ id, name: label, bytes, finished, ...(cannot && { cannot }) })),
   }
   if (told) Object.assign(list, { format: 2, characters: characters.flatMap((c) => c.goes ?? []) })
   try {
     if (withNotes && out.notes.count) {
-      const all = await notesOf(s, project, notes).catch((e) => void Object.assign(out.notes, { cannot: codeOf(e) }))
+      const all = await notesOf(s, project, notes, selected).catch((e) => void Object.assign(out.notes, { cannot: codeOf(e) }))
       if (all) Object.assign(list, { format: 2, notes: all.list })
       for (const [h, f] of all?.from ?? []) from.set(h, f)
     }

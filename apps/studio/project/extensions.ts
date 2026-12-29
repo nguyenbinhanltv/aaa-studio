@@ -31,7 +31,7 @@ export interface DocumentExtension<T = unknown> {
   /** Takes data saved at version `from` (lower than `version`) to `version`. */
   upgrade?(data: unknown, from: number): unknown
   /** Receives the opened document's data (and, when it registers late, the document open already). */
-  apply?(data: T, revision: number): void
+  apply?(data: T, revision: number, saved?: Part): void
   /** The tool's data now, read on save. undefined keeps the part as it was. */
   capture?(): T | undefined
   /** The data is a map whose entries stand alone (name -> value), or the JSON text of one: when two windows changed
@@ -56,7 +56,7 @@ export function registerExtension<T>(ext: DocumentExtension<T>): () => void {
   if (!(ext.limit > 0 && ext.limit <= PART_LIMIT)) throw Error('extension limit ' + ext.id)
   if (registry.has(ext.id)) throw Error('extension registered twice: ' + ext.id)
   registry.set(ext.id, ext)
-  if (opened && ext.apply) ext.apply(readPart(ext, opened.parts[ext.id]), opened.revision)
+  if (opened && ext.apply) ext.apply(readPart(ext, opened.parts[ext.id]), opened.revision, opened.parts[ext.id])
   return () => {
     if (registry.get(ext.id) === ext) registry.delete(ext.id)
   }
@@ -109,7 +109,7 @@ function refusal(ext: DocumentExtension<any>, code: RefusalCode, entry?: number)
 /** A document was opened: every registered tool receives its data. */
 export function openParts(parts: Parts, revision: number) {
   opened = { parts, revision }
-  for (const ext of registry.values()) ext.apply?.(readPart(ext, parts[ext.id]), revision)
+  for (const ext of registry.values()) ext.apply?.(readPart(ext, parts[ext.id]), revision, parts[ext.id])
 }
 
 /** The parts to save: each registered tool's data now, and every other part exactly as it came. A part that is too

@@ -30,7 +30,7 @@ export function bentOf(on: Standing, { bones: [upper, lower, end], opens }: Limb
 }
 /** Brings the end of the limb to `goal`, or as near as it reaches. `most`: the share of its length that it may be stretched to.
  *  What hangs on its end keeps its turn. */
-export function bringTo(on: Standing, limb: Limb, goal: T.Vector3, most: number) {
+export function bringTo(on: Standing, limb: Limb, goal: T.Vector3, most: number, pin?: { pole?: T.Vector3 }) {
   const {
       bones: [upper, lower, end],
     } = limb,
@@ -38,11 +38,20 @@ export function bringTo(on: Standing, limb: Limb, goal: T.Vector3, most: number)
     a = on.length(lower),
     b = on.length(end),
     line = goal.clone().sub(from),
-    far = T.MathUtils.clamp(line.length(), Math.abs(a - b) + 0.02 * a, (a + b) * most);
+    far = T.MathUtils.clamp(line.length(), Math.abs(a - b) + (pin ? 1e-7 : 0.02 * a), (a + b) * most);
+  if (pin && line.lengthSq() < 1e-16) {
+    line.copy(to).sub(from);
+    if (line.lengthSq() < 1e-16) line.copy(mid).sub(from);
+  }
   line.normalize();
   // The side goes along as the line turns.
-  const out = side.applyQuaternion(new T.Quaternion().setFromUnitVectors(to.clone().sub(from).normalize(), line)).projectOnPlane(line).normalize(),
-    cos = (a * a + far * far - b * b) / (2 * a * far),
+  const out = side.applyQuaternion(new T.Quaternion().setFromUnitVectors(to.clone().sub(from).normalize(), line)).projectOnPlane(line).normalize();
+  if (pin) {
+    const aim = pin.pole?.clone().sub(from).projectOnPlane(line);
+    if (aim && aim.lengthSq() > 1e-12) out.copy(aim).normalize();
+    else if (out.lengthSq() < 1e-12) out.set(Math.abs(line.x) < 0.9 ? 1 : 0, 0, Math.abs(line.x) < 0.9 ? 0 : 1).projectOnPlane(line).normalize();
+  }
+  const cos = (a * a + far * far - b * b) / (2 * a * far),
     knee = from.clone().addScaledVector(line, a * cos).addScaledVector(out, a * Math.sqrt(Math.max(0, 1 - cos * cos))),
     ends = from.clone().addScaledVector(line, far),
     way = (x: T.Vector3, y: T.Vector3) => y.clone().sub(x).normalize(),

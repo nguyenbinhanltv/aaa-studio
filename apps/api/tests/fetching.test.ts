@@ -52,7 +52,11 @@ const until = async <T>(is: () => T | Promise<T>, what: string | (() => string))
 }
 async function store() {
   const dir = mkdtempDisposableSync(join(tmpdir(), 'aaa-fetching-')), s = await LocalStore.open(dir.path)
-  closing.push(() => (s.close(), dir.remove()))
+  // SQLite and the writer lock must both be released before Windows can remove the fixture.
+  closing.push(async () => {
+    await s.close()
+    dir.remove()
+  })
   return s
 }
 /** A save of a project, as the window makes it. */

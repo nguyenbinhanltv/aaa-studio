@@ -2,8 +2,10 @@
 // window (../motions/chooser.ts) or on the library's page (./motionpage.ts), or comes from another character (../motions/give.ts) or from a
 // file (../motions/opening.ts), and is tried on the character; the bar over the picture keeps it or gives the clip before back. The card in the Clip tab and the menu of a row say which motion the character
 // stands in, move a row, take one out and correct how far the arms hang (../motions/given.ts writes them down).
+import type { AudioCapability } from "../../../packages/project-api/audio";
 import { named } from "../../../packages/project-api/words";
 import { t, tn } from "../lang";
+import { editTools, type EditHost } from "../editing/open";
 import { armsField } from "../motions/armsfield";
 import { askCredit, type Credit } from "../motions/asking";
 import { chooser } from "../motions/chooser";
@@ -25,7 +27,7 @@ import { h } from "../ui/dom";
 import { pressed } from "../ui/field";
 import { history } from "../ui/history";
 import { icon } from "../ui/icons";
-import { menuAt } from "../ui/menu";
+import { motionMenu } from "../motions/row-menu";
 import { computed, effect, signal, type Read } from "../ui/store";
 import { measure } from "../ui/table";
 import { FIGURE_ITEM, STAGE_ITEM, type WorkspaceId } from "../workspaces";
@@ -38,8 +40,11 @@ export type MotionBench = ReturnType<typeof motionBench>;
 const SLIDES = 20;
 
 export function motionBench(o: {
+  audio?: AudioCapability;
+  effects: boolean;
+  noteTimes: EditHost["noteTimes"];
   sh: Pick<Shell, "ws" | "over" | "stage">;
-  host: Pick<ShellHost, "rate" | "enemy" | "hero">;
+  host: Pick<ShellHost, "rate" | "enemy" | "hero" | "canvas">;
   cast: Cast;
   playback: ReturnType<typeof subjects>;
   /** Who is on the stage. */
@@ -177,6 +182,11 @@ export function motionBench(o: {
     if (cast.item.id === to) await home(from);
     return false;
   }
+  const editor = editTools({
+    audio: o.audio, effects: o.effects, noteTimes: o.noteTimes,
+    item: () => cast.item.id, stand: taker, tl: o.tl, active: () => sh.ws.peek() === "animation",
+    now, over: (e) => sh.over(e), eye: o.cam, canvas: host.canvas, finished: (back) => end(!!back),
+  });
   /** A clip as it was on the bar. */
   function putBack({ clip, t, run }: Omit<Before, "fps">) {
     const tl = o.tl()!;
@@ -197,6 +207,13 @@ export function motionBench(o: {
     if (!was || !tl) return;
     trial.set(null);
     if (back && cast.item.id === was.item) putBack(was.before);
+    if (was.row.edit) {
+      editor.close();
+      const stand = cast.own(cast.find(was.item));
+      if (stand && "follow" in stand) stand.follow();
+      tl.refresh(true);
+      return;
+    }
     if (!isHeld(was.row.id)) return;
     const it = heldOf(was.row.id);
     // A clip of an opened file is there to be tried again.
@@ -360,10 +377,14 @@ export function motionBench(o: {
     playRow = h("div", { class: "flex flex-wrap gap-2 [&>button]:w-auto [&[hidden]]:hidden" }, play),
     lastSays = h("p", { class: "m-0 text-sm text-dim [&[hidden]]:hidden", data: { hook: "last-run" } }, t("It is kept until this page is closed. Save it as a file to keep it."));
   const arms = armsField({ item: () => cast.item.id, off: { group, ...off } });
-  const card = h("section", { class: "flex flex-col gap-2 pt-2", hidden: true, data: { ui: "clip-motion" } }, playRow, lastSays, row, pass.row, arms.root);
+  const ordinary = h("div", { class: "flex flex-col gap-2 [&[hidden]]:hidden" }, playRow, lastSays, row, pass.row, arms.root);
+  const card = h("section", { class: "flex flex-col gap-2 pt-2", hidden: true, data: { ui: "clip-motion" } }, editor.root, ordinary);
   const seen = computed(() => `${at()}|${listed()}|${trial()?.row.id ?? ""}|${files()?.length}`);
   effect(() => {
     void seen();
+    void sh.ws();
+    ordinary.hidden = editor.editing();
+    editor.draw();
     const who = taker(),
       is = who?.arms(),
       r = onBar(),
@@ -389,6 +410,7 @@ export function motionBench(o: {
   });
 
   const list: Command[] = [
+    ...editor.commands,
     {
       id: "clip.add",
       title: t("Add a motion", "clip"),
@@ -433,7 +455,7 @@ export function motionBench(o: {
       group,
       enabled: () => tried() && !owned() && !coming.peek() && !keeping.peek() && !opening.peek(),
       why: () => notTried() ?? (owned() ? t("it is in the character's list already") : undefined),
-      run: (said) => (said && typeof said === "object" ? keep(said as Credit) : ask()),
+      run: (said) => trial.peek()?.row.edit ? editor.keep() : (said && typeof said === "object" ? keep(said as Credit) : ask()),
     },
     { id: "clip.back", title: t("Give the motion being tried back"), group, enabled: () => (tried() || !!coming.peek()) && !keeping.peek(), why: notTried, run: back },
     ...pass.commands,
@@ -487,39 +509,6 @@ export function motionBench(o: {
     arms.command,
   ];
 
-  /** A right click, or the menu key, on a row of the clip list. */
-  function menu(e: MouseEvent) {
-    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-clip]"),
-      r = b && onBar(b.dataset.clip),
-      c = b && pass.clipOf(b.dataset.clip);
-    if (!b || !c) return;
-    e.preventDefault();
-    const box = b.getBoundingClientRect(),
-      by = (cmd: string) => () => void fire(cmd, c.name),
-      look = onlyLook(),
-      fixed = look ?? (r ? comesWith(r) : undefined),
-      { item } = cast;
-    menuAt(
-      e.clientX || box.left + 8,
-      e.clientY || box.bottom,
-      [
-        ...(r
-          ? ([
-              { id: "useAs", label: t("Use as the way to stand"), checked: stands(r.id), why: look ?? noStand(r), onSelect: by("clip.useAs") },
-              { id: "up", label: t("Move up"), why: fixed, disabled: !canMove(item.id, r.id, -1), onSelect: by("clip.up") },
-              { id: "down", label: t("Move down"), why: fixed, disabled: !canMove(item.id, r.id, 1), onSelect: by("clip.down") },
-              "separator",
-            ] as const)
-          : []),
-        { id: "give", label: t("Give to another character…"), why: pass.notGiven(c), onSelect: () => void fire("clip.give", { clip: c.name }) },
-        { id: "saveFile", label: t("Save as a file"), why: pass.stays(c), onSelect: by("clip.saveFile") },
-        ...(r && r.shelf !== "base" ? (["separator", { id: "takeOut", label: t("Take out"), why: fixed, destructive: true, onSelect: by("clip.takeOut") }] as const) : []),
-      ],
-      r ? nameOf(r) : pass.nameOf(c),
-      b,
-    );
-  }
-
   // The shelf's names, once somebody looks at a character that may have a motion of it.
   effect(() => {
     if (sh.ws() !== "animation" || !o.onStage() || files.peek() || !taker()) return;
@@ -529,6 +518,7 @@ export function motionBench(o: {
 
   return {
     commands: list,
+    editLanes: editor.lanes,
     all,
     has,
     nameOf,
@@ -554,7 +544,7 @@ export function motionBench(o: {
     add,
     /** In the Clip tab, under the clip's name. */
     card,
-    menu,
+    menu: motionMenu({ cast, pass, onBar, comesWith, stands, noStand, nameOf }),
     /** One that the project gave the character, which can be taken out. */
     given: (id: string) => (onBar(id)?.shelf ?? "base") !== "base",
     /** The place a link or a saved view names while something is tried: the one before. */
@@ -572,6 +562,7 @@ export function motionBench(o: {
     },
     /** Each frame: another item, or another clip on the bar, ends the trial. */
     each() {
+      editor.each();
       const clip = o.tl()?.clip ?? "",
         is = trial.peek();
       if (is && !keeping.peek() && (is.item !== cast.item.id || is.row.id !== clip)) end(false);

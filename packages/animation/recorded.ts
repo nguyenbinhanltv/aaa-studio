@@ -13,6 +13,8 @@ import { FPS } from "./text";
 import { toldOf, type Told } from "./told";
 
 export interface Recorded {
+  /** Baked explicitly for this rig. Only an exact match can replay it without another contact solve. */
+  baked?: { rig: string; hits?: readonly number[]; way?: Motion["way"] };
   /** 60 a second, on a floor at 0. Metres on a leg of the texts, in the axes of the person: +x its left, +z its front. A loop has
    *  its first frame once more at its end and stays over one spot. */
   frames: Frame[];

@@ -44,7 +44,7 @@ export function clipBar(o: {
   /** The sounds placed on it (apps/studio/mount/sounds.ts), in a project with a sound library. */
   sounds?: BarHost;
   /** The motions of the character (apps/studio/mount/motions.ts). */
-  motions: Pick<MotionBench, "add" | "card" | "menu" | "given">;
+  motions: Pick<MotionBench, "add" | "card" | "menu" | "given" | "editLanes">;
 }) {
   const { sh, host, cast, book, playback: measured, motion } = o;
   /** The item's file is read: what it has no clip or bone of now, it never has. */
@@ -111,6 +111,7 @@ export function clipBar(o: {
     },
     seek: (t) => tl.seek(t),
     shown: o.panes.shown("timeline"),
+    editing: o.motions.editLanes,
     feet: () => insp.feet() ?? null,
     none: noClip,
     laid: [

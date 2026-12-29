@@ -25,6 +25,7 @@ import { jointTurns, stanceOf, turnBones } from "./stances";
 import { BLINKS, GAZE, VOWELS, type LateContext, type LatePlace, type LateState } from "./state";
 
 const WALK = new URL("../../../../packages/avatar/assets/elyth-base-walk.vrma", import.meta.url).href;
+const skin = part(() => import("./skin"));
 const engine = part(() => import("../../../../packages/avatar/preview-avatar.mjs"));
 /** The last files fetched (the VRM, motions), kept so going through the steps does not fetch them again. */
 const fetched = new Map<string, Promise<ArrayBuffer>>();
@@ -206,6 +207,20 @@ export function vrmStepView(place: LatePlace, s: LateState, c: LateContext, last
   let clock = 0;
   const blink = new Blink();
   const headAt = new T.Vector3();
+  let review: ReturnType<typeof import("./skin").reviewRig> | undefined;
+  const inspect = async () => {
+    if (!fig || place !== "rig") return;
+    if (review) return review;
+    const now = fig;
+    const [module, file] = await Promise.all([skin(), bytesOf(now.url)]);
+    if (disposed || fig !== now) return;
+    return review ??= module.reviewRig(now.vrm, file, root, s);
+  };
+  function release() {
+    review?.dispose();
+    review = undefined;
+    if (s.inspectSkin.peek()) s.inspectSkin.set(false);
+  }
 
   /** Of use: the one that should be on view, the character's own, and the one from the other side of its last job. */
   const ofUse = (url: string) => url === wanted || url === s.detail.peek()?.files.vrm || url === last.other.peek()?.files.vrm;
@@ -221,6 +236,7 @@ export function vrmStepView(place: LatePlace, s: LateState, c: LateContext, last
   function show(next: Figure | null) {
     const was = fig;
     if (next === was) return;
+    release();
     fig = next;
     if (was) root.remove(was.group);
     // Another character stands in its own first pose from its first frame on, not in the pose of the one before.
@@ -379,6 +395,7 @@ export function vrmStepView(place: LatePlace, s: LateState, c: LateContext, last
       const joints = s.joints.peek(),
         stance = s.stance.peek();
       if (joints !== jointsSeen || stance !== stanceSeen) {
+        review?.refresh();
         turned.aim(stanceOf(stance)?.[2] ?? jointTurns(joints), stanceSeen !== null && stance !== stanceSeen);
         jointsSeen = joints;
         stanceSeen = stance;
@@ -439,11 +456,13 @@ export function vrmStepView(place: LatePlace, s: LateState, c: LateContext, last
     if (!fig) return;
     pose(fig, dt);
     fig.player.tick(dt);
+    review?.tick(dt, turned.moving() || shakeLeft > 0, c.stage.camera());
   }
 
   return {
     root,
     tick,
+    inspect,
     loading: () => loading > 0,
     head() {
       const head = fig?.vrm.humanoid.getNormalizedBoneNode("head");
@@ -455,6 +474,7 @@ export function vrmStepView(place: LatePlace, s: LateState, c: LateContext, last
     dispose() {
       disposed = true;
       stopWatch();
+      release();
       for (const f of [...figures.values()]) free(f);
       fig = null;
       if (s.facts.peek()) s.facts.set(null);

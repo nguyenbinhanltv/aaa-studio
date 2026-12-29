@@ -19,6 +19,7 @@
 // The steps' own tools (source picture, marks, meshes, gizmo, rig, faces, motions) are rounds A4-A6: they plug into
 // `frame` (the viewport's foot), the Bước pane (`stepTools`) and the stage's `show(place)`. Steps 1-3 (A4) are
 // ./steps/steps13.ts; they also gate the agent buttons of their step (askGate) and make the requests' input (askInput).
+import { workshopItem } from "./menu";
 import { int, SaidError, when, t, tn } from "../lang";
 import "./avatar.css";
 import { h, keyed } from "../ui/dom";
@@ -39,7 +40,7 @@ import { characterWizard } from "./wizard";
 import { lastJob } from "./last-job";
 import { requestFlow } from "./requests";
 import { changeScope } from "./scope";
-import { road, startCards } from "./start";
+import { road } from "./start";
 import type { avatarStage } from "./stage";
 import { PROPORTION_NOTE, proportionStep, type ReviewFrame } from "./steps/proportion";
 import { steps13, type AskGate, type Workshop } from "./steps/steps13";
@@ -105,6 +106,8 @@ export function avatarWorkshop(o: {
   api: AvatarApi;
   /** The browser's section (part `charakuru`), the inspector's and the dock's panes. */
   browser: HTMLElement;
+  start: HTMLElement;
+  slots: { frame: HTMLElement; stepTools: HTMLDivElement };
   panes: { step: HTMLElement; info: HTMLElement; progress: HTMLElement };
   viewport: HTMLElement;
   /** The workspace is on screen. */
@@ -501,15 +504,6 @@ export function avatarWorkshop(o: {
     if (second) await commands.run("avatar.meshFile", { part: part === "head" ? "body" : "head", file: second });
   }
   const offNow = (id: string) => commands.all().find((c) => c.id === id)?.why?.();
-  const holdsFile = (e: DragEvent) => o.shown.peek() && !e.defaultPrevented && !!e.dataTransfer?.types.includes("Files");
-  document.addEventListener("dragover", (e) => holdsFile(e) && e.preventDefault());
-  document.addEventListener("drop", (e) => {
-    if (!holdsFile(e)) return;
-    e.preventDefault();
-    const files = [...e.dataTransfer!.files];
-    // Beside an open dialog the page is off.
-    if (files.length && e.target instanceof Element && e.target.closest("#studio")) void take(files, e.target);
-  });
   /** View a step: the character's own or one already passed. While the agent works too: what changes the character is off by
    *  itself (`locked`, and the server refuses it). */
   function goStep(p: unknown) {
@@ -754,53 +748,41 @@ export function avatarWorkshop(o: {
   const whyLook = () => (!o.shown.peek() ? t("only in the Character workshop") : t("no character is chosen"));
   const live = (extra: () => boolean = () => true) => () => inWs() && extra();
   const list_: Command[] = [
-    { id: "avatar.pick", title: t("Choose a character"), group: GROUP, enabled: live(), why, run: (id) => (typeof id === "string" && list.peek().some((c) => c.id === id) ? (choose(id), true) : false) },
-    { id: "avatar.create", title: t("Make a new character"), group: GROUP, keys: ["Shift+N"], enabled: live(), why, run: () => create() },
-    { id: "avatar.duplicate", title: t("Copy the character"), group: GROUP, keys: ["Shift+D"], enabled: live(() => !!chosen()), why, run: () => duplicate() },
-    { id: "avatar.rename", title: t("Rename the character"), group: GROUP, keys: ["F2"], enabled: live(writable), why, run: (name) => rename(typeof name === "string" ? name : undefined) },
-    { id: "avatar.delete", title: t("Delete the character"), group: GROUP, keys: ["Shift+Delete"], enabled: live(writable), why, run: (sure) => remove(sure === true) },
-    { id: "avatar.import", title: t("Import a .charakit file"), group: GROUP, keys: ["Shift+I"], enabled: live(), why, run: (file) => importKit(file instanceof Blob ? file : undefined) },
-    { id: "avatar.step", title: t("See a step"), group: GROUP, enabled: live(() => !!chosen()), why: whyLook, run: (p) => goStep(p) },
-    { id: "avatar.stepPrev", title: t("See the previous step"), group: GROUP, keys: ["Shift+ArrowLeft"], enabled: live(() => !!chosen()), why: whyLook, run: () => stepBy(-1) },
-    { id: "avatar.stepNext", title: t("See the next step (up to the step now)"), group: GROUP, keys: ["Shift+ArrowRight"], enabled: live(() => !!chosen()), why: whyLook, run: () => stepBy(1) },
+    { ...workshopItem("avatar.pick"), enabled: live(), why, run: (id) => (typeof id === "string" && list.peek().some((c) => c.id === id) ? (choose(id), true) : false) },
+    { ...workshopItem("avatar.create"), enabled: live(), why, run: () => create() },
+    { ...workshopItem("avatar.duplicate"), enabled: live(() => !!chosen()), why, run: () => duplicate() },
+    { ...workshopItem("avatar.rename"), enabled: live(writable), why, run: (name) => rename(typeof name === "string" ? name : undefined) },
+    { ...workshopItem("avatar.delete"), enabled: live(writable), why, run: (sure) => remove(sure === true) },
+    { ...workshopItem("avatar.import"), enabled: live(), why, run: (file) => importKit(file instanceof Blob ? file : undefined) },
+    { ...workshopItem("avatar.step"), enabled: live(() => !!chosen()), why: whyLook, run: (p) => goStep(p) },
+    { ...workshopItem("avatar.stepPrev"), enabled: live(() => !!chosen()), why: whyLook, run: () => stepBy(-1) },
+    { ...workshopItem("avatar.stepNext"), enabled: live(() => !!chosen()), why: whyLook, run: () => stepBy(1) },
     {
-      id: "avatar.ask",
-      title: t("Ask the agent to do this step"),
-      group: GROUP,
-      keys: ["Shift+A"],
+      ...workshopItem("avatar.ask"),
       enabled: live(() => !!chosen() && !running() && !reviewing() && stepOf(place()!).kinds.length > 0),
       why: () => why() ?? (running() ? t("the agent is on another job") : reviewing() ? t("this is a past step") : chosen() && !stepOf(place()!).kinds.length ? t("this step needs no agent") : undefined),
       run: (args) => askAgent(args),
     },
     {
-      id: "avatar.remake",
-      title: t("Go back to the step on show"),
-      group: GROUP,
-      keys: ["Shift+R"],
+      ...workshopItem("avatar.remake"),
       enabled: live(() => writable() && reviewing() && view() !== "finished"),
       why: () => why() ?? t("open a past step to go back to it"),
       run: (args) => remake(args),
     },
     {
-      id: "avatar.review",
-      title: t("Go on to Test run", "command"),
-      group: GROUP,
-      keys: ["Shift+C"],
+      ...workshopItem("avatar.review"),
       enabled: live(() => writable() && place() === "expressions" && !reviewing()),
       why: () => why() ?? t("only from the Expressions step"),
       run: () => review(),
     },
-    { id: "avatar.finish", title: t("Finish the character"), group: GROUP, keys: ["Shift+F"], enabled: live(() => writable() && (place() === "review" || place() === "finished" && wizard.pendingVersion()) && !reviewing() && !wizard.gate("finish")), why: () => why() ?? wizard.gate("finish") ?? t("only in the Test run step"), run: (sure) => finish(sure === true) },
+    { ...workshopItem("avatar.finish"), enabled: live(() => writable() && (place() === "review" || place() === "finished" && wizard.pendingVersion()) && !reviewing() && !wizard.gate("finish")), why: () => why() ?? wizard.gate("finish") ?? t("only in the Test run step"), run: (sure) => finish(sure === true) },
     {
-      id: "avatar.exportVrm",
-      title: t("Export VRM"),
-      group: GROUP,
-      keys: ["Shift+E"],
+      ...workshopItem("avatar.exportVrm"),
       enabled: live(() => place() === "finished" && hasAuthor()),
       why: () => why() ?? (place() !== "finished" ? t("only when the character is finished") : !info() ? t("VRM details are loading") : t("Author in VRM details is needed")),
       run: () => exportFile("vrm"),
     },
-    { id: "avatar.exportKit", title: t("Export a .charakit file"), group: GROUP, keys: ["Shift+K"], enabled: live(() => !!chosen()), why, run: () => exportFile("charakit") },
+    { ...workshopItem("avatar.exportKit"), enabled: live(() => !!chosen()), why, run: () => exportFile("charakit") },
   ];
   commands.add(...list_);
   offer("avatar.pick", () => list.peek().map((c) => ({ label: [c.name, placeName(placeOf(c)), apart(c)].filter(Boolean).join(" · "), args: c.id })));
@@ -946,8 +928,9 @@ export function avatarWorkshop(o: {
   const frameHead = h("div", { class: "flex items-center justify-between gap-3" }, frameTitle);
   // Said when it changes: Shift+Z and a past step change the stage, and nothing else tells a screen reader.
   const frameNote = h("p", { data: { hook: "avatar-frame-note" }, class: "av-frame-note", "aria-live": "polite" });
-  const frame = h("section", { class: "av-frame", "aria-label": t("The step's frame"), hidden: true, data: { ui: "avatar-frame" } }, frameHead, last.states, frameNote);
-  const start = startCards();
+  const { frame, stepTools } = o.slots;
+  frame.append(frameHead, last.states, frameNote);
+  const { start } = o;
   o.viewport.append(nav, frame, start);
   // What lies above the frame at any height of it (avatar.css): its words take one line or two.
   new ResizeObserver(() => o.viewport.style.setProperty("--av-frame-high", `${frame.offsetHeight}px`)).observe(frame);
@@ -1027,7 +1010,6 @@ export function avatarWorkshop(o: {
   const doNote = h("p", { class: "m-0 text-xs text-dim", "aria-live": "polite", data: { why: "step-action" } });
   const roadmap = road();
   const stepNotice = flow.notice(true);
-  const stepTools = h("div", { class: "av-tools-slot", data: { slot: "step-tools" } });
   // The step's action stays at the foot of the pane, however long the step's tools are.
   const freeAsk = h("div", { class: "flex flex-col gap-2", hidden: true });
   const ownAsk = h("div", { class: "flex flex-col gap-2" });
@@ -1197,6 +1179,7 @@ export function avatarWorkshop(o: {
   });
   // Round A5: step 4 Tỉ lệ.
   const proportion = proportionStep({ api, chosen, place, view, locked, comparing, frameReview: o.frameReview, shown: o.shown, stage: o.stage, viewport: o.viewport, tools: stepTools, frame, toast: o.toast, note });
+  reference.assembly(proportion.measurement);
 
   // Steps 5-7 and Đã xong (round A6): the VRM on the stage and its tools.
   // The gaze is not set on a figure that is only looked at.
@@ -1221,6 +1204,10 @@ export function avatarWorkshop(o: {
       return o.shown.peek();
     },
     api,
+    take: (files: File[], at: Element) => {
+      if (!loaded.peek()) return o.toast(t("Wait for the workshop to open, then drop the file again."));
+      void take(files, at);
+    },
     wizard,
     refresh,
     /** Choose a character on the list; false for one that is not there. */
