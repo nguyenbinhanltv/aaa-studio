@@ -47,6 +47,8 @@ function beside(shown, real, names, at = '') {
     if (typeof real !== 'string') return wrong()
     let want = shown, is = real
     for (const [place, stands] of names.places) want = want.replaceAll(place, stands)
+    // Only the named filesystem paths vary by platform. URLs, JSON and free text stay byte-exact.
+    if (path.sep === '\\' && want !== shown && path.isAbsolute(want)) is = is.replaceAll('\\', '/')
     if (want.endsWith('…')) (want = want.slice(0, -1).trimEnd()), (is = is.slice(0, want.length))
     for (const s of [TIME, /\?v=\d+/g]) (want = want.replace(s, '<now>')), (is = is.replace(s, '<now>'))
     const mine = [...want.matchAll(PLACES)].map((m) => m[0]), theirs = [...is.matchAll(PLACES)].map((m) => m[0])
@@ -272,6 +274,8 @@ const SCENES = {
   async models(w) {
     const { state, revision } = await demo(w, 7)
     await finished(w)
+    // The workshop answers before its write reaches the model index. Its versions route waits for that write.
+    await w.go('read', 'GET', 'avatars/versions')
     await w.all('models.send', 'models.open', 'models.versions', 'models.characters', 'models.file', 'pictures.save', 'pictures.read')
     await w.go('owner', 'POST', 'editor', { body: { action: 'save', base: revision, state: { ...state, models: [] } } })
     await w.all('models.deleted', 'models.purge')
