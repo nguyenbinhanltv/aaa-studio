@@ -68,6 +68,22 @@ await animationPage(async ({ page, outDir, localEditor }) => {
     await ok('key')
     await ok('seek', { frame: 61 })
     await shot('pose')
+    // Once the local editor is loaded, a photograph and the output of an external
+    // detector must work without network access, a camera permission or a model.
+    const outside = [], origin = new URL(page.url()).origin
+    const observe = (request) => {
+      const url = new URL(request.url())
+      if (/^https?:$/.test(url.protocol) && url.origin !== origin) outside.push(url.origin)
+    }
+    page.on('request', observe)
+    await page.evaluate(() => {
+      window.cameraCalls = 0
+      if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = async () => {
+        window.cameraCalls++
+        throw Error('Unexpected camera request')
+      }
+    })
+    await page.context().setOffline(true)
     await ui('fit')
     await ok('fitFrom')
     const ref = page.locator('[data-hook="edit-reference"]')
@@ -77,6 +93,19 @@ await animationPage(async ({ page, outDir, localEditor }) => {
     assert.equal(open.people[0].pose_keypoints_2d.length, 75)
     assert.ok(open.people[0].pose_keypoints_2d.some(Boolean))
     const png = await download('fitPNG')
+    // No Studio camera or depth metadata. Zero confidence marks an occluded joint.
+    const person = {
+      pose_keypoints_2d: Array.from({ length: 18 }, (_, i) => [0.25, 0.5, i === 4 ? 0 : 0.75]).flat(),
+      hand_left_keypoints_2d: Array.from({ length: 21 }, () => [0.5, 0.25, 0.375]).flat(),
+    }
+    const { canvas_width, canvas_height } = open
+    await load('photo', { name: 'reference.png', mimeType: 'image/png', buffer: readFileSync(png) })
+    await load('json', { name: 'external.json', mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify({ normalized: true, people: [person] })) })
+    const loaded = JSON.parse(readFileSync(await download('fitJSON'), 'utf8')).people[0]
+    for (const [key, points] of Object.entries(person)) {
+      assert.deepEqual(loaded[key], points.map((v, i) => v * [canvas_width, canvas_height, 1][i % 3]))
+    }
     await load('json', { name: 'joints.json', mimeType: 'application/json', buffer: readFileSync(json) })
     await ok('fitView', { value: 1 })
     await ok('fitFrom')
@@ -87,6 +116,13 @@ await animationPage(async ({ page, outDir, localEditor }) => {
     await ok('pose')
     await load('png', { name: 'skeleton.png', mimeType: 'image/png', buffer: readFileSync(png) })
     await ok('fitPerson', { value: 0 })
+    assert.equal(await page.evaluate(() => {
+      if (navigator.mediaDevices) delete navigator.mediaDevices.getUserMedia
+      return window.cameraCalls
+    }), 0)
+    assert.deepEqual(outside, [])
+    page.off('request', observe)
+    await page.context().setOffline(false)
     await ui('mix')
     await ok('option', { id: 'take', value: 'walk-1' })
     await ok('join')
@@ -166,7 +202,7 @@ await animationPage(async ({ page, outDir, localEditor }) => {
     await command(page, 'clip.back')
     assert.equal(await ref.count(), 0)
     assert.ok(!JSON.stringify((await localEditor()).state).includes('pose_keypoints'))
-    console.log('[studio-animation-reference] resize, split, keys, fit, JSON and PNG exchange, no saved photo')
+    console.log('[studio-animation-reference] resize, split, keys, offline fit, confidence, JSON and PNG exchange, no camera or saved photo')
   } catch (e) {
     await shot('reference-failure')
     throw e
