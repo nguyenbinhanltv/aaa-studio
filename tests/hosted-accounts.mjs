@@ -346,7 +346,8 @@ try {
   assert.deepEqual([tar.status, tar.headers['content-type']], [200, 'application/x-tar'])
   writeFileSync(at('all.tar'), tar.bytes)
   mkdirSync(at('all'))
-  execFileSync('tar', ['-xf', at('all.tar'), '-C', at('all')])
+  // GNU tar treats a drive letter followed by a colon as a remote host.
+  execFileSync('tar', ['-xf', 'all.tar', '-C', 'all'], { cwd: tmp.path })
   const open = (...p) => readFileSync(at('all/aaa-studio', ...p))
   assert.equal(JSON.parse(open('projects', DEMO, 'document.json')).note, 'vẫn ghi được')
   assert(open('projects/Trò chơi của An/models/Mẫu của An v1.glb').equals(glb('của An' + ofAn.mine)))
