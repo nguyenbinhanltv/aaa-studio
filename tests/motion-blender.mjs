@@ -1,4 +1,4 @@
-// Optional. tests/motion-model-copy.mjs writes the fixture and pipelines/blender/animation.py exports both FBXs.
+// Optional. tests/motion-model.mjs writes the fixture and pipelines/blender/animation.py exports both FBXs.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'

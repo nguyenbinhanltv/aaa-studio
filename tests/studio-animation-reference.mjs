@@ -93,7 +93,7 @@ await animationPage(async ({ page, outDir, localEditor }) => {
     await ui('file')
     await ok('exchangeModel')
     const model = readFileSync(await download('exchangeGLB'))
-    const { modelTakes, readGlb } = await animation('model-copy', 'glb')
+    const { modelTakes, readGlb } = await animation('model-animation', 'glb')
     const take = modelTakes(model).at(-1)
     assert.ok(take)
     assert.ok(readGlb(model).json.extensions.VRMC_vrm.humanoid.humanBones.hips)

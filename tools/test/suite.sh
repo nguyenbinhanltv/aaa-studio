@@ -212,7 +212,7 @@ run node tests/motion-pins.mjs
 run node tests/motion-layers.mjs
 run node tests/motion-cues.mjs
 run node tests/motion-fit.mjs
-run node tests/motion-model-copy.mjs
+run node tests/motion-model.mjs
 run node tests/motion-secondary.mjs
 run node tests/motion-interchange.mjs
 run node tests/motion-edit-roundtrip.mjs

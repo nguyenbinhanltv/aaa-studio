@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { sampleVRM } from '../packages/avatar/sample-vrm.mjs'
 import { animation, digest, ends, of } from './lib/animation.mjs'
 
-const lib = await animation('model-copy','glb','body','source','human')
+const lib = await animation('model-animation','glb','body','source','human')
 const { T, bodyOf, nodesOf, readGlb, animationOf, shod, animatedCopy, modelTakes, HUMANS } = lib
 const source = sampleVRM(), was = digest(source)
 const glb = readGlb(source), { root, nodes } = nodesOf(glb)
@@ -60,7 +60,7 @@ for (const [i, f] of wave.frames.entries()) {
   }
 }
 assert.ok(max <= 0.1, max)
-console.log('[model-copy] 10 stable bakes, append and replace, original BIN, skin and morphs intact, max error (mm)', max)
+console.log('[model-animation] 10 stable bakes, append and replace, original BIN, skin and morphs intact, max error (mm)', max)
 if (process.argv[2]) {
   const dir = process.argv[2]
   assert.match(dir, /^work[\\/][a-z0-9-]+$/)

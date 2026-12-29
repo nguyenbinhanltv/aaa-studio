@@ -1,6 +1,6 @@
 import type { MotionEdit } from "../../../packages/animation/edit";
 import { eventFragment, nekoPins, spineEvents } from "../../../packages/animation/interchange";
-import { animatedCopy, modelTakes } from "../../../packages/animation/model-copy";
+import { animatedCopy, modelTakes } from "../../../packages/animation/model-animation";
 import { FPS } from "../../../packages/animation/text";
 import { fileBytes } from "../avatar/api";
 import { SaidError, t } from "../lang";
