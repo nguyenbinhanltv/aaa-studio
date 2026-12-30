@@ -16,7 +16,7 @@ After [H0](#what-h0-found), the same day:
 3. **The copy outside the cluster is in two places, both encrypted.** The user's Mac keeps the database dumps and the user's own account. Cloudflare R2 holds everything from the day the first friend comes in, because the Mac is not always on and has no room for full accounts. R2 has 10 GB free, then 0.015 USD per GB and month: about 1.7 USD a month for 125 GB. Only this copy leaves the user's own machines, readable only with the user's key.
 4. **The plans and the price** are those of [the table](#free-and-premium), with a limit on deleted versions: at most 10 Premium and 50 Free accounts at first, 99,000 đ a month or 990,000 đ a year, nothing charged before H10. Everything promised then fits on 69 % of the space for accounts.
 5. **The local Studio stays on SQLite**, with no database server, Docker or account. The price is two adapters, held together by one set of tests.
-6. **The repository stays public, with AGPL-3.0 for the code:** whoever offers a changed Studio as a service must give its users the changed source. Models, pictures and sound stay outside that licence, each under its own terms. The author of Charakuru agreed the same day that others may reuse the kit's parts under it (told by the user).
+6. **The repository stays public, with Apache 2.0 for the code** (user, 2026-12-30; AGPL-3.0 before that): others may also offer a changed Studio as a service without giving out their source. Models, pictures and sound stay outside that licence, each under its own terms. The author of Charakuru agreed that others may reuse the kit's parts under it (told by the user).
 
 ## In short
 

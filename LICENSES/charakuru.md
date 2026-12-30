@@ -12,7 +12,9 @@ On 2026-12-10 the author of Charakuru told the user, in a private message, that 
 
 The author gave these rights because the workshop will grow in its own direction. The code, the Blender scripts, the skills and the assets that come with the kit (the donor rig, the expression poses, the sample walk motion) are therefore copied into this repository and changed like the Studio's own code. The user keeps the message as proof, outside Git.
 
-On 2026-12-24 the user passed on the author's answer to a second question: others may reuse the kit's parts as they stand in this repository, under the GNU Affero General Public License, version 3, the licence of the Studio's own code ([LICENSE](../LICENSE)).
+On 2026-12-24 the user passed on the author's answer to a second question: others may reuse the kit's parts as they stand in this repository, under the GNU Affero General Public License, version 3, then the licence of the Studio's own code.
+
+On 2026-12-30 the user passed on that the author agrees to the same for the Apache License 2.0, the licence of the Studio's own code since that day ([LICENSE](../LICENSE)). It holds for the whole kit as it stands in this repository: the code, the Blender scripts, the skills, the base body, the expression poses and the sample walk.
 
 The grant covers the author's own work. Files by third parties keep their own licenses:
 
