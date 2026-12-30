@@ -8,7 +8,7 @@
 // without a look inside (editor.ts). It is read here where a project goes to somebody who does not get the files: into a link
 // (shared.ts), and to another Studio of the same person (packing.ts).
 import { z } from 'zod'
-import { entriesOf, type Part, type Parts } from '../../packages/project-api/join.ts'
+import { entriesOf, MAPS, type Part, type Parts } from '../../packages/project-api/join.ts'
 import { digest } from './db.ts'
 import type { WholeText } from './motion-text.ts'
 import { rights, SCOPES, UNSAID, type Rights } from './rights.ts'
@@ -104,13 +104,16 @@ export function onFiles(parts: Parts) {
   const files = new Set(Object.entries(entriesOf(parts[GIVEN]) ?? {}).flatMap(([key, row]) => (playsFile(row) ? [key] : [])))
   return (it: OnClip) => typeof it?.clip === 'string' && (editedClip(it.clip) || MOTION_ID.test(it.clip) || files.has(`${it.item} ${it.clip}`))
 }
+/** Private tools and the team's edits stay in their own project, including when an owner moves a copy. */
+export const PROJECT_ONLY_PARTS: ReadonlySet<string> = new Set(['motion.layers', 'motion.team', 'shader.actors'])
+/** Entry-by-entry joins in a working document also support motion.team. A delivery cannot contain it. */
+export const DELIVERY_MAPS: ReadonlySet<string> = new Set([...MAPS].filter(id => !PROJECT_ONLY_PARTS.has(id)))
+
 /** The parts of a document for a place where the files of the shelf do not come along: without the motions that play one, and
  *  without what lies on their clips. The project itself keeps them. A part that cannot be read stays as it is. */
 export function withoutFiles(parts: Parts): Parts {
   const lies = onFiles(parts), out = { ...parts }
-  delete out['motion.layers']
-  delete out['motion.team']
-  delete out['shader.actors']
+  for (const id of PROJECT_ONLY_PARTS) delete out[id]
   for (const id of [GIVEN, ...ON_CLIPS]) {
     const entries = entriesOf(parts[id])
     if (!entries) {

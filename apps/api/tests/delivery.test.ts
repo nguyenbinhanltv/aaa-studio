@@ -9,6 +9,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { bytesOf, compare as compareAt, DOCUMENT_LIMIT, filesOf, meant, missing, putInPlace, putInto, readContents, sinceOf, takeListed, type Answers, type Contents, type Since } from '../delivery.ts'
 import { MAPS } from '../../../packages/project-api/join.ts'
+import { DELIVERY_MAPS, withoutFiles } from '../motions.ts'
 import { hash, objectOf, type Store } from '../db.ts'
 import { asksOf, changesOf } from '../joining.ts'
 import { DEPTH, openJson, PIECES } from '../json.ts'
@@ -173,6 +174,19 @@ test('what would fill the memory is refused before it is opened', () => on(async
   const wide = packed([], (d) => ({ ...d, extensions: Object.fromEntries(Array.from({ length: 4 }, (_, i) => ['t' + i, { version: 1, data: many(160_000) }])) }))
   await assert.rejects(takeListed(s.files, project, wide.list, hash(wide.document), whole_(wide.document)), code('JSON_LIMIT'))
   assert.deepEqual(await s.files.list('projects/' + project), [])
+}))
+
+test('project-only parts stay out of transfers, including empty or hand-written maps', () => on(async (s) => {
+  assert.ok(MAPS.has('motion.team'), 'team members still join entries in their working document')
+  assert.deepEqual([...DELIVERY_MAPS], [...MAPS].filter((id) => id !== 'motion.team'))
+  for (const id of ['motion.team', 'motion.layers', 'shader.actors']) {
+    for (const data of ['', '{"x":{"n":1}}']) {
+      const extensions = { [id]: { version: 1, data } }
+      assert.deepEqual(withoutFiles(extensions), {})
+      const incoming = packed([], (d) => ({ ...d, extensions }))
+      await assert.rejects(sendAll(s, newProjectId(), incoming), code('DELIVERY_MISMATCH'))
+    }
+  }
 }))
 
 test('the list has a form of its own', () => {
@@ -403,11 +417,11 @@ test('again: the sounds placed on clips come one by one, as the effects do', () 
   assert.deepEqual(await now(), { here: sound(3), there: sound(30, { level: 0.5 }) }, 'as it is on the computer it came from')
 }))
 
-test('again: each part that is joined entry by entry can be asked about, in words', () => on(async (s) => {
-  const at = (n: number) => Object.fromEntries([...MAPS].map((id) => [id, { version: 1, data: id === 'cue-levels' ? { x: n / 10 } : JSON.stringify({ x: { n } }) }])), p = await came(s, [], (d) => ({ ...d, presets: '', extensions: at(0) }))
+test('again: each delivered map can be asked about entry by entry, in words', () => on(async (s) => {
+  const at = (n: number) => Object.fromEntries([...DELIVERY_MAPS].map((id) => [id, { version: 1, data: id === 'cue-levels' ? { x: n / 10 } : JSON.stringify({ x: { n } }) }])), p = await came(s, [], (d) => ({ ...d, presets: '', extensions: at(0) }))
   await p.save((d) => { Object.assign(d.extensions, at(1)) })
   const list = await p.again([], (d) => ({ ...d, extensions: { ...d.extensions, ...at(2) } })), it = await compare(s, p.project, list, p.since)
-  assert.deepEqual(it.asks.map((a) => a.field).sort(), [...MAPS].map((id) => `entry ${id} x`).sort())
+  assert.deepEqual(it.asks.map((a) => a.field).sort(), [...DELIVERY_MAPS].map((id) => `entry ${id} x`).sort())
   for (const { here, there } of it.asks) assert.ok(here.change && there.change, 'a kind of its own')
   for (const lang of ['en', 'vi'] as const) for (const side of ['online', 'computer'] as const) assert.ok(!/undefined/.test(asksOf(lang, it, side).html + changesOf(lang, it, true, side).html))
 }))

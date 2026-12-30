@@ -167,7 +167,7 @@ const FAULTS = {
   DELIVERY_UNLISTED: [404, 'This file is not on the list of the delivery.', 'Send the files that "missing" names.'],
   DELIVERY_FILE: [422, 'The file is not the one on the list: its size or its SHA-256 is another.', 'Send the file as it was when the list was made. If it has changed since, ask the user to stop this delivery on its page, then begin a new one.'],
   DELIVERY_FILES: [409, 'Files of the list are not here yet.', 'Send the ones "missing" names, then finish again.'],
-  DELIVERY_MISMATCH: [422, 'The document names other models than the list the user saw.', 'This delivery is over. Begin a new one, with the list and the document from the same save.'],
+  DELIVERY_MISMATCH: [422, 'The delivery contains project-only data or differs from the list the user saw.', 'This delivery is over. Begin a new one, with the list and the document from the same save.'],
   DELIVERY_ASKS: [409, 'Both sides changed the same thing, and the user has not said which one stays.', 'They choose on the page of the delivery, with their yes.'],
   DELIVERY_ELSEWHERE: [409, 'This delivery is for another project.', 'A project that came with the Studio goes only into the same one there, and nothing else goes into it. Call receive_project with the "project" it belongs to.'],
   DELIVERY_LIMIT: [422, 'Together the two are more than one project can hold, or they differ in too much.', 'A project has at most 100 models, a note of 16,000 characters and 500,000 characters for each tool, and the two may differ in 2,000 things. Nothing was changed. Let the user take something out first.'],

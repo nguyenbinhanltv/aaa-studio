@@ -1,6 +1,6 @@
 // Sparse, private Studio edits. Values live in character axes (+X left, +Y up, +Z forward), in metres.
 // Times are seconds, including those between 60 Hz samples. Ranges include the first instant and exclude the last.
-import type { Scope } from "./file";
+import { SCOPES, type Scope } from "./scope.ts";
 import { HUMANS, type Human, type Side } from "./human.ts";
 import { FPS } from "./text.ts";
 
@@ -148,7 +148,7 @@ export function validEdit(value: unknown): value is MotionEdit {
     if (e.version !== 1 || !plain(e, "version id item name source rig fps duration scope poseSources layers pins clock grips")) return false;
     if (!id(e.id) || !/^edit-[a-f0-9]{8,32}$/.test(e.id) || !text(e.item, 256) || !text(e.name) || !hash(e.rig)) return false;
     if (!origin(e.source) || !plain(e.source, "clip hash") || !finite(e.duration, 1 / FPS, 600) || !finite(e.fps, 1, 1000)) return false;
-    if (!["private", "local-test", "redistributable"].includes(e.scope)) return false;
+    if (!SCOPES.includes(e.scope)) return false;
     if (e.poseSources !== undefined && (!list(e.poseSources, 32, (o) => origin(o) && plain(o, "clip hash")) ||
         !unique(e.poseSources, (o) => o.clip))) return false;
     if (e.clock.length === 1 || !list(e.clock, 1024, (k, i) =>

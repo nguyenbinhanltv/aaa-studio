@@ -85,7 +85,7 @@ async function analyse(projects) {
   for (const p of Object.keys(result.metafile.inputs)) if (!p.startsWith('asset:')) reached.add(resolve(root, p))
   // Vite's code globs (`import.meta.glob("../dir/*/file.ts")`, a registry of folders): esbuild does not expand them. A
   // reached file's glob reaches every source it matches and what those import; each match counts as imported whole.
-  const globbed = new Set()
+  const globbed = new Set(), workers = new Set(), scanned = new Set()
   const slash = (p) => p.replaceAll('\\', '/')
   const globOf = (dir, pattern) => {
     const abs = slash(resolve(dir, pattern)).replace(/[.+^${}()|[\]\\]/g, '\\$&')
@@ -95,8 +95,16 @@ async function analyse(projects) {
   for (let fresh = [true]; fresh.length; ) {
     fresh = []
     for (const p of [...reached]) {
-      if (!/\.ts$/.test(p) || !existsSync(p)) continue
-      for (const m of readFileSync(p, 'utf8').matchAll(/import\.meta\.glob(?:<[^>]*>)?\(\s*["'](\.{1,2}\/[^"']*\*[^"']*\.[cm]?[jt]s)["']/g)) {
+      if (!/\.ts$/.test(p) || scanned.has(p) || !existsSync(p)) continue
+      scanned.add(p)
+      const source = readFileSync(p, 'utf8')
+      // A module worker starts a separate Vite bundle. Follow its imports from the
+      // reachable creator, including modules used only by the worker.
+      for (const m of source.matchAll(/\bnew\s+(?:Shared)?Worker\s*\(\s*new\s+URL\s*\(\s*["'](\.{1,2}\/[^"'?]+\.[cm]?[jt]s)["']\s*,\s*import\.meta\.url\s*\)/g)) {
+        const worker = resolve(dirname(p), m[1])
+        if (!workers.has(worker)) workers.add(worker), fresh.push(worker)
+      }
+      for (const m of source.matchAll(/import\.meta\.glob(?:<[^>]*>)?\(\s*["'](\.{1,2}\/[^"']*\*[^"']*\.[cm]?[jt]s)["']/g)) {
         const hit = globOf(dirname(p), m[1])
         for (const f of all) if (hit(f) && !globbed.has(f)) globbed.add(f), fresh.push(f)
       }

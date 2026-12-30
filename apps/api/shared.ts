@@ -1,14 +1,14 @@
 // A project of somebody else, as the one it is shared with finds it (sharing.ts): the home of its owner (home.ts) with that
 // one project in it. Who has a link looks; a member edits. What the owner alone may do is refused here, whatever the page
 // shows. The addresses are the same as in one's own account, so nothing else has to know.
-import { entriesOf, MAPS, type Parts } from '../../packages/project-api/join.ts'
+import { entriesOf, type Parts } from '../../packages/project-api/join.ts'
 import type { Account } from './account.ts'
 import { inspect } from './catalog.ts'
 import { ensure, Fault, type Tx } from './db.ts'
 import { documentsOf } from './editor.ts'
 import type { Home, Row } from './home.ts'
 import { finished, modelHash } from './models.ts'
-import { asPart, editedClip, GIVEN, givenOn, ON_CLIPS, onFiles, withoutFiles } from './motions.ts'
+import { asPart, DELIVERY_MAPS, editedClip, GIVEN, givenOn, ON_CLIPS, onFiles, withoutFiles } from './motions.ts'
 import { historyOf, type Notes } from './notes.ts'
 import { characterRights, rightsOf } from './rights.ts'
 
@@ -37,7 +37,7 @@ async function shownFiles(t: Tx, project: string, everyModel: boolean) {
 type Shown = Awaited<ReturnType<typeof shownFiles>>
 type Document = { motionTeam?: boolean; state: { note: string; view: string; models: { id: string }[]; extensions: Parts }; modelHashes: Record<string, string>; modelRights: Record<string, unknown>; backups: number[]; backupTimes: number[] }
 /** The parts a link may hand on: a tool that this server does not know may have written anything into its own. */
-const KNOWN: ReadonlySet<string> = new Set([...MAPS, 'prism.presets'])
+const KNOWN: ReadonlySet<string> = new Set([...DELIVERY_MAPS, 'prism.presets'])
 /** The motions, the effects, the sounds and the marks on what is shown: one on a model that is left out would name it and its
  *  clip. No file of the motion shelf goes into a link, so what plays or lies on one is left out too. */
 function partsOn(parts: Parts, items: Set<string>): Parts {
@@ -120,7 +120,7 @@ export function sharedHome(of: Account, { project, by, everyModel }: Guest): Hom
       here(id)
       if (by !== undefined) {
         ensure(input === undefined || allowed(Object(input)), 'OWNER_ONLY')
-        return of.editor(input, id, encodeURIComponent(by))
+        return of.editor(input, id, encodeURIComponent(by), 'invitation')
       }
       if (input !== undefined) return looked(Object(input))
       const there = await seen() // first: a model that comes in between is left out

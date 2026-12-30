@@ -8,10 +8,9 @@ import type { Span } from "./keys";
 import { LONGEST, recordedOf, type Recorded, type Said } from "./recorded";
 import { sourceOf, type Refused } from "./source";
 import { FPS, type Part } from "./text";
+import { SCOPES, type Scope } from "./scope.ts";
 
-/** How far a file may go, the strictest first, by the names of apps/api/rights.ts. */
-export const SCOPES = ["private", "local-test", "redistributable"] as const;
-export type Scope = (typeof SCOPES)[number];
+export { SCOPES, type Scope };
 /** Of what a file says of itself and what is said of it here, the stricter word counts. */
 export const stricter = (a: Scope, b: Scope): Scope => SCOPES[Math.min(SCOPES.indexOf(a), SCOPES.indexOf(b))];
 

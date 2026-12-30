@@ -25,7 +25,7 @@ export function homeOn(store: Store, notes: (project: string) => Notes, shelf: (
   return {
     projects: () => store.look(listed),
     create: (input) => insertProject(store, input),
-    editor: (input, project, by) => studioEditor(store, input, project, by),
+    editor: (input, project, by, via) => studioEditor(store, input, project, by, via),
     model: (project, id, rev) => store.look((t) => modelFileAt(t, project, id, rev)),
     files: () => store.files,
     saves,
