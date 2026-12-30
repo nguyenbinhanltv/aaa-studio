@@ -5,13 +5,14 @@
 // Nothing that is said is believed. The list has a form of its own; each file is counted, hashed and looked at as one that a
 // person adds in the browser; the document is read as a save is, and names the same models as the list the person saw.
 import { z, ZodError } from 'zod'
-import { canonical, join, MAPS, type Joinable, type Question, type Side } from '../../packages/project-api/join.ts'
+import { canonical, join, type Joinable, type Question, type Side } from '../../packages/project-api/join.ts'
 import { keeping, register } from './catalog.ts'
 import { asBefore, CHARACTER, checkParts, FILES, filesOf as filesOfOne, partOf, type Placing, put, readState, standing, STATE_LIMIT, type Taken, type Touched } from './characters.ts'
 import { alike, choiceOf, clean, entryKey, open, read as valueOf, tell, touched, type Key, type Names, type Told } from './changes.ts'
 import { digest, ensure, Fault, fingerprint, hash, id, nameOf, objectOf, type FileReads, type Files, type Store, type Tx } from './db.ts'
 import { firstSave, hasRevision, holds, joinedSave, printed, printOf, readDocument, type Doc } from './editor.ts'
 import { openJson } from './json.ts'
+import { DELIVERY_MAPS, PROJECT_ONLY_PARTS } from './motions.ts'
 import { joinNotes, NOTE_ID, STATUS, type Note, type Status } from './notes.ts'
 import { notesOn, rowNotes } from './notes-rows.ts'
 import { insertProject, projectInput } from './projects.ts'
@@ -141,11 +142,12 @@ function read(json: Buffer, c: Contents): Doc {
   let doc: Doc
   try {
     doc = readDocument(openJson(json))
-    ensure(!doc.extensions['motion.team'] && !doc.extensions['motion.layers'] && !doc.extensions['shader.actors'], 'DELIVERY_MISMATCH')
   } catch (e) {
     if (e instanceof ZodError || e instanceof SyntaxError || e instanceof Fault) throw new Fault('DELIVERY_NEWER')
     throw e
   }
+  // A readable document with project-only data is an invalid delivery, not an unknown document format.
+  for (const id of PROJECT_ONLY_PARTS) ensure(!Object.hasOwn(doc.extensions, id), 'DELIVERY_MISMATCH')
   const said = new Map(c.models.map((m) => [m.id, m.label]))
   ensure(doc.models.length === said.size && doc.models.every((m) => said.get(m.id) === m.label.trim()) && new Set(doc.models.map((m) => m.id)).size === said.size, 'DELIVERY_MISMATCH')
   return doc
@@ -276,7 +278,7 @@ async function came(files: Files, project: string, c: Contents, since: Since | u
 }
 const EMPTY: Joinable<string> = { note: '', labels: {}, removed: [], view: '', models: [], extensions: {} }
 /** Every document has the four parts of its first form, written or not (editor.ts): an empty one is none. */
-const plain = <D extends Joinable<any>>(d: D): D => ({ ...d, extensions: Object.fromEntries(Object.entries(d.extensions).filter(([id, part]) => MAPS.has(id) || part.version !== 1 || part.data !== '')) })
+const plain = <D extends Joinable<any>>(d: D): D => ({ ...d, extensions: Object.fromEntries(Object.entries(d.extensions).filter(([id, part]) => DELIVERY_MAPS.has(id) || PROJECT_ONLY_PARTS.has(id) || part.version !== 1 || part.data !== '')) })
 const keyOf = (q: Question<string>): Key => {
   switch (q.of) {
     case 'note': return { change: 'note', id: 'note' }
@@ -292,7 +294,7 @@ const keyOf = (q: Question<string>): Key => {
 const fieldOf = (q: Question<string>) => (q.of === 'entry' ? `entry ${q.id} ${q.entry}` : 'id' in q ? `${q.of} ${q.id}` : q.of)
 /** Of a tool whose part is known here entries can be told apart: at the version this Studio reads, and with names that can be
  *  written down. */
-const isMap = (id: string, ...sides: Joinable<string>[]) => MAPS.has(id) && sides.every(({ extensions: { [id]: part } }) => !part || (part.version === 1 && !!open(part)))
+const isMap = (id: string, ...sides: Joinable<string>[]) => DELIVERY_MAPS.has(id) && sides.every(({ extensions: { [id]: part } }) => !part || (part.version === 1 && !!open(part)))
 /** The first values in which two entries of a tool differ, for a choice between them. */
 function apart(a: unknown, b: unknown): (string | undefined)[] {
   const flat = (v: unknown, at = '', out = new Map<string, string>()) => {
@@ -327,10 +329,10 @@ function joined(project: string, c: Contents, { doc, last }: Came, now: Awaited<
     return it?.of === of ? (it.keep === 'here' ? 'mine' : 'theirs') : undefined
   }
   // A map that is not written there is an empty one: all of it was taken out.
-  for (const id of MAPS) if (!mine.extensions[id] && (base.extensions[id] || theirs.extensions[id]) && isMap(id, base, theirs)) mine.extensions[id] = { version: 1, data: id === 'cue-levels' ? {} : '' }
+  for (const id of DELIVERY_MAPS) if (!mine.extensions[id] && (base.extensions[id] || theirs.extensions[id]) && isMap(id, base, theirs)) mine.extensions[id] = { version: 1, data: id === 'cue-levels' ? {} : '' }
   // A delivery never conveys edits, even between two accounts of the same person. An absent
   // entry here does not mean the sender requested deletion of an editor's work at the other end.
-  for (const id of ['motion.team', 'motion.layers', 'shader.actors']) {
+  for (const id of PROJECT_ONLY_PARTS) {
     if (theirs.extensions[id]) mine.extensions[id] = theirs.extensions[id]
     else delete mine.extensions[id]
   }
