@@ -20,8 +20,23 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      animation: ${{ steps.changed.outputs.animation }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: changed
+        if: github.event_name == 'pull_request'
+        name: Check for changes to animation or its tests
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- packages/animation packages/avatar apps/studio/editing \
+            apps/studio/avatar apps/studio/motions apps/studio/video apps/studio/vrm-stand.ts \
+            'tests/*motion-*.mjs' 'tests/*animation-*.mjs' 'tests/avatar-*.mjs' tests/lib/edits.mjs \
+            package-lock.json apps/package-lock.json tools/test/suite.sh .github/workflows/studio.yml
+          then
+            echo 'animation=true' >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-node@v7
         with:
           node-version: 24.24.0
@@ -58,6 +73,51 @@ jobs:
           cp -r k8s "$RUNNER_TEMP/k8s" && cd "$RUNNER_TEMP/k8s"
           sed -i '/^components:/d' kustomization.yaml && echo 'components: [accounts, mirror]' >> kustomization.yaml
           kubectl kustomize . > /dev/null && kubectl kustomize data-beside > /dev/null
+
+  # Only animation changes on public pull requests need the Mac. Use the same
+  # generated figures and muted browser tests as the local gate. No project assets.
+  animation-macos:
+    needs: check
+    if: github.event_name == 'pull_request' && github.event.repository.visibility == 'public' && needs.check.outputs.animation == 'true'
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.24.0
+      - run: sw_vers && uname -m
+      # Read-only solver from before the editor. Never generate reference poses with the PR code.
+      - uses: actions/checkout@v7
+        with:
+          ref: 6e4a4bf75008b474d2993216f3d33e954f09d04d
+          path: work/animation-reference
+          sparse-checkout: packages
+          persist-credentials: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm --prefix apps ci --ignore-scripts --no-audit --no-fund
+      - name: Verify motion, interchange and local editing
+        env:
+          AAA_MOTION_REFERENCE: work/animation-reference
+        run: |
+          bash tools/test/suite.sh mac-animation build \
+            --only tests/motion- --only tests/avatar-skin.mjs --only tests/avatar-corrective.mjs \
+            --only tests/avatar-part.mjs --only tests/avatar-measure.mjs \
+            --only tests/studio-animation-edit.mjs --only tests/studio-animation-reference.mjs \
+            --only tests/studio-animation-access.mjs
+      - name: Show the checks that failed
+        if: failure()
+        run: |
+          if test -f work/logs/mac-animation.log
+          then
+            awk '
+              /^=== / { lines = 0 }
+              lines < 35 { logline[++lines] = substr($0, 1, 320) }
+              /^--- exit [1-9]/ { for (i = 1; i <= lines; i++) print "  " logline[i] }
+            ' work/logs/mac-animation.log
+          fi
 
   # The image itself, made and thrown away: .dockerignore leaves out what nobody named there.
   image:

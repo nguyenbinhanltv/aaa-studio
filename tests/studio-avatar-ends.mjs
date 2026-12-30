@@ -447,26 +447,27 @@ try {
     const rows = {}
     await warn([])
     await w.go(F)
-    const seen = async () => {
+    const seen = async (count) => {
       await w.refresh()
-      await w.page.waitForTimeout(400)
+      // The list refresh starts a separate read of the selected character's checks.
+      await w.page.waitForFunction((n) => [...document.querySelectorAll('#studio [data-late="checks"] li')].filter((row) => row.checkVisibility()).length === n, count, { timeout: 5000 })
       return warned(w)
     }
-    assert.deepEqual(await seen(), [], 'a part about warnings without one')
+    assert.deepEqual(await seen(0), [], 'a part about warnings without one')
     await warn(three)
     for (const step of LATE) {
       await w.run('avatar.step', step)
       await w.page.waitForFunction(() => window.__studio.avatar.late.state().facts, null, { timeout: 20000 })
-      const got = (rows[step] = (await seen()).map((r) => r.text))
+      const got = (rows[step] = (await seen(three.length)).map((r) => r.text))
       assert.ok(got.length === 3 && !JAPANESE.test(got.join()) && ['Skirt', 'Hair_A'].every((name) => got.join().includes(name)), `${step} (${lang}): ${JSON.stringify(got)}`)
     }
     assert.deepEqual(new Set(LATE.map((s) => rows[s].join())).size, 1)
     await warn(all)
-    const known = await seen()
+    const known = await seen(all.length)
     const left = known.filter((r) => r.lang || JAPANESE.test(r.text))
     assert.ok(known.length === all.length && !left.length, `${lang}: ${left.length} of ${known.length} known sentences have no words: ${JSON.stringify(left.slice(0, 5))}`)
     await warn(['揺れものの動き: 新しい注意です。', '表情の検査: Something new'])
-    const unknown = await seen()
+    const unknown = await seen(2)
     assert.ok(unknown[0].text.includes('新しい注意です。') && unknown[0].lang === 'ja' && unknown[1].text.includes('Something new') && unknown[1].lang === 'en', 'an unknown warning: ' + JSON.stringify(unknown))
     await w.axe(`warnings, ${lang}`)
     report[`warnings ${lang}`] = { rows: rows.rig, unknown, known: known.length }

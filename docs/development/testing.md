@@ -321,6 +321,12 @@ Run on the generated harbour package. No installed character, network inference 
 
 For a manual profile use `node tests/studio-animation-profile.mjs work/<name>-harbour pins 60 5`. Use each of `empty`, `off`, `body`, `pins`, `paths`, `heavy`, `pair`, `effects`, `long`, `switch` and `bake` in turn. Use the same driver, resolution and idle machine. The stage drawing buffer is 1920 by 1080 at DPR 1. The test adds triangles to a synthetic VRM. The GPU timer, when supported, measures stage passes separately from the frame-time sample. Chrome's performance counters bracket playback separately from the explicit garbage collections and screenshots. Subtract the starting values from the ending values for cumulative durations in seconds and layout counts. NVIDIA memory samples include other applications. On Windows, `browserGpu` sums WDDM dedicated and shared usage across devices for this browser's GPU process, including the compositor. It is null if the process or counters are unavailable. Renderer counters cover only the resources they know. These snapshots cannot identify the peak VRAM of an individual tab. Pointer latency ends at the second animation callback. Save the JSON and pictures from the build's `animation-profile` folder before rebuilding.
 
+To compare the overlay in one tab, run `node tests/studio-animation-profile.mjs work/<name>-harbour paired 6 5` in an exclusive slot. Each of five runs plays the same actor before editing, in the editor, with four pins, with ghost and trail, and with those two off again. Each state settles for six seconds before three seconds of playback. Subtract `pins.dedicatedBytes` from `paths.dedicatedBytes` within each run before taking the median. Counters can fall as the browser frees surfaces. Missing values mean no measurement.
+
+On public pull requests that touch animation, the Studio workflow also runs the motion checks and selected local editor tests on macOS Arm64. Only generated fixtures are used. Run the performance profile separately on the artist's own machine.
+
+A hand that lands exactly at the 40° limit in `layOn` can lean differently on Apple Silicon. The Mac job sets `AAA_MOTION_REFERENCE` to a read-only checkout of `6e4a4bf7` from before the editor. On the generated robe it compares every bone in all 762 frames of `kneel-down-1`, `salute-1` and `floor-1` with that solver on the same machine, along with the texts, pins and unrounded verdicts. It reports the five affected readings separately when they differ from x64. A changed pose fails the comparison. All rules and the remaining pins still apply. The ordinary command and Linux CI check all the x64 pins. Never rewrite the shelves to resolve a platform difference.
+
 For a synthetic corrective comparison run `node tests/avatar-corrective.mjs blender`, replacing `blender` with the executable path when necessary. Three.js and Blender apply the same shape to an invented sleeve at three bend angles. Check the rest pose, seam, UV, volume and silhouettes from four directions. The optional Blender step checks all vertex positions against Three.js. Real corrective shapes still require a matching rig and an artist's review.
 
 For Blender use a fresh output folder per run. The extra UV sets are test data. Omit `--probe-uv` for a real model.
@@ -329,6 +335,8 @@ For Blender use a fresh output folder per run. The extra UV sets are test data. 
 node tests/motion-model.mjs work/exchange
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python pipelines/blender/animation.py -- work/exchange/wave.glb work/exchange/blender --fps 60 --both --probe-uv
 node tests/motion-blender.mjs work/exchange blender
+# For each other time base, use a fresh subfolder for the export and read that same folder.
+# At 24 and 30 fps, retain the 60 Hz motion samples as fractional FBX keys.
 node tests/avatar-part.mjs work/guide-samples
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python pipelines/blender/check_part.py -- work/guide-samples/hair work/guide-samples/cloth work/guide-samples/accessory
 ```

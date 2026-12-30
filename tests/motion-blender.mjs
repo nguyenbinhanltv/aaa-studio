@@ -7,7 +7,21 @@ import { animation, ends } from './lib/animation.mjs'
 const dir = process.argv[2], sub = process.argv[3] || 'blender'
 const source = JSON.parse(readFileSync(join(dir,'wave.json')))
 const report = JSON.parse(readFileSync(join(dir,sub,'exchange.json')))
-const { T, openFile, openFbx, humansOf } = await animation('open', 'fbx', 'names')
+const { T, openFile, openFbx, humansOf, readGlb, nodesOf, animationOf } = await animation('open', 'fbx', 'names', 'glb')
+// Measure changes in world orientation. FBX can assign different local axes to the same bones.
+const model = readGlb(readFileSync(join(dir, 'wave.glb')))
+const { root: scene, nodes } = nodesOf(model)
+const bones = model.json.extensions.VRMC_vrm.humanoid.humanBones
+const reference = new T.AnimationMixer(scene)
+const playing = reference.clipAction(animationOf(model, new Set(nodes.keys()), 600)).setLoop(T.LoopOnce, 1)
+playing.clampWhenFinished = true
+playing.play()
+const turn = node => node.getWorldQuaternion(new T.Quaternion()).normalize()
+const turns = source.map((_, i) => {
+  reference.setTime(i / 60)
+  scene.updateMatrixWorld(true)
+  return Object.fromEntries(Object.entries(bones).map(([name, { node }]) => [name, turn(nodes[node])]))
+})
 const distance = (a,b) => 1000 * Math.hypot(...a.map((v,j) => v - b[j]))
 const errors = []
 let max = 0
@@ -51,10 +65,17 @@ for (const file of report.files) {
   const action = mixer.clipAction(clip).setLoop(T.LoopOnce, 1)
   action.clampWhenFinished = true
   action.play()
-  let maxDelta = 0, maxRelative = 0, worst = null
+  const rest = new Map()
+  let maxDelta = 0, maxRelative = 0, maxDegrees = 0, worst = null
   for(const [i, expected] of source.entries()) {
     mixer.setTime(Math.min(clip.duration, i / 60))
     root.updateMatrixWorld(true)
+    for (const [name, node] of skeleton) {
+      if (!turns[i][name]) continue
+      const q = turn(node)
+      if (i === 0) rest.set(name, q.clone().invert().multiply(turns[0][name]))
+      maxDegrees = Math.max(maxDegrees, T.MathUtils.radToDeg(q.multiply(rest.get(name)).angleTo(turns[i][name])))
+    }
     const points = Object.fromEntries(ends.map((b) => [b, skeleton.get(b).getWorldPosition(new T.Vector3()).multiplyScalar(0.01).toArray()]))
     for(const b of ends) {
       const d = distance(points[b], expected[b])
@@ -63,6 +84,9 @@ for (const file of report.files) {
       maxRelative = Math.max(maxRelative, distance(local(points), local(expected)))
     }
   }
+  assert.ok(rest.size >= ends.length)
+  console.log('rotation (degrees)', maxDegrees, 'bones', rest.size)
+  assert.ok(maxDegrees < 1, file + ' rotation')
   console.log('endpoints (mm)', maxDelta, 'relative (mm)', maxRelative, 'worst', worst)
   if (Math.abs(clip.duration - report.seconds) * 60 > 1.01) errors.push('duration')
   if (maxDelta > 5) errors.push(file + ' position')

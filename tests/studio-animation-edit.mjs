@@ -34,6 +34,27 @@ await animationPage(async ({ page, ready, outDir, localEditor, item }) => {
     await pick(page, original, 7)
     await frames(page)
     assert.equal(await page.locator(clicked).isVisible(), true, 'Edit in Animation')
+    const originalState = await state()
+    // At the seam, the default length wraps. An explicit interval already has both ends.
+    for (const explicit of [true, false]) {
+      assert.equal(await run('clip.edit'), true)
+      const end = await page.evaluate(() => {
+        const app = window.__studio
+        return app.characters.saved.stand(app.state().item).editResult().motion.frames.length - 1
+      })
+      await ok('seek', { frame: end - 2 })
+      assert.equal((await state()).frame, end - 2)
+      await ok('pin', explicit ? { range: [0, end] } : {})
+      const held = await page.evaluate(() => {
+        const app = window.__studio
+        return app.characters.saved.stand(app.state().item).editResult().residuals.map(r => r.frame)
+      })
+      assert.deepEqual(held, explicit ? Array.from({ length: end }, (_, i) => i) :
+        [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, end - 2, end - 1])
+      await run('clip.back')
+      await frames(page)
+      assert.deepEqual(await state(), originalState)
+    }
     await page.click(clicked)
     await page.waitForSelector(handle)
     const start = await state()
@@ -91,8 +112,24 @@ await animationPage(async ({ page, ready, outDir, localEditor, item }) => {
     assert.equal(await edit('pin'), false, 'conflicting hard lock')
     assert.equal(await run('edit.inspect'), true)
     await screenshot('checks')
+    // A command can release a draft while the film window still shows it. The stage
+    // must not record the original, or try to pick the draft after it was released.
+    const can = (id) => page.evaluate((id) => window.__studio.commands.list().find((c) => c.id === id)?.enabled, id)
+    const filming = await can('video.open')
+    if (filming) {
+      await run('video.open')
+      await page.locator('[data-hook="film-estimate"]').filter({ hasText: / MB$/ }).waitFor({ timeout: 30000 })
+      assert.equal(await can('video.record'), true)
+    }
     await run('clip.back')
     await frames(page)
+    if (filming) {
+      assert.equal(await can('video.record'), false, 'the draft is gone')
+      assert.equal(await page.locator('[data-dialog="film"] [data-cmd="video.record"]').isDisabled(), true)
+      assert.equal(await run('video.record'), undefined)
+      await page.keyboard.press('Escape')
+      await page.locator('[data-dialog="film"]').waitFor({ state: 'hidden' })
+    }
     const back = await state()
     assert.deepEqual([back.id, back.frame, back.paused, back.list, back.dirty], [original, 7, true, [], false])
     assert.equal(await page.locator(handle).count(), 0)

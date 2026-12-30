@@ -1,6 +1,6 @@
 // Optional, isolated measurements on the same Studio build and generated VRM. No models on disk.
 // node tests/studio-animation-profile.mjs <harbour build> <scene> [seconds=60] [sessions=5]
-// scenes: empty, off, body, heavy, pins, paths, effects, pair, long, switch, bake
+// scenes: empty, off, body, heavy, pins, paths, effects, pair, long, switch, bake, paired
 import './lib/harbour.mjs'
 import { animationPage, command, frames, pick } from './lib/animation-page.mjs'
 import { actorLoad } from './lib/animation-load.mjs'
@@ -16,13 +16,13 @@ const [, , dir, scene, seconds = '60', sessions = '5'] = process.argv
 const out = join(dir, 'animation-profile')
 mkdirSync(out, { recursive: true })
 const oneOf = (...which) => which.includes(scene)
-assert.ok(oneOf('empty', 'off', 'body', 'heavy', 'pins', 'paths', 'effects', 'pair', 'long', 'switch', 'bake'))
+assert.ok(oneOf('empty', 'off', 'body', 'heavy', 'pins', 'paths', 'effects', 'pair', 'long', 'switch', 'bake', 'paired'))
 assert.ok(+sessions > 0 && +sessions <= 20 && +seconds > 0 && +seconds <= 300)
 const report = { scene, node: process.version, os: [platform(), release(), arch()], cpu: cpus()[0].model.trim(), seconds: +seconds, runs: [] }
 const add = (r) => {
   report.runs.push(r)
   writeFileSync(join(out, scene + '.json'), JSON.stringify(report, null, 2))
-  console.log('[profile]', scene, report.runs.length, r.ms ?? r.switches ?? r.bake)
+  console.log('[profile]', scene, report.runs.length, r.ms ?? r.switches ?? r.bake ?? r.paths?.ms)
 }
 const summary = (list) => {
   if (!list.length) return null
@@ -205,6 +205,48 @@ async function drag(page) {
   return summary(values)
 }
 
+async function pinAll(page, edit) {
+  const end = await page.evaluate(() => {
+    const s = window.__studio
+    return s.characters.saved.stand(s.state().item).editResult().motion.frames.length - 1
+  })
+  if (oneOf('long')) return assert.equal(end, 3600)
+  for (const bone of ['leftFoot', 'rightFoot', 'rightHand', 'leftHand']) {
+    await edit('bone', { bone })
+    await edit('pin', { range: [0, end] })
+  }
+}
+
+// Compare the same camera, tab, model and transport. Read memory after sampling,
+// without keeping a screenshot or an extra WebGL context alive between phases.
+async function paired(page, memory) {
+  const edit = async (op, a = {}) => assert.equal(await command(page, 'edit.change', { op, ...a }), true, op)
+  const sample = async () => {
+    await page.evaluate(() => window.__studio.tl.stop(false))
+    await frames(page, 12)
+    await page.waitForTimeout(+seconds * 1000)
+    const { times, links, pins, alive, playing, framebuffer } = await page.evaluate(collect, 3)
+    assert.ok(alive && playing > 0)
+    assert.deepEqual(framebuffer, [1920, 1080])
+    const { browserGpu, counted } = await memory()
+    return { ...browserGpu, links, pins, framebuffer, ms: summary(times), tracked: counted.gpuBytes }
+  }
+  const play = await sample()
+  assert.equal(await command(page, 'clip.edit'), true)
+  await edit('toggle', { value: 'ghost' })
+  const editor = await sample()
+  await pinAll(page, edit)
+  const pins = await sample()
+  assert.ok(pins.pins >= 4)
+  await edit('toggle', { value: 'ghost' })
+  await edit('toggle', { value: 'trail' })
+  const paths = await sample()
+  await edit('toggle', { value: 'trail' })
+  await edit('toggle', { value: 'ghost' })
+  const pinsAgain = await sample()
+  add({ play, editor, pins, paths, pinsAgain })
+}
+
 async function prepare(page, other) {
   // The docks occupy part of the window. Size the drawing buffer itself to Full HD, at DPR 1.
   let width = 1920, height = 1080
@@ -252,15 +294,7 @@ async function prepare(page, other) {
       await edit('option', { id: 'count', value: 3601 })
       await edit('stillPose')
     }
-    const end = await page.evaluate(() => {
-      const s = window.__studio
-      return s.characters.saved.stand(s.state().item).editResult().motion.frames.length - 1
-    })
-    if (oneOf('long')) assert.equal(end, 3600)
-    else for (const bone of ['leftFoot', 'rightFoot', 'rightHand', 'leftHand']) {
-      await edit('bone', { bone })
-      await edit('pin', { range: [0, end] })
-    }
+    await pinAll(page, edit)
     if (oneOf('paths')) await edit('toggle', { value: 'trail' })
     else await edit('toggle', { value: 'ghost' })
     if (oneOf('switch')) assert.equal(await command(page, 'clip.keep'), true)
@@ -303,7 +337,8 @@ async function run({ page: first, localEditor, item, open, browser, startup: fir
       return { heap, counted, gpu: gpu(), browserGpu: await gpuProcess(browser) }
     }
     await prepare(page, other)
-    if (oneOf('switch')) {
+    if (oneOf('paired')) await paired(page, memory)
+    else if (oneOf('switch')) {
       const id = await page.evaluate(() => window.__studio.tl.clip)
       assert.match(id, /^edit-/)
       const change = async n => page.evaluate(async ([n, id]) => {

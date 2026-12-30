@@ -1,5 +1,6 @@
 // A private review of the current motion and camera. No scene state, geometry or screenshots in the report.
 import * as T from "three";
+import { contactSight, type Sight } from "../../../packages/animation/contact-sight";
 import { FPS } from "../../../packages/animation/text";
 import { t } from "../lang";
 import { saveJson } from "../ui/download";
@@ -13,6 +14,7 @@ interface Mark {
   chain: string;
   mm: number;
   pixel?: [number, number];
+  sight?: Sight;
 }
 
 export function clearance(p: Pose, host: EditHost, still: () => boolean, refresh: () => void) {
@@ -37,14 +39,24 @@ export function clearance(p: Pose, host: EditHost, still: () => boolean, refresh
     scanning = true;
     try {
       refresh();
-      const contacts = await p.stand.scanSprings(count, checks);
+      const sight = new Map<number, Sight>(), clip = new T.Vector3();
+      let test: ReturnType<typeof contactSight> | undefined;
+      const inspect = (frame: number, actor: T.Object3D, point: T.Vector3) => {
+        const { x, y, z } = clip.copy(point).project(camera);
+        if (Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) <= 1) {
+          test ??= contactSight(camera);
+          sight.set(frame, test(actor, point));
+        }
+      };
+      const contacts = await p.stand.scanSprings(count, checks, project ? inspect : undefined);
       if (!checks()) return;
       if (!contacts) { unavailable = true; return; }
       const hits: Mark[] = contacts.map(({ frame, name, chain, mm, point }) => {
         const mark: Mark = { frame, name, chain, mm };
         if (project) {
-          const { x, y, z } = point.project(camera);
+          const { x, y, z } = clip.copy(point).project(camera);
           if (Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) <= 1) {
+            mark.sight = sight.get(frame) ?? "uncertain";
             mark.pixel = [Math.round((x + 1) * (width - 1) / 2), Math.round((1 - y) * (height - 1) / 2)];
           }
         }
@@ -63,8 +75,11 @@ export function clearance(p: Pose, host: EditHost, still: () => boolean, refresh
     if (found) {
       out.push(note(t("{n} of {all} frames over 0.5 mm. Deepest point per frame. Pixels use the camera at scan start and may be hidden.",
         { n: found.hits.length, all: found.count })));
+      if (found.hits.some(h => h.sight)) out.push(note(t("Sight checks the character at the start camera angle. Cutouts and dense surfaces can be uncertain.")));
       for (const hit of [...found.hits].sort((a, b) => b.mm - a.mm).slice(0, 6)) {
-        const label = [hit.frame, hit.name, hit.chain, hit.mm + " mm", hit.pixel && hit.pixel.join(", ") + " px"].filter((v) => v !== undefined).join(" · ");
+        const view = hit.sight === "clear" ? t("Clear sight") : hit.sight === "covered" ? t("Occluded") : hit.sight && t("Uncertain");
+        const label = [hit.frame, hit.name, hit.chain, hit.mm + " mm", view, hit.pixel && hit.pixel.join(", ") + " px"]
+          .filter((v) => v !== undefined).join(" · ");
         out.push(cmd(label, "seek", { frame: hit.frame }));
       }
     }

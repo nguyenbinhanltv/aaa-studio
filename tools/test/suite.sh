@@ -241,7 +241,7 @@ q node tests/studio-figure.mjs "$HARBOUR" # ML7: the grey figure on an empty sta
 q node tests/studio-motion-library.mjs "$HARBOUR" # ML8: the page of the motions, a pose kept in three presses or by keyboard, the character's own list, Ctrl+K
 q node tests/studio-motions.mjs "$HARBOUR" # ML3: a motion tried on a character, kept, moved, taken out, the way to stand, the arms; two windows, a new version, a file that is gone, a full store, a set of moves
 q node tests/studio-sword.mjs "$HARBOUR" # ML10: the sword in the hand: the ten moves, their chain, a weapon of the character's own, files, what the row of a set says of its moves
-q node tests/studio-chain.mjs "$HARBOUR" # ML10: effects and sounds of a cut in the chain, the trail on the grey blade, rows that stay where they lie, eighteen effects at once
+qx node tests/studio-chain.mjs "$HARBOUR" # ML10: real-time effects and sounds of a cut in the chain, the trail on the grey blade, rows that stay where they lie, eighteen effects at once
 q node tests/studio-give-motion.mjs "$HARBOUR" # ML9: an agent writes a motion through the real MCP server, sees and corrects it, and gives it to a workshop character, while the user looks on; each change undone
 q node tests/studio-hands.mjs # ML11: who has the keys: what the page still does while a set has them, and every way they come back
 q node tests/studio-control.mjs # ML11: the character in the user's hands: keys, mouse, the way back, the last run, the bar, the post, effects and sounds, what a picture costs
@@ -310,7 +310,8 @@ q node tests/studio-ui.mjs "$HARBOUR" errors # U1.1, U1.3: forced throws show er
 q node tests/studio-notes.mjs "$HARBOUR" # U1.5: notes read again while shown, agent fixes told, cards by keyboard, discard asks, offline pictures in IndexedDB
 qx node tests/studio-vfx.mjs "$HARBOUR" # Studio v2 V1: effect sources
 q node tests/studio-sfx.mjs "$HARBOUR" # Studio v3 W5: the Thư viện SFX: every sound listed, measured twice the same, lazy, silent, nothing written
-q node tests/studio-video.mjs "$HARBOUR" # VD1: a clip as an MP4: every frame, the stage's pictures, the size said before, Stop, 18 s; VD3: its sound
+# A recording stops if playback loses its real-time pace under another browser's GPU load.
+qx node tests/studio-video.mjs "$HARBOUR" # VD1: a clip as an MP4: every frame, the stage's pictures, the size said before, Stop, 18 s; VD3: its sound
 q node tests/studio-drags.mjs "$HARBOUR" # HU3: exact values with the mouse, Esc and a broken-off drag give the first value back, the code of a colour
 q node tests/timeline-effects.mjs "$HARBOUR" # TL2: effects as rows of the timeline: drag, keys, undo, the real rate of a saved model
 q node tests/timeline-sounds.mjs "$HARBOUR" # TL3: sounds on frames of a clip: their start against its clock at three speeds, mute, hold, rows, library, kept

@@ -406,8 +406,15 @@ try {
     const SAMPLES = ['fireball', 'dark-annihilation-beam', 'impact-frame', 'interactive-ground-fog', 'thunderstorm', 'stellar-explosion']
     const catalog = await v(() => window.__studio.vfx.catalog())
     const eteru = JSON.parse(fs.readFileSync(new URL('../vendor/eteru/manifest.json', import.meta.url), 'utf8'))
-    assert.equal(catalog.length, manifest.assets.length + eteru.assets.length)
-    assert(catalog.every((e) => e.origin === 'vendor' && /Tham khảo/.test(e.note)), 'an entry is not labelled as a reference')
+    const spells = JSON.parse(fs.readFileSync(new URL('../packages/vfx/spells/catalog.json', import.meta.url), 'utf8'))
+    const sources = [['00gamedevs', manifest.assets], ['eteru', eteru.assets], ['studio', spells]]
+    assert.equal(catalog.length, manifest.assets.length + eteru.assets.length + spells.length)
+    for (const [source, expected] of sources) {
+      const entries = catalog.filter((e) => e.from === source)
+      assert.deepEqual(entries.map((e) => e.id).sort(), expected.map((e) => e.id).sort(), source + ': missing or duplicate effects')
+      if (source === 'studio') assert(entries.every((e) => e.origin === 'library' && e.note === 'AAA Studio'), 'a Studio spell is missing its source')
+      else assert(entries.every((e) => e.origin === 'vendor' && /Tham khảo/.test(e.note)), source + ': an entry is not labelled as a reference')
+    }
     await v(() => window.__studio.tl.stop(true))
     const shelf = []
     for (const id of SAMPLES) {

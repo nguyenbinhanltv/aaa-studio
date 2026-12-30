@@ -222,6 +222,20 @@ function eyes() {
       }
       return { mine: n.mine / w / h, other: n.other / w / h, line: n.line / (tall.to - tall.from), same: mine.every(([x], k) => Math.abs(x - other[k][0]) < 1) }
     },
+    /** At the top the canvas passes in front of the page. Count ink in front of the button's letters, not its padding. */
+    inFrontOfButton() {
+      const c = stage(), box = c.getBoundingClientRect(), w = Math.round(box.width), h = Math.round(box.height)
+      const d = read(c, w, h, true), range = document.createRange()
+      range.selectNodeContents(document.querySelector('#top .go'))
+      let pixels = 0, covered = 0
+      for (const r of range.getClientRects())
+        for (let y = Math.max(0, Math.floor(r.top - box.top)); y < Math.min(h, r.bottom - box.top); y++)
+          for (let x = Math.max(0, Math.floor(r.left - box.left)); x < Math.min(w, r.right - box.left); x++) {
+            pixels++
+            if (d[(y * w + x) * 4 + 3] > 64) covered++
+          }
+      return pixels ? covered / pixels : 1
+    },
     /** The words of chapter `i` that the picture makes hard to read: under 4.5 : 1, or 3 : 1 where they are large, on more
      *  than a twentieth of the place they take. */
     unread(i, canvas = stage()) {
@@ -739,6 +753,15 @@ run.widths = async () => {
             })
             assert(top.below <= 0, `the button of the first screen ends ${top.below} px below it`)
             assert(top.language, 'the other language is out of sight or too small to press')
+            if (!still && width >= 1024) {
+              // The nearest end of the stroke rises as the eye follows the pointer. Let the camera finish leaning.
+              await go(page, 0)
+              await page.mouse.move(width - 2, 2)
+              await page.waitForTimeout(1600)
+              const [lost, covered] = await page.evaluate(() => [window.eyes.unread(0), window.eyes.inFrontOfButton()])
+              assert.deepEqual(lost, [], 'the opening words at the top right pointer position')
+              assert(covered <= 0.05, `ink covers ${percent(covered)} of the opening button text`)
+            }
             return still ? 'still' : 'played'
           })
           await page.context().close()

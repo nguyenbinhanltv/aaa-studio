@@ -39,7 +39,7 @@ const P = 'harbour', FPS = 60
 /** The package itself. */
 const from = (list) => list.map(([file, names]) => `export { ${names} } from './packages/animation/${file}'`).join('\n')
 const out = await build({
-  stdin: { resolveDir: process.cwd(), contents: from([['gate/set', 'BODIES, chainOf, dressed, library, SWORD_SET'], ['shelf/sword', 'SWORDPLAY'], ['weapon', 'bladeOf, inHand, noteOf, SWORD'], ['body', 'carry'], ['file', 'fileOf, openMotion'], ['recorded', 'recordingOf']]) },
+  stdin: { resolveDir: process.cwd(), contents: from([['gate/set', 'BODIES, chainOf, dressed, library, SWORD_SET'], ['shelf/sword', 'SWORDPLAY'], ['weapon', 'bladeOf, inHand, noteOf, SWORD'], ['body', 'carry'], ['evaluate', 'sample'], ['file', 'fileOf, openMotion'], ['recorded', 'recordingOf']]) },
   bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error',
 })
 const pack = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64'))
@@ -223,13 +223,24 @@ try {
       return [ten, again]
     }, SET)
     assert.ok(played.at(-1).t - played[0].t > 0.8 * (PINNED.frames / FPS), 'the chain was not played: ' + played.map(({ t }) => t.toFixed(2)))
-    // A frame sought is a whole one, so what was played between two frames is as far from it as the point goes in half of one.
+    // Between keys the bones rotate. A straight line between two tips cuts inside the arc of the swing.
+    const checkPoint = (what, { t, sword }) => {
+      const frame = pack.sample(body, chain.motion, t)
+      const blade = pack.bladeOf(held, [pack.carry(body, frame)])[0]
+      const off = apart([blade.guard.toArray(), blade.tip.toArray()], sword)
+      assert.ok(off < 0.001, `${what} at ${t}: the sword is ${(1000 * off).toFixed(3)} mm off`)
+    }
     for (const [i, a] of played.entries()) {
       const b = sought[i]
       near(a.t, b.t, 0.5 / FPS + 1e-6, 'the second that was sought')
-      const [now, then] = [b.t, a.t].map((t) => pack.bladeOf(held, [Math.floor(t * FPS), Math.min(PINNED.frames, Math.floor(t * FPS) + 1)].map((f) => pack.carry(body, chain.motion.frames[f]))).map(({ tip }) => tip).reduce((x, y) => x.clone().lerp(y, t * FPS - Math.floor(t * FPS))).toArray())
-      for (const [said, is, what] of [[then, a, 'played'], [now, b, 'sought']]) assert.ok(apart([said], [is.sword[1]]) < 0.02, `${what} at ${is.t}: the point is ${(1000 * apart([said], [is.sword[1]])).toFixed(1)} mm off`)
+      checkPoint('played', a)
+      checkPoint('sought', b)
       for (const is of [a, b]) assert.ok(Math.hypot(is.hips[0] - is.at[0], is.hips[1] - is.at[2]) < 0.005, `the camera stands ${is.at} and the hips ${is.hips}`)
+    }
+    // Exercise a fast subframe on every run, independently of the display's refresh rate.
+    for (const hit of chain.motion.hits) {
+      const t = (hit + 0.5) / FPS
+      checkPoint('half a frame after impact', { t, sword: (await seek(p, t)).at })
     }
     const went = Math.max(...played.map(({ hips: [x, z] }) => Math.hypot(x - played[0].hips[0], z - played[0].hips[1])))
     assert.ok(went > 1, `the chain goes ${went} m`)

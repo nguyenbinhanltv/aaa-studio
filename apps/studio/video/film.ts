@@ -4,6 +4,7 @@
 import { bare } from "../../api/clip-name";
 import { num, SaidError, t, tn } from "../lang";
 import { clipTitle } from "../motion";
+import { trial } from "../motions/trying";
 import type { Timeline } from "../mount/parts";
 import { fpsOf, type Clip } from "../timeline";
 import { button, offWhy } from "../ui/button";
@@ -13,6 +14,7 @@ import { h } from "../ui/dom";
 import { field, input } from "../ui/field";
 import { lockWhileBusy, taskBar } from "../ui/progress";
 import { select } from "../ui/select";
+import { effect } from "../ui/store";
 import { busy, busyWhy, startTask, type Task } from "../ui/tasks";
 import { checkbox } from "../ui/toggle";
 import { canHear, RATE } from "./codec";
@@ -33,6 +35,10 @@ const seconds = (frames: number) => num(frames / RATE, { maximumFractionDigits: 
 export function filmWindow(o: FilmHost & { item(): string; look(): string; hidden(): number; tl: Pick<Timeline, "list"> }) {
   const clip = o.tl.current;
   if (!clip) return;
+  // The editor's clip exists only until Back, Keep or a workspace change.
+  // A film of several clips uses the saved list, which never includes the draft.
+  const edit = trial.peek()?.row.edit;
+  const draft = edit?.id === clip.name ? edit : null;
   const fps = fpsOf(clip),
     last = lastFrame(clip),
     held = o.tl.stopped ? Math.round((o.tl.at().t ?? 0) * fps) : 0;
@@ -131,6 +137,8 @@ export function filmWindow(o: FilmHost & { item(): string; look(): string; hidde
     const a = frame(from, 0, Math.max(0, last - 1), 0);
     return [{ clip: clip!, from: a, to: frame(to, Math.min(last, a + 1), last, last) }];
   }
+  const expired = () => draft && range.select.value !== "several" && trial()?.row.edit !== draft;
+  const reason = () => expired() ? t("This draft has closed. Close this window and choose a clip again.") : undefined;
   function draw() {
     part.hidden = range.select.value !== "part";
     if (several.root.hidden !== (range.select.value !== "several")) {
@@ -142,13 +150,14 @@ export function filmWindow(o: FilmHost & { item(): string; look(): string; hidde
       n = takes.length && framesOf(wanted);
     if (!part.hidden) (from.value = String(takes[0].from)), (to.value = String(takes[0].to));
     const s = seconds(n);
-    about.textContent = n ? t("{s} s", { s }) : t("Choose at least one clip");
-    offWhy(start, !n && t("Choose at least one clip"));
+    const why = reason() ?? (!n && t("Choose at least one clip"));
+    about.textContent = why || t("{s} s", { s });
+    offWhy(start, why);
     // The stage tells the size, about a second after the choice: a job of its own, so that nothing else takes the stage. Only
     // the last choice counts, one after another, and after a job that began elsewhere, an agent's.
     sizing.abort();
     const { signal } = (sizing = new AbortController());
-    if (!n) return;
+    if (why) return;
     sized = sized.then(async () => {
       while (!signal.aborted && busy.peek() && busy.peek() !== task) await new Promise(requestAnimationFrame);
       if (signal.aborted) return;
@@ -182,6 +191,7 @@ export function filmWindow(o: FilmHost & { item(): string; look(): string; hidde
     onClose() {
       sizing.abort();
       forget();
+      unwatch();
       locks();
       off();
       open = null;
@@ -223,7 +233,7 @@ export function filmWindow(o: FilmHost & { item(): string; look(): string; hidde
     let made: Awaited<ReturnType<typeof record>> = null;
     try {
       await sized;
-      made = await record(o, wanted, task);
+      if (!expired() && !task.signal.aborted) made = await record(o, wanted, task);
     } catch (e) {
       // In its own words it says nothing to a person; the console has them.
       if (e instanceof SaidError) throw e;
@@ -247,9 +257,14 @@ export function filmWindow(o: FilmHost & { item(): string; look(): string; hidde
   const locks = lockWhileBusy(start, undefined, () => telling);
   const group = t("Testing");
   const off = commands.add(
-    { id: "video.record", title: t("Record video"), group, enabled: () => !taken && !task && free(), why: () => busyWhy(), run: take },
+    { id: "video.record", title: t("Record video"), group, enabled: () => !taken && !task && free() && !expired(), why: () => reason() ?? busyWhy(), run: take },
     { id: "video.save", title: t("Save the film just taken"), group, enabled: () => !!taken, why: () => t("no film was taken yet"), run: () => h("a", { href: taken!.url, download: taken!.name }).click() },
   );
+  const unwatch = effect(() => {
+    if (!expired()) return;
+    task?.cancel();
+    draw();
+  });
   open = () => {
     forget();
     show("form");

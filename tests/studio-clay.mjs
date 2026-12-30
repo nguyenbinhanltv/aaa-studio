@@ -228,6 +228,18 @@ async function open(query, { slow = false, before, ...o } = {}) {
     stage.frames = async (n) => { for (let i = 0; i < n; i++) await stage.frame() }
     /** The next picture as it is drawn, whole or in this size. */
     stage.picture = async (w, h) => { await stage.frame(); return stage.read(w ?? stage.r.domElement.width, h ?? stage.r.domElement.height) }
+    // Check stability before picking a reference and again on returning to Original. Even with
+    // unchanged matrices a single channel can vary by one level on an otherwise identical draw.
+    stage.still = async () => {
+      const camera = () => [...stage.eye.matrixWorldInverse.elements, ...stage.eye.projectionMatrix.elements]
+      for (const end = performance.now() + 15000; performance.now() < end; ) {
+        const was = await stage.picture(), view = camera()
+        await stage.frames(20)
+        const now = await stage.picture()
+        if (camera().every((x, i) => x === view[i]) && now.length === was.length && now.every((v, i) => v === was[i])) return now
+      }
+      throw Error('The camera and picture did not come to rest.')
+    }
     /** Every mesh of the item on stage that is not the Studio's own, by the root the Studio reads. */
     stage.root = () => stage.scene.getObjectByName(window.__studio.characters.model().roots[0])
     stage.meshes = () => {
@@ -433,16 +445,6 @@ async function gone() {
 }
 
 // ---- same -----------------------------------------------------------------------------------------------------------
-/** Until two pictures 20 frames apart are the same. */
-const atRest = (p) => p.v(async () => {
-  for (const end = performance.now() + 15000; performance.now() < end; ) {
-    const was = (await window.stage.picture()).slice()
-    await window.stage.frames(20)
-    const now = await window.stage.picture()
-    if (now.every((v, i) => v === was[i])) return true
-  }
-  return false
-})
 async function same() {
   const r = (report.same = {})
   const p = await open('?ws=character&item=keeper')
@@ -457,14 +459,25 @@ async function same() {
     await p.v(() => window.__studio.rig.ready())
     // What moves by itself on the stage would make two pictures of the same thing differ: the clip is held, and the camera
     // and what sways get their time to come to rest.
-    await p.v(() => { const { tl } = window.__studio; if (tl.current) tl.pick('idle'), tl.seek(0) })
-    assert(await atRest(p), `${id}: the stage does not come to rest, so nothing can be compared`)
+    // A fresh Character view can have no current clip. Its hair still moves until we hold a pose.
+    const held = await p.v(() => {
+      const { tl } = window.__studio
+      if (tl.pick('idle') || tl.current) tl.seek(0)
+      return [tl.clip, tl.stopped, tl.at().t]
+    })
+    if (id === 'keeper') same_(held, ['idle', true, 0], 'hold the keeper at the start of idle')
     const now = () => p.v(async () => {
       const m = window.__studio.characters.model()
       return { model: JSON.stringify(m), lights: JSON.stringify(window.__studio.arena().lights), programs: window.stage.r.info.programs.length, geometries: window.__studio.perf.memory().parts.sceneGeometries }
     })
-    await p.v(async () => { window.kept = (await window.stage.picture()).slice() })
-    const differs = () => p.v(async () => { const d = await window.stage.picture(); let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] !== window.kept[i] || d[i + 1] !== window.kept[i + 1] || d[i + 2] !== window.kept[i + 2]) n++; return n })
+    await p.v(async () => { window.kept = await window.stage.still() })
+    const differs = (original = false) => p.v(async (original) => {
+      const d = original ? await window.stage.still() : await window.stage.picture()
+      if (d.length !== window.kept.length) throw Error('The picture size changed.')
+      let n = 0
+      for (let i = 0; i < d.length; i += 4) if (d[i] !== window.kept[i] || d[i + 1] !== window.kept[i + 1] || d[i + 2] !== window.kept[i + 2]) n++
+      return n
+    }, original)
     const before = await now(), rows = (r[id] = {})
     for (const m of modes) {
       same_(await p.mode(m), m, `${id}: ${m}`)
@@ -473,13 +486,13 @@ async function same() {
       assert(rows[m].added > 0 && drawn > 200, `${id}: ${m} draws nothing`)
       same_(at, before, `${id}: ${m} changed the numbers, the lights or the programs`)
       await p.mode('base')
-      rows[m].after = await differs()
+      rows[m].after = await differs(true)
       same_([await p.v(() => window.__studio.rig.added()), rows[m].after], [0, 0], `${id}: not the same picture after ${m} and Original`)
     }
     // From one straight to the next.
     for (const m of [...modes, ...modes].slice(1)) await p.mode(m)
     await p.mode('base')
-    same_([await differs(), await now()], [0, before], `${id}: after all of them in a row`)
+    same_([await differs(true), await now()], [0, before], `${id}: after all of them in a row`)
     say('same', id, JSON.stringify(rows))
   }
   await p.close()
@@ -1265,7 +1278,8 @@ async function place() {
 async function film() {
   const p = await open('?ws=animation&item=keeper&clip=idle')
   const line = async () => {
-    await p.v(() => void window.__studio.commands.run('video.open'))
+    // Closing the last window aborts its estimate. Wait for the button to be enabled again while it releases the stage.
+    await p.page.locator('#studio [data-ui="camera"] [data-cmd="video.open"]').click()
     const box = p.page.locator('[data-dialog="film"]')
     await box.waitFor()
     const l = box.locator('[data-hook="film-mode"]'), said = (await l.count()) && (await l.isVisible()) ? await l.textContent() : ''
@@ -1291,7 +1305,8 @@ async function film() {
 // ---- HU12: parts put away -------------------------------------------------------------------------------------------
 const CARD = (name) => `#studio [data-material-id][data-material="${name}"]`
 /** The picture now against the one with the meshes of a material hidden themselves, where they differ, and the programs made. */
-const without = async (p, name) => (assert(await atRest(p), 'the stage does not come to rest'), p.v(async (name) => {
+const without = (p, name) => p.v(async (name) => {
+  await window.stage.still()
   const s = window.stage, meshes = s.meshes().filter((m) => [m.material].flat()[0].name === name)
   await s.frames(3)
   const now = (await s.picture()).slice()
@@ -1303,7 +1318,7 @@ const without = async (p, name) => (assert(await atRest(p), 'the stage does not 
   let off = 0, first
   for (let i = 0; i < now.length; i += 4) if (now[i] !== truth[i] || now[i + 1] !== truth[i + 1] || now[i + 2] !== truth[i + 2]) off++, (first ??= [(i / 4) % s.r.domElement.width, (i / 4 / s.r.domElement.width) | 0, [...now.slice(i, i + 3)], [...truth.slice(i, i + 3)]])
   return { meshes: meshes.length, off, first, programs: s.r.info.programs.length }
-}, name))
+}, name)
 const keep = (p, as) => p.v(async (as) => { await window.stage.frames(4); window[as] = (await window.stage.picture()).slice() }, as)
 const apartFrom = (p, as) => p.v(async (as) => {
   await window.stage.frames(4)
@@ -1323,7 +1338,7 @@ async function away() {
   await p.page.locator(CARD('Cloth')).waitFor()
   for (const m of SKINNED) await p.mode(m)
   await p.mode('base')
-  assert(await atRest(p), 'the stage does not come to rest')
+  await p.v(async () => { await window.stage.still() })
   await keep(p, 'first')
   // The interface draws what a press changed in the next frame.
   const press = async (x) => (typeof x === 'string' ? await p.page.keyboard.press(x) : await x.click(), await settled(p))

@@ -106,7 +106,7 @@ export async function fields({ open, outDir, errors }) {
   const prog = list.find((m) => m.uniforms.some((u) => u.name === 'uProgress')) ?? list.find((m) => m.uniforms.some((u) => u.kind === 'number'))
   const uname = prog.uniforms.find((u) => u.name === 'uProgress')?.name ?? prog.uniforms.find((u) => u.kind === 'number').name
   await ev(() => window.__studio.ui.show('tab:shader'))
-  const pickMaterial = (key) => ev((key) => { const s = document.querySelector('#studio [data-pane="shader"] select'); const sel = [...document.querySelectorAll('#studio select')].find((x) => [...x.options].some((o) => o.value === key) && x.closest('[role="tabpanel"]')?.checkVisibility()) ?? s; sel.value = key; sel.dispatchEvent(new Event('change', { bubbles: true })) }, key)
+  const pickMaterial = (key) => ev((key) => { const s = document.querySelector('#studio [data-hook="shader-material"]'); const sel = [...document.querySelectorAll('#studio select')].find((x) => [...x.options].some((o) => o.value === key) && x.closest('[role="tabpanel"]')?.checkVisibility()) ?? s; sel.value = key; sel.dispatchEvent(new Event('change', { bubbles: true })) }, key)
   await pickMaterial(prog.key)
   const box = page.locator(`#studio [data-uniform="${uname}"] input[type="number"]`)
   await box.evaluate((b) => { for (let d = b.closest('details'); d; d = d.parentElement.closest('details')) d.open = true })

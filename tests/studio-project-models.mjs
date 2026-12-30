@@ -527,11 +527,11 @@ try {
       await onStage(item, kind)
       await v(() => window.__studio.ui.show('tab:shader'))
       same(await v(() => document.querySelector('#studio [data-ws]')?.dataset.ws ?? document.getElementById('studio').dataset.ws), 'character', 'look: the tab opens beside the model')
-      await page.waitForFunction((want) => { const has = [...document.querySelectorAll('#studio [data-pane="shader"] select option')].map((o) => o.value); return want.every((n) => has.some((k) => k.endsWith('/' + n))) }, want, { timeout: 20000 })
-      const materials = await v(() => [...document.querySelectorAll('#studio [data-pane="shader"] select option')].map((o) => ({ key: o.value, name: o.value.slice(o.value.lastIndexOf('/') + 1) })))
+      await page.waitForFunction((want) => { const has = [...document.querySelectorAll('#studio [data-hook="shader-material"] option')].map((o) => o.value); return want.every((n) => has.some((k) => k.endsWith('/' + n))) }, want, { timeout: 20000 })
+      const materials = await v(() => [...document.querySelectorAll('#studio [data-hook="shader-material"] option')].map((o) => ({ key: o.value, name: o.value.slice(o.value.lastIndexOf('/') + 1) })))
       same(materials.map((m) => m.name).sort(), [...want].sort(), 'look: one entry for each material, none for its outline')
       const rows = await v(async (keys) => {
-        const pick = document.querySelector('#studio [data-pane="shader"] select'), out = {}
+        const pick = document.querySelector('#studio [data-hook="shader-material"]'), out = {}
         for (const key of keys) {
           pick.value = key
           pick.dispatchEvent(new Event('change', { bubbles: true }))
@@ -606,7 +606,7 @@ try {
       // Brighter than white, changed by its strength and back, by the row itself.
       const bright = await v(async ([key, colour]) => {
         const { shader } = window.__studio, rest = () => new Promise((r) => setTimeout(r, 60)), out = []
-        const pick = document.querySelector('#studio [data-pane="shader"] select')
+        const pick = document.querySelector('#studio [data-hook="shader-material"]')
         pick.value = key
         pick.dispatchEvent(new Event('change', { bubbles: true }))
         shader.holdValues({ [`${key}|${colour}`]: [2.4, 1.1, 0.3] })

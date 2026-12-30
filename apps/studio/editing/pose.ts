@@ -142,9 +142,11 @@ export class Pose {
     if (space === "prop" && (!prop || bone === prop.hand + "Hand")) throw new SaidError(t("A prop must be driven by another hand."));
     return pinAt(this.body, this.frame(i), this.program.distanceAt(start), bone, { start, end, fade: 0 }, newId(), space, prop);
   }
-  addPin(edit: MotionEdit, i: number, space: Pin["space"] = "world") {
-    const pin = this.target(i, space);
-    if (this.program.loop && tickAt(pin.start) + this.length > this.program.end) {
+  addPin(edit: MotionEdit, i: number, range?: Pick<Pin, "start" | "end">) {
+    const pin = this.target(i);
+    // Only a length measured from the cursor can wrap. An explicit range is already complete.
+    if (range) Object.assign(pin, range);
+    else if (this.program.loop && tickAt(pin.start) + this.length > this.program.end) {
       const wrap = Math.min(tickAt(pin.start), tickAt(pin.start) + this.length - this.program.end);
       if (wrap) {
         const second = { ...pin, id: newId(), start: 0, end: wrap / FPS };

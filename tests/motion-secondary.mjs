@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import { VRMSpringBoneJoint, VRMSpringBoneManager } from '@pixiv/three-vrm'
 import { animation } from './lib/animation.mjs'
 
-const { springClock, bodyGuards, deepest, outOf, outOfWall, T } = await animation('secondary', 'body-guards', 'springs', 'seat')
-function rig() {
+const { springClock, bodyGuards, deepest, outOf, outOfWall, T, contactSight } =
+  await animation('secondary', 'body-guards', 'springs', 'seat', 'contact-sight')
+function rig(holdAt = Infinity) {
   const scene = new T.Group(), map = new Map()
   function bone(name, parent, ...xyz) {
     const child = new T.Bone()
@@ -34,12 +35,13 @@ function rig() {
   const guards = bodyGuards({ humanoid: { getRawBoneNode: name => map.get(name) }, springBoneManager: manager })
   assert.equal(guards.count, 3)
   const play = springClock(manager, (time, dt) => {
+    time = Math.min(time, holdAt)
     hips.position.x = 0.4 * Math.sin(time * 8)
     head.rotation.y = 0.8 * Math.cos(time * 4)
     scene.updateMatrixWorld(true)
     manager.update(dt)
   })
-  return { play, tip, manager, guards, point() { return tip.getWorldPosition(new T.Vector3()) } }
+  return { play, tip, manager, guards, map, point() { return tip.getWorldPosition(new T.Vector3()) } }
 }
 const { play, point, manager, guards } = rig()
 let worst = 0
@@ -89,6 +91,35 @@ near(point(), frames[36])
 await assert.rejects(play.walk(361, () => play.hold(), () => true, i => { if (i === 101) throw Error('lost') }), /lost/)
 near(point(), frames[36])
 assert.equal(await play.walk(36002, () => play.hold(), () => true, () => assert.fail()), false)
+// After the body comes to a halt, the same two joints settle. Check the tip in
+// world space for the last second, including across checkpoint boundaries.
+const held = rig(2)
+assert.equal(held.manager.joints.size, 2)
+let jitter = 0, previous
+for (let i = 0; i <= 420; i++) {
+  held.play.at(i / 60)
+  const next = held.point()
+  if (i > 360) jitter = Math.max(jitter, next.distanceTo(previous) * 1000)
+  previous = next
+}
+assert.ok(jitter < 0.1, 'motion after settling, mm per frame: ' + jitter)
+// Place each capsule start exactly on the tip between simulation steps. This
+// checks the reported region, depth and contact point independently of playback.
+for (const [name, radius] of [['leftShoulder', 54], ['leftUpperLeg', 65]]) {
+  const at = held.point(), bone = held.map.get(name), position = bone.position.clone()
+  bone.position.copy(bone.parent.worldToLocal(at.clone()))
+  bone.updateWorldMatrix(true, true)
+  const hit = held.guards.contacts().find(c => c.name === name)
+  // The 630 mm hip-to-head span scales the 620 mm reference radii. The tip adds 20 mm.
+  assert.equal(hit?.mm, Math.round((radius * 630 / 620 + 20) * 10) / 10)
+  assert.ok(hit.point.distanceTo(at) < 1e-6)
+  assert.equal(hit.chain, 'strand-mid')
+  bone.position.copy(position)
+  bone.updateWorldMatrix(true, true)
+}
+held.guards.remove()
+assert.equal(held.manager.joints.size, 2)
+console.log('[motion-secondary] settled tip, max mm per frame:', jitter)
 // Compare the unchanged drape measurement with its optional location report.
 const base = new T.Group()
 const cloth = new T.Bone()
@@ -106,6 +137,47 @@ for (const [y, z, index, depth] of [[-0.01, 0.7, -1, 0.01], [0.46, 0, 0, 0.04], 
   assert.equal(hit.i, index)
   assert.equal(hit.bone, cloth)
   assert(Math.abs(hit.d - depth) < 1e-6 && hit.p.distanceTo(at) < 1e-6)
+}
+// A contact can be in frame but behind a sleeve. Move the sleeve on its bone
+// without touching the geometry, the last draw or the cached picking volumes.
+{
+  const eye = new T.PerspectiveCamera(30, 1, 0.01, 10)
+  const sight = contactSight(eye), target = new T.Vector3(0.1, 0, -2)
+  const cloth = new T.PlaneGeometry(1, 1), fabric = new T.MeshBasicMaterial()
+  const bone = new T.Bone()
+  cloth.setAttribute('skinIndex', new T.Uint16BufferAttribute(new Uint16Array(16), 4))
+  cloth.setAttribute('skinWeight', new T.Float32BufferAttribute(Array.from({ length: 16 }, (_, i) => +(i % 4 === 0)), 4))
+  const shirt = new T.SkinnedMesh(cloth, fabric)
+  shirt.add(bone)
+  shirt.position.z = -1
+  shirt.bind(new T.Skeleton([bone]))
+  shirt.updateMatrixWorld(true)
+  assert.equal(sight(shirt, target), 'covered')
+  bone.position.x = 1.2
+  shirt.updateMatrixWorld(true)
+  assert.equal(sight(shirt, target), 'clear')
+  bone.position.x = 0
+  shirt.updateMatrixWorld(true)
+  assert.equal(sight(shirt, new T.Vector3(0, 0, -0.5)), 'clear')
+  fabric.alphaTest = 0.5
+  assert.equal(sight(shirt, target), 'uncertain')
+  fabric.alphaTest = 0
+  fabric.visible = false
+  assert.equal(sight(shirt, target), 'clear')
+  fabric.visible = true
+  shirt.layers.set(1)
+  assert.equal(sight(shirt, target), 'clear')
+  shirt.layers.set(0)
+  cloth.setDrawRange(0, 0)
+  assert.equal(sight(shirt, target), 'clear')
+  cloth.setDrawRange(0, 6)
+  const hidden = new T.MeshBasicMaterial({ visible: false })
+  shirt.material = [hidden, fabric]
+  cloth.addGroup(0, 6, 0)
+  assert.equal(sight(shirt, target), 'clear')
+  cloth.groups[0].materialIndex = 1
+  assert.equal(sight(shirt, target), 'covered')
+  assert.deepEqual(target.toArray(), [0.1, 0, -2])
 }
 guards.remove()
 assert([...manager.joints].every(j => !j.colliderGroups.length && j.limit === null))
