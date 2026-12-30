@@ -1,6 +1,6 @@
 # Testing speed · plan
 
-**Why.** The full gate (`tools/test/suite.sh`) now decides how fast every change lands, and it is too slow. Run alone it takes more than ten minutes. On 2026-12-21, while three to five gates shared the machine, one gate took 56 to 92 minutes, and the four rounds A2, A4, A5 and A6 of [Xưởng nhân vật](charakuru.md) took 2.5 to 3 hours each. Most of their failures came from the shared machine, not from their code. This page records the causes and the plan (user request, 2026-12-22). How to run the gate today is in [testing](../development/testing.md).
+The shared test machine slowed down when multiple gates ran together on 2026-12-21. Those timings describe the original investigation. The [current gate](../development/testing.md#the-full-gate) records run time and queue time separately. Compare them on an idle machine before changing concurrency or removing any coverage.
 
 ## What was seen on 2026-12-21
 

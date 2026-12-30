@@ -58,7 +58,6 @@ Use these READMEs directly when you run a script. Edit them at the source of eac
 
 - [Studio and package: who owns what, and what is open](planning/studio-demo.md)
 - [Studio Demo leaves the source and stays online: plan](planning/demo-online.md)
-- [Landing page: concept and plan](planning/landing.md)
 - [Character workshop: turning Charakuru into a Studio feature](planning/charakuru.md)
 - [Reviewing a character with the Wizard](planning/character-wizard.md)
 - [Character sources: Tripo, Meshy and the agent-built route](planning/character-sources.md)

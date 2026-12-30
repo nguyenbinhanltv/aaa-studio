@@ -1,6 +1,6 @@
 # Studio deep dive and upgrade plan
 
-This plan has two parts: a deep dive that studies each Studio feature in detail, then a plan to upgrade the logic and the interface (UI/UX) from what the deep dive found. The findings themselves are reference material in [Studio feature deep dive](../research/studio-features.md); this page keeps only the method and the open work.
+The upgrade and [redesign](studio-redesign.md) have merged. Use the [module table and follow-ups](../studio-loop-state.md) to check what shipped and what remains. The scope and priorities below explain the [original findings](../research/studio-features.md).
 
 ## Part 1 · The deep dive
 
