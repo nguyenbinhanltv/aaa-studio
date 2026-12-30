@@ -4,5 +4,5 @@
   "author": { "name": "AAA Studio" },
   "homepage": "https://studio3d.alandev.io.vn/agents",
   "repository": "https://github.com/nguyenbinhanltv/aaa-studio",
-  "license": "AGPL-3.0-only"
+  "license": "Apache-2.0"
 }

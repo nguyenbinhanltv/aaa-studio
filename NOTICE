@@ -1,0 +1,16 @@
+AAA Studio
+Copyright 2026 An Nguyen
+
+The code is under the Apache License, Version 2.0. The text is in LICENSE.
+
+This includes the parts that came from the Charakuru kit 2.0.0, by permission of
+its author: code, Blender scripts, skills, the base body, the expression poses and
+the sample walk. LICENSES/charakuru.md lists them.
+
+The licence does not cover:
+- pictures, clips and characters, such as the ones in apps/docs/media and docs. All
+  rights are reserved unless a file's own record in LICENSES says otherwise;
+- a package in projects, which has its own terms in its catalog/sources.json;
+- the motions of the Motion library, which are free under CC0 1.0
+  (LICENSES/motions.md);
+- the work of others in vendor and LICENSES, each under the licence beside it.

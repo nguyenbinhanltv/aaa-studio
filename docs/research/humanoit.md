@@ -236,7 +236,7 @@ Good: every icon button has a name, the browser's own slider stays under the dra
 
 | Part | Terms | For the Studio |
 |---|---|---|
-| Its own code and documents | MIT ([LICENSE](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/LICENSE)) | May be copied into this repository (AGPL-3.0). The notice goes to `LICENSES/` |
+| Its own code and documents | MIT ([LICENSE](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/LICENSE)) | May be copied into this repository (Apache 2.0). The notice goes to `LICENSES/` |
 | Number row, filter, axis gizmo, colour picker, start page (folder `nixie`) | Adapted from NixieFX, MIT, with a notice of its own ([public/licenses/NixieFX.txt](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/public/licenses/NixieFX.txt)) | The same, with that notice |
 | Hair solver, curl mathematics | Apache-2.0 with notices ([LICENSES.md:1-20](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/LICENSES.md?plain=1#L1-L20)) | Not needed |
 | Hair made with the SAFE-Hair models | Research only | No |

@@ -40,7 +40,7 @@ Technical version information lives in the contracts and migrations. Use Git to 
 
 ## Licence
 
-The code of AAA Studio is free software under the [GNU Affero General Public License, version 3](LICENSE) (user, 2026-12-24). You may use, change and share it. Whoever offers a changed Studio over a network must give its users the changed source. This includes the parts that came from the Charakuru kit, by its author's [permission](LICENSES/charakuru.md).
+The code of AAA Studio is free software under the [Apache License 2.0](LICENSE) (user, 2026-12-30). You may use, change, share and sell it, as long as the licence text and the [NOTICE](NOTICE) stay with it and changed files say that they were changed. This includes the parts that came from the Charakuru kit, by its author's [permission](LICENSES/charakuru.md). Copies from before that day stay under the GNU Affero General Public License, version 3.
 
 The licence does not cover:
 
