@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
+import { checkTeamEdits, hasTeamEdits } from './team-edits.ts'
 import { entriesFit, type Joinable } from '../../packages/project-api/join.ts'
 import { digest, ensure, ensureRoom, Fault, fingerprint, hash, id, nameOf, objectOf, type Store, type Tx } from './db.ts'
 import { home, peek, withStore } from './local.ts'
@@ -328,6 +329,7 @@ async function answer(s: Tx, project: string, revision: number, held?: Doc) {
     project,
     revision,
     state: view(state),
+    ...(hasTeamEdits(project) && { motionTeam: true }),
     modelHashes,
     modelRights,
     backups: kept.map((b) => b.revision),
@@ -512,6 +514,7 @@ export async function editor(s: Store, contract: string, input?: unknown, projec
       ;({ state } = await bringable(t, project, cmd.revision))
       for (const m of state.models) await modelFile(t, project, m)
     }
+    if (cmd.action === 'save') await checkTeamEdits(t, project, current.extensions, state.extensions, state.models)
     return putDocument(cmd.base, state, { ...(cmd.request && { request: cmd.request, action: cmd.action }), ...(saver && { by: saver, action: cmd.action }) })
   }, upload?.hash)
   return s.look((t) => answer(t, project, revision))

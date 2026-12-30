@@ -8,6 +8,7 @@ import { motionsOf } from "../motions/given";
 import { trial, type Before } from "../motions/trying";
 import type { Eye } from "../motions/sides";
 import { canEditHere, editsOf } from "../project/edits";
+import { teamEditing } from "../project/authoring";
 import { onlyLook } from "../project/shared";
 import { toast } from "../toast";
 import { button, offWhy } from "../ui/button";
@@ -67,8 +68,9 @@ export function editTools(host: EditHost) {
     remove.hidden = !selected() || !!trial.peek();
     const reason = why();
     offWhy(start, reason);
-    hint.hidden = on || !reason;
-    if (reason && !on && hint.textContent !== reason) hint.textContent = reason;
+    const message = reason ?? (teamEditing() ? t("Team copy. Save the project to sync with invited editors. Public links and deliveries omit edits.") : "");
+    hint.hidden = on || !message;
+    if (message && !on && hint.textContent !== message) hint.textContent = message;
   }
   function close() {
     if (!page) return;

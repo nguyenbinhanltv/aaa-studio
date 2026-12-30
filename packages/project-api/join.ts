@@ -63,7 +63,7 @@ export interface Rules {
 }
 
 /** The Studio's own parts that are maps by name or id. */
-export const MAPS: ReadonlySet<string> = new Set(['cue-levels', 'vfx.presets', 'shader.presets', 'vfx.effects', 'vfx.placed', 'sfx.placed', 'motion.meant', 'motion.given'])
+export const MAPS: ReadonlySet<string> = new Set(['cue-levels', 'vfx.presets', 'shader.presets', 'vfx.effects', 'vfx.placed', 'sfx.placed', 'motion.meant', 'motion.given', 'motion.team'])
 /** The most characters one entry may take, of a part whose entries can be long: a motion that was written as text. */
 export const ENTRY_LIMITS: Readonly<Record<string, number>> = { 'motion.given': 64000 }
 

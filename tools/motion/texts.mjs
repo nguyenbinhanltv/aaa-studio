@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url)), FILE = ROOT + 'apps/api/motion-library.json'
 const entry = `
+export { revisionOf } from './identity'
 export { BASE } from './shelf/base'
 export { POSES } from './shelf/poses'
 export { SWORDPLAY } from './shelf/sword'
@@ -20,7 +21,7 @@ export { TAGS } from './tags'
 export { FPS, timesOf } from './clip'
 export { default as tags } from './shelf/tags.json'`
 const { outputFiles } = await build({ stdin: { contents: entry, resolveDir: ROOT + 'packages/animation' }, bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error' })
-const { BASE, POSES, SWORDPLAY, SWORD_SET, chained, GROUPS, STAND, TAGS, FPS, timesOf, tags } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const { revisionOf, BASE, POSES, SWORDPLAY, SWORD_SET, chained, GROUPS, STAND, TAGS, FPS, timesOf, tags } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 /** A pose with every part of it: a trunk that a shelf says nothing of is straight, and not as in standing. */
 const full = (pose) => ({ hips: pose.hips, pelvis: [0, 0, 0], chest: [0, 0, 0], head: [0, 0, 0], ...pose })
@@ -40,13 +41,17 @@ const sets = [SWORD_SET].map(({ id, name, stance, moves }) => {
 })
 const now = `{\n"stand": ${JSON.stringify(full(STAND))},\n"motions": [\n${motions.map((m) => JSON.stringify(m)).join(',\n')}\n],\n"sets": [\n${sets.map((s) => JSON.stringify(s)).join(',\n')}\n]\n}\n`
 
+// A canonical text may have explicit defaults where the artist left fields out. The editor binds the original.
+const originsFile = ROOT + 'packages/animation/motion-origins.json'
+const origins = JSON.stringify(Object.fromEntries([...BASE, ...POSES, ...SWORDPLAY].map(({ id, is }) => [id, revisionOf(JSON.stringify(is))])), null, 2) + '\n'
 if (process.argv.includes('--write')) {
+  writeFileSync(originsFile, origins)
   writeFileSync(FILE, now)
   console.log(`[motion-texts] ${motions.length} motions, ${sets.length} set, ${Math.round(now.length / 1000)} kB`)
 } else {
   const was = readFileSync(FILE, 'utf8').replaceAll('\r\n', '\n').split('\n'), lines = now.split('\n')
   const odd = [...new Set([...lines.filter((l) => !was.includes(l)), ...was.filter((l) => !lines.includes(l))].map((l) => /^\{"id":"([^"]+)"/.exec(l)?.[1] ?? l.slice(0, 60)))]
-  if (odd.length || was.length !== lines.length) {
+  if (odd.length || was.length !== lines.length || readFileSync(originsFile, 'utf8').replaceAll('\r\n', '\n') !== origins) {
     console.error(`[motion-texts] apps/api/motion-library.json is not what the shelves say: ${odd.join(', ') || 'the order'}. Run node tools/motion/texts.mjs --write`)
     process.exit(1)
   }

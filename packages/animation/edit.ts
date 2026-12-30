@@ -1,8 +1,8 @@
 // Sparse, private Studio edits. Values live in character axes (+X left, +Y up, +Z forward), in metres.
 // Times are seconds, including those between 60 Hz samples. Ranges include the first instant and exclude the last.
 import type { Scope } from "./file";
-import { HUMANS, type Human, type Side } from "./human";
-import { FPS } from "./text";
+import { HUMANS, type Human, type Side } from "./human.ts";
+import { FPS } from "./text.ts";
 
 export type Point = [number, number, number];
 export type Spin = [number, number, number, number];

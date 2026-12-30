@@ -109,6 +109,7 @@ export function onFiles(parts: Parts) {
 export function withoutFiles(parts: Parts): Parts {
   const lies = onFiles(parts), out = { ...parts }
   delete out['motion.layers']
+  delete out['motion.team']
   delete out['shader.actors']
   for (const id of [GIVEN, ...ON_CLIPS]) {
     const entries = entriesOf(parts[id])

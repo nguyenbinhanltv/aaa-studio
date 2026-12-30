@@ -35,7 +35,7 @@ async function shownFiles(t: Tx, project: string, everyModel: boolean) {
   return { files, characters }
 }
 type Shown = Awaited<ReturnType<typeof shownFiles>>
-type Document = { state: { note: string; view: string; models: { id: string }[]; extensions: Parts }; modelHashes: Record<string, string>; modelRights: Record<string, unknown>; backups: number[]; backupTimes: number[] }
+type Document = { motionTeam?: boolean; state: { note: string; view: string; models: { id: string }[]; extensions: Parts }; modelHashes: Record<string, string>; modelRights: Record<string, unknown>; backups: number[]; backupTimes: number[] }
 /** The parts a link may hand on: a tool that this server does not know may have written anything into its own. */
 const KNOWN: ReadonlySet<string> = new Set([...MAPS, 'prism.presets'])
 /** The motions, the effects, the sounds and the marks on what is shown: one on a model that is left out would name it and its
@@ -71,7 +71,8 @@ function shown(doc: Document, { files, characters }: Shown): Document {
   const only = <T>(of: Record<string, T>) => Object.fromEntries(Object.entries(of).filter(([id]) => here.has(id)))
   const gone = doc.state.models.some((m) => !here.has(m.id) && doc.state.view.includes(m.id))
   const items = new Set([...characters, ...models.map((m) => 'model:' + m.id)])
-  return { ...doc, state: { ...doc.state, note: '', view: gone ? '' : viewOn(doc.state.view, items, onFiles(doc.state.extensions)), models, extensions: partsOn(doc.state.extensions, items) }, modelHashes: only(doc.modelHashes), modelRights: only(doc.modelRights), backups: [], backupTimes: [] }
+  const { motionTeam: _team, ...visible } = doc
+  return { ...visible, state: { ...doc.state, note: '', view: gone ? '' : viewOn(doc.state.view, items, onFiles(doc.state.extensions)), models, extensions: partsOn(doc.state.extensions, items) }, modelHashes: only(doc.modelHashes), modelRights: only(doc.modelRights), backups: [], backupTimes: [] }
 }
 /** What is written on a note from now on carries the name of who wrote it, and what was written stays as it was. */
 const signedBy = (notes: Notes, by: string): Notes => ({
