@@ -5,61 +5,13 @@ import { lstat, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promise
 import { dirname, join, resolve } from 'node:path'
 import { setImmediate } from 'node:timers/promises'
 import { crc32, deflateSync } from 'node:zlib'
-import { Box3, Matrix4 } from 'three'
+import { glb } from '../../packages/avatar/guide-glb.mjs'
 import { inspect, pictures } from './guide-check.mjs'
 import { guideOf, surface } from './guide-surface.mjs'
-import { writeGLB } from './lod.mjs'
 
 const fingerprint = bytes => createHash('sha256').update(bytes).digest('hex')
 const protocol = 'aaa.part/1'
 const resolution = 384
-
-function glb(guide, mesh, source) {
-  const buffers = [], bufferViews = [], accessors = []
-  let offset = 0
-  function add(array, type, size, target, bounds) {
-    const bytes = Buffer.from(array.buffer, array.byteOffset, array.byteLength)
-    bufferViews.push({ buffer: 0, byteOffset: offset, byteLength: bytes.length, target })
-    accessors.push({ bufferView: bufferViews.length - 1, componentType: array instanceof Uint16Array ? 5123 : 5126,
-      count: array.length / size, type, ...(bounds ? { min: bounds.min.toArray(), max: bounds.max.toArray() } : {}) })
-    const padding = (4 - bytes.length % 4) % 4
-    buffers.push(bytes, Buffer.alloc(padding))
-    offset += bytes.length + padding
-    return accessors.length - 1
-  }
-  const attributes = {
-    POSITION: add(mesh.p, 'VEC3', 3, 34962, new Box3().setFromArray(mesh.p)),
-    NORMAL: add(mesh.normal, 'VEC3', 3, 34962),
-    TEXCOORD_0: add(mesh.uv, 'VEC2', 2, 34962),
-    JOINTS_0: add(mesh.joints, 'VEC4', 4, 34962),
-    WEIGHTS_0: add(mesh.weights, 'VEC4', 4, 34962),
-    _STUDIO_MASK: add(mesh.colours, 'VEC3', 3, 34962),
-  }
-  const indices = add(mesh.indices, 'SCALAR', 1, 34963)
-  const nodes = [{ name: guide.kind, mesh: 0, skin: 0 }]
-  const joints = mesh.bones.map((b, i) => {
-    const at = i ? b.clone().sub(mesh.bones[i - 1]) : b
-    const children = i < mesh.bones.length - 1 ? [i + 2] : undefined
-    nodes.push({ name: 'part_' + i, translation: at.toArray(), children })
-    return i + 1
-  })
-  const matrices = mesh.bones.flatMap(b => new Matrix4().makeTranslation(-b.x, -b.y, -b.z).toArray())
-  const inverseBindMatrices = add(Float32Array.from(matrices), 'MAT4', 16)
-  const part = { protocol, source, kind: guide.kind, anchor: guide.anchor, lod: mesh.lod }
-  const json = {
-    asset: { version: '2.0', generator: protocol }, extras: { studioPart: part },
-    scene: 0, scenes: [{ nodes: [0, 1] }], nodes, skins: [{ skeleton: 1, joints, inverseBindMatrices }],
-    meshes: [{ primitives: [{ attributes, indices, material: 0 }] }],
-    materials: [{ name: 'Unpainted', pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 0.8 } }],
-    accessors, bufferViews, buffers: [{ byteLength: offset }],
-  }
-  if (guide.spring) {
-    json.extensionsUsed = ['VRMC_springBone']
-    json.extensions = { VRMC_springBone: { specVersion: '1.0', springs: [{ name: guide.kind, joints: joints.map(node =>
-      ({ node, hitRadius: guide.thickness / 2, stiffness: 1, gravityPower: 0.12, dragForce: 0.45 })) }] } }
-  }
-  return writeGLB(json, Buffer.concat(buffers))
-}
 
 function picture(mask) {
   const u32 = v => { const a = Buffer.alloc(4); a.writeUInt32BE(v); return a }
