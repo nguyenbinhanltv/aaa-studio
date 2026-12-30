@@ -10,10 +10,14 @@ export const asksTeam = () => typeof location !== "undefined" && new URLSearchPa
 export const teamEditing = () => teamAvailable() && asksTeam();
 
 // These tools operate in the Studio running on this computer. Server access still follows its own policy.
-export function localTool(name: "motionEdit" | "actorLook" | "partStudy" | "correctives" | "materialCompare" | "motionStats") {
+export function localAuthoring() {
   const page = globalThis.document?.documentElement?.dataset;
   if (typeof location === "undefined" || !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ||
       page?.hosted !== undefined || page?.shared !== undefined) return false;
+  return true;
+}
+export function localTool(name: "motionEdit" | "actorLook" | "partStudy" | "correctives" | "materialCompare" | "motionStats") {
+  if (!localAuthoring()) return false;
   const options = new URLSearchParams(location.search);
   switch (name) {
     case "materialCompare": return options.get("materialCompare") === "1" && options.get("actorLook") !== "0";

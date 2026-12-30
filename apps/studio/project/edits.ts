@@ -5,6 +5,7 @@ import type { Row } from "../motions/given";
 import { localTool, teamEditing } from "./authoring";
 import origins from "../../../packages/animation/motion-origins.json";
 import { PART_LIMIT, registerExtension } from "./extensions";
+import { observe } from "./motion-stats";
 import { laid } from "./laid";
 import { activeProject, projectKey, tellKept } from "./storage";
 
@@ -47,6 +48,11 @@ export const editRow = (edit: MotionEdit): Row => ({ id: edit.id, name: edit.nam
 
 /** Refuse before changing either history or the browser mirror. Never write a value a future reader could not keep. */
 export function writeEdit(id: string, edit: MotionEdit | null, expected: MotionEdit | null) {
+  const done = observe("draft");
+  try { updateEdit(id, edit, expected); done?.(true); }
+  catch (error) { done?.(false); throw error; }
+}
+function updateEdit(id: string, edit: MotionEdit | null, expected: MotionEdit | null) {
   if (!canEditHere() || (edit && (edit.id !== id || !validEdit(edit) || edit.item.startsWith("local:"))))
     throw new SaidError(t("This motion edit cannot be saved here."));
   if (edit && teamEditing() && !portable(edit))

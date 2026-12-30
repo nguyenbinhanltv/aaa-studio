@@ -4,6 +4,7 @@ import { resources } from './installed'
 import { activeProject, projectKey } from './storage'
 import { captureParts, extensions, openParts, readPart, type DocumentExtension, type Parts, type Refusal } from './extensions'
 import { savingFrom } from './parts'
+import { observe } from './motion-stats'
 import { allowTeam } from './authoring'
 import { entriesOf } from '../../../packages/project-api/join'
 import { differences, rebase, rebasePart, same, type Choices, type Conflict, type Names } from './rebase'
@@ -477,7 +478,9 @@ export function saveDocument(o: {
       }
     }
   }
+  const logSave = observe('project')
   const done = run()
+  if (logSave) void done.then(r => logSave(true, { refused: r.refused.length }), () => logSave(false))
   saving = done.catch(() => {})
   return done
 }
