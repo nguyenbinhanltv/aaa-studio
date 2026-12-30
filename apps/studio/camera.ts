@@ -68,7 +68,11 @@ const LENS = 0.536;
 const FLAT = 24;
 const UP = new T.Vector3(0, 1, 0);
 /** `left`: the share of the way that is still to go. */
-const ease = (from: number, to: number, left: number) => to + (from - to) * left;
+const ease = (from: number, to: number, left: number) => {
+  // Finish the move at its target. Even the last few nanometres can change which side of a pixel an edge lands on.
+  const rest = (from - to) * left;
+  return Math.abs(rest) < 1e-8 ? to : to + rest;
+};
 
 /** `view`: the picture's size (packages/core/view-size.ts: the canvas's, or the fixed 16:9 frame while fixed steps run).
  *  `cell`: where it is shown whole, in the mouse's px.

@@ -443,7 +443,7 @@ const atRest = (p) => p.v(async () => {
     const was = (await window.stage.picture()).slice(), view = camera()
     await window.stage.frames(20)
     const now = await window.stage.picture()
-    if (camera().every((x, i) => Math.abs(x - view[i]) < 1e-12) && now.every((v, i) => v === was[i])) return true
+    if (camera().every((x, i) => x === view[i]) && now.every((v, i) => v === was[i])) return true
   }
   return false
 })
