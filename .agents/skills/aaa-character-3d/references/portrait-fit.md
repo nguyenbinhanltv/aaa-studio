@@ -35,6 +35,8 @@ Match projection, aspect, focal length or ortho scale, pose, crop, expression an
 
 For a bad diagonal, adjust the static temple and cheek sections on a candidate. Repeat the same angle with an unchanging head and fixed lighting. Flag any dependence on camera-driven deformation for separate review. Avoid view-specific face swaps.
 
+For single features (eyeball, lid, lash, brow, mouth, lines of the fringe) go on with [the face, feature by feature](face-details.md).
+
 ## Choose a candidate and hand off
 
 - Capture front, bilateral 30/45/60/90°, back, gentle high/low and source-specific angles. Compare reference, current best and candidate at identical framing. Front protects expression, diagonals protect gaze and cheek transition, profiles protect silhouette. Inspect at actual display size and magnified. No average compensates for a broken view.

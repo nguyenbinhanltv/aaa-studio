@@ -174,6 +174,7 @@ Built on 2026-12-23 as `pipelines/avatar/lod.mjs`; how to run it and what it wri
 | 3 · Source choice | A source choice in Ảnh (Tripo, agent-built, FBX file), an upload for FBX files, and requests that do not assume Tripo. **Done on 2026-12-23** | Each source reaches Tỉ lệ in the workshop tests; the Tripo path behaves as before |
 | 4 · Shared ending | LOD, GLB and check table for a finished character; LOD levels shown in Nhân vật. **Done on 2026-12-23** | The table passes, and the LOD tab lists three levels |
 | 5 · Meshy | One test character through the FBX source, then the API if it passes. **Prepared on 2026-12-23**, waits for the user because it costs credits | The user approves the mesh and the cost |
+| 6 · Face details | Each feature of the face measured by itself, from several angles, and the faults this showed on the example corrected in the scripts. **Done on 2026-12-27**, see [Round 6](#round-6-the-face-feature-by-feature) | No fault named by `look` on the example, 26 expressions and the gaze still right |
 
 ### Round 1a, the head
 
@@ -231,6 +232,24 @@ The skill is [`agent-built-character`](../../.agents/skills/agent-built-characte
 - **Review:** Codex saw only pictures. Of 10: outfit 8, figure 8, face 7, hair 7, expressions 7, bending 4. It would show this version to the user, and would not use it for close-ups. The 4 was for the skirt. After its correction a second look at the stances and the walk gave bending 8 and cloth 6.
 - **Added to the scripts from the agents' lists:** a garment keeps its distance from the one above it, painted areas can be polygons, a WARNING names every place where garments cut, and the build prints how far each joint lies from the drawn limb.
 - **Left:** when she sits, the skirt is a stiff flat panel instead of soft folds, fingers are straight and close together, a thin lock crosses the cheek, the ends of the ponytail are heavy points, the chin is a little too sharp, armholes are squarer than drawn, and expressions move the mouth more than the cheeks.
+
+### Round 6, the face feature by feature
+
+The outline of a head says nothing about shapes of one to five millimetres. The way of looking comes from [a study of one anime head](https://note.com/charm_lab/n/n81d6928105bb); the checklist is [its own page of the character skill](../../.agents/skills/aaa-character-3d/references/face-details.md). `run.mjs look F head` now measures the features, draws close-ups at seven angles and prints how far the edge of the face alone is off in every view.
+
+| On the example head | Before | After |
+|---|---|---|
+| Eye white in front of the iris, from the side | 2.5 mm | none |
+| Hole beside the eye white, worst angle | 6.75 mm² | none |
+| Inner end of the upper lash, from the side | a lump 9.2 mm high | 1.6 mm |
+| Strength of the mouth line, middle against ends | 0.96 | 0.38 |
+| Shade above the fold of the lid | lost in the shade of the fringe | a third left 1.5 mm above the fold |
+| Dark lines of the fringe, at the border and at the tip | 1.1 and 0.7 mm | 0.9 mm and none |
+| Skin triangles that share their place in the texture map with another part of the skin, the mirrored side not counted | 2,358 of 14,668 | none |
+
+- **The last row was the surprise.** A hard dark patch beside the eyes looked like shade from the fringe. It was the shade of the neck: the kit's lowest row of neck faces had no place of its own in the texture map and drew itself across the whole of it. Every character built before this round can carry that patch, also in its finished textures, until it is built again.
+- **Always on:** the eye white that goes on behind the lids, and the place of its own for the neck. An old recipe can keep a small hole beside the eye white; `look` then names the key that closes it. Everything else is a key of the recipe, so an old recipe keeps its look otherwise.
+- **Left:** the fringe of the example covers a quarter of one brow and almost half of the other. Showing brows through the hair needs a test of its own, because the brows move with the expressions and the hair sways. The numbers of the example are no target for another character.
 
 ## Decisions for the user
 

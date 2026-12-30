@@ -31,7 +31,7 @@ def main():
     for v in ['front']+[v for v in opt('--views','left,right,back').split(',') if v!='front']:
         f=pics/f'{frame}-{v}.png'
         if v not in FLIP or not f.exists():continue
-        im,front=picture(f,n,front,body);m=figure(im);col=areas(im,m,p.get('colours'));at=(lambda c:(c-mid)*mm*FLIP[v]) if v in('front','back') else (lambda c:(c-p.get('middle_'+v,n/2))*mm*FLIP[v]);rows=[]
+        im,front,_=picture(f,n,front,body);m=figure(im);col=areas(im,m,p.get('colours'));at=(lambda c:(c-mid)*mm*FLIP[v]) if v in('front','back') else (lambda c:(c-p.get('middle_'+v,n/2))*mm*FLIP[v]);rows=[]
         if '--columns' in a:
             for x in np.arange(np.floor(at(0)/step)*step if FLIP[v]>0 else at(n),at(n) if FLIP[v]>0 else at(0),step):
                 c=int(round(x/mm*FLIP[v]+(mid if v in('front','back') else n/2)))

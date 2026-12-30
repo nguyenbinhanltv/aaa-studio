@@ -28,13 +28,13 @@ One JSON file. Lengths are millimetres unless a line says metres. x points to he
 
 - `points`: `[place on the kit's head, where it goes, name]`. The kit's face bends smoothly through all of them; a point with x > 0 also works mirrored. `rbf_c`: how far a point reaches, in mm (18). Keep the first column. Move the second one until the profile (from `measure`, side pictures) and the front fit. Neighbouring points should move alike: a point that jumps makes a dent.
 - `brow`: `inner`, `mid`, `outer` as `[x, z]`, `thick` (1 = as the kit), `off` the skin.
-- `iris`: `centre` `[x, z]`, `r` `[half width, half height]`, `recess` behind the lids, `dish`. `pupil`: `centre`, `r`, `front`.
-- `strokes`: the two strokes of the lash above the eye, `[lower by, back by]`. `lower_lash`: height of the lashes under the eye (1 = as the kit). `white_gap`: distance from the iris to the eye white; keep it above 3, or the iris sinks in when the eyes turn.
-- `upper_lash`: `{"lift": 3, "from": 38, "slim": 0.75, "short": 0.9, "hair": 0}` lays the lash and the crease on the skin, so that they do not stand off in side view. `slim` and `short` scale the wing, `from` is the x where it starts, `hair` the length of the single hairs (0 hides them).
+- `iris`: `centre` `[x, z]`, `r` `[half width, half height]`, `recess` behind the lids, `dish`, `turn` (degrees the outer edge goes further back than the lids: the iris gets wider from the side and stands in front of the white beside it). `pupil`: `centre`, `r`, `front`.
+- `strokes`: the two strokes of the lash above the eye, `[lower by, back by]`. `lower_lash`: height of the lashes under the eye (1 = as the kit). `white_gap`: distance from the iris to the eye white; keep it above 3, or the iris sinks in when the eyes turn. `white_tuck` (2.5): how far the white goes on behind the lids above and below the iris, so that one does not look past it into the head at 45 to 60 degrees. A hole that is left from 75 degrees needs `iris.turn`. `specks`: size of the loose crumb of lash below the inner corner (1 as the kit, 0 hidden in the lashes).
+- `upper_lash`: `{"lift": 1, "from": 39, "level": 0.7, "slim": 0.2, "short": 0.7, "ahead": 1, "hair": 0.5}` lays the lash and the crease on the skin, so that they do not stand off in side view. `from` is the x where the inner end starts; there `slim` scales its thickness, `short` its length, `lift` raises it, `level` (0 to 1) keeps it from following the lid down, `ahead` brings it forward. Without `level` the inner end is a lump from the side. `hair`: length of the single hairs (0 hides them).
 - `mouth_corner`: lifts or lowers the corners of the mouth, mm.
 - `marks`: beauty marks: `{"at": [x, z], "r": 1.2, "colour": [70, 40, 40]}`. x > 0 is her left, x < 0 her right: a mark is on one side only.
 
-The lids decide the look of the eyes: the points named `lower lid …`, `upper lid …`, `eye, inner corner`, `eye, outer corner`.
+The lids decide the look of the eyes: the points named `lower lid …`, `upper lid …`, `eye, inner corner`, `eye, outer corner`. If the white shows in front of the iris from the side, `eye, inner corner` and `upper lid, inner` stand too far forward: move both back alike.
 
 ## `hair`
 
@@ -79,7 +79,9 @@ What works: large masses first, few guides, at most 30 locks in a sheet. Fringe:
 
 RGB as in the pictures. `skin`, `skin_shade` (multiplier in the shade), `lash`, `brow`, `crease`, `white`, `mouth`, `iris` (`top`, `mid`, `low`, `ring`, `pupil`, `light`), `hair` (`mid`, `root`, `tip`, `line`, `soft`, `light`, `dark`, `shade`, `seed`), `paint` (soft details on the skin), and one entry for each `colour` that rings and bands name, with `<name>_shade`.
 
-`paint`: `under_jaw` with `jaw_amount` (0 to 1) and `jaw_line` `[[x, z]]`: the shade under the jaw stays below this line; `fringe_shadow` with `fringe_amount`; `blush` with `blush_amount`; `neck_amount`; `folds` (the inner corner and the lid); `lip`, `mouth_line`, `nostril`, `nose_light`, `lid`.
+`paint`: `under_jaw` with `jaw_amount` (0 to 1) and `jaw_line` `[[x, z]]`: the shade under the jaw stays below this line; `fringe_shadow` with `fringe_amount`; `blush` with `blush_amount`; `neck_amount`; `folds` (the inner corner and the lid); `lip`, `mouth_line`, `nostril`, `nose_light`, `lid`. `fringe_from`: where the shade of the fringe begins, mm above the middle of the brow (-14; higher keeps it off the lids). `lid_shade` `{"height": 3, "amount": 0.4}`: the shade above the fold follows the fold and fades out over `height` mm (`look` prints where a third of it is left, about half of `height`); without it a band at a fixed height. `mouth_middle` (1): strength of the mouth line in its middle, `mouth_fade` (0.45) how wide that part is.
+
+`hair`: `line_tip` (1) is what is left of the dark borders of a lock at its tip, `line_fade` (0.3) the share of the length over which they fade.
 
 ## `body`, `pictures.body` and `sway`
 
