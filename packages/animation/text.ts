@@ -2,7 +2,7 @@
 // "Two kinds of motion"). Metres are those of a leg of 0.767 m from hip to ankle and grow with the leg; angles are degrees.
 // +x is the character's left, +y up, +z its front. A turn is [pitch, yaw, roll]: + pitch bows forward, + yaw turns to the
 // left, + roll leans to the right (the left side goes up).
-import type { Side } from "./human";
+import type { Side } from "./human.ts";
 
 /** Frames a second of every written motion. */
 export const FPS = 60;
