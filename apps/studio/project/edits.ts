@@ -96,7 +96,7 @@ export function registerEdits(studioPage: () => boolean) {
       tellKept("motionLayers");
     },
     capture() {
-      if (!studioPage() || !canEditHere()) return;
+      if (!studioPage() || !enabled() || opaque) return;
       const raw = localStorage.getItem(key()) ?? "";
       return isMap(raw) ? raw : undefined;
     },
