@@ -4,4 +4,4 @@ command = "node"
 args = ["apps/mcp/index.mjs"]
 startup_timeout_sec = 20
 # Codex gives a server only the variables named here.
-env_vars = ["AAA_HOME", "AAA_PORT", "AAA_PROJECT", "AAA_PROJECTS", "LOCALAPPDATA", "STUDIO"]
+env_vars = ["AAA_HOME", "AAA_PORT", "AAA_PROJECT", "AAA_PROJECTS", "AAA_MOTION_PROJECTS", "LOCALAPPDATA", "STUDIO"]

@@ -1,6 +1,6 @@
 # AAA Studio roadmap
 
-This page records only upcoming work. What exists and the decisions still in force are in the [status](overview/current-state.md). The history of finished loops is in Git.
+Use [current state](overview/current-state.md) for shipped features and standing decisions. This page links them to the remaining work.
 
 ## Done
 
@@ -10,7 +10,7 @@ Studio v3 is complete (startup and the error screen, the game removed from the p
 
 ### 1. Pay down open debt
 
-Nothing is open. What the sweep still leaves out is listed at the end of the [audit](research/studio-audit.md).
+See [open debt](overview/current-state.md#open-debt) for the outstanding reviews and coverage gaps. What the sweep still leaves out is listed at the end of the [audit](research/studio-audit.md).
 
 ### 2. Xưởng nhân vật
 
@@ -24,7 +24,7 @@ The [Character Wizard](planning/character-wizard.md) adds local reviews and corr
 |---|---|
 | P7 | Extend the local model library with thumbnails, dependency editing, rights controls and a browsable revision history ([plan](planning/model-library.md), approved 2026-12-23; the history came with [HU14](planning/humanoit.md#hu14--go-back-to-any-save)) |
 | P8 | A standalone worker for licensed pipelines, with reports and step-by-step review |
-| P9 | Grant MCP write access when approved, separate creating from publishing ([plan](planning/agent-access.md), approved 2026-12-23). Next, [a project goes online through agents](planning/project-online.md): approved 2026-12-24; a project can be sent, and sent again with its characters and notes (AX13 to AX16); single models and the way back are next |
+| P9 | [Project permissions](planning/agent-access.md) and [transfers in both directions](planning/project-online.md) are available through MCP. See [sending a project](studio/agents/online.md) and [bringing it back](studio/agents/back.md) for the access and confirmation steps. |
 | P11 | Move data in groups with reconciliation, drop redundant sources once nothing depends on them |
 | P12 | The hosted Studio for friends: accounts, a free and a Premium plan, a personal API and MCP, on PostgreSQL (CloudNativePG) and SeaweedFS in the user's cluster ([plan](planning/hosted-accounts.md), on the site since 2026-12-24; open before the first friend: restores practised in the real cluster, the alarm on the phone, copies outside the cluster; payment waits for payOS) |
 
@@ -45,11 +45,11 @@ The VFX library gets two effects 00GameDevs published since and up to 120 from a
 
 Next, approved on 2026-12-25: [film, motion check, compare and timeline](planning/studio-next.md), 13 rounds.
 
-Approved on the same day for its stages 1 and 2: the [motion library](planning/motion-library.md), poses, base motions and movesets that any character can take. Its rounds are ML1a to ML12; the plan marks each one that is done.
+The [motion library](planning/motion-library.md) is in main. The [copy editor](studio/guide.md#edit-a-copy) supports private edits, motion previews through agents and optional team copies. Remaining work includes user feedback on **Take control** and [acceptance of the opt-in tools](development/testing.md#opening-authoring-tools-by-group).
 
-Approved on 2026-12-26, first its priority P0 and then all of it; these priorities are not the milestones P7 to P12 above: [what the Studio takes from humanoit](planning/humanoit.md), 23 rounds HU1 to HU23, built by 2026-12-27 but for HU17, whose trial failed. The motion library comes next. The first eight: repairs, a guard over what gets into Git, exact values and views, clay, better pictures for agents, saving with a key, and a workshop that says what really happened.
+Approved on 2026-12-26, first its priority P0 and then all of it; these priorities are not the milestones P7 to P12 above: [what the Studio takes from humanoit](planning/humanoit.md), 23 rounds HU1 to HU23, built by 2026-12-27 but for HU17, whose trial failed. The first eight: repairs, a guard over what gets into Git, exact values and views, clay, better pictures for agents, saving with a key, and a workshop that says what really happened.
 
-Suggested order: debt first, then U0 and U1 of the Studio upgrade, then P7. P8 and P9 come after P7. P11 comes last. P10, packages for the game Tu Tiên, was dropped by the user on 2026-12-23.
+P10, packages for the game Tu Tiên, was dropped by the user on 2026-12-23.
 
 ## Shared constraints
 

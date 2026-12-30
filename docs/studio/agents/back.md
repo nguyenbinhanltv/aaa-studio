@@ -4,6 +4,8 @@
 
 Two tools do it, the same names as for [the way there](online.md), each on the other side: `send_project` of `aaa-studio-online` (the server) and `receive_project` of `aaa-studio` (this computer). You need both connections. The files never pass through the conversation. The Studio has no button for it. Any plan can do it, and a program that only looks as well.
 
+Private motion drafts, team copies and character material profiles stay in their original project. Bringing a project back preserves the copies already on this computer.
+
 ## How
 
 1. `send_project` of `aaa-studio-online` with the project's id there; with `"notes": true` when the user wants the notes on frames too. It answers with a ticket, how much would go, and in `stays` what cannot: tell the user. Only what is saved there goes.

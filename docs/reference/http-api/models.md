@@ -51,7 +51,7 @@ Every version of a saved model, or of a finished character, newest first, with w
 - `POST /studio-api/v1/projects/{project}/editor`, with the key `owner`
 - On the Studio's own server: `POST /__studio/projects/{project}/editor`
 - An agent: never
-- Header `X-Studio-By` (may be left out): who saves, percent-encoded, at most 80 characters: the project's history says it
+- Header `X-Studio-By`: optional author label for history, percent-encoded, at most 80 characters. It grants no permissions
 - Send `{ action: "versions", id: id }`
 - Get `{ versions: ({ rev: integer, created: integer, hash: sha256, bytes: integer, rights: { scope: "private" | "local-test" | "redistributable", author: string, source: string, licence: string }, triangles?: integer, bones?: integer, clips?: integer, unread?: ModelFact[], forbids: boolean })[] }`
   - `versions[].created`: Milliseconds since 1970.
@@ -90,7 +90,7 @@ The characters finished in the workshop, each at the version in use.
 - `POST /studio-api/v1/projects/{project}/editor`, with the key `owner`
 - On the Studio's own server: `POST /__studio/projects/{project}/editor`
 - An agent: never
-- Header `X-Studio-By` (may be left out): who saves, percent-encoded, at most 80 characters: the project's history says it
+- Header `X-Studio-By`: optional author label for history, percent-encoded, at most 80 characters. It grants no permissions
 - Send `{ action: "characters" }`
 - Get `{ characters: ({ id: id, label: string, rev: integer, hash: sha256, versions: integer, rights: { scope: "private" | "local-test" | "redistributable", author: string, source: string, licence: string, forbids: boolean } })[] }`
   - `characters[].rights.forbids`: The terms inside the file do not allow sharing it.
@@ -131,7 +131,7 @@ The models taken out of the document that the store still holds. A save that nam
 - `POST /studio-api/v1/projects/{project}/editor`, with the key `owner`
 - On the Studio's own server: `POST /__studio/projects/{project}/editor`
 - An agent: never
-- Header `X-Studio-By` (may be left out): who saves, percent-encoded, at most 80 characters: the project's history says it
+- Header `X-Studio-By`: optional author label for history, percent-encoded, at most 80 characters. It grants no permissions
 - Send `{ action: "deleted" }`
 - Get `{ deleted: { id: id, label: string, rev: integer, hash: sha256, versions: integer, bytes: integer, inBackup: boolean }[] }`
 
@@ -166,7 +166,7 @@ The file of a saved model or a finished character, at the version in use or at t
 - `POST /studio-api/v1/projects/{project}/editor`, with the key `owner`
 - On the Studio's own server: `POST /__studio/projects/{project}/editor`
 - An agent: never
-- Header `X-Studio-By` (may be left out): who saves, percent-encoded, at most 80 characters: the project's history says it
+- Header `X-Studio-By`: optional author label for history, percent-encoded, at most 80 characters. It grants no permissions
 - Send `{ action: "model", id: id, rev?: integer }`
 - Get `{ base64: string }`
 - Refused with `CHECKSUM_FAILED`, `MISSING_ARTIFACT`, `BAD_MODEL`
@@ -190,7 +190,7 @@ Deletes a model for good, with all its versions. It cannot be brought back.
 - `POST /studio-api/v1/projects/{project}/editor`, with the key `owner`
 - On the Studio's own server: `POST /__studio/projects/{project}/editor`
 - An agent: never
-- Header `X-Studio-By` (may be left out): who saves, percent-encoded, at most 80 characters: the project's history says it
+- Header `X-Studio-By`: optional author label for history, percent-encoded, at most 80 characters. It grants no permissions
 - Send `{ action: "purge", id: id }`
 - Get `{ freed: integer }`
   - `freed`: Bytes given back.
@@ -215,7 +215,7 @@ The small pictures of models, by the SHA-256 of their files; one that nobody dre
 - `POST /studio-api/v1/projects/{project}/editor`, with the key `owner`
 - On the Studio's own server: `POST /__studio/projects/{project}/editor`
 - An agent: never
-- Header `X-Studio-By` (may be left out): who saves, percent-encoded, at most 80 characters: the project's history says it
+- Header `X-Studio-By`: optional author label for history, percent-encoded, at most 80 characters. It grants no permissions
 - Send `{ action: "pictures", hashes: sha256[] }`
 - Get `{ pictures: { <sha256>: string } }`
 
@@ -242,7 +242,7 @@ Keeps the small picture the Studio drew of a model.
 - `POST /studio-api/v1/projects/{project}/editor`, with the key `owner`
 - On the Studio's own server: `POST /__studio/projects/{project}/editor`
 - An agent: never
-- Header `X-Studio-By` (may be left out): who saves, percent-encoded, at most 80 characters: the project's history says it
+- Header `X-Studio-By`: optional author label for history, percent-encoded, at most 80 characters. It grants no permissions
 - Send `{ action: "picture", hash: sha256, base64: base64 }`
 - Get `{ saved: sha256 }`
 - Refused with `BAD_PICTURE`

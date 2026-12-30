@@ -115,6 +115,7 @@ const Document = z
     modelRights: z.record(id, known),
     backups: z.array(z.number().int()).describe('The revisions a reset kept.'),
     backupTimes: z.array(time),
+    motionTeam: z.literal(true).optional().describe('Present only for a project enabled for Team copies. A public link never includes it. It grants no write access.'),
     savedAt: time.optional().describe('When this revision was saved; left out before the first save.'),
   })
   .meta({ id: 'Document', description: 'The working document of a project: everything the Studio saves.' })
@@ -375,7 +376,7 @@ const remark = <A extends string>(at: A) => ({
 /** One command of the working document's address, by its "action". */
 const command = <T extends { options: readonly { shape: { action: { value: string } } }[] }, A extends T['options'][number]['shape']['action']['value']>(all: T, action: A) =>
   all.options.find((o) => o.shape.action.value === action) as Extract<T['options'][number], { shape: { action: { value: A } } }>
-const BY = { 'X-Studio-By': 'who saves, percent-encoded, at most 80 characters: the project\'s history says it; optional' }
+const BY = { 'X-Studio-By': 'optional author label for history, percent-encoded, at most 80 characters. It grants no permissions' }
 const AGENTS = 'What agents change'
 const editing = { group: 'Working document', method: 'POST', api: P + 'editor', studio: EDITOR, hosted: true, who: ['owner'] } as const
 const ONCE = 'A change nobody has seen is never lost: a save from an older revision is refused, and "request" (a UUID of yours) makes a save that is sent twice count once.'
@@ -578,7 +579,7 @@ export const STORE = {
     who: ['owner', 'read'],
     agent: 'look',
     does: 'Sends this project to the user\'s account online, with a ticket of receive_project there. Without one it goes on with a sending that stopped, or says what would go.',
-    more: 'It answers as soon as the user is needed, within 20 seconds; the rest goes on by itself while the API runs, and with its next start. Nothing but the ticket leaves this computer before the user has shown whose account it is, and no file before their yes on the site. The site is the one this computer was connected with (tools/studio/connect.mjs); no call can name another.',
+    more: 'It answers as soon as the user is needed, within 20 seconds; the rest goes on by itself while the API runs, and with its next start. Nothing but the ticket leaves this computer before the user has shown whose account it is, and no file before their yes on the site. The site is the one this computer was connected with (tools/studio/connect.mjs). A delivery in either direction excludes motion.layers, motion.team and shader.actors and preserves those parts at the destination.',
     body: z.strictObject({
       ticket: z.string().max(200).optional().describe('From receive_project, as it is.'),
       without: z.array(id).max(200).optional().describe('Ids of models and characters that stay on this computer. They stay for this delivery, also when a later call leaves this out or empty; a new one begins with everything.'),
@@ -647,7 +648,7 @@ export const STORE = {
     ...editing,
     agent: 'never',
     does: 'Saves the working document as a new revision; with "upload", also a new model, or a new version of one.',
-    more: `${ONCE} "upload" names a file sent before by its "hash", or holds a small one as "base64". Send the whole "state": what is left out of it is refused, except "extensions" and the four old fields. A model may be marked "redistributable" only by the user.`,
+    more: `${ONCE} "upload" names a file sent before by its "hash", or holds a small one as "base64". Send the whole "state": what is left out of it is refused, except "extensions" and the four old fields. A model may be marked "redistributable" only by the user. An invited writer cannot change the private parts motion.layers and shader.actors. Send motion.team changes only when the document includes motionTeam. Omit that part to preserve it or send an empty entry map to clear it.`,
     headers: BY,
     body: command(documentCommand, 'save'),
     answer: Document,

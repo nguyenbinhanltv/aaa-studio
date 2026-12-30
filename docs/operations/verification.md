@@ -31,21 +31,41 @@ After the merge: replace the evidence block below with the new results, move ope
 3. Branches cut before the move to the `apps/`, `packages/`, `projects/` structure: the layout.csv table in `D:\METAGRIT\AAAStudio-Data` records the before and after path with the SHA-256 of each moved file. Rename paths by the table on both sides before the three-way merge, so files that differ only in path match on their own.
 4. Run the full gate and the golden images again on the merge result before opening the PR.
 
-## Evidence of 2026-12-21
+## Verifying the API and MCP documentation
 
-The record of one early gate. Since then the gate has grown to about 140 steps, and each pull request carries its own results.
+Run the following from the repository root. The first two commands compare generated pages with the route table and tool definitions. Use `--write` on those generators only after changing their sources. The API and connection tests use disposable projects and settings.
 
-Main at `7b32de8` (pull request 3: the `apps/`, `packages/`, `projects/` structure merged with the interface already on main; per-project browser data; the demo project test suite; the VFX room on the shared stage). Logs are in `work/logs/` of the main checkout.
+```sh
+node tools/studio/api-doc.mjs
+node tools/studio/mcp-doc.mjs
+node tests/api-calls.mjs
+node tests/mcp.mjs
+node tests/connect.mjs
+npm --prefix apps/docs run check
+node tests/docs-site.mjs links
+node tests/docs-contracts.mjs
+```
 
-- `bash tools/test/suite.sh f3m`: 50/50 steps passed (`work/logs/f3m.log`), including the blocking sweep run (`work/logs/f3m-sweep.json`, 1 slow step recorded). docs 0 errors, layout 0 errors, deadcode 0 files and 0 unused exports across 425 files.
-- Golden images against main from before the structure merge (`work/f3-base`): 114 frames, 56 identical, 0 over the noise threshold, largest difference 0.134 on Tacet (`work/logs/f3m-golden.log`).
-- Load budget: studio-demo 48.55 MB, `?item=qing` 46.29 MB, `?item=suhsin` 48.55 MB.
-- `npm test` passed. `npm run local:check` 11/11, again on 2026-12-21 while updating the docs.
-- Bug fixed in this round: a save that was written to the store but lost its response was reported as "cửa sổ khác" (another window) on retry (`4b4e8e5`). The **Dự án** (Project) panel sends a `request` id with each pending write; the API returns the revision that request wrote.
-- Not fixed: `resumeProject` runs after `__studio.ready` (`apps/studio/mount/startup.ts`) and applies the saved presets, so a VFX preset created right after the Studio is ready can be wiped. The test waits for the **Dự án** panel to finish loading before saving a preset.
-- Limits: closing a project is a full-page navigation, so the test only proves the home page is clean after closing. GPU process memory is not measured. A missing model is tested only on a cold start.
+Record skipped checks explicitly. In particular, the connection test needs Claude Code and Codex on the same machine. For changes to a document capability, check the disabled case, the owner, an invited writer and a public link. For an MCP setting, check both a repository launch and a connection created by the CLI.
+
+## Contract check on 2026-12-30
+
+On Windows with Node 24.22.3, the editor and MCP changes passed the following checks using disposable storage. The project list for Team copies was set only inside tests.
+
+| Check | Result |
+|---|---|
+| Local API | 235 passed. Four server-only cases run separately in `tests/server-store.mjs`. The full local run passed with temporary storage on SSD after the first run hit transfer failures on a busy disk. |
+| HTTP examples and compatibility | All 139 examples and the introductory script ran. The 507 recorded calls kept their answers and 167 additional calls agreed with the route table. |
+| MCP | The local server listed 33 default tools. The connection test passed all nine parts with Claude Code and Codex. |
+| Published documentation | 196 pages, including 36 English and Vietnamese pairs. Nine schemas accepted 57 valid files and examples and rejected 153 invalid inputs. |
+
+## Release evidence
+
+The [main workflow for PR #234](https://github.com/nguyenbinhanltv/aaa-studio/actions/runs/52699765670) passed `check` and `server-store` on 2026-12-30 at `b9068843`. The [pull request workflow](https://github.com/nguyenbinhanltv/aaa-studio/actions/runs/52686434721) also covered the image build and Animation on macOS. Each later pull request records its results against its own commit.
 
 ## Demo project test suite
+
+These are historical results from the 2026-12-21 checkout. Studio Demo moved to its own repository. A fresh checkout uses the [harbour fixture](../development/testing.md) for project checks.
 
 Each required test in the [demo plan](../planning/studio-demo.md), part by part, with the automated test that proves it. Every test uses a temporary AAA_HOME and headless Chrome, muted, with requests leaving the machine blocked.
 

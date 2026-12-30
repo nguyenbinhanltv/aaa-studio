@@ -7,25 +7,11 @@ The goal, in the user's words: other agents know the project better and use it t
 - **An agent that uses the Studio**: finds a clip, places an effect, answers a note, takes a picture. It should need no source code.
 - **An agent that changes the Studio's code.** It has [AGENTS.md](../../AGENTS.md) and the documents behind it.
 
-## What is there today
+## Current access
 
-Read in the code and tried on 2026-12-23 with an empty store. Since then AX1 solved items 10 and 11, AX2 items 4, 5, 7 and 8, AX3 items 1 to 3, AX5 item 9, AX6 item 6.
+The [local MCP setup](../operations/local.md#mcp) starts the API when needed. `studio_start` reports the available projects and permissions. The [HTTP reference](../reference/http-api.md) and the [MCP reference](../reference/mcp-tools.md) come from the route table and tool definitions. The [hosted connection](../operations/hosted.md#programs) has its own permissions.
 
-| | Today | Where |
-|---|---|---|
-| 1 | **MCP has eight tools and shows almost nothing.** All read only, no field described, no answer format, no instructions. A search answers an empty list, although Studio Demo has characters, clips, effects and 59 catalogued files: the tools read the release catalogue, not the project | `apps/mcp` |
-| 2 | **It is hard to start.** It needs `AAA_PROJECT` and a running API. Without them the agent's program sees only "Connection closed"; the reason goes to a log. The repository holds no ready configuration, and the documented one names a Windows folder of the old repository | `apps/api/client.ts`, [local operations](../operations/local.md#mcp-and-http) |
-| 3 | **Its library is a generation old.** It uses version 1 of the MCP library (1.32.3). Version 2 carries the specification of 2026-07-28; version 1 is promised fixes for at least six months from 2026-07-27, so until the end of January 2027 | `apps/package.json` |
-| 4 | **The HTTP API describes itself nowhere.** Its routes live in three places, the store's, the workshop's and the development server's, and a program can read none of them. The store's errors are a code without a sentence | `apps/api/server.ts`, `apps/api/avatar/studio.mjs`, `tools/vite-project.ts` |
-| 5 | **Notes exist twice.** The notes the user writes in the Studio are a file per project. The API reads and writes a different table, which no screen shows. An agent that follows the API answers where nobody looks | `apps/api/notes.ts`, table `notes` |
-| 6 | **The open Studio can do nearly everything, by script only.** 247 commands and 33 panels are on `window.__studio`, but a command says nothing about what it takes, and only a program that drives the browser reaches it | `apps/studio/ui/commands.ts`, `apps/studio/api.ts` |
-| 7 | **An open window does not hear an agent.** Windows tell each other about a save inside one browser. A save from outside is noticed when the user saves next, as a question about conflicts | `apps/studio/project/windows.ts` |
-| 8 | **A change can be lost without a word.** The project's document gives the sound levels and presets twice, in an old field and in a new one. A program that changes only the new one and sends the document back is told "saved", and the old value stays. Tried: 0.5 changed to 0.9, answer 200, stored 0.5. The Studio itself is not affected | `merge` in `apps/api/editor.ts` |
-| 9 | **A placed effect is not saved, and cannot start at a chosen frame.** **Place in the scene** always starts at the clip's first frame. Where it stands, its changed colours and the stage stay in one browser, and the guide does not say so | `apps/studio/vfx/library.ts`, `apps/studio/project/storage.ts` |
-| 10 | **Claude Code does not find the project's 13 skills.** They are in `.agents/skills`, where Codex looks; Claude Code looks in `.claude/skills`. Eight of them are described in Japanese | `.agents/skills` |
-| 11 | **47 documents, 1.4 MB, and no page for an agent that uses the Studio.** The answers are spread over pages of 40 to 100 KB, written for developers, some for Windows only, and two pages contradict each other about the default projects and about what a backup holds | [index](../README.md) |
-
-What is already good and stays: the store never overwrites a newer version, every write can be repeated safely, keys are separate per project and role, and the documents are checked against the code.
+The store keeps separate keys per project and role. It checks the base revision on document saves. For operations that specify an idempotency key, retry the same request with the same key.
 
 ## The test: six tasks
 
@@ -124,6 +110,8 @@ Each round is one pull request with its own tests, and is useful alone.
 Asked for on 2026-12-24: the documents, the MCP and the API should make the work easy for an agent, and asking one should be simple. The tools exist; what is left is getting to them, finding the way in them, and reading less.
 
 ### What was measured
+
+These measurements predate AX8–AX12. The tool count and gaps below describe that run. See [the generated list](../reference/mcp-tools.md) for current behavior.
 
 On 2026-12-24, on `main` at `85e6c50c`, with fresh agents (Claude Code 2.1.332; Codex 0.171 with a small model), a store of their own, an empty folder and requests in Vietnamese. Each was run once, on macOS.
 

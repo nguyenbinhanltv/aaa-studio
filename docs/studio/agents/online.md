@@ -4,6 +4,8 @@
 
 Two tools do it: `send_project` of `aaa-studio` (this computer) and `receive_project` of `aaa-studio-online` (the server). You need both connections. The files never pass through the conversation. The Studio has no button for it. When something says no: [online-refusals.md](online-refusals.md).
 
+Private motion drafts, team copies and character material profiles stay in their original project. Sending again preserves the destination's own copies.
+
 ## How
 
 1. `send_project` with the project alone sends nothing. Tell the user what it says: how much would go, which models are marked **Only here**, which characters go, whether there are notes, what cannot go, and in `online` where the project is there already and whether it changed here since. Only what is saved goes.

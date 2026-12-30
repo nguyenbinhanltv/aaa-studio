@@ -1,6 +1,6 @@
 # Cloud · On hold
 
-**Shipped:** the local version, with the API, a read-only MCP, the worker, SQLite and a file store outside the repo. See [local architecture](../architecture/local.md) and [how to run it](../operations/local.md).
+**Shipped:** the local version, with the API, local MCP tools with per-project edit permission, the worker, SQLite and a file store outside the repo. See [local architecture](../architecture/local.md) and [how to run it](../operations/local.md).
 
 **Sharing the hosted Studio has a plan of its own** since 2026-12-24: [accounts, plans, API and MCP](hosted-accounts.md). For the database (PostgreSQL by CloudNativePG), the files (SeaweedFS), sign-in and remote MCP, that page is the one that counts, also where this one says otherwise.
 

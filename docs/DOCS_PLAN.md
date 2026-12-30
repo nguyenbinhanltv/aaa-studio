@@ -322,40 +322,7 @@ Trường lạ bị **từ chối**, và `asset-budgets` đòi có `catalog/sour
 
 ## 7. Lộ trình
 
-Người dùng cho phép tự mở PR, tự merge và deploy cho riêng việc này. P0 là một PR; P1 và P2 là một PR.
-
-### P0 · Site chạy được tại /docs
-
-| # | Việc | Xong khi |
-|---|---|---|
-| P0.1 | Gói *apps/docs*: cấu hình, token đen trắng, font tại chỗ, hai ngôn ngữ, bố cục 3 cột, `Cmd+K` | Build từ bản clone sạch; ảnh sáng/tối ở 375, 768, 1440 px được người dùng duyệt |
-| P0.2 | Script đồng bộ: danh sách cho phép, viết lại link, tiêu đề, canonical trang chưa dịch; `docs.mjs` đọc `.mdx` | 0 link hỏng; sửa một trang trong `docs/reference/` thì site đổi theo |
-| P0.3 | Phục vụ: `landing`, ingress, robots, sitemap, image, CI, sửa `seo.md` | `tests/hosted.mjs` xanh với `/docs` công khai; mọi địa chỉ riêng tư vẫn đóng |
-| P0.4 | Nội dung: gốc, 3 trang bắt đầu, 2 trang tổng quan, *contracts/overview* và *contracts/project*, *llms.txt* | Một người chưa biết dự án làm theo Quickstart và mở được clip đầu tiên |
-| P0.5 | *tests/docs-site.mjs* chạy checklist mục 8, thêm vào `suite.sh` | Cả gate xanh |
-
-P0.2 và P0.4 làm song song được sau P0.1. P0.3 làm sau P0.1.
-
-### P1 · Đủ nội dung
-
-| # | Việc | Xong khi |
-|---|---|---|
-| P1.1 | Tách `docs/studio/guide.md` theo workspace, giữ đường dẫn cho MCP và skill | Test của MCP xanh, không mất mục nào |
-| P1.2 | 8 trang module, Anh và Việt, ảnh chụp bằng script | Mỗi trang có một việc làm trọn từ đầu tới cuối, đã làm thử trên Studio |
-| P1.3 | 9 trang pipeline | Mọi lệnh trong trang được chạy thử, hoặc ghi rõ cần gì mới chạy được |
-| P1.4 | *contract-doc.mjs*, JSON Schema, 8 trang hợp đồng | Test khớp code và schema xanh |
-| P1.5 | Tìm không dấu với "đ", bản `.md` từng trang, nút **Chép trang**, */llms.txt* ở gốc | Mục Tìm kiếm và AI của checklist đạt đủ |
-| P1.6 | Link tới docs từ trang chủ, `/agents`, Studio; proxy khi phát triển | Từ mỗi nơi tới docs bằng một lần bấm |
-
-### P2 · Hoàn thiện
-
-| # | Việc | Xong khi |
-|---|---|---|
-| P2.1 | Tham chiếu project API, phím tắt, từ vựng sinh từ code | So với code trong gate |
-| P2.2 | Cho phép `$schema` trong `project.json` | Trình soạn thảo gợi ý và báo lỗi trường |
-| P2.3 | Kiểm link ra ngoài theo lịch, không chặn PR | Có báo cáo khi link chết |
-| P2.4 | Ảnh chia sẻ, dữ liệu có cấu trúc, đo Search Console | Theo vòng S3 và S5 của [kế hoạch SEO](planning/seo.md) |
-| P2.5 | So ảnh giao diện giữa hai lần build | Thay đổi ngoài ý muốn bị phát hiện |
+P0–P2 đã hoàn tất. [Hướng dẫn vận hành site tài liệu](development/docs-site.md) ghi cách đồng bộ trang, kiểm tra bản dịch, build và xác minh liên kết. [Kế hoạch SEO](planning/seo.md) theo dõi việc lập chỉ mục. Các việc còn cần người dùng thực hiện nằm ở [mục 10](#10-còn-lại-cho-người-dùng).
 
 **Chưa làm:** tài liệu theo phiên bản (Studio chưa có bản phát hành), bình luận, chatbot trong trang, phân tích hành vi người đọc.
 

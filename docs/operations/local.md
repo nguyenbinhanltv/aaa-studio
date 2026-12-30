@@ -23,6 +23,7 @@ The worker runs in another terminal, in the same folder: `$env:AAA_PROJECT='<pro
 | AAA_HOME | `%LOCALAPPDATA%\AAAStudio\local`. Each store has only one writer. Put it outside the repo, on a local drive |
 | AAA_PORT | 47831, host fixed at 127.0.0.1 |
 | AAA_PROJECT | Required when running the worker; without it the command stops and asks you to pick a project. For MCP, the project its tools mean when a call names none |
+| AAA_MOTION_PROJECTS | Comma-separated project ids for [Team copies](hosted.md#team-copies). Empty by default. This setting does not add projects or grant access. |
 | AAA_PROJECTS | The backend's project list, comma-separated. When set, only these packages and the projects made in the Studio are opened. Defaults to AAA_PROJECT if set, otherwise every installed package and every project made in the Studio ([policy](../architecture/local.md#projects)) |
 
 ### On macOS
@@ -31,7 +32,7 @@ The same commands run in zsh with plain `npm`: `npm ci`, then `npm --prefix apps
 
 ## Working in the store
 
-This is the store of reviewed assets, with its own admin page. It is not the **Assets** panel of the Studio: a model loaded here does not appear on the Studio's stage, and one added in the Studio is not reviewed here. To give a project a model, use **Assets** in the Studio or [the agents' way](../studio/agents.md#5-add-a-model-from-a-file).
+This is the store of reviewed assets, with its own admin page. It is not the **Assets** panel of the Studio: a model loaded here does not appear on the Studio's stage, and one added in the Studio is not reviewed here. To give a project a model, use **Assets** in the Studio or [the agents' way](../studio/agents/models.md#add-a-model-from-a-file).
 
 To test isolation, stop the API, point AAA_HOME at a new test folder, set AAA_PROJECTS to `sandbox-a,sandbox-b` and run the API again. The terminal prints a separate key for each project. Set the environment variables back to their defaults after the test.
 
@@ -61,9 +62,11 @@ node pipelines/avatar/import-legacy.mjs --project <project> c_6omuh0o7 c_qels1j7
 
 ## MCP
 
+For [Team copies](hosted.md#team-copies), set `AAA_MOTION_PROJECTS` only for the approved project ids. Leave it unset to keep the feature off. When MCP starts the local API, the API inherits the server environment. A separately running API needs the same setting in its own process. Restart it after a change and reopen the project.
+
 An agent opened in the repository has the Studio's tools at once: `.mcp.json` tells Claude Code and `.codex/config.toml` tells Codex to start the server `aaa-studio`. Both ask you once: Claude Code for the server, Codex whether the folder is trusted. Nothing else has to run; the server starts the API itself. What the tools are: [MCP tools](../reference/mcp-tools.md).
 
-For every other folder of this computer, run `node tools/studio/connect.mjs` once: it connects Claude Code and Codex with their own `mcp add`, and `--remove` takes that back ([what it does](../studio/ask-an-agent.md#connect-once)). The connection names the Node.js that ran the command by its path; the ones of the repository say `node`, the first in PATH. AAA_HOME, AAA_PORT, AAA_PROJECT, AAA_PROJECTS and STUDIO, when they are set as it runs, go into the entry.
+For every other folder of this computer, run `node tools/studio/connect.mjs` once: it connects Claude Code and Codex with their own `mcp add`, and `--remove` takes that back ([what it does](../studio/ask-an-agent.md#connect-once)). The connection names the Node.js that ran the command by its path; the ones of the repository say `node`, the first in PATH. The local entry records `AAA_HOME`, `AAA_PORT`, `AAA_PROJECT`, `AAA_PROJECTS`, `AAA_MOTION_PROJECTS` and `STUDIO` when set. Run the command again after changing them.
 
 For another program, give it this command, with the full path of the repository in place of `<repository>` (forward slashes on Windows too):
 
@@ -71,7 +74,7 @@ For another program, give it this command, with the full path of the repository 
 { "mcpServers": { "aaa-studio": { "command": "node", "args": ["<repository>/apps/mcp/index.mjs"] } } }
 ```
 
-- `--project <id>` after the path names the project the tools mean when a call names none; `AAA_PROJECT` does the same. Without either it is the installed one.
+- `--project <id>` after the path names the project the tools mean when a call names none; `AAA_PROJECT` does the same. With neither, the local server chooses the sole installed package or, failing that, the only available project. If `studio_start` gives no default, pass `project` with each call.
 - **The tools only look** until you allow more, project by project: panel **Assets**, **Agents**, **May edit** ([guide](../studio/guide.md)). What an agent changed is listed there with **Undo**.
 - **A window of the Studio** opens to agents with **Let an agent use this window**, in the same place, until you press **Esc** or close it. The tools look for it at `STUDIO`.
 - `--packages` adds the eight tools for release packages.

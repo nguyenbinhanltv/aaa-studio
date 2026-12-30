@@ -94,12 +94,13 @@ const refused = async (it, before, r, ...words) => {
 
 async function here() {
   const it = await computer('here'), before = it.settings()
+  it.env.AAA_MOTION_PROJECTS = 'harbour,crane'
   ok(await it.connect('--try'), existsSync('projects') ? /it answers, with \d+ project/ : /it answers, and no project is here yet/, /Would run: claude mcp add --scope user aaa-studio /, /Would run: codex mcp add aaa-studio /, new RegExp(`With Node\\.js ${process.versions.node}: `))
   assert.deepEqual(it.settings(), before, '--try wrote something')
   const said = await it.connect()
   ok(said, /Use AAA Studio: /, /two scopes/)
   assert(said.out.includes(`With Node.js ${process.versions.node}: ${NODE}\n`), said.out)
-  const store = { AAA_HOME: it.env.AAA_HOME, AAA_PORT: it.env.AAA_PORT }
+  const store = { AAA_HOME: it.env.AAA_HOME, AAA_PORT: it.env.AAA_PORT, AAA_MOTION_PROJECTS: it.env.AAA_MOTION_PROJECTS }
   const [claude, codex] = await it.entries('aaa-studio')
   assert.deepEqual(claude, { type: 'stdio', command: NODE, args: [SERVER], env: store })
   assert.deepEqual([codex.command, codex.args, codex.env], [NODE, [SERVER], store])

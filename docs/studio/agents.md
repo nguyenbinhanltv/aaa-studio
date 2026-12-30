@@ -14,7 +14,7 @@ Work with the **tools of the MCP server `aaa-studio`** and begin with `studio_st
 | Take a picture; ask the page something no tool answers | [agents/pictures.md](agents/pictures.md) |
 | See what is wrong; compare | [agents/sides.md](agents/sides.md); in clay: [agents/looks.md](agents/looks.md) |
 | Make a film of a clip | [agents/film.md](agents/film.md) |
-| Find what is wrong in a motion, also in one you made | [agents/motion.md](agents/motion.md) |
+| Check a motion, review its timing or propose a preview | [agents/motion.md](agents/motion.md) |
 | Write a pose or a motion; give a character one | [agents/poses.md](agents/poses.md) |
 | Put an effect on a character, change its look | [agents/effects.md](agents/effects.md) |
 | Put a sound on a frame | [agents/sounds.md](agents/sounds.md) |
