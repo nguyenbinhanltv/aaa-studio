@@ -25,8 +25,9 @@ export interface Home {
   /** The projects made in the Studio, in the order they were made. */
   projects(): Promise<Row[]>
   create(input: unknown): Promise<{ id: string; name: string }>
-  /** One command to a project's working document (editor.ts); without one, the document. */
-  editor(input: unknown, project: string, by: unknown): Promise<unknown>
+  /** Without a command this reads the document. Only sharedHome marks an invitation.
+   *  The supplied author name is for history, independent of how the user reached this project. */
+  editor(input: unknown, project: string, by: unknown, via?: 'invitation'): Promise<unknown>
   /** The file of a saved model or of a finished character: the version in use, or the one asked for. */
   model(project: string, id: string, rev?: number): Promise<KeptFile>
   files(): Files | Promise<Files>

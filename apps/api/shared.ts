@@ -120,7 +120,7 @@ export function sharedHome(of: Account, { project, by, everyModel }: Guest): Hom
       here(id)
       if (by !== undefined) {
         ensure(input === undefined || allowed(Object(input)), 'OWNER_ONLY')
-        return of.editor(input, id, encodeURIComponent(by))
+        return of.editor(input, id, encodeURIComponent(by), 'invitation')
       }
       if (input !== undefined) return looked(Object(input))
       const there = await seen() // first: a model that comes in between is left out

@@ -23,6 +23,41 @@ const glb = (name: string) => {
   return out.toString('base64')
 }
 
+test('the same author label on an owner and an invited editor does not change who can keep private parts', async () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-member-'))
+  const s = await open(join(tmp.path, 'home'))
+  try {
+    const { id: p } = await insertProject(s, { name: 'Forest' })
+    const owner = { ...homeOn(s, (project) => rowNotes(s, project), () => undefined), store: s } as unknown as Account
+    const member = sharedHome(owner, { project: p, everyModel: true, by: 'Studio' })
+    const ask = (home: Home, input?: unknown) => home.editor(input, p, 'Studio') as Promise<any>
+    const initial = await ask(owner)
+    const local = {
+      'motion.layers': { version: 1, data: '{"draft":{"name":"Private take"}}' },
+      'shader.actors': { version: 1, data: '{"actor":{"name":"Private surface"}}' },
+    }
+    const saved = await ask(owner, { action: 'save', base: initial.revision,
+      state: { ...initial.state, extensions: { ...initial.state.extensions, ...local } } })
+    const guest = await ask(member)
+    assert.equal(guest.revision, saved.revision)
+    for (const id of Object.keys(local)) assert.ok(!Object.hasOwn(guest.state.extensions, id))
+    const state = { ...guest.state, note: 'Member note' }
+    await assert.rejects(ask(member, { action: 'save', base: guest.revision, state: {
+      ...state, extensions: { ...state.extensions, 'motion.layers': { version: 1, data: '' } },
+    } }), /BAD_EXTENSION/)
+    const reply = await ask(member, { action: 'save', base: guest.revision, state })
+    const reopened = await ask(owner)
+    assert.equal(reopened.state.note, state.note)
+    for (const [id, data] of Object.entries(local)) {
+      assert.ok(!Object.hasOwn(reply.state.extensions, id))
+      assert.deepEqual(saved.state.extensions[id], data)
+      assert.deepEqual(reopened.state.extensions[id], data)
+    }
+  } finally {
+    await s.close()
+  }
+})
+
 test('a link shows the effects and the sounds placed on what it shows, and names nothing it leaves out', async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-shared-'))
   const s = await open(join(tmp.path, 'home'))

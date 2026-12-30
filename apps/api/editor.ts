@@ -417,10 +417,11 @@ export const documentsOf = async (t: Tx, project: string): Promise<Documents> =>
   revisions: (await t.all('select rev from asset_versions where project=? and asset=? order by rev desc', project, STATE)).map((r) => Number(r.rev)),
   backups: (await t.all("select detail from audit_events where project=? and event='editor-reset'", project)).map((row) => JSON.parse(row.detail).revision as number),
 })
-export async function editor(s: Store, contract: string, input?: unknown, project: string = demoId, by?: unknown) {
+export async function editor(s: Store, contract: string, input?: unknown, project: string = demoId, by?: unknown, via?: 'invitation') {
   id.parse(project)
   const saver = author.parse(by)
-  const member = saver !== undefined
+  // The owner's browser also sends X-Studio-By on every read and write.
+  const member = via === 'invitation'
   if (input === undefined) return s.look(async (t) => answer(t, project, await headOf(t, project), undefined, member))
   const library = modelCommand.safeParse(input)
   if (library.success) {
@@ -545,10 +546,10 @@ export async function modelFileAt(s: Tx, project: string, asset: string, rev?: n
   return { files: s.files, name: objectOf(project, at.hash), ...at }
 }
 /** The Studio's own page asks: its projects need no contract of a game's. */
-export async function studioEditor(store: Store, input: unknown, project: string, by: unknown) {
+export async function studioEditor(store: Store, input: unknown, project: string, by: unknown, via?: 'invitation') {
   id.parse(project)
   const contract = await register(store, project)
-  return editor(store, contract, input, project, by)
+  return editor(store, contract, input, project, by, via)
 }
 /** Whoever holds the store: a file kept by its content is only read. */
 export const localModel = (project: string, asset: string, rev?: number) => peek(home(), (t) => modelFileAt(t, project, asset, rev))
