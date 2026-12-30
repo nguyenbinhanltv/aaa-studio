@@ -47,7 +47,7 @@ const at2 = (file) => import(pathToFileURL(join(repo, file)).href)
 const PORT = 14391, home = mkdtempSync(join(tmpdir(), 'mcp-'))
 const say = (...s) => console.log('[mcp]', ...s)
 const env = { ...process.env, AAA_HOME: join(home, 'store'), AAA_PORT: String(PORT) }
-for (const k of ['AAA_PROJECT', 'AAA_PROJECTS', 'STUDIO', 'STUDIO_NOTES_DIR']) delete env[k]
+for (const k of ['AAA_PROJECT', 'AAA_PROJECTS', 'AAA_MOTION_PROJECTS', 'STUDIO', 'STUDIO_NOTES_DIR']) delete env[k]
 
 const open = []
 async function connect({ mode = 'legacy', more = {}, name = 'test', command = process.execPath, args = [join(repo, 'apps/mcp/index.mjs')], cwd = home } = {}) {
@@ -1180,6 +1180,9 @@ if (/tools.studio.look\\.mjs$/.test(process.argv[1] ?? '')) {
   // ---- The settings of the two programs ----
   const { command, args } = read('.mcp.json').mcpServers['aaa-studio']
   const toml = readFileSync(join(repo, '.codex/config.toml'), 'utf8')
+  const forwarded = JSON.parse(/^env_vars = (.+)$/m.exec(toml)[1])
+  assert.ok(forwarded.includes('AAA_MOTION_PROJECTS'), 'Codex must pass the optional Team copies setting to the API it starts')
+  assert.doesNotMatch(toml, /^AAA_MOTION_PROJECTS\s*=/m)
   const theirs = [args.map((x) => x.replace('${CLAUDE_PROJECT_DIR:-.}', '.')), JSON.parse(/^args = (.+)$/m.exec(toml)[1])]
   assert.match(toml, /^\[mcp_servers\.aaa-studio\]$/m)
   for (const own of theirs) assert.equal((await (await connect({ command, args: own, cwd: repo })).get('studio_start')).project, P)

@@ -10,7 +10,7 @@
 // It asks the Studio first and connects only to one that answers. The entry names the Node.js that runs this command, by its
 // path: another "node" of the computer, too old or too new, does no harm then. Only in this repository an agent starts the
 // first "node" in PATH, and the end says so when the Studio does not take that one. AAA_HOME, AAA_PORT, AAA_PROJECT,
-// AAA_PROJECTS and STUDIO, when set, go into the entry too: the agents' programs do not have them otherwise. An entry that is
+// AAA_PROJECTS, AAA_MOTION_PROJECTS and STUDIO, when set, go into the entry too: the agents' programs do not have them otherwise. An entry that is
 // replaced goes back when the new one does not go in. Exit 1: something is left for you.
 // Plain JavaScript without packages, because a missing package is one of the things it has to say.
 import { spawn, spawnSync } from 'node:child_process'
@@ -42,7 +42,7 @@ if (opt.site && !(URL.canParse(opt.site) && /^https?:$/.test(new URL(opt.site).p
 
 const online = opt.online || !!opt.site
 const NAME = online ? ONLINE : 'aaa-studio'
-const OURS = ['AAA_HOME', 'AAA_PORT', 'AAA_PROJECT', 'AAA_PROJECTS', 'STUDIO']
+const OURS = ['AAA_HOME', 'AAA_PORT', 'AAA_PROJECT', 'AAA_PROJECTS', 'AAA_MOTION_PROJECTS', 'STUDIO']
 const env = Object.fromEntries(OURS.flatMap((k) => (process.env[k] ? [[k, process.env[k]]] : [])))
 /** What an entry holds, in one form for both programs. */
 const want = online ? { url: opt.site ? new URL(opt.site).origin + '/mcp' : server.url } : { command: lasting(process.execPath), args: [root + 'apps/mcp/index.mjs'], env }

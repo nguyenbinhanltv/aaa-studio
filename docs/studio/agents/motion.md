@@ -2,12 +2,19 @@
 
 Whether an arm goes wrong anywhere in a character's clips. Use it when the user asks what is wrong with a character's motion, and **each time you made or changed a clip, before you say that it is done**. [Start](../agents.md)
 
+## Review a motion and propose a preview
+
+1. Ask the user to open the local Animation window to agents and select a single supported library or written clip. Use `window_state` to identify the window and available commands. These commands run through `window_run` on this computer.
+2. Call `window_run` with `{"command":"motion.review"}`. Read `project`, `item`, `clip` and `revision` from `gave`. If the clip is busy or unsupported, stop and explain why.
+3. With edit permission, use those four values in `args` for `motion.propose`. Include a fresh `request` id and up to eight changes. See the [pin example and operation limits](../../planning/motion-library.md#review-through-the-open-window). Review again if the revision changes.
+4. Tell the user what the preview changes. Only the user accepts and keeps the copy. Stop if they close access or reject it. A preview alone saves nothing.
+
 ## With the tools
 
 1. `check_motion` with the item, and `clips` for only some of them. It poses every clip frame by frame in a hidden browser, takes some seconds, and changes nothing.
 2. Look at its picture first: the first 8 places of the list, each arm close at its worst frame. Over each stand its number in the list, clip, frame, side, and the degrees or cm. `pictured` says how many are in it, and `said` why, when they are fewer; the list is whole either way.
 3. Ask for a picture of the others only, and of a place you are going to repair: `take_picture` with its clip, `worst` as the frame, and `"left_arm"` or `"right_arm"` as `camera`, as `side` says. Keep the `spot` of the answer.
-4. Repair what is wrong **where the clip is made**, never in the Studio, and check again. Take the same frame with that `spot`: the arm's camera goes by the pose, so after a repair it stands elsewhere, and two such pictures say nothing about each other. Tell the user the count before and after, and give them both pictures.
+4. For an authored source, repair the original where it was made and check again. When the user asks for a Studio copy, [propose a preview](#review-a-motion-and-propose-a-preview). Take the same frame with that `spot`: the arm's camera goes by the pose, so after a repair it stands elsewhere, and two such pictures say nothing about each other. Tell the user the count before and after, and give them both pictures.
 5. **After three tries at one fault without gain, stop** and say what is left.
 
 | `what` | What it means | Listed from |

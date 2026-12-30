@@ -364,7 +364,7 @@ export const WINDOW: Tool[] = [
     name: 'window_run',
     title: 'Run a command in the user\'s window',
     description:
-      'Runs one command of the Studio in the user\'s window, as window_state lists them. Those with "changes" work only in a project the user lets agents edit, and what they change is not saved: the user sees it, can undo it and saves it. To change the project itself use the tools for it, such as place_effect. Sound, files, saving and the fight are the user\'s.',
+      'Runs one command of the Studio in the user\'s window, as window_state lists them. Those with "changes" work only in a project the user lets agents edit, and what they change is not saved: the user sees it, can undo it and saves it. For an eligible motion in Animation, motion.review gives the revision for motion.propose. A proposal only previews changes. The user accepts and keeps the copy. To change the project itself use the tools for it, such as place_effect. Sound, files, saving and the fight are the user\'s.',
     input: z.object({
       command: z.string().max(80).describe('The id of a command, such as "camera.shot".'),
       args: z.unknown().optional().describe('What it takes, as window_state says: a word, a number, true or false, or an object.'),
