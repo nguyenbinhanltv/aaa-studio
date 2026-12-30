@@ -58,7 +58,7 @@ The user works in Vietnamese. This page records what is true now: standing decis
 - In Animation, a single compatible motion opens as a trial copy. Pins, poses, layers, timing, calibrated landmarks, cues and export share the existing inspector, timeline and Try/Keep flow. [The guide](../studio/guide.md#edit-a-copy) covers the controls. [The motion contract](../planning/motion-library.md#editable-copies) covers the data and limits.
 - The private project extensions are `motion.layers` and `shader.actors`. Shared views and deliveries omit them. The agent can review a supported source or offer bounded changes. A person accepts the preview and keeps it. Gameplay moves, live chains and the last run are protected.
 
-- An optional team map (`motion.team`) is available to writers only when the server lists this project in `AAA_MOTION_PROJECTS` and they select **Team copies** in Animation. It starts separately from private drafts. **Animation tools and access** opens settings in a new tab. Local studies add a guide worker, a rig-specific shape map editor and an isolated WebGPU comparison. See [rollout and rollback](../development/testing.md#opening-authoring-tools-by-group). The experiments require independent acceptance.
+- The server exposes `motion.team` to writers on [enabled projects](../operations/hosted.md#team-copies). They select **Team copies** in Animation to edit that map. It starts separately from private drafts. **Animation tools and access** opens settings in a new tab. Local studies add a guide worker, a rig-specific shape map editor and an isolated WebGPU comparison. See [rollout and rollback](../development/testing.md#opening-authoring-tools-by-group). The experiments require independent acceptance.
 - The workshop compares measured reference views and highlights skin findings. Corrective shapes require a matching map and an existing unused morph. Guide parts remain opt-in studies. Per-material profiles use MToon. Secondary motion on a copy uses fixed steps and bounded checkpoints. See [testing and rollback](../development/testing.md#animation-authoring).
 
 ## Open debt
@@ -67,7 +67,7 @@ The user works in Vietnamese. This page records what is true now: standing decis
 - Waiting for the user to choose on the two listening pages `work/sfx-pilot/index.html` and `work/sfx-pilot/library.html`. The katana part is chosen. See Studio Demo's audio plan.
 - The sweep moves the sliders, lists and switches in the panels and presses their command buttons. It leaves out drags, the picture cards of the library, direct control in Phòng tập, file pickers, downloads, the clipboard and the steps of Xưởng nhân vật, which have tests of their own or none yet. See the [audit](../research/studio-audit.md).
 - Notes with screenshots remain files in the project's private folder. The worker has only the `verify` runner. See [local architecture](../architecture/local.md) for backup coverage.
-- Codex's worktree `D:\METAGRIT\aaa-studio-check` and branch `codex/studio-layout-wip` are still on the machine. Their content is in main; leave them until the user says to clean up.
+- Preserve the separate layout checkout until its uncommitted changes have been reconciled. A branch being merged does not establish that local changes or ignored files are disposable. See [Windows worktrees](../development/studio-agents.md#the-windows-machine).
 
 ## Character workshop (2026-12-22)
 

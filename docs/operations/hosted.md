@@ -178,6 +178,14 @@ A person's programs work in their projects without a browser, in two ways, both 
 - **A program asks to be connected again although nobody removed it:** two computers had the same token, and one of them renewed it with a copy that was already used. The library then ends that program for the person everywhere, as it would for a stolen token.
 - **A restored database brings back what was removed since:** keys and programs that a person took away after that moment open again, and so do links and the people they let in. After a restore tell everybody to look at their pages.
 
+### Team copies
+
+After the owner approves a project, add its exact id to `AAA_MOTION_PROJECTS` on the Studio server. Separate ids with commas. Restart the server and reopen the project. With the variable unset, Team copies are off. This setting grants no membership or edit rights.
+
+Owners and invited writers can select **Team copies** in **Animation → Animation tools and access**. Start with a supported library motion. The shared entries stay separate from private drafts and material profiles. A public link and a delivery in either direction omit all three. The [working document](../architecture/local.md#document-extensions) describes the checks and the data that stays in each project.
+
+To turn the feature off, remove the id, restart the server and reopen the project. Ordinary saves preserve the hidden team entries. Follow the [rollout checks](../development/testing.md#opening-authoring-tools-by-group) before enabling another project.
+
 ### Sharing
 
 A person lets others into one of their projects on the page **Sharing** (`/sharing`; in the Studio: panel **Assets**, **Sharing**). Studio Demo cannot be shared: everybody has their own.
