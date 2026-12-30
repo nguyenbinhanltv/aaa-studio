@@ -23,6 +23,7 @@ import { stanceOf, STANCES } from "./stances";
 import { JOINTS, put, putValue, restJoints, section, when, type Joint, type LateContext, type LateState } from "./state";
 
 import { guidePanel } from "./guide-panel";
+import { shapePanel } from "./shape-panel";
 
 export type Inspect = () => ReturnType<ReturnType<typeof import("./vrm-view").vrmStepView>["inspect"]> | undefined;
 
@@ -188,7 +189,7 @@ export function rigTools(s: LateState, c: LateContext, inspect: Inspect) {
   const review = section("rig-skin", t("Skin and corrective shapes"),
     h("div", { class: "avl-row " + WRAP }, toggle, again, save), more, note, rows, input,
     h("div", { class: "avl-row " + WRAP, hidden: !localTool("correctives") },
-      button({ cmd: "avatar.corrective", args: "template", size: "sm", variant: "outline" }, t("Save map template")), open, disable));
+      button({ cmd: "avatar.corrective", args: "template", size: "sm", variant: "outline" }, t("Save map template")), open, disable), shapePanel(s, c, inspect));
   const root = h("fieldset", { class: "avl-group", data: { late: "rig" } }, section("rig-show", t("Show"), std.row, spr.row), section("rig-test", t("Try the joints"), ...sliders.map((x) => x.row)), section("rig-poses", t("Try a pose"), h("div", { class: "avl-faces", role: "group", "aria-label": t("Try a pose") }, ...poses), noFist, act), review, guidePanel(s, c, inspect));
   return root;
 }

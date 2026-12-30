@@ -4,6 +4,7 @@ import type { VRM } from "@pixiv/three-vrm";
 import { correctiveDrivers } from "../../../../packages/animation/corrective";
 import { revisionOf } from "../../../../packages/animation/identity";
 import { tokenColour } from "../../ui/token-colour";
+import { compareShape } from "./shape-report";
 import { scanSkin } from "./skin-scan";
 import type { Wearer, Worn } from "./part-attachment";
 import type { LateState } from "./state";
@@ -75,9 +76,17 @@ export function reviewRig(vrm: VRM, bytes: ArrayBuffer, stage: T.Object3D, s: La
   return {
     refresh, wearer,
     template: () => ({
-      version: 1, rig: rig(), mode: "runtime", available: shapes,
+      version: 1, rig: rig(), mode: "runtime", available: shapes.map(p => ({ ...p })),
       targets: shapes.length ? [{ ...shapes[0], bone: "leftLowerLeg", start: 40, full: 110, gain: 1 }] : [],
     }),
+    current: () => drivers?.map(),
+    compare(camera: T.Camera) { return drivers && compareShape(drivers, camera); },
+    before(plain: boolean) {
+      if (!drivers) return false;
+      drivers.pause(plain);
+      refresh();
+      return true;
+    },
     drive(data: unknown) {
       if (data === null) { reset(); return true; }
       if (drivers) return false;
