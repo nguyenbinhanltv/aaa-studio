@@ -241,7 +241,7 @@ q node tests/studio-figure.mjs "$HARBOUR" # ML7: the grey figure on an empty sta
 q node tests/studio-motion-library.mjs "$HARBOUR" # ML8: the page of the motions, a pose kept in three presses or by keyboard, the character's own list, Ctrl+K
 q node tests/studio-motions.mjs "$HARBOUR" # ML3: a motion tried on a character, kept, moved, taken out, the way to stand, the arms; two windows, a new version, a file that is gone, a full store, a set of moves
 q node tests/studio-sword.mjs "$HARBOUR" # ML10: the sword in the hand: the ten moves, their chain, a weapon of the character's own, files, what the row of a set says of its moves
-q node tests/studio-chain.mjs "$HARBOUR" # ML10: effects and sounds of a cut in the chain, the trail on the grey blade, rows that stay where they lie, eighteen effects at once
+qx node tests/studio-chain.mjs "$HARBOUR" # ML10: real-time effects and sounds of a cut in the chain, the trail on the grey blade, rows that stay where they lie, eighteen effects at once
 q node tests/studio-give-motion.mjs "$HARBOUR" # ML9: an agent writes a motion through the real MCP server, sees and corrects it, and gives it to a workshop character, while the user looks on; each change undone
 q node tests/studio-hands.mjs # ML11: who has the keys: what the page still does while a set has them, and every way they come back
 q node tests/studio-control.mjs # ML11: the character in the user's hands: keys, mouse, the way back, the last run, the bar, the post, effects and sounds, what a picture costs

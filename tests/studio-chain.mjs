@@ -162,11 +162,17 @@ if (['effects', 'place', 'over', 'sounds', 'six'].some(does)) {
   async function round(p, speed, times) {
     await run(p, 'play.speed', speed)
     const dur = await p.evaluate(() => window.__studio.tl.list().find((c) => c.name === window.__studio.tl.clip).dur)
-    await p.evaluate(() => { const s = window.__studio; if (!s.snapshot().loop) s.commands.run('play.loop'); s.tl.seek(0); Object.assign(window.__heard, { starts: [], clock: [], seen: [] }) })
-    await p.evaluate(() => window.__studio.tl.stop(false))
-    await p.waitForTimeout((times * (LAST / FPS) * 1000) / speed + 200)
-    await p.evaluate(() => window.__studio.tl.stop(true))
-    const { starts, clock, seen } = await p.evaluate(() => window.__heard)
+    // Start and end the sample on the page. The observer keeps drawing while paused between Playwright calls.
+    const { starts, clock, seen } = await p.evaluate(async (ms) => {
+      const s = window.__studio, w = window.__heard
+      if (!s.snapshot().loop) s.commands.run('play.loop')
+      s.tl.seek(0)
+      Object.assign(w, { starts: [], clock: [], seen: [] })
+      s.tl.stop(false)
+      await new Promise((done) => setTimeout(done, ms))
+      s.tl.stop(true)
+      return { starts: w.starts.slice(), clock: w.clock.slice(), seen: w.seen.slice() }
+    }, (times * (LAST / FPS) * 1000) / speed + 200)
     let begun = 1, went = 0
     for (let i = 1; i < seen.length; i++) {
       const by = seen[i].t - seen[i - 1].t
