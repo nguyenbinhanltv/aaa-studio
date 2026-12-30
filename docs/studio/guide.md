@@ -522,6 +522,14 @@ Use **Landmarks and silhouette** to place points on a view and compare a rest me
 
 For an experimental part made with the [guide tool](../planning/character-sources.md#parts-from-guides), open the local page with `?partStudy=1`, choose **Preview a part** in Meshes and inspect the candidate. Leaving the preview returns to the same workshop stage.
 
+In **Animation → Animation tools and access**, choose standard tools, local studies or individual switches, then open the new tab. The original tab retains its work. **Team copies** needs a project enabled by its operator and permission to edit. Save the project to sync. The private draft list and the team list are separate. **Local diagnostics** shows frame timing, save failures and GLB track differences in this tab.
+
+In **Rig → Edit corrective rules**, read the rig, choose an unused shape and set the start angle, full angle and gain. Add rules, apply the map and compare the same pose. The export records your decision. A seam measurement uses coincident vertices split by UV. An open mesh has no reliable enclosed volume.
+
+Enable **Guide parts** to build a hair lock, cloth strip or rigid attachment. Inspect all three levels, try the part on a pose, then use Review on the same VRM for a movement check. Export the candidate separately. The workshop does not bake a fitting into your avatar.
+
+For material study, enable **Compare WebGL2 and WebGPU**, select an MToon profile in Shader Lab and choose a neutral sphere or the first supported mesh. The comparison isolates surface shading and has its [own limits](../research/webgpu.md#interactive-material-comparison).
+
 The workshop where an agent builds a VRM avatar from one picture, step by step (rounds A3 to A6 of [charakuru.md](../planning/charakuru.md)). The interface is in `apps/studio/avatar/`. The workspace keeps the id `charakuru` so old links still work. Every step has its own tools in `apps/studio/avatar/steps/`: steps 1 to 3 from round A4, step 4 from A5, steps 5 to 7 and Finished from A6.
 
 - **Opening:** **Alt+2**, the rail, `?ws=charakuru` or `?ws=vrm`. Entering puts the item away and rests the stage. The workshop's spot on the shared stage is drawn by the main renderer: there is no second WebGL context, and each step's meshes and textures are freed when another step shows.
