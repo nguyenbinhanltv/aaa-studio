@@ -11,7 +11,33 @@ import type { Home } from '../home.ts'
 import { rowNotes } from '../notes-rows.ts'
 import { insertProject } from '../projects.ts'
 import { sharedHome } from '../shared.ts'
+import { STORE } from '../routes/store.ts'
 import { open } from './kept.ts'
+
+test('the document schema accepts Team copies only as an optional capability of the project', async () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-team-document-'))
+  const s = await open(join(tmp.path, 'home'))
+  const before = process.env.AAA_MOTION_PROJECTS
+  try {
+    const { id } = await insertProject(s, { name: 'Hill' })
+    const owner = { ...homeOn(s, (project) => rowNotes(s, project), () => undefined), store: s } as unknown as Account
+    const read = async (home: Home) => STORE['document.read'].answer.parse(await home.editor(undefined, id, undefined))
+    process.env.AAA_MOTION_PROJECTS = ''
+    const ordinary = await read(owner)
+    assert.ok(!Object.hasOwn(ordinary, 'motionTeam'))
+    process.env.AAA_MOTION_PROJECTS = id
+    const enabled = await read(owner)
+    assert.equal(enabled.motionTeam, true)
+    assert.equal((await read(sharedHome(owner, { project: id, everyModel: true, by: 'Writer' }))).motionTeam, true)
+    const link = await read(sharedHome(owner, { project: id, everyModel: true }))
+    assert.ok(!Object.hasOwn(link, 'motionTeam'))
+    assert.ok(!STORE['document.read'].answer.safeParse({ ...ordinary, motionTeam: false }).success)
+  } finally {
+    if (before === undefined) delete process.env.AAA_MOTION_PROJECTS
+    else process.env.AAA_MOTION_PROJECTS = before
+    await s.close()
+  }
+})
 
 /** A triangle, another file for every name: what a link shows goes by the bytes. */
 const glb = (name: string) => {

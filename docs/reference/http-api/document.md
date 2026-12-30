@@ -63,12 +63,12 @@ Authorization: Bearer <read.key>
 
 ## document.save
 
-Saves the working document as a new revision; with "upload", also a new model, or a new version of one. A change nobody has seen is never lost: a save from an older revision is refused, and "request" (a UUID of yours) makes a save that is sent twice count once. "upload" names a file sent before by its "hash", or holds a small one as "base64". Send the whole "state": what is left out of it is refused, except "extensions" and the four old fields. A model may be marked "redistributable" only by the user.
+Saves the working document as a new revision; with "upload", also a new model, or a new version of one. A change nobody has seen is never lost: a save from an older revision is refused, and "request" (a UUID of yours) makes a save that is sent twice count once. "upload" names a file sent before by its "hash", or holds a small one as "base64". Send the whole "state": what is left out of it is refused, except "extensions" and the four old fields. A model may be marked "redistributable" only by the user. An invited writer cannot change the private parts motion.layers and shader.actors. Send motion.team changes only when the document includes motionTeam. Omit that part to preserve it or send an empty entry map to clear it.
 
 - `POST /studio-api/v1/projects/{project}/editor`, with the key `owner`
 - On the Studio's own server: `POST /__studio/projects/{project}/editor`
 - An agent: never
-- Header `X-Studio-By` (may be left out): who saves, percent-encoded, at most 80 characters: the project's history says it
+- Header `X-Studio-By`: optional author label for history, percent-encoded, at most 80 characters. It grants no permissions
 - Send `{ action: "save", base: integer | 0, request?: uuid, state: { note: string, removed: id[], labels: { <id>: string }, view: string, models: { id: id, label: string, rev: integer }[], cues?: { <id>: number }, presets?: string, shaders?: string, prism?: string, extensions?: any }, upload?: { label: string, hash?: sha256, base64?: base64, replace?: id }, rights?: ({ scope: "private" | "local-test" | "redistributable", author: string, source: string, licence: string, id: id, hash: sha256 })[] }`
   - `state.extensions`: Every tool's part: { "`<id>`": { "version": 1, "data": … } }. Left out, the parts stay as they are.
   - `upload.hash`: Of a file sent before (POST .../models).
@@ -131,7 +131,7 @@ Empties the working document, after keeping a copy of it.
 - `POST /studio-api/v1/projects/{project}/editor`, with the key `owner`
 - On the Studio's own server: `POST /__studio/projects/{project}/editor`
 - An agent: never
-- Header `X-Studio-By` (may be left out): who saves, percent-encoded, at most 80 characters: the project's history says it
+- Header `X-Studio-By`: optional author label for history, percent-encoded, at most 80 characters. It grants no permissions
 - Send `{ action: "reset", base: integer, request?: uuid }`
 - Get `Document`
 - Refused with `STALE_BASE`, `BACKUP_FAILED`
@@ -175,7 +175,7 @@ Brings back a save that is still kept, as a new revision. None is taken away. A 
 - `POST /studio-api/v1/projects/{project}/editor`, with the key `owner`
 - On the Studio's own server: `POST /__studio/projects/{project}/editor`
 - An agent: never
-- Header `X-Studio-By` (may be left out): who saves, percent-encoded, at most 80 characters: the project's history says it
+- Header `X-Studio-By`: optional author label for history, percent-encoded, at most 80 characters. It grants no permissions
 - Send `{ action: "restore", base: integer, revision: integer, request?: uuid }`
 - Get `Document`
 - Refused with `STALE_BASE`, `NO_BACKUP`
@@ -223,7 +223,7 @@ When the working document was saved and who said they saved it, newest first, 50
 - `POST /studio-api/v1/projects/{project}/editor`, with the key `owner`
 - On the Studio's own server: `POST /__studio/projects/{project}/editor`
 - An agent: never
-- Header `X-Studio-By` (may be left out): who saves, percent-encoded, at most 80 characters: the project's history says it
+- Header `X-Studio-By`: optional author label for history, percent-encoded, at most 80 characters. It grants no permissions
 - Send `{ action: "saves", before?: integer }`
 - Get `{ project: string, revisions: ({ revision: integer, at: integer, by: string | null, action: "save" | "reset" | "restore" | "change" | "undo" | "deliver" | null, changes?: Change[], undoes?: integer })[], next: integer | null }`
   - `revisions[].at`: Milliseconds since 1970.
@@ -251,7 +251,7 @@ The working document as one save left it, to hold it against the present one bef
 - `POST /studio-api/v1/projects/{project}/editor`, with the key `owner`
 - On the Studio's own server: `POST /__studio/projects/{project}/editor`
 - An agent: never
-- Header `X-Studio-By` (may be left out): who saves, percent-encoded, at most 80 characters: the project's history says it
+- Header `X-Studio-By`: optional author label for history, percent-encoded, at most 80 characters. It grants no permissions
 - Send `{ action: "saved", revision: integer }`
 - Get `SavedDocument`
 - Refused with `MISSING_ARTIFACT`, `BAD_MODEL`, `NO_BACKUP`
@@ -295,11 +295,11 @@ Content-Type: application/json
 
 ## Shapes
 
-- **Change**: One thing that was changed. `{ change: "level" | "name" | "skill-preset" | "shader-preset" | "note" | "model" | "placed-effect" | "placed-sound" | "effect" | "given" | "asset-name" | "asset" | "part" | "meant", id: string, name?: string, where?: { effect?: string, sound?: string, item: string, itemName?: string, clip?: string, frame?: integer }, how: "added" | "changed" | "removed", from?: string | number, to?: string | number }`
+- **Change**: One thing that was changed. `{ change: "level" | "name" | "skill-preset" | "shader-preset" | "note" | "model" | "placed-effect" | "placed-sound" | "effect" | "given" | "asset-name" | "asset" | "part" | "meant" | "motion-edit", id: string, name?: string, where?: { effect?: string, sound?: string, item: string, itemName?: string, clip?: string, frame?: integer }, how: "added" | "changed" | "removed", from?: string | number, to?: string | number }`
   - `id`: The sound's level, the model, the name of the preset, the id of the placed effect or sound, of the mark, or the effect; a motion given, as "`<item>` `<motion>`", or the item alone for how far its arms hang from the body; the asset; the part of a tool; "note" for the project's note.
   - `where`: Of a placed effect or sound: its id in the library, the item it is on, its clip, and the frame it begins at. Of a mark: the item, the clip and the worst frame. Of a motion given: the item.
   - `from`: What it was: a level, a name, a version, or the words of the note.
-- **Document**: The working document of a project: everything the Studio saves. `{ project: string, revision: integer, state: { note: string, removed: id[], labels: { <id>: string }, cues: { <id>: number }, presets: string, shaders: string, prism: string, view: string, models: { id: id, label: string, rev: integer }[], extensions: { <string>: { version: integer, data: any } } }, modelHashes: { <id>: sha256 }, modelRights: { <id>: { scope: "private" | "local-test" | "redistributable", author: string, source: string, licence: string, forbids: boolean } }, backups: integer[], backupTimes: integer[], savedAt?: integer }`
+- **Document**: The working document of a project: everything the Studio saves. `{ project: string, revision: integer, state: { note: string, removed: id[], labels: { <id>: string }, cues: { <id>: number }, presets: string, shaders: string, prism: string, view: string, models: { id: id, label: string, rev: integer }[], extensions: { <string>: { version: integer, data: any } } }, modelHashes: { <id>: sha256 }, modelRights: { <id>: { scope: "private" | "local-test" | "redistributable", author: string, source: string, licence: string, forbids: boolean } }, backups: integer[], backupTimes: integer[], motionTeam?: true, savedAt?: integer }`
   - `revision`: The number to send as "base" with the next save; 0 before the first.
   - `state.removed`: Items of the project's own list that are hidden.
   - `state.labels`: New names of items.
@@ -310,8 +310,9 @@ Content-Type: application/json
   - `state.models`: The saved models in use, each at one version.
   - `state.extensions`: Each tool's own part, by its id.
   - `backups`: The revisions a reset kept.
+  - `motionTeam`: Present only for a project enabled for Team copies. A public link never includes it. It grants no write access.
   - `savedAt`: When this revision was saved; left out before the first save.
-- **SavedDocument**: The working document as an earlier save left it. `{ project: string, revision: integer, state: { note: string, removed: id[], labels: { <id>: string }, cues: { <id>: number }, presets: string, shaders: string, prism: string, view: string, models: { id: id, label: string, rev: integer }[], extensions: { <string>: { version: integer, data: any } } }, modelHashes: { <id>: sha256 }, modelRights: { <id>: { scope: "private" | "local-test" | "redistributable", author: string, source: string, licence: string, forbids: boolean } }, backups: integer[], backupTimes: integer[], savedAt?: integer, gone: { id: id, label: string }[] }`
+- **SavedDocument**: The working document as an earlier save left it. `{ project: string, revision: integer, state: { note: string, removed: id[], labels: { <id>: string }, cues: { <id>: number }, presets: string, shaders: string, prism: string, view: string, models: { id: id, label: string, rev: integer }[], extensions: { <string>: { version: integer, data: any } } }, modelHashes: { <id>: sha256 }, modelRights: { <id>: { scope: "private" | "local-test" | "redistributable", author: string, source: string, licence: string, forbids: boolean } }, backups: integer[], backupTimes: integer[], motionTeam?: true, savedAt?: integer, gone: { id: id, label: string }[] }`
   - `revision`: The number to send as "base" with the next save; 0 before the first.
   - `state.removed`: Items of the project's own list that are hidden.
   - `state.labels`: New names of items.
@@ -322,6 +323,7 @@ Content-Type: application/json
   - `state.models`: The saved models in use, each at one version.
   - `state.extensions`: Each tool's own part, by its id.
   - `backups`: The revisions a reset kept.
+  - `motionTeam`: Present only for a project enabled for Team copies. A public link never includes it. It grants no write access.
   - `savedAt`: When this revision was saved; left out before the first save.
   - `gone`: Models of that save that were deleted for good since. They are left out here, and would be when it is brought back.
 
