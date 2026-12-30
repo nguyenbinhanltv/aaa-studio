@@ -67,6 +67,8 @@ const items: Description[] = [
   { id: "avatar.rigReset", title: t("Back to the first pose"), group: workshop, keys: ["Shift+T"] },
   { id: "avatar.rigShake", title: t("Shake the swaying parts"), group: workshop, keys: ["Shift+J"] },
   { id: "avatar.rigInspect", title: t("Inspect skin in this pose"), group: workshop },
+  { id: "avatar.partGuide", title: t("Build a part from a guide"), group: workshop },
+  { id: "avatar.shapeMap", title: t("Edit corrective rules"), group: workshop },
   { id: "avatar.corrective", title: t("Try a corrective shape map"), group: workshop },
   { id: "avatar.face", title: t("See an expression"), group: workshop },
   { id: "avatar.faceStrength", title: t("Strength of the expression"), group: workshop },

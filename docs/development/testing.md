@@ -347,7 +347,19 @@ blender --background --factory-startup --disable-autoexec --python-exit-code 1 -
 | `?motionSprings=0` | The preview uses the original runtime spring path. Check a first frame, a seek and clip replacement. |
 | `?actorLook=0` | Model materials return to their original appearance. The saved profile remains private. |
 | `?correctives=0` | The shape preview is disabled. The original rig and expressions must still work. |
-| `?partStudy=1` | Inspect a candidate without writing to the character. Remove the switch to return to the regular mesh step. |
+| `?partStudy=1` | Build a local guide on Rig or inspect a candidate in Meshes. Remove the switch to return to the regular workshop. |
+| `?motionEdit=team` | Requires a matching project in `AAA_MOTION_PROJECTS` and a writer session. Remove the project from the server list and reopen. Team entries stay parked across ordinary saves. |
+| `?materialCompare=1` | Local Shader Lab, with actor profiles enabled. Remove the flag to hide the isolated comparison. The main canvas always uses WebGL2. |
+| `?motionStats=1` | Opt-in tab statistics in Animation. Remove the flag or close the tab to stop collection. No analytics endpoint. |
+
+### Opening authoring tools by group
+
+1. **Animation maintainer, internal fixture.** Start with a disposable local project and **Animation tools and access → Local studies**. Keep the saved baseline in the first tab. Look at draft failures, refused fields and p95 frame time with the same camera. Save statistics before closing. Treat every new export difference, refused write or repeatable frame regression as a reason to pause that tool.
+2. **Project artist, local opt-in.** Select just one study and open the new tab. The rig owner records the before and after and the kept recipe. Time both workflows for the same part including repairs. If the guide costs more or the fit is worse, discard it. Disable that tool and reopen the original rig and clip.
+3. **Host operator, invited writers.** Only after the owner approves the project, list its exact id in the comma-separated server setting above. Open **Team copies** from Animation. Membership still comes from sharing. On rollback remove that id, restart the API with the updated setting and reopen the document. Confirm ordinary saves preserve the parked map. A public link or a delivery should never contain any of the three edit or look maps.
+4. **Release owner.** Make a change to the defaults separately only after accepting the results for that group. No automatic promotion. **Turn all off** creates a link for a separate tab and leaves the current draft untouched.
+
+Statistics stay in the current tab and project. Frame percentiles cover the latest 900 visible Animation updates. Gaps over a second count separately. The bounded log keeps 64 operations and 16 GLB readbacks. The delta compares serialized FLOAT tracks to the data given to the writer, with a 0.1 ms time tolerance. An unreadable track and a skipped expression are counted separately. A clean readback says nothing about a different player's IK, retargeting or playback.
 
 ## Reading frame times
 

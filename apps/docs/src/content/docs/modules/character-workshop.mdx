@@ -44,6 +44,16 @@ To try an existing corrective shape, use **Save map template** on the local mach
 
 With `?partStudy=1` on the local Studio, **Preview a part** in the mesh step opens a candidate GLB made by the guide tool. Rotate it and check its wireframe before returning to the character. The preview does not attach a part.
 
+### Try a part or a shape on the rig
+
+In **Animation tools and access**, enable **Guide parts** in a local tab. On Rig choose **Build a part from a guide**, pick hair, cloth or a rigid accessory and enter the guide points in metres relative to the anchor. Use **Fit body capsules** for a rough check of the current pose. Build the three levels. Review the eight silhouettes and the geometry report at each level.
+
+**Try on rig** moves a separate attachment with the joint. Go to Review with the same VRM to see it move. **Keep guide** stores the recipe on this computer for this version. **Save review ZIP** exports the guide, results, images and valid GLBs. To compare costs, time the same part both ways, including repairs, and stop the timer before keeping or discarding it.
+
+Under **Edit corrective rules**, choose **Read rig and map**, select an unused key, set its joint, angle range and gain, then add the rule. Stop any running map first. Apply the new one and choose **Compare this pose**. The two masks and seam and volume estimates cover only affected meshes. Save the map and your decision separately.
+
+With **Compare WebGL2 and WebGPU** enabled, open the character material profile in Shader Lab. Select **Neutral sphere** or **First mesh** and save the PNG and readings. Only untextured surface shading is compared. Studio keeps using WebGL2.
+
 ## Reviewing with the Wizard
 
 In the local Studio, choose **New Wizard** or open a character and choose **Wizard** on the step strip. Its eight cards use the same pictures, models and 3D view as the seven steps. Open a locked card to see what it needs. Use Tab and Enter to move by keyboard, or **Fit all** to see the whole graph.

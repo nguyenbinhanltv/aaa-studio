@@ -12,6 +12,7 @@ import { h } from "../ui/dom";
 import { numberField, pressed } from "../ui/field";
 import { history } from "../ui/history";
 import { select } from "../ui/select";
+import { profileComparison } from "./profile-comparison";
 import { eyeProfile } from "./eyelids";
 import { accent, supported } from "./stylize";
 
@@ -40,6 +41,7 @@ export function profiles(scene: T.Scene, who: () => Actor | null, roots: () => r
   let staged = false;
   let kept = looks();
   const buttonFor = (text: string, args: string) => button({ cmd: "shader.profile", args, size: "sm", variant: "outline" }, text);
+  const comparison = profileComparison(buttonFor);
   const keep = buttonFor(t("Keep profile"), "save");
   const remove = buttonFor(t("Remove profile"), "remove");
   const plain = buttonFor(t("Original material"), "original");
@@ -90,12 +92,14 @@ export function profiles(scene: T.Scene, who: () => Actor | null, roots: () => r
       original = false;
       id = "";
       working = previous = editing = undefined;
+      comparison.clear();
       root.hidden = true;
       fields.replaceChildren();
       return;
     }
     const base = initial(current, entry.key), key = lookId(base);
     if (!force && key === id && editing?.material === entry.material) return;
+    comparison.clear();
     if (actor !== current.vrm) {
       if (actor) eyeProfile(actor, []);
       actor = current.vrm;
@@ -122,6 +126,7 @@ export function profiles(scene: T.Scene, who: () => Actor | null, roots: () => r
     const p = { ...working, ...patch };
     if (!validLook(p) || lookId(p) !== id) return false;
     const again = p.role !== working.role || p.mask !== working.mask;
+    comparison.clear();
     working = p;
     staged = true;
     original = false;
@@ -150,7 +155,7 @@ export function profiles(scene: T.Scene, who: () => Actor | null, roots: () => r
       ...(eyes || p.mask === "iris" ? [value("u", "U"), value("v", "V"), value("radius", t("Radius"), 1)] : []),
       ...(eyes ? [value("blink", t("Blink")), value("gaze", t("Gaze"))] : []),
       h("p", { class: "m-0 text-xs leading-relaxed text-dim" }, t("Missing masks use the original material. Existing eye keys take priority. This look stays on this computer with this model version.")),
-      h("div", { class: "flex flex-wrap gap-1" }, plain, keep, remove, buttonFor(t("Revert"), "discard")));
+      h("div", { class: "flex flex-wrap gap-1" }, plain, keep, remove, buttonFor(t("Revert"), "discard")), comparison.root);
     buttons();
     if (focus >= 0) [role, mask][focus]?.select.focus({ preventScroll: true });
   }
@@ -168,6 +173,7 @@ export function profiles(scene: T.Scene, who: () => Actor | null, roots: () => r
       const now = who();
       if (!now || !working || !editing || now.vrm !== actor || !can()) return false;
       if (!action) { root.open = true; root.scrollIntoView({ block: "nearest" }); return true; }
+      if (typeof action === "string" && action.startsWith("compare")) return comparison.run(action, working, now.vrm.scene, editing.material);
       if (action === "state") return { draft: { ...working }, saved: previous && { ...previous }, original };
       if (typeof action === "object") {
         const ok = trial(action);

@@ -378,7 +378,7 @@ export function motionBench(o: {
     lastSays = h("p", { class: "m-0 text-sm text-dim [&[hidden]]:hidden", data: { hook: "last-run" } }, t("It is kept until this page is closed. Save it as a file to keep it."));
   const arms = armsField({ item: () => cast.item.id, off: { group, ...off } });
   const ordinary = h("div", { class: "flex flex-col gap-2 [&[hidden]]:hidden" }, playRow, lastSays, row, pass.row, arms.root);
-  const card = h("section", { class: "flex flex-col gap-2 pt-2", hidden: true, data: { ui: "clip-motion" } }, editor.root, ordinary);
+  const card = h("section", { class: "flex flex-col gap-2 pt-2", hidden: true, data: { ui: "clip-motion" } }, editor.root, ordinary, editor.options);
   const seen = computed(() => `${at()}|${listed()}|${trial()?.row.id ?? ""}|${files()?.length}`);
   effect(() => {
     void seen();

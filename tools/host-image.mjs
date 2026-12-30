@@ -64,6 +64,7 @@ for (const f of [...readdirSync('apps/api'), ...readdirSync('apps/api/postgres')
 writeFileSync(join(out, 'package.json'), JSON.stringify({ name: 'aaa-studio-host', private: true, type: 'module' }) + '\n')
 copy('apps/package.json')
 copy('apps/api/library.json') // the effects of the library and the grey figure, which registry.ts reads
+copy('packages/animation/motion-origins.json')
 copy('apps/api/motion-library.json') // the motions of the library as text (motion-text.ts)
 
 // The installed projects as the registry reads them: the manifest, the files it asks for, the catalogue. No content.

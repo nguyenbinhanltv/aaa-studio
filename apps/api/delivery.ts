@@ -141,6 +141,7 @@ function read(json: Buffer, c: Contents): Doc {
   let doc: Doc
   try {
     doc = readDocument(openJson(json))
+    ensure(!doc.extensions['motion.team'] && !doc.extensions['motion.layers'] && !doc.extensions['shader.actors'], 'DELIVERY_MISMATCH')
   } catch (e) {
     if (e instanceof ZodError || e instanceof SyntaxError || e instanceof Fault) throw new Fault('DELIVERY_NEWER')
     throw e
@@ -327,6 +328,12 @@ function joined(project: string, c: Contents, { doc, last }: Came, now: Awaited<
   }
   // A map that is not written there is an empty one: all of it was taken out.
   for (const id of MAPS) if (!mine.extensions[id] && (base.extensions[id] || theirs.extensions[id]) && isMap(id, base, theirs)) mine.extensions[id] = { version: 1, data: id === 'cue-levels' ? {} : '' }
+  // A delivery never conveys edits, even between two accounts of the same person. An absent
+  // entry here does not mean the sender requested deletion of an editor's work at the other end.
+  for (const id of ['motion.team', 'motion.layers', 'shader.actors']) {
+    if (theirs.extensions[id]) mine.extensions[id] = theirs.extensions[id]
+    else delete mine.extensions[id]
+  }
   const here = new Set(theirs.removed), out = new Map(last ? [] : mine.removed.filter((id) => !here.has(id)).map((id) => [id, answer('removed ' + id, OUT)]))
   mine.removed = mine.removed.filter((id) => !out.has(id) || out.get(id) === 'mine')
 

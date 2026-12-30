@@ -46,6 +46,8 @@ function one(c: AgentChange, sounds: Record<string, string | undefined>, effect:
       const { item = '', itemName = item, clip = '' } = c.where ?? {}, words = { item: itemName, clip }
       return c.how === 'removed' ? t('a place of the motion check on {item} is no longer marked as meant: {clip}', words) : t('a place of the motion check on {item} marked as meant: {clip}', words)
     }
+    case 'motion-edit':
+      return t('Team edit {name}', { name })
     case 'given': {
       const { item = '', itemName = item } = c.where ?? {}, words = { name, item: itemName }
       if (c.name === undefined) return t('how far the arms of {item} hang from the body', words)

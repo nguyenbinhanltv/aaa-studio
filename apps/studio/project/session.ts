@@ -4,6 +4,8 @@ import { resources } from './installed'
 import { activeProject, projectKey } from './storage'
 import { captureParts, extensions, openParts, readPart, type DocumentExtension, type Parts, type Refusal } from './extensions'
 import { savingFrom } from './parts'
+import { observe } from './motion-stats'
+import { allowTeam } from './authoring'
 import { entriesOf } from '../../../packages/project-api/join'
 import { differences, rebase, rebasePart, same, type Choices, type Conflict, type Names } from './rebase'
 import { keptView, placeKey, samePlace } from './place'
@@ -34,6 +36,7 @@ export type Workspace = {
 }
 export type DocumentState = {
   project: string
+  motionTeam?: boolean
   revision: number
   state: Workspace
   modelHashes?: Record<string, string>
@@ -149,6 +152,7 @@ function accept(doc: DocumentState, from: Start | 'replace' = remembered(), here
   if (doc.project !== activeProject()) throw Error('WRONG_PROJECT')
   fromServer(doc.state)
   current = doc
+  allowTeam(doc.project, doc.motionTeam === true)
   origin = doc.state
   if (doc.revision) firstParts = undefined
   // Every registered part receives its data: cue levels reach the project's mixer, presets this project's browser keys.
@@ -474,7 +478,9 @@ export function saveDocument(o: {
       }
     }
   }
+  const logSave = observe('project')
   const done = run()
+  if (logSave) void done.then(r => logSave(true, { refused: r.refused.length }), () => logSave(false))
   saving = done.catch(() => {})
   return done
 }
@@ -505,7 +511,7 @@ export async function catchUp(here = false) {
 // ---- What agents change (apps/api/changes.ts) -----------------------------------------------------------------------
 /** One thing an agent changed: the level of a sound, a model's name, a preset, the note or a model. */
 export interface AgentChange {
-  change: 'level' | 'name' | 'skill-preset' | 'shader-preset' | 'note' | 'model' | 'placed-effect' | 'placed-sound' | 'meant' | 'given' | 'effect' | 'asset-name' | 'asset' | 'part'
+  change: 'level' | 'name' | 'skill-preset' | 'shader-preset' | 'note' | 'model' | 'placed-effect' | 'placed-sound' | 'meant' | 'given' | 'motion-edit' | 'effect' | 'asset-name' | 'asset' | 'part'
   id: string
   name?: string
   how: 'added' | 'changed' | 'removed'

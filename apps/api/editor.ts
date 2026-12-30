@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
+import { checkTeamEdits, hasTeamEdits } from './team-edits.ts'
 import { entriesFit, type Joinable } from '../../packages/project-api/join.ts'
 import { digest, ensure, ensureRoom, Fault, fingerprint, hash, id, nameOf, objectOf, type Store, type Tx } from './db.ts'
 import { home, peek, withStore } from './local.ts'
@@ -309,8 +310,14 @@ async function bringable(t: Tx, project: string, revision: number) {
   return { state: { ...doc, models, view: gone.some((m) => doc.view.includes(m.id)) ? '' : doc.view }, gone }
 }
 /** The document at one of its revisions, as the API sends it. */
-async function answer(s: Tx, project: string, revision: number, held?: Doc) {
+const LOCAL_PARTS = ['motion.layers', 'shader.actors'] as const
+async function answer(s: Tx, project: string, revision: number, held?: Doc, member = false) {
   const state = held ?? (await savedAt(s, project, revision))
+  const visible = view(state)
+  const enabled = hasTeamEdits(project)
+  visible.extensions = { ...visible.extensions }
+  if (!enabled) delete visible.extensions['motion.team']
+  if (member) for (const key of LOCAL_PARTS) delete visible.extensions[key]
   const kept = (
     await s.all(
       "select detail, created from audit_events where project=? and event='editor-reset' order by seq desc limit 20",
@@ -327,7 +334,8 @@ async function answer(s: Tx, project: string, revision: number, held?: Doc) {
   return {
     project,
     revision,
-    state: view(state),
+    state: visible,
+    ...(enabled && { motionTeam: true }),
     modelHashes,
     modelRights,
     backups: kept.map((b) => b.revision),
@@ -412,7 +420,8 @@ export const documentsOf = async (t: Tx, project: string): Promise<Documents> =>
 export async function editor(s: Store, contract: string, input?: unknown, project: string = demoId, by?: unknown) {
   id.parse(project)
   const saver = author.parse(by)
-  if (input === undefined) return s.look(async (t) => answer(t, project, await headOf(t, project)))
+  const member = saver !== undefined
+  if (input === undefined) return s.look(async (t) => answer(t, project, await headOf(t, project), undefined, member))
   const library = modelCommand.safeParse(input)
   if (library.success) {
     const documents = (t: Tx) => documentsOf(t, project)
@@ -427,7 +436,7 @@ export async function editor(s: Store, contract: string, input?: unknown, projec
     return s.look(async (t) => {
       if (data.action === 'saves') return history(t, project, data.before)
       const { state, gone } = await bringable(t, project, data.revision)
-      return { ...(await answer(t, project, data.revision, state)), gone: gone.map(({ id, label }) => ({ id, label })) }
+      return { ...(await answer(t, project, data.revision, state, member)), gone: gone.map(({ id, label }) => ({ id, label })) }
     })
   }
   const agent = agentCommand.safeParse(input)
@@ -446,7 +455,7 @@ export async function editor(s: Store, contract: string, input?: unknown, projec
   }
   const now = await s.look(async (t) => {
     const before = await saved(t)
-    return before ? { done: await answer(t, project, before) } : { current: await savedAt(t, project, cmd.base) }
+    return before ? { done: await answer(t, project, before, undefined, member) } : { current: await savedAt(t, project, cmd.base) }
   })
   if (now.done) return now.done
   const { current } = now
@@ -512,9 +521,20 @@ export async function editor(s: Store, contract: string, input?: unknown, projec
       ;({ state } = await bringable(t, project, cmd.revision))
       for (const m of state.models) await modelFile(t, project, m)
     }
+    if (cmd.action === 'save') {
+      // A member sees neither the owner's private drafts nor the local material profiles.
+      // Omission on save must not erase them. The switch for the team is handled separately.
+      if (member) for (const id of LOCAL_PARTS) {
+        const part = current.extensions[id]
+        ensure(!state.extensions[id] || isDeepStrictEqual(state.extensions[id], part), 'BAD_EXTENSION')
+        if (part) state.extensions[id] = part
+      }
+      await checkTeamEdits(t, project, current.extensions, state.extensions, state.models)
+      ensure(Object.keys(state.extensions).length <= PARTS, 'EXTENSION_LIMIT')
+    }
     return putDocument(cmd.base, state, { ...(cmd.request && { request: cmd.request, action: cmd.action }), ...(saver && { by: saver, action: cmd.action }) })
   }, upload?.hash)
-  return s.look((t) => answer(t, project, revision))
+  return s.look((t) => answer(t, project, revision, undefined, member))
 }
 
 // Dev/preview use the same owner-only operations. Never send a session key to the browser.

@@ -4,7 +4,9 @@ import type { VRM } from "@pixiv/three-vrm";
 import { correctiveDrivers } from "../../../../packages/animation/corrective";
 import { revisionOf } from "../../../../packages/animation/identity";
 import { tokenColour } from "../../ui/token-colour";
+import { compareShape } from "./shape-report";
 import { scanSkin } from "./skin-scan";
+import type { Wearer, Worn } from "./part-attachment";
 import type { LateState } from "./state";
 
 export function reviewRig(vrm: VRM, bytes: ArrayBuffer, stage: T.Object3D, s: LateState) {
@@ -26,6 +28,15 @@ export function reviewRig(vrm: VRM, bytes: ArrayBuffer, stage: T.Object3D, s: La
   });
   let revision: string | undefined;
   const rig = () => revision ??= revisionOf(new Uint8Array(bytes));
+  let worn: Worn | undefined, ended = false;
+  const wearer: Wearer = {
+    vrm, parent: stage, revision: rig,
+    wear(next) {
+      worn?.dispose();
+      worn = ended ? undefined : next;
+      if (ended) next?.dispose();
+    },
+  };
   const dots: T.Points<T.BufferGeometry, T.PointsMaterial>[] = [];
   const clear = () => {
     for (const item of dots.splice(0)) {
@@ -63,11 +74,19 @@ export function reviewRig(vrm: VRM, bytes: ArrayBuffer, stage: T.Object3D, s: La
     dots.push(item);
   }
   return {
-    refresh,
+    refresh, wearer,
     template: () => ({
-      version: 1, rig: rig(), mode: "runtime", available: shapes,
+      version: 1, rig: rig(), mode: "runtime", available: shapes.map(p => ({ ...p })),
       targets: shapes.length ? [{ ...shapes[0], bone: "leftLowerLeg", start: 40, full: 110, gain: 1 }] : [],
     }),
+    current: () => drivers?.map(),
+    compare(camera: T.Camera) { return drivers && compareShape(drivers, camera); },
+    before(plain: boolean) {
+      if (!drivers) return false;
+      drivers.pause(plain);
+      refresh();
+      return true;
+    },
     drive(data: unknown) {
       if (data === null) { reset(); return true; }
       if (drivers) return false;
@@ -79,6 +98,7 @@ export function reviewRig(vrm: VRM, bytes: ArrayBuffer, stage: T.Object3D, s: La
       return true;
     },
     tick(dt: number, moving: boolean, camera: T.Camera | null) {
+      worn?.tick(dt);
       if (drivers && !drivers.apply()) reset();
       if (!s.inspectSkin.peek()) {
         if (scanned) refresh();
@@ -107,6 +127,6 @@ export function reviewRig(vrm: VRM, bytes: ArrayBuffer, stage: T.Object3D, s: La
         s.skinReport.set({ vertices: 0, meshes: 0, issues: [], limited: true });
       }
     },
-    dispose: reset,
+    dispose() { ended = true; wearer.wear(); reset(); },
   };
 }

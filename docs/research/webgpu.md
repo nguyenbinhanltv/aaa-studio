@@ -123,9 +123,15 @@ Chrome 159.0.8154.59 (`work/x1-webgpu/run.mjs` also prints it through `browser.v
 - Bundle +240 872 B raw for the WebGPU build, or +579 780 B if both renderers ship.
 - The move touches *projects/studio-demo/studio/scene.ts* and `packages/renderer/render.ts`; the trial must not be turned into the move.
 
+### Interactive material comparison
+
+On a local Studio with `?materialCompare=1`, choose a material profile in Shader Lab. **Neutral sphere** provides a repeatable sample. **First mesh** freezes positions from the first visible single-material mesh for the selected profile, keeps UVs and vertex red and recomputes normals. Both use the same neutral colour, four 35-degree cameras at 0, 45, 90 and 180 degrees and a 320 by 320 buffer per angle. Skin, cloth, hair, metal and eye accents share the current settings with the TSL version. The comparison excludes textures, outlines, blink, gaze, the post-processing chain and live animation.
+
+The WebGL2 row uses the regular MToon accent. Only a user request loads the optional `three/webgpu` and `three/tsl` chunk. A missing adapter or a fallback backend leaves the WebGL2 row. The PNG can contain the selected mesh's shape. The JSON contains the profile settings, backend, coverage and RGB deltas and elapsed time including readback. No project model is uploaded. The measurements below belong to the older isolated metal probe.
+
 ### Actor material trial
 
-Run `node tests/studio-material-views.mjs --webgpu` for the optional TSL comparison. Without the flag the gate checks the production WebGL2 MToon hooks, pixel outlines, camera and actor isolation, eyelid timing, authored tracks, fallback and program links. The extra run uses Three 0.180 as installed. The test bundles a node material separately, with no Studio import of WebGPU. A browser that cannot provide a WebGPU backend reports the trial as skipped.
+Run `node tests/studio-material-views.mjs --webgpu` for the optional TSL comparison. Without the flag the gate checks the production WebGL2 MToon hooks, pixel outlines, camera and actor isolation, eyelid timing, authored tracks, fallback and program links. The extra run uses Three 0.180 as installed. The test bundles its own node material separately. A browser that cannot provide a WebGPU backend reports the trial as skipped.
 
 The test compares the full-material metal profile on an untextured sphere, under neutral ambient light, at camera angles of 0, 45, 90 and 180 degrees. Both renderers use a 480 by 480 buffer per view, no multisampling and sRGB output. `work/material-views/metal.png` puts the MToon results above the TSL results. Its JSON records the intersection over union of the silhouettes, mean absolute RGB difference on their intersection, maximum channel error and wall times including synchronous readback.
 

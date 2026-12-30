@@ -106,6 +106,8 @@ export interface CopyOptions {
   replace?: number;
   expressions?: readonly string[];
   weight?: (name: string, t: number) => number;
+  /** Inspect the appended float tracks for local diagnostics. Never changes the exported payload. */
+  measureTracks?: boolean;
   /** Optional tracks from a fixed-step secondary motion bake, in raw node coordinates. */
   secondary?: ReadonlyMap<number, Float32Array>;
 }
@@ -193,10 +195,12 @@ export function animatedCopy(file: Uint8Array, motion: Motion, o: CopyOptions, e
   const channels: Json[] = [], samplers: Json[] = [], occupied = new Set<string>();
   if (o.replace !== undefined) whole(o.replace, animations.length);
   const input = tracks.add(Float32Array.from(motion.frames, (_, i) => i / FPS), "SCALAR", true);
+  const expectedTracks = o.measureTracks ? new Map<string, Float32Array>() : undefined;
   const channel = (node: number, path: "rotation" | "translation" | "weights", data: Float32Array) => {
     const id = node + "/" + path;
     expect(!occupied.has(id) && nodes[node], "duplicate target");
     occupied.add(id);
+    expectedTracks?.set(id, data);
     const output = tracks.add(data, path === "rotation" ? "VEC4" : path === "translation" ? "VEC3" : "SCALAR");
     const sampler = samplers.push({ input, output, interpolation: "LINEAR" }) - 1;
     channels.push({ sampler, target: { node, path } });
@@ -223,5 +227,47 @@ export function animatedCopy(file: Uint8Array, motion: Motion, o: CopyOptions, e
   const index = o.replace ?? animations.length;
   animations[index] = { name: o.name, samplers, channels, extras };
   json.animations = animations;
-  return { bytes: tracks.file(), index, samples: n, bones: body.at.size, skipped: face.skipped, morphs: face.groups.size };
+  const bytes = tracks.file();
+  const output = { bytes, index, samples: n, bones: body.at.size, skipped: face.skipped, morphs: face.groups.size };
+  return { ...output, ...(expectedTracks && { parity: readTracks(bytes, index, n, expectedTracks) }) };
+}
+
+// Only the new, contiguous FLOAT accessors created above. This is a serialization comparison,
+// not a claim about a different player's retargeting, expression drivers or physics.
+function readTracks(bytes: Uint8Array, index: number, count: number, expected: Map<string, Float32Array>) {
+  try {
+    const glb = readGlb(bytes, MAX_BYTES);
+    if (!glb) return null;
+    const { bin, json } = glb;
+    const animation = list(json.animations)[index];
+    const accessors = list(json.accessors), views = list(json.bufferViews);
+    const channels = list(animation.channels), samplers = list(animation.samplers);
+    const tracks = new Map(expected);
+    function values(id: unknown, size: number, length: number) {
+      const a = accessors[whole(id, accessors.length)];
+      const v = views[whole(a.bufferView, views.length)];
+      expect(a.componentType === 5126 && a.count === length / size && a.type === (size === 1 ? "SCALAR" : "VEC" + size) &&
+        !a.byteOffset && !a.sparse && !v.byteStride && v.buffer === 0 && v.byteLength === length * 4, "shape");
+      return new Float32Array(bin.buffer, bin.byteOffset + whole(v.byteOffset, bin.byteLength, 0), length);
+    }
+    let maxDelta = 0, compared = 0, timeDelta = 0;
+    const timed = new Set<unknown>();
+    for (const channel of channels) {
+      const sampler = samplers[whole(channel.sampler, samplers.length)];
+      const { node, path } = object(channel.target);
+      const key = String(node) + "/" + String(path);
+      const ref = tracks.get(key);
+      if (!ref || sampler.interpolation !== "LINEAR") return null;
+      tracks.delete(key);
+      const got = values(sampler.output, path === "rotation" ? 4 : path === "translation" ? 3 : 1, ref.length);
+      for (let i = 0; i < got.length; i++) maxDelta = Math.max(maxDelta, Math.abs(got[i] - ref[i]));
+      compared += ref.length;
+      if (timed.has(sampler.input)) continue;
+      timed.add(sampler.input);
+      const seconds = values(sampler.input, 1, count);
+      for (let j = 0; j < count; j++) timeDelta = Math.max(timeDelta, Math.abs(seconds[j] - j / FPS));
+    }
+    if (tracks.size || !compared || !Number.isFinite(maxDelta + timeDelta)) return null;
+    return { compared, maxDelta, timeDelta };
+  } catch { return null; }
 }

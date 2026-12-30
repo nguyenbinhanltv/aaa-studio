@@ -1,7 +1,6 @@
 // A single optional WebGL2 variant of an existing MToon material. Do not replace the skin, maps, UVs or alpha.
 // Put our uniforms on the program's table, outside Shader Lab's list of held uniforms.
 import * as T from "three";
-import type { VRM } from "@pixiv/three-vrm";
 import { masks, roles, type Look } from "../project/actor-look";
 
 const shade = "gl_FragColor = vec4( col, diffuseColor.a );";
@@ -85,7 +84,12 @@ export function supported(m: T.Material): m is T.ShaderMaterial {
 }
 
 const rest = new T.Quaternion();
-export function accent(mat: T.ShaderMaterial, vrm: VRM) {
+interface MaterialOwner {
+  scene: T.Object3D;
+  humanoid: { getNormalizedBoneNode(name: "head"): T.Object3D | null };
+  meta: { metaVersion: string };
+}
+export function accent(mat: T.ShaderMaterial, vrm: MaterialOwner) {
   const head = vrm.humanoid.getNormalizedBoneNode("head") ?? vrm.scene;
   const enabled = new T.Vector4(), iris = new T.Vector4(), ink = new T.Vector3(), eye = new T.Vector4();
   const size = new T.Vector4(), vector = new T.Vector3(), centre = new T.Vector3(), q = new T.Quaternion();

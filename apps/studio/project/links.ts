@@ -10,7 +10,7 @@ import { activeProject } from "./storage";
  *  while a page covers it (`cover=0`, packages/renderer/covered.ts), and the local authoring switches. Any
  *  other parameter is read as the page opens and then dropped: the one-time flags `manage` (open Dự án), `model` (show
  *  a saved model, `version` an older version of it) and `practice` (enter the Phòng tập) act once, on the page that was opened with them. */
-export const KEPT = ["project", "qa", "teamQA", "rate", "avatars", "iai", "equip", "cover", "motionEdit", "motionSprings", "actorLook", "partStudy", "correctives"] as const;
+export const KEPT = ["project", "qa", "teamQA", "rate", "avatars", "iai", "equip", "cover", "motionEdit", "motionSprings", "actorLook", "partStudy", "correctives", "materialCompare", "motionStats"] as const;
 
 /** The address of `params` on this page's path, for the open project: its own parameters first, then `project`.
  *  Only what `params` names goes in (a one-time flag too, when it is named). */

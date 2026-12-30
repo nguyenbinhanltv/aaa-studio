@@ -57,6 +57,8 @@ The user works in Vietnamese. This page records what is true now: standing decis
 
 - In Animation, a single compatible motion opens as a trial copy. Pins, poses, layers, timing, calibrated landmarks, cues and export share the existing inspector, timeline and Try/Keep flow. [The guide](../studio/guide.md#edit-a-copy) covers the controls. [The motion contract](../planning/motion-library.md#editable-copies) covers the data and limits.
 - The private project extensions are `motion.layers` and `shader.actors`. Shared views and deliveries omit them. The agent can review a supported source or offer bounded changes. A person accepts the preview and keeps it. Gameplay moves, live chains and the last run are protected.
+
+- An optional team map (`motion.team`) is available to writers only when the server lists this project in `AAA_MOTION_PROJECTS` and they select **Team copies** in Animation. It starts separately from private drafts. **Animation tools and access** opens settings in a new tab. Local studies add a guide worker, a rig-specific shape map editor and an isolated WebGPU comparison. See [rollout and rollback](../development/testing.md#opening-authoring-tools-by-group). The experiments require independent acceptance.
 - The workshop compares measured reference views and highlights skin findings. Corrective shapes require a matching map and an existing unused morph. Guide parts remain opt-in studies. Per-material profiles use MToon. Secondary motion on a copy uses fixed steps and bounded checkpoints. See [testing and rollback](../development/testing.md#animation-authoring).
 
 ## Open debt

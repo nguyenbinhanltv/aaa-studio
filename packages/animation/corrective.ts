@@ -2,7 +2,7 @@
 // A preview owns its channels exclusively and restores them on release. A baked channel never gets a driver.
 import * as T from "three";
 
-interface Driver {
+export interface Driver {
   mesh: string;
   morph: string;
   bone: string;
@@ -26,7 +26,7 @@ export function correctiveDrivers(
   const taken = new Set<string>();
   const meshes: T.Mesh[] = [];
   root.traverse((m) => { if ((m as T.Mesh).morphTargetInfluences) meshes.push(m as T.Mesh); });
-  const drivers: { values: number[]; index: number; node: T.Object3D; rule: Driver; last: number }[] = [];
+  const drivers: { mesh: T.Mesh; values: number[]; index: number; node: T.Object3D; rule: Driver; last: number }[] = [];
   for (const d of map.targets) {
     if (!d || typeof d.bone !== "string" || !allowed.test(d.bone) || typeof d.mesh !== "string" || !d.mesh ||
         typeof d.morph !== "string" || !d.morph || !between(d.start, 1, 178) ||
@@ -39,21 +39,41 @@ export function correctiveDrivers(
     const key = mesh.uuid + "/" + index;
     if (taken.has(key)) return;
     taken.add(key);
-    drivers.push({ node, values: mesh.morphTargetInfluences!, index, rule: { ...d }, last: 0 });
+    drivers.push({ node, mesh, values: mesh.morphTargetInfluences!, index, rule: { ...d }, last: 0 });
   }
-  let active = true;
+  let active = true, paused = false;
+  function strength(d: typeof drivers[number]) {
+    const degrees = 2 * Math.acos(Math.min(1, Math.abs(d.node.quaternion.w))) * 180 / Math.PI;
+    const { start, full, gain } = d.rule;
+    return gain * T.MathUtils.smoothstep(degrees, start, full);
+  }
   function reset() {
     for (const d of drivers) if (d.values[d.index] === d.last) d.values[d.index] = 0;
     active = false;
   }
   return {
     reset,
+    map: () => ({ version: 1, mode: "runtime", rig: revision, targets: drivers.map(d => ({ ...d.rule })) }),
+    pause(before: boolean) { paused = before; },
+    // Snapshot both sides synchronously. Never overwrite a value another animation now owns.
+    pair<R>(read: (meshes: T.Mesh[]) => R) {
+      if (!active || drivers.some(d => d.values[d.index] !== d.last)) return;
+      const meshes = [...new Set(drivers.map(d => d.mesh))];
+      const weights = drivers.map(d => ({ ...d.rule, value: strength(d) }));
+      try {
+        for (const d of drivers) d.values[d.index] = 0;
+        const before = read(meshes);
+        drivers.forEach((d, i) => d.values[d.index] = weights[i].value);
+        const after = read(meshes);
+        return { before, after, weights };
+      } finally {
+        for (const d of drivers) d.values[d.index] = d.last;
+      }
+    },
     apply() {
       if (!active || drivers.some((d) => d.values[d.index] !== d.last)) { reset(); return false; }
       for (const d of drivers) {
-        const degrees = 2 * Math.acos(Math.min(1, Math.abs(d.node.quaternion.w))) * 180 / Math.PI;
-        const { start, full, gain } = d.rule;
-        d.last = gain * T.MathUtils.smoothstep(degrees, start, full);
+        d.last = paused ? 0 : strength(d);
         d.values[d.index] = d.last;
       }
       return true;

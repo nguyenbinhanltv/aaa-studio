@@ -8,6 +8,7 @@ import { motionsOf } from "../motions/given";
 import { trial, type Before } from "../motions/trying";
 import type { Eye } from "../motions/sides";
 import { canEditHere, editsOf } from "../project/edits";
+import { teamEditing } from "../project/authoring";
 import { onlyLook } from "../project/shared";
 import { toast } from "../toast";
 import { button, offWhy } from "../ui/button";
@@ -17,6 +18,7 @@ import { h, tabbables } from "../ui/dom";
 import { history } from "../ui/history";
 import { signal } from "../ui/store";
 import type { vrmStand } from "../vrm-stand";
+import { rollout } from "./rollout";
 import { keepStep } from "./keep";
 import type { Proposal, proposals } from "./proposal";
 import type { desk } from "./desk";
@@ -39,6 +41,7 @@ export interface EditHost {
 }
 export function editTools(host: EditHost) {
   const group = t("Animation");
+  const options = rollout(() => host.active() && !hands.who);
   const body = h("div", { class: "min-w-0", data: { ui: "edit-fields" } });
   const lanes = h("div", { hidden: true, class: "flex flex-col gap-1 [&[hidden]]:hidden", data: { hook: "edit-lanes" } });
   const start = button({ cmd: "clip.edit", size: "sm", variant: "outline", attrs: { class: "flex-1" } }, t("Edit a copy"));
@@ -60,6 +63,7 @@ export function editTools(host: EditHost) {
     if (!original || !clip.written || clip.written.dead) return t("Choose a motion with mapped humanoid bones.");
   }
   function draw() {
+    options.draw();
     root.hidden = !host.active() || !!onlyLook() || !canEditHere() || !host.stand()?.ready;
     if (root.hidden) return;
     const on = editing();
@@ -67,8 +71,9 @@ export function editTools(host: EditHost) {
     remove.hidden = !selected() || !!trial.peek();
     const reason = why();
     offWhy(start, reason);
-    hint.hidden = on || !reason;
-    if (reason && !on && hint.textContent !== reason) hint.textContent = reason;
+    const message = reason ?? (teamEditing() ? t("Team copy. Save the project to sync with invited editors. Public links and deliveries omit edits.") : "");
+    hint.hidden = on || !message;
+    if (message && !on && hint.textContent !== message) hint.textContent = message;
   }
   function close() {
     if (!page) return;
@@ -122,6 +127,7 @@ export function editTools(host: EditHost) {
   const off = () => t("Open Animation to agents first.");
   const available = () => !!page && editing.peek() && !hands.who && host.active() && !onlyLook();
   const commands: Command[] = [
+    options.command,
     { id: "clip.edit", title: t("Edit a copy of this motion"), group, enabled: () => !why(), why, run: () => begin() },
     { id: "motion.review", title: t("Read motion timing for the agent"), group, enabled: agents, why: off,
       async run() {
@@ -152,8 +158,9 @@ export function editTools(host: EditHost) {
     { id: "edit.inspect", title: t("Check the motion draft"), group, enabled: available,
       why: () => t("Edit a copy first."), run: () => page?.inspect() },
   ];
-  return { root, lanes, commands, draw, close, editing, keep: () => page?.keep() ?? false,
+  return { root, options: options.root, lanes, commands, draw, close, editing, keep: () => page?.keep() ?? false,
     each() {
+      options.each();
       if (!page || opening) return;
       if (!trial.peek()?.row.edit || hands.who || !page.live()) {
         close();

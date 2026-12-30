@@ -5,6 +5,7 @@ import { FPS } from "../../../packages/animation/text";
 import { zipMember } from "../../../packages/avatar/archive.mjs";
 import { fileBytes } from "../avatar/api";
 import { SaidError, t } from "../lang";
+import { observe } from "../project/motion-stats";
 import { newId } from "../project/laid";
 import { saveFile, saveJson } from "../ui/download";
 import type { Action } from "./actions";
@@ -66,6 +67,7 @@ export function exchange(p: Pose, valid: () => boolean, still: () => boolean, ho
     const same = () => valid() && p.edit === edit && p.stand.editCurrent(edit);
     const check = () => { if (!same()) throw fail(); };
     loading = true;
+    const exported = op === "exchangeGLB" && file ? observe("export") : undefined;
     try {
       if (op === "exchangeModel") {
         const source = await p.stand.source();
@@ -98,13 +100,14 @@ export function exchange(p: Pose, valid: () => boolean, still: () => boolean, ho
         const secondary = bake ? await p.stand.bakeSprings(motion.frames.length, same) : undefined;
         if (bake && !secondary) throw fail();
         check();
-        const out = animatedCopy(file, motion, { secondary, name: edit.name, scope: "private", inPlace: still(),
+        const out = animatedCopy(file, motion, { secondary, measureTracks: !!exported, name: edit.name, scope: "private", inPlace: still(),
           expressions: [...p.program.expressions], weight: (name, time) => p.program.valueAt(name, time, 0),
           ...(choiceId >= 0 && { replace: choiceId }) }, p.body);
         check();
         report = t("{n} samples · {b} bones · skipped {f}",
           { n: out.samples, b: out.bones, f: out.skipped.join(", ") || "0" });
         saveFile(edit.id + ".glb", new Blob([out.bytes], { type: "model/gltf-binary" }));
+        exported?.(true, { skipped: out.skipped.length, parity: out.parity });
       } else if (op === "exchangeEvents") {
         const motion = p.stand.editResult()?.motion;
         if (!motion) throw fail();
@@ -131,7 +134,7 @@ export function exchange(p: Pose, valid: () => boolean, still: () => boolean, ho
         events = spineEvents(data);
         report = t("{n} events · first 80 shown", { n: events.length });
       } else throw fail();
-    } catch { throw fail(); }
+    } catch { exported?.(false); throw fail(); }
     finally { loading = false; }
   }
   return { fields, act };

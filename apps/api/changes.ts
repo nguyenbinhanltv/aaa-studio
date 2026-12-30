@@ -81,7 +81,7 @@ export type Work = z.infer<typeof agentCommand> | ({ action: 'change' } & z.infe
 
 /** What no tool changes, but a project that comes again does (delivery.ts): the name of an asset, whether an asset is in the
  *  project ("removed": it was taken out), the part of a tool as one value, and a place of the motion check marked as meant. */
-const MORE = ['asset-name', 'asset', 'part', 'meant'] as const
+const MORE = ['asset-name', 'asset', 'part', 'meant', 'motion-edit'] as const
 /** One change as it is told and written down: what, of which thing, and from what to what where that is one value. */
 export const Told = z
   .strictObject({
@@ -107,7 +107,7 @@ type Kind = Told['change']
 export type Key = { change: Kind; id: string }
 /** A document, whatever tells the versions of its models apart. */
 type Any = Joinable<any>
-const PART = { level: 'cue-levels', 'skill-preset': 'vfx.presets', 'shader-preset': 'shader.presets', 'placed-effect': 'vfx.placed', effect: 'vfx.effects', 'placed-sound': 'sfx.placed', meant: 'motion.meant', given: 'motion.given' } as const
+const PART = { level: 'cue-levels', 'skill-preset': 'vfx.presets', 'shader-preset': 'shader.presets', 'placed-effect': 'vfx.placed', effect: 'vfx.effects', 'placed-sound': 'sfx.placed', meant: 'motion.meant', given: 'motion.given', 'motion-edit': 'motion.team' } as const
 const KIND = new Map(Object.entries(PART).map(([kind, part]) => [part as string, kind as keyof typeof PART]))
 const inPart = (kind: Kind): kind is keyof typeof PART => kind in PART
 /** What stands in a map of the document by its name. */
@@ -301,6 +301,11 @@ function told(p: string, key: Key, was: any, now: any, models: Any['models'] = [
       const { item, clip, frame, ...of } = placedAs(now ?? was), kind = key.change === 'placed-effect' ? 'effect' : key.change === 'placed-sound' ? 'sound' : undefined, id = kind && of[kind]
       if ((kind && !id) || !item) return say(undefined, undefined, undefined)
       return { ...say((kind === 'effect' ? effects(p) : sounds(p)).find((x) => x.id === id)?.name ?? id, undefined, undefined), where: { ...(kind && { [kind]: id }), ...on(item), ...(clip && { clip, ...(frame !== undefined && { frame }) }) } }
+    }
+    case 'motion-edit': {
+      const row = now ?? was
+      return { ...say(typeof row?.name === 'string' ? row.name : undefined, undefined, undefined),
+        ...(typeof row?.item === 'string' && { where: on(row.item) }) }
     }
     case 'given': {
       // Its key says whose it is and which, whatever stands under it; the item alone is how far the arms hang (motions.ts).

@@ -13,6 +13,8 @@
 // as long as the job can be taken back: only the one on view is in the scene and moves. The other one takes its place at
 // the same moment of the motion, with its hair at rest.
 import { t } from "../../lang";
+import { localTool } from "../../project/authoring";
+import type { Worn } from "./part-attachment";
 import * as T from "three";
 import type { VRM } from "@pixiv/three-vrm";
 import type { PreviewAvatar } from "../../../../packages/avatar/preview-avatar.mjs";
@@ -25,6 +27,7 @@ import { jointTurns, stanceOf, turnBones } from "./stances";
 import { BLINKS, GAZE, VOWELS, type LateContext, type LatePlace, type LateState } from "./state";
 
 const WALK = new URL("../../../../packages/avatar/assets/elyth-base-walk.vrma", import.meta.url).href;
+const fitting = part(() => import("./part-attachment"));
 const skin = part(() => import("./skin"));
 const engine = part(() => import("../../../../packages/avatar/preview-avatar.mjs"));
 /** The last files fetched (the VRM, motions), kept so going through the steps does not fetch them again. */
@@ -216,7 +219,24 @@ export function vrmStepView(place: LatePlace, s: LateState, c: LateContext, last
     if (disposed || fig !== now) return;
     return review ??= module.reviewRig(now.vrm, file, root, s);
   };
+  let accessory: Worn | undefined, changing = 0;
+  async function fitOnReview(now: Figure, ticket: number) {
+    try {
+      const [kit, bytes] = await Promise.all([fitting(), bytesOf(now.url)]);
+      if (disposed || changing !== ticket || now !== fig) return;
+      const pick = kit.forReview(c.chosen.peek()?.id, bytes);
+      if (!pick) return;
+      const worn = await kit.wearPart({ vrm: now.vrm, parent: root }, pick.model, pick.lod);
+      if (disposed || changing !== ticket || now !== fig || c.reviewing.peek() || c.locked.peek()) worn.dispose();
+      else accessory = worn;
+    } catch {
+      if (!disposed && changing === ticket) c.toast(t("Cannot fit the part to this preview."));
+    }
+  }
   function release() {
+    changing++;
+    accessory?.dispose();
+    accessory = undefined;
     review?.dispose();
     review = undefined;
     if (s.inspectSkin.peek()) s.inspectSkin.set(false);
@@ -246,6 +266,9 @@ export function vrmStepView(place: LatePlace, s: LateState, c: LateContext, last
         to = next.player.action;
       if (from && to && was.motion === next.motion) to.time = from.time % to.getClip().duration;
       root.add(next.group);
+      if (place === "review" && localTool("partStudy") && !c.reviewing.peek() && !c.locked.peek()) {
+        void fitOnReview(next, changing);
+      }
       pose(next, 0);
       next.player.mixer?.update(0);
       next.vrm.update(0);
@@ -456,6 +479,7 @@ export function vrmStepView(place: LatePlace, s: LateState, c: LateContext, last
     if (!fig) return;
     pose(fig, dt);
     fig.player.tick(dt);
+    accessory?.tick(dt);
     review?.tick(dt, turned.moving() || shakeLeft > 0, c.stage.camera());
   }
 
